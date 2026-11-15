@@ -1,11 +1,12 @@
+import {stripeModeMatches} from './billingMode.js';
 import {query} from '../db/index.js';
 import {fail} from './billingStore.js';
 import {stripeOptions} from './stripe.js';
 const id=value=>typeof value==='string'?value:value?.id;
 export function validHivePrice(p,amount) {
-  return p?.active===true&&p.livemode===false&&p.currency==='usd'&&p.unit_amount===amount&&
+  return p?.active===true&&stripeModeMatches(p)&&p.currency==='usd'&&p.unit_amount===amount&&
     p.type==='recurring'&&p.recurring?.interval==='month'&&p.recurring.interval_count===1&&
-    p.product?.active===true&&p.product.livemode===false;
+    p.product?.active===true&&stripeModeMatches(p.product);
 }
 export async function hiveCatalogPrice({hiveId,account,amount,allowMissing=false},sdk,db={query}) {
   const options=stripeOptions(account);
@@ -23,7 +24,7 @@ export async function hiveCatalogPrice({hiveId,account,amount,allowMissing=false
   if(rows.length>100)fail('Hive price bindings require reconciliation.',503);
   for(const row of rows) {
     const sub=await sdk.subscriptions.retrieve(row.stripe_subscription_id,{},options);
-    if(sub.livemode!==false||sub.metadata?.truehive_subscription_id!==row.id||id(sub.customer)!==row.stripe_customer_id||sub.items?.data?.length!==1||sub.items.data[0].quantity!==1)
+    if(!stripeModeMatches(sub)||sub.metadata?.truehive_subscription_id!==row.id||id(sub.customer)!==row.stripe_customer_id||sub.items?.data?.length!==1||sub.items.data[0].quantity!==1)
       fail('Hive catalog subscription binding is invalid.',503);
     const priceId=id(sub.items.data[0].price);
     const price=catalog.data.find(p=>p.id===priceId);
@@ -41,7 +42,7 @@ export async function ensureHiveCatalogPrice({hiveId,account,amount,revision,nam
   try {product=await sdk.products.retrieve(productId,{},options);}
   catch(error){if(error.code!=='resource_missing')throw error;
     product=await sdk.products.create({id:productId,name,metadata:{truehive_hive_id:hiveId}},stripeOptions(account,`hive-product-${hiveId}`));}
-  if(product.livemode!==false||!product.active||product.metadata?.truehive_hive_id!==hiveId)fail('Hive product binding is invalid.',503);
+  if(!stripeModeMatches(product)||!product.active||product.metadata?.truehive_hive_id!==hiveId)fail('Hive product binding is invalid.',503);
   const key=`hive-${hiveId}-r${revision}-usd-${amount}-month`;
   const price=await sdk.prices.create({product:product.id,currency:'usd',unit_amount:amount,recurring:{interval:'month'},lookup_key:key,
     metadata:{truehive_hive_id:hiveId,truehive_revision:String(revision)}},stripeOptions(account,key));

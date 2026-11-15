@@ -1,3 +1,4 @@
+import {expectedLiveMode} from './billingMode.js';
 import {randomUUID} from 'node:crypto';
 import {query} from '../db/index.js';
 
@@ -5,8 +6,8 @@ import {query} from '../db/index.js';
 // first verified envelope on redelivery. Retried envelopes need no new signature:
 // their trust derives from verified ingress, not a fabricated Stripe delivery.
 export async function enqueueVerifiedEvent(event) {
-  if(event.livemode!==false || !event.id || !event.type || !event.data?.object)
-    throw Object.assign(new Error('Invalid sandbox envelope'),{status:400});
+  if(event.livemode!==expectedLiveMode() || !event.id || !event.type || !event.data?.object)
+    throw Object.assign(new Error('Invalid billing envelope'),{status:400});
   const account=event.account||'platform';
   await query(`INSERT INTO billing_event_inbox(event_id,account_id,payload) VALUES($1,$2,$3)
     ON CONFLICT(event_id) DO NOTHING`,[event.id,account,JSON.stringify(event)]);

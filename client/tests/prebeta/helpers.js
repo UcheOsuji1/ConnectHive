@@ -20,6 +20,8 @@ export const QA_USERS = {
   owner2:     'qa-owner2@qa.truehive.test',
   owner3:     'qa-owner3@qa.truehive.test',
   owner4:     'qa-owner4@qa.truehive.test',
+  owner5:     'qa-owner5@qa.truehive.test', // owns zero Hives — see seedBeta.js
+  owner6:     'qa-owner6@qa.truehive.test', // owns zero Hives — see seedBeta.js
   member1:    'qa-member1@qa.truehive.test',
   member2:    'qa-member2@qa.truehive.test',
   unfinished: 'qa-unfinished@qa.truehive.test',

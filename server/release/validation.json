@@ -1,0 +1,54 @@
+{
+  "preparedDatePacific": "2026-11-08",
+  "headAtReview": "b0ebcbdace66e16cf532457f2bc8302bcdbf01e0",
+  "releaseDecision": "BLOCKED",
+  "liveStripeConfiguration": "NOT_PROVISIONED",
+  "livePaymentsEnabled": false,
+  "productionAccess": false,
+  "productionMigrationsApplied": false,
+  "pushed": false,
+  "deployed": false,
+  "newFinancialOperations": 0,
+  "checks": {
+    "server": 313,
+    "billingBrowsers": {
+      "chromium": 84,
+      "firefox": 84,
+      "webkit": 84
+    },
+    "sanitization": 27,
+    "refundOrdering": 7,
+    "releaseGuards": 7,
+    "publicPages": 25,
+    "total": 631,
+    "build": "PASS",
+    "clientAuditVulnerabilities": 0,
+    "serverAuditVulnerabilities": 0,
+    "protectedFinancialPreservation": "PASS"
+  },
+  "priorFailures": [
+    "New test locator shell encoding; corrected price locator and reran all browsers",
+    "Temporary public smoke CORS origin; corrected ignored local launcher and reran",
+    "Historical preservation ports unavailable; reran same financial assertions against guarded current services"
+  ],
+  "notCertified": [
+    "natural retry exhaustion",
+    "live-mode implementation and environment isolation",
+    "deployed worker/alerts/failover",
+    "approved legal/tax/refund/geography policies",
+    "production database target and backup restore drill"
+  ],
+  "sourceHashes": {
+    "server/src/lib/billingAvailability.js": "68a4e98b46e7bf804317d650d32e4c16f821b6d00afcce66fcafdd1efa30df99",
+    "server/src/lib/stripe.js": "05b9774e531ebb11f6a5955b8121bb9b0de7e46520d9c1186378dc2a9aed7c89",
+    "server/src/lib/paidOffers.js": "0d391878af3333d0124c604b9290dfa9e8097ef3b5ed3af0c554f905e26836a3",
+    "server/src/routes/billing.js": "2ed6ce91be75f74bb64e6ecd470997d2702c55be7ed26483c45e53086d96f937",
+    "server/src/jobs/billingJob.js": "81593394764d7c7f094ef7ed053c1fe5ecee47aa1dd80e528ed89192359a9338",
+    "server/src/index.js": "a9892679c2a839d3490e786e804bff0e4746c7a0e092a2e1ab7013fbd9db22c7",
+    "client/src/components/billing/BillingPanel.jsx": "5d71168141ad67ec1235b7271c3795fe05ecd1fe43e34b27d4cae866f3439106",
+    "client/src/components/HiveCard.jsx": "057bd419486e8e902f0a322aacf921c1fd39f38adadfe64fae8c6186e52010cf",
+    "client/src/checks/prompt73-browser.mjs": "de7e81a4c7924363f39934e34cb64dc77cf6a8cd7b5e7f852c73d932b6b965d6",
+    "server/src/checks/prompt73-release-gates.mjs": "976e7d178cc68fffc65c5413e2a5497afd276082b9143126831434869a7fc195"
+  },
+  "supersededForCurrentReleaseBy": "live-release-validation.json"
+}

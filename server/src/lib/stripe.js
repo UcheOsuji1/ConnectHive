@@ -1,13 +1,13 @@
+import {billingConfiguration,configurationFingerprint} from './billingMode.js';
 import Stripe from 'stripe';
-let instance;
+let instance, instanceFingerprint;
 export const STRIPE_API_VERSION='2025-02-24.acacia';
 export function stripe() {
-  // Deliberately no live-mode escape hatch. Live activation needs a reviewed change.
-  const key = process.env.STRIPE_SECRET_KEY || '';
-  if (process.env.BILLING_ENABLED !== 'test' || !key.startsWith('sk_test_')) {
-    throw Object.assign(new Error('Billing is not configured for Stripe test mode.'), { status: 503 });
-  }
-  return instance ||= new Stripe(key, { apiVersion: STRIPE_API_VERSION, maxNetworkRetries: 2, timeout: 15000 });
+  const c=billingConfiguration();
+  if (!c.enabled) throw Object.assign(new Error('Billing requires configured test mode or approved live configuration.'), {status:503});
+  const fingerprint=configurationFingerprint();
+  if(!instance||instanceFingerprint!==fingerprint){instance=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:STRIPE_API_VERSION,maxNetworkRetries:2,timeout:15000});instanceFingerprint=fingerprint;}
+  return instance;
 }
 export function stripeOptions(account, idempotencyKey) {
   return { ...(account && account !== 'platform' ? { stripeAccount: account } : {}), ...(idempotencyKey ? { idempotencyKey } : {}) };

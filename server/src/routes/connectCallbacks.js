@@ -1,3 +1,5 @@
+import {expectedLiveMode} from '../lib/billingMode.js';
+import {ensureBillingRuntime} from '../lib/billingRuntime.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { stripe } from '../lib/stripe.js';
@@ -12,6 +14,7 @@ export function connectCallbacks({ sdk = stripe, validate = validateConnectState
   });
   router.use(rateLimit({ windowMs: 60000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false }));
   for (const purpose of ['refresh', 'return']) router.get('/' + purpose, async (req, res) => {
+    if(expectedLiveMode()){try{await ensureBillingRuntime(sdk());}catch{return res.status(503).type('html').send('<h1>Billing configuration needs review</h1>');}}
     let state;
     try { state = await validate(req.query.state, purpose); }
     catch { return res.status(400).type('html').send('<h1>Invalid or expired onboarding link</h1><p>Resume Connect from your authenticated TrueHive account.</p>'); }

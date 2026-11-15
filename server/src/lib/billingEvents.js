@@ -1,3 +1,5 @@
+import {expectedLiveMode,stripeModeMatches,billingConfiguration} from './billingMode.js';
+import {ensureBillingRuntime,assertUsPaidInvoice,assertLiveCheckoutConsent} from './billingRuntime.js';
 import { reportProblem } from './reportProblem.js';
 import { query } from '../db/index.js';
 import { enqueueVerifiedEvent } from './billingInbox.js';
@@ -14,6 +16,7 @@ async function notify(db, userId, hiveId, title, body) {
 }
 async function recordInvoice(db, local, invoice, sdk) {
   const { rows: [existingInvoice] } = await db.query('SELECT 1 FROM billing_invoices WHERE stripe_account_id=$1 AND stripe_invoice_id=$2', [local.stripe_account_id,invoice.id]);
+  assertUsPaidInvoice(invoice);
   const paidEnd = date(Math.max(...(invoice.lines?.data || []).map(line => line.period?.end || 0)));
     const charge = invoice.charge && typeof invoice.charge === 'object' ? invoice.charge : null;
     const balance = charge?.balance_transaction && typeof charge.balance_transaction === 'object' ? charge.balance_transaction : null;
@@ -22,6 +25,7 @@ async function recordInvoice(db, local, invoice, sdk) {
     if (local.kind === 'hive' && charge?.application_fee) {
       // Application fee lives on platform, not on connected account.
       const fee = await sdk.applicationFees.retrieve(idOf(charge.application_fee));
+      if(!stripeModeMatches(fee))fail('Application fee mode mismatch.');
       appFee = fee.amount - fee.amount_refunded;
     }
     await db.query(`INSERT INTO billing_invoices(stripe_account_id,stripe_invoice_id,subscription_id,charge_id,amount_paid_cents,platform_fee_cents,processing_fee_cents,refunded_cents,paid_through,hosted_invoice_url)
@@ -36,17 +40,26 @@ async function recordInvoice(db, local, invoice, sdk) {
 // Must run under the local subscription row lock, before fetching Stripe's CURRENT
 // object. Event timestamps alone cannot resolve delivery order or same-second events.
 export async function reconcileSubscription(db, local, stripeId, sdk = stripe()) {
+  await ensureBillingRuntime(sdk,db);
   if (local.stripe_subscription_id && local.stripe_subscription_id !== stripeId) fail('Subscription binding mismatch.');
+  if(expectedLiveMode()){
+    const {rows:[consent]}=await db.query('SELECT * FROM billing_checkouts WHERE subscription_id=$1 ORDER BY created_at DESC LIMIT 1',[local.id]);
+    if(!consent?.consent_policy_version)fail('Billing consent binding is not available.',503);
+    if(!consent.consent_recorded_at){const session=await sdk.checkout.sessions.retrieve(consent.stripe_session_id,{},stripeOptions(local.stripe_account_id));
+      assertLiveCheckoutConsent(session,consent.consent_policy_version);if(idOf(session.subscription)!==stripeId||session.client_reference_id!==local.id)fail('Checkout consent subscription mismatch.');
+      await db.query('UPDATE billing_checkouts SET consent_recorded_at=COALESCE(consent_recorded_at,NOW()) WHERE id=$1',[consent.id]);}
+  }
   if (!local.stripe_subscription_id) {
     const { rows: [attempt] } = await db.query(`SELECT stripe_session_id FROM billing_checkouts WHERE subscription_id=$1 AND stripe_session_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`, [local.id]);
     if (!attempt) fail('Checkout binding is not yet available; retry.', 503);
     const session = await sdk.checkout.sessions.retrieve(attempt.stripe_session_id, {}, stripeOptions(local.stripe_account_id));
-    if (idOf(session.subscription) !== stripeId || session.client_reference_id !== local.id) fail('Subscription does not belong to the authorized Checkout Session.');
+    if ((expectedLiveMode()&&!stripeModeMatches(session)) || idOf(session.subscription) !== stripeId || session.client_reference_id !== local.id) fail('Subscription does not belong to the authorized Checkout Session.');
   }
   const live = await sdk.subscriptions.retrieve(stripeId, { expand: ['latest_invoice.charge.balance_transaction'] }, stripeOptions(local.stripe_account_id));
-  if (live.livemode || (local.stripe_customer_id && idOf(live.customer)!==local.stripe_customer_id) || live.metadata?.truehive_subscription_id !== local.id) fail('Unrecognized subscription.');
+  if (!stripeModeMatches(live) || (local.stripe_customer_id && idOf(live.customer)!==local.stripe_customer_id) || live.metadata?.truehive_subscription_id !== local.id) fail('Unrecognized subscription.');
+  if(expectedLiveMode()&&live.metadata?.truehive_billing_mode!=='live')fail('Subscription namespace mismatch.');
   const item = live.items?.data?.[0];
-  if (live.items?.data?.length !== 1 || item.quantity !== 1 || item.price?.unit_amount !== local.price_cents || item.price?.currency !== 'usd' || item.price?.recurring?.interval !== local.interval || item.price?.recurring?.interval_count !== 1 || (local.kind === 'hive' && live.application_fee_percent !== PLATFORM_FEE_PERCENT)) fail('Stripe subscription does not match the approved product.');
+  if ((expectedLiveMode()&&!stripeModeMatches(item?.price)) || live.items?.data?.length !== 1 || item.quantity !== 1 || item.price?.unit_amount !== local.price_cents || item.price?.currency !== 'usd' || item.price?.recurring?.interval !== local.interval || item.price?.recurring?.interval_count !== 1 || (local.kind === 'hive' && live.application_fee_percent !== PLATFORM_FEE_PERCENT)) fail('Stripe subscription does not match the approved product.');
   const invoice = live.latest_invoice;
   let paidThrough = local.paid_through ? new Date(local.paid_through) : null;
   let revoked = local.access_revoked;
@@ -89,7 +102,8 @@ export async function reconcileSubscription(db, local, stripeId, sdk = stripe())
 }
 
 export async function processEvent(event, sdk = stripe()) {
-  if (event.livemode) fail('Live events are disabled.', 400);
+  if (event.livemode!==expectedLiveMode()) fail('Stripe event mode mismatch.',400);
+  await ensureBillingRuntime(sdk);
   const account = event.account || 'platform';
   const result = await transaction(async db => {
     const inserted = await db.query(`INSERT INTO billing_events(event_id,account_id,event_type,event_created) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING event_id`, [event.id, account, event.type, event.created]);
@@ -98,7 +112,7 @@ export async function processEvent(event, sdk = stripe()) {
     if (['application_fee.created','application_fee.refunded','application_fee.refund.updated'].includes(event.type)) {
       if(account!=='platform')fail('Application fees require platform context.');
       const fee=await sdk.applicationFees.retrieve(event.type==='application_fee.refund.updated'?idOf(obj.fee):obj.id);
-      if(fee.livemode)fail('Live fees are disabled.');
+      if(!stripeModeMatches(fee))fail('Stripe fee mode mismatch.');
       const {rows:[invoice]}=await db.query(`SELECT subscription_id,stripe_invoice_id FROM billing_invoices
         WHERE stripe_account_id=$1 AND charge_id=$2`,[idOf(fee.account),idOf(fee.charge)]);
       if(!invoice)fail('Application fee invoice is not yet reconciled; retry.',503);
@@ -112,7 +126,8 @@ export async function processEvent(event, sdk = stripe()) {
     if (event.type === 'account.updated' || event.type === 'account.application.deauthorized') {
       const accountId = event.type === 'account.updated' ? obj.id : event.account;
       const { accountStatus } = await import('./billingPolicy.js');
-      const status = event.type === 'account.application.deauthorized' ? 'restricted' : accountStatus(await sdk.accounts.retrieve(accountId));
+      let status = event.type === 'account.application.deauthorized' ? 'restricted' : accountStatus(await sdk.accounts.retrieve(accountId));
+      if(expectedLiveMode()&&event.type==='account.updated'){const current=await sdk.accounts.retrieve(accountId);if(current.country!=='US')status='restricted';}
       const { rows: [owner] } = await db.query('UPDATE billing_accounts SET status=$2,checked_at=NOW() WHERE stripe_account_id=$1 RETURNING user_id', [accountId, status]);
       if (owner && status !== 'connected') {
         await db.query(`UPDATE hive_monetization SET state='paused' WHERE owner_id=$1 AND state='active'`, [owner.user_id]);
@@ -131,6 +146,8 @@ export async function processEvent(event, sdk = stripe()) {
         await db.query(`UPDATE billing_checkouts SET status='expired' WHERE id=$1 AND status<>'complete'`, [attempt.id]);
         await db.query(`UPDATE billing_subscriptions SET status='expired' WHERE id=$1 AND stripe_subscription_id IS NULL AND status='processing'`, [attempt.subscription_id]);
       } else if (event.type === 'checkout.session.completed') {
+        assertLiveCheckoutConsent(obj,attempt.consent_policy_version);
+        if(expectedLiveMode())await db.query('UPDATE billing_checkouts SET consent_recorded_at=COALESCE(consent_recorded_at,NOW()) WHERE id=$1',[attempt.id]);
         await db.query(`UPDATE billing_checkouts SET status='complete',stripe_session_id=$2 WHERE id=$1`, [attempt.id, obj.id]);
         // Binding only. Redirect and Checkout completion NEVER grant access.
         await db.query(`UPDATE billing_subscriptions SET stripe_subscription_id=COALESCE(stripe_subscription_id,$2),stripe_customer_id=COALESCE(stripe_customer_id,$3) WHERE id=$1`, [attempt.subscription_id, idOf(obj.subscription), idOf(obj.customer)]);
@@ -144,6 +161,7 @@ export async function processEvent(event, sdk = stripe()) {
       // Current metadata is trusted only in combination with a matching local
       // reservation, product, and connected account.
       const snapshot = await sdk.subscriptions.retrieve(stripeId, {}, stripeOptions(account));
+      if(!stripeModeMatches(snapshot))fail('Subscription mode mismatch.');
       const localId = snapshot.metadata?.truehive_subscription_id;
       if (!localId || !/^[0-9a-f-]{36}$/i.test(localId)) return { ignored: true };
       const local=await lockSubscription(db,localId);
@@ -183,6 +201,7 @@ export async function processEvent(event, sdk = stripe()) {
         }
       } else {
         const charge = await sdk.charges.retrieve(chargeId, {}, stripeOptions(account));
+        if(!stripeModeMatches(charge))fail('Charge mode mismatch.');
         let refunds = charge.refunds?.data || [];
         if (charge.refunds?.has_more) {
           refunds = await sdk.refunds.list({charge:chargeId,limit:100},stripeOptions(account)).autoPagingToArray({limit:1000});
@@ -197,6 +216,7 @@ export async function processEvent(event, sdk = stripe()) {
         await db.query('UPDATE billing_invoices SET refunded_cents=$3 WHERE stripe_account_id=$1 AND stripe_invoice_id=$2', [account, invoice.stripe_invoice_id, charge.amount_refunded]);
         if (charge.application_fee) {
           const fee = await sdk.applicationFees.retrieve(idOf(charge.application_fee));
+      if(!stripeModeMatches(fee))fail('Application fee mode mismatch.');
           await db.query('UPDATE billing_invoices SET platform_fee_cents=$3 WHERE stripe_account_id=$1 AND stripe_invoice_id=$2', [account, invoice.stripe_invoice_id, fee.amount-fee.amount_refunded]);
         }
         if (charge.refunded && !refunds.some(r=>r.status!=='succeeded') && new Date(invoice.paid_through) >= new Date(local.paid_through || 0)) {
@@ -220,10 +240,11 @@ let invalidSignatureCount=0,signatureWindow=0;
 export async function webhook(req, res) {
   let event;
   try {
-    if (process.env.BILLING_ENABLED!=='test') return res.status(503).json({error:'Billing webhook processing is disabled.'});
+    if (!billingConfiguration().enabled) return res.status(503).json({error:'Billing webhook processing is disabled.'});
     const secret = req.params.source === 'connect' ? process.env.STRIPE_CONNECT_WEBHOOK_SECRET : process.env.STRIPE_WEBHOOK_SECRET;
     if (!secret) return res.status(503).json({ error: 'Webhook is not configured.' });
     event = stripe().webhooks.constructEvent(req.body, req.headers['stripe-signature'], secret);
+    if(event.livemode!==expectedLiveMode())return res.status(400).json({error:'Stripe event mode mismatch.'});
     if ((req.params.source === 'connect') !== Boolean(event.account)) return res.status(400).json({ error: 'Incorrect event destination.' });
   } catch {
     if(Date.now()-signatureWindow>60_000){signatureWindow=Date.now();invalidSignatureCount=0;}
@@ -231,6 +252,7 @@ export async function webhook(req, res) {
     return res.status(400).json({ error: 'Invalid Stripe signature or configuration.' });
   }
   try {
+    await ensureBillingRuntime(stripe());
     await enqueueVerifiedEvent(event);
     await query(`INSERT INTO billing_webhook_attempts(event_id,attempts) VALUES($1,1) ON CONFLICT(event_id) DO UPDATE SET attempts=billing_webhook_attempts.attempts+1,last_attempt_at=NOW()`,[event.id]);
     const result=await processEvent(event);

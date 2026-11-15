@@ -27,10 +27,12 @@ const { Pool } = pg;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(__dirname, 'migrations');
 
+const migrationUrl=new URL(process.env.DATABASE_URL);
+if(process.env.NODE_ENV==='production')migrationUrl.searchParams.set('sslmode','verify-full');
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: migrationUrl.href,
   ssl: process.env.P73A_LOCAL_POSTGRES === '1' && ['127.0.0.1','localhost'].includes(new URL(process.env.DATABASE_URL).hostname)
-    && new URL(process.env.DATABASE_URL).pathname === '/truehive_73a_staging' ? false : { rejectUnauthorized: false },
+    && new URL(process.env.DATABASE_URL).pathname === '/truehive_73a_staging' ? false : { rejectUnauthorized: process.env.NODE_ENV==='production' },
 });
 
 function banner(msg) {
@@ -44,6 +46,7 @@ async function migrate() {
   // would show only "APPLY", and a backfill's effect would be invisible.
   client.on('notice', (n) => console.log(`              NOTICE: ${n.message}`));
   try {
+    await client.query("SELECT pg_advisory_lock(hashtext('truehive-schema-migrations'))");
     banner('TrueHive — database migration');
     const { rows: [{ now }] } = await client.query('SELECT NOW() AS now');
     console.log(`  Connected to Neon — server time: ${now}`);
@@ -57,8 +60,10 @@ async function migrate() {
 
     // ── 2. Structural baseline ────────────────────────────────────
     console.log('\n  Applying schema.sql (structural, re-runnable) …');
-    await client.query(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
-    await client.query(readFileSync(join(__dirname, 'billing.sql'), 'utf8'));
+    await client.query('BEGIN');
+    try{await client.query(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
+    await client.query(readFileSync(join(__dirname, 'billing.sql'), 'utf8'));await client.query('COMMIT');}
+    catch(error){await client.query('ROLLBACK');throw error;}
     console.log('  ✓ structure up to date');
 
     // ── 3. One-time migrations ────────────────────────────────────

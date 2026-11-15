@@ -62,6 +62,18 @@ for(const width of [1440,390])for(const reducedMotion of ['no-preference','reduc
  if(reducedMotion==='no-preference'){await page.getByText('Build something worth belonging to').scrollIntoViewIfNeeded();await screenshot(page,`create-paid-${width}`);}
  await page.goto(`${base}/admin/monetization`);await expect(page.getByRole('heading',{name:'Paid Hive review'})).toBeVisible();await expect(page.getByLabel('Review reason')).toBeVisible();check(true,'staff review UI supports reasoned approval');
  const overflow=await page.locator('.bill-root button,.bill-root input,.bill-root textarea,.bill-card').evaluateAll(elements=>elements.filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&(b.left< -1||b.right>innerWidth+1);}).map(e=>e.tagName));check(!overflow.length,`element bounds remain inside ${width}px viewport`);
+ // Disabled release state must not advertise an actionable purchase.
+ await ctx.route('**/api/billing/summary',r=>r.fulfill({json:{plus:false,purchasesEnabled:false,livePaymentsEnabled:false,subscriptions:[],invoices:[],refundRequests:[],ownedHives:[],connection:null,testMode:false}}));
+ await page.goto(`${base}/settings`);
+ await expect(page.getByRole('button',{name:/Plus.*\$7\.99 \/ month/})).toBeDisabled();
+ await expect(page.getByRole('button',{name:/Plus.*\$69\.99 \/ year/})).toBeDisabled();
+ check(true,'disabled release blocks both Plus purchase buttons');
+ await expect(page.getByText('Paid subscriptions are not available for purchase yet.',{exact:true})).toBeVisible();
+ check(true,'disabled release discloses purchases unavailable');
+ await ctx.route('**/api/billing/hives/fixture/offer',r=>r.fulfill({json:{offer:{...offering,available:false}}}));
+ await page.goto(`${base}/paid-hive/fixture`);await page.getByRole('checkbox').check();
+ await expect(page.getByRole('button',{name:'Membership unavailable',exact:true})).toBeDisabled();
+ check(true,'disabled release blocks Paid Hive purchase after consent');
  check(!errors.length,`no browser runtime errors: ${errors.join('; ')}`);
  await ctx.close();
 }

@@ -8,9 +8,10 @@ const localStaging = process.env.P73A_LOCAL_POSTGRES === '1'
   && ['127.0.0.1', 'localhost'].includes(new URL(process.env.DATABASE_URL).hostname)
   && new URL(process.env.DATABASE_URL).pathname === '/truehive_73a_staging';
 
+const connectionString=process.env.NODE_ENV==='production'?(()=>{const url=new URL(process.env.DATABASE_URL);url.searchParams.set('sslmode','verify-full');return url.href;})():process.env.DATABASE_URL;
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: localStaging ? false : { rejectUnauthorized: false },
+  connectionString,
+  ssl: localStaging ? false : { rejectUnauthorized: process.env.NODE_ENV==='production' },
 });
 pool.on('error',error=>reportProblem('[db] idle connection lost',{code:error.code||'connection_error'}));
 

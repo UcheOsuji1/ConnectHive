@@ -1,0 +1,12 @@
+{
+  "provider": "Vercel",
+  "applyTo": "verified existing truehive.app project; do not create a duplicate project",
+  "rootDirectory": "client",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "environment": {"VITE_API_URL": "https://api.truehive.app"},
+  "rewrites": "retain client/vercel.json SPA rewrites",
+  "deployment": "only after explicit approved release; confirm Git auto-deploy settings first",
+  "stripeSecretsAllowedInFrontend": false
+}

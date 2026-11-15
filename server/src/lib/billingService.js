@@ -1,3 +1,5 @@
+import {expectedLiveMode,stripeModeMatches} from './billingMode.js';
+import {ensureBillingRuntime,requireLivePurchases} from './billingRuntime.js';
 import { query } from '../db/index.js';
 import { stripe, stripeOptions, clientURL } from './stripe.js';
 import { accountStatus, PLUS_PRICES, PLATFORM_FEE_PERCENT, validatePaidConfig } from './billingPolicy.js';
@@ -7,9 +9,11 @@ import { createConnectLink } from './connectOnboarding.js';
 import { ensureHiveCatalogPrice } from './hiveCatalog.js';
 
 export async function refreshAccount(userId, sdk = stripe()) {
+  await ensureBillingRuntime(sdk);
   const { rows: [stored] } = await query('SELECT * FROM billing_accounts WHERE user_id=$1', [userId]);
   if (!stored) return null;
   const account = await sdk.accounts.retrieve(stored.stripe_account_id);
+  if(expectedLiveMode()){await ensureBillingRuntime(sdk);if(account.id!==stored.stripe_account_id||account.country!=='US'||account.metadata?.truehive_user_id!==userId)fail('Verified U.S. owner account required.',403);const balance=await sdk.balance.retrieve({},stripeOptions(account.id));if(balance.livemode!==true)fail('Connected account mode mismatch.',403);}
   const status = accountStatus(account);
   await query('UPDATE billing_accounts SET status=$2,checked_at=NOW() WHERE user_id=$1', [userId, status]);
   if (status==='connected') await query(`UPDATE hive_monetization SET state='pending_approval',updated_at=NOW() WHERE owner_id=$1 AND state='awaiting_verification'`,[userId]);
@@ -19,6 +23,7 @@ export async function refreshAccount(userId, sdk = stripe()) {
   } };
 }
 export async function onboard(userId, sdk = stripe()) {
+  await ensureBillingRuntime(sdk);
   if (!await hasPlus(userId)) fail('TrueHive Plus is required to connect payouts.', 403);
   const account = await transaction(async db => {
     const { rows: [owner] } = await db.query('SELECT user_id,email FROM users WHERE user_id=$1 AND account_status=\'active\' FOR UPDATE', [userId]);
@@ -87,6 +92,7 @@ export async function review(hiveId, adminId, body) {
 }
 export async function publish(hiveId, userId, sdk = stripe()) {
   const account = await refreshAccount(userId, sdk);
+  if(account?.accountId)await requireLivePurchases(sdk,account.accountId);
   if (account?.status !== 'connected') fail('Stripe identity verification, payments, and payouts must be enabled.');
   return transaction(async db => {
     const hive = await requireOwner(hiveId, userId, db);
@@ -101,6 +107,7 @@ export async function publish(hiveId, userId, sdk = stripe()) {
   });
 }
 export async function checkout(userId, body, sdk = stripe()) {
+  await requireLivePurchases(sdk);
   if(!body||typeof body!=='object'||Array.isArray(body))fail('Invalid checkout request.');
   if(body.hiveId&&!/^[0-9a-f-]{36}$/i.test(body.hiveId))fail('Invalid Hive identifier.');
   const kind = body.hiveId ? 'hive' : 'plus';
@@ -110,11 +117,12 @@ export async function checkout(userId, body, sdk = stripe()) {
   let plusPrice;
   if (kind === 'plus') {
     const catalog = await sdk.prices.list({ active: true, type: 'recurring', limit: 100, expand: ['data.product'] });
-    const matches = catalog.data.filter(p => !p.livemode && p.active && p.currency === 'usd'
+    const matches = catalog.data.filter(p => stripeModeMatches(p) && p.active && p.currency === 'usd'
       && p.unit_amount === PLUS_PRICES[interval] && p.recurring?.interval === interval
       && p.recurring.interval_count === 1 && p.product?.active && p.product.name === 'TrueHive Plus');
     if (catalog.has_more || matches.length !== 1) fail('A unique TrueHive Plus catalog price must be configured before Checkout.', 503);
     plusPrice = matches[0].id;
+    if(expectedLiveMode()&&(plusPrice!==process.env[interval==='month'?'STRIPE_PLUS_MONTHLY_PRICE_ID':'STRIPE_PLUS_ANNUAL_PRICE_ID']||!stripeModeMatches(matches[0].product)))fail('Approved live Plus price binding mismatch.',503);
   }
   let account = 'platform';
   if (kind === 'hive') {
@@ -124,6 +132,7 @@ export async function checkout(userId, body, sdk = stripe()) {
     if (verified?.status !== 'connected') fail('This Hive cannot currently accept payments.');
     if (await isBlockedEitherWay(userId, m.owner_id)) fail('This Hive is unavailable.', 403);
     account = verified.accountId;
+    await requireLivePurchases(sdk,account);
   }
   // Reservation is durable before the network request. Retrying reuses its UUID/key.
   const reservation = await transaction(async db => {
@@ -153,7 +162,7 @@ export async function checkout(userId, body, sdk = stripe()) {
       fail('You already have a subscription or unresolved checkout. Manage it in Billing & Subscriptions.', 409);
     }
     const { rows: [sub] } = await db.query(`INSERT INTO billing_subscriptions(user_id,hive_id,kind,stripe_account_id,interval,price_cents) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`, [userId, body.hiveId || null, kind, account, interval, price]);
-    const { rows: [attempt] } = await db.query('INSERT INTO billing_checkouts(subscription_id) VALUES($1) RETURNING *', [sub.id]);
+    const { rows: [attempt] } = await db.query('INSERT INTO billing_checkouts(subscription_id,consent_policy_version) VALUES($1,$2) RETURNING *', [sub.id,expectedLiveMode()?process.env.BILLING_APPROVED_POLICY_VERSION:null]);
     return { sub, attempt, name };
   });
   const { sub, attempt, name } = reservation;
@@ -168,8 +177,9 @@ export async function checkout(userId, body, sdk = stripe()) {
     return ensureHiveCatalogPrice({hiveId:sub.hive_id,account:sub.stripe_account_id,amount:sub.price_cents,revision:m.revision,name:m.hive_name},sdk,db);
   });
   const options = stripeOptions(sub.stripe_account_id, `checkout-${attempt.id}`);
-  const metadata = { truehive_subscription_id: sub.id };
+  const metadata = { truehive_subscription_id: sub.id, ...(expectedLiveMode()?{truehive_billing_mode:'live',truehive_policy_version:attempt.consent_policy_version}:{}) };
   const session = await sdk.checkout.sessions.create({
+    ...(expectedLiveMode()?{billing_address_collection:'required',payment_method_types:['card']}:{}),
     mode: 'subscription', client_reference_id: sub.id, metadata,
       line_items: [{ quantity: 1, price: priceId }],
     subscription_data: { metadata, ...(sub.kind === 'hive' ? { application_fee_percent: PLATFORM_FEE_PERCENT } : {}) },
@@ -191,6 +201,7 @@ export async function checkout(userId, body, sdk = stripe()) {
   return { url: session.url };
 }
 export async function cancelSubscription(userId, id, sdk = stripe()) {
+  await ensureBillingRuntime(sdk);
   const sub=await transaction(async db=>{
     const found=(await db.query('SELECT id FROM billing_subscriptions WHERE id=$1 AND user_id=$2',[id,userId])).rows[0];
     if(!found)fail('Subscription not found.',404);
@@ -212,6 +223,7 @@ export async function cancelSubscription(userId, id, sdk = stripe()) {
   } catch {fail('Your cancellation request is saved. Stripe confirmation is pending; automatic retries will continue.',503);}
 }
 export async function portal(userId, id, sdk = stripe()) {
+  await ensureBillingRuntime(sdk);
   const { rows: [sub] } = await query('SELECT * FROM billing_subscriptions WHERE id=$1 AND user_id=$2', [id, userId]);
   if (!sub?.stripe_customer_id) fail('Billing customer not found.', 404);
   // Never inherit an editable Dashboard default: price changes would break the

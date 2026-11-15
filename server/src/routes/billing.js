@@ -1,3 +1,6 @@
+import {expectedLiveMode} from '../lib/billingMode.js';
+import {ensureBillingRuntime,countryControlReady,COUNTRY_CONTROL_VERSION} from '../lib/billingRuntime.js';
+import { billingAvailability } from '../lib/billingAvailability.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/index.js';
@@ -17,6 +20,7 @@ export const handle = fn => async (req, res) => {
 };
 const router = Router();
 router.use(requireAuth);
+router.use(async (_req,res,next)=>{if(expectedLiveMode()){try{await ensureBillingRuntime(stripe());}catch{return res.status(503).json({error:'Billing processing is temporarily unavailable.'});}}next();});
 for(const param of ['id','requestId','userId'])router.param(param,(req,res,next,value)=>{
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))return res.status(400).json({error:'Invalid record identifier.'});
   next();
@@ -33,7 +37,7 @@ router.get('/summary', handle(async req => {
   const { rows: [connection] } = await query('SELECT status,checked_at FROM billing_accounts WHERE user_id=$1', [req.userId]);
   const {rows:refundRequests}=await query(`SELECT r.id,r.reason,r.state,r.owner_response,h.hive_name FROM billing_refund_requests r JOIN billing_subscriptions s ON s.id=r.subscription_id JOIN hives h ON h.hive_id=s.hive_id WHERE s.user_id=$1 ORDER BY r.created_at DESC LIMIT 100`,[req.userId]);
   const {rows:refunds}=await query(`SELECT r.stripe_refund_id,r.status,r.amount_cents,h.hive_name FROM billing_refunds r JOIN billing_subscriptions s ON s.id=r.subscription_id LEFT JOIN hives h ON h.hive_id=s.hive_id WHERE s.user_id=$1 ORDER BY r.updated_at DESC LIMIT 100`,[req.userId]);
-  return { plus: await hasPlus(req.userId), subscriptions, invoices, refunds, refundRequests, ownedHives, connection: connection || null, testMode: process.env.BILLING_ENABLED === 'test' };
+  return { plus: await hasPlus(req.userId), subscriptions, invoices, refunds, refundRequests, ownedHives, connection: connection || null, ...billingAvailability() };
 }));
 const mutations = rateLimit({ windowMs: 60_000, limit: 20, keyGenerator:req=>req.userId, standardHeaders: 'draft-8', legacyHeaders: false });
 router.post('/checkout', mutations, requireVerifiedEmail, handle(req => service.checkout(req.userId, req.body)));
@@ -58,12 +62,14 @@ router.post('/connect/onboard', mutations, requireVerifiedEmail, handle(req => s
 router.post('/connect/refresh', mutations, handle(req => service.refreshAccount(req.userId)));
 router.get('/hives/:id/offer', handle(async req => {
   const { rows: [offer] } = await query(`SELECT h.hive_id,h.hive_name,h.description AS hive_description,h.max_members,h.hive_status,p.full_name AS owner_name,
-    m.state,m.monthly_price_cents,m.benefits,m.description,m.cancellation_policy,
+    m.state,m.monthly_price_cents,m.benefits,m.description,m.cancellation_policy,a.stripe_account_id AS connected_account_id,
     (m.state='active' AND h.hive_status='active' AND h.join_policy='open' AND billing_has_plus(m.owner_id) AND a.status='connected') AS available
     FROM hives h JOIN hive_monetization m USING(hive_id) LEFT JOIN billing_accounts a ON a.user_id=m.owner_id
     LEFT JOIN profiles p ON p.user_id=m.owner_id WHERE h.hive_id=$1`, [req.params.id]);
   if (!offer) fail('Paid membership not found.', 404);
-  return { offer };
+  const {connected_account_id,...publicOffer}=offer;
+  const accountReady=!expectedLiveMode()||await countryControlReady(connected_account_id);
+  return { offer: { ...publicOffer, available: Boolean(offer.available) && billingAvailability().purchasesEnabled && accountReady } };
 }));
 router.get('/hives/:id/owner', handle(async req => {
   await requireOwner(req.params.id, req.userId);
@@ -122,6 +128,23 @@ router.get('/admin/operations',requireSiteAdmin,handle(async()=>({operations:(aw
  (SELECT COUNT(*)::int FROM billing_event_inbox WHERE failed_at IS NOT NULL) AS quarantined_events,
  (SELECT COUNT(*)::int FROM billing_disputes WHERE balance_checked_at IS NULL) AS unknown_dispute_balances,
  (SELECT MAX(last_succeeded_at) FROM billing_worker_heartbeats) AS last_worker_success`)).rows[0]})));
+// Staff certifies externally configured Stripe Radar controls; an owner cannot
+// self-enable a country gate. Evidence must cover initial AND off-session charges.
+router.post('/admin/country-controls/:accountId', mutations, requireVerifiedEmail, requireSiteAdmin, handle(async req=>{
+ const accountId=req.params.accountId,b=req.body;
+ if(!expectedLiveMode()||!/^acct_[A-Za-z0-9]+$/.test(accountId))fail('Live account review required.',400);
+ if(b.controlVersion!==COUNTRY_CONTROL_VERSION||b.blockNonUS!==true||b.blockMissingCountry!==true||b.noAllowRuleBypass!==true||b.coversRenewals!==true||typeof b.evidenceReference!=='string'||b.evidenceReference.length<10||b.evidenceReference.length>500||/sk_(live|test)_|whsec_|[?]/.test(b.evidenceReference))fail('Record country-rule and renewal verification evidence, without credentials.');
+ const sdk=stripe();await ensureBillingRuntime(sdk);
+ const account=await sdk.accounts.retrieve(accountId),balance=await sdk.balance.retrieve({},accountId===process.env.STRIPE_PLATFORM_ACCOUNT_ID?{}:stripeOptions(accountId));
+ if(account.country!=='US'||balance.livemode!==true)fail('U.S. live account required.');
+ await transaction(async db=>{
+  if(accountId!==process.env.STRIPE_PLATFORM_ACCOUNT_ID){const {rows:[owner]}=await db.query('SELECT user_id FROM billing_accounts WHERE stripe_account_id=$1',[accountId]);if(!owner||account.metadata?.truehive_user_id!==owner.user_id)fail('Connected account is not bound to this platform owner.',404);}
+  await db.query(`INSERT INTO billing_country_controls(account_id,platform_id,control_version,evidence_reference,verified_by,verified_until)
+   VALUES($1,$2,$3,$4,$5,NOW()+INTERVAL '30 days') ON CONFLICT(account_id) DO UPDATE SET platform_id=EXCLUDED.platform_id,control_version=EXCLUDED.control_version,evidence_reference=EXCLUDED.evidence_reference,verified_by=EXCLUDED.verified_by,verified_at=NOW(),verified_until=EXCLUDED.verified_until`,[accountId,process.env.STRIPE_PLATFORM_ACCOUNT_ID,COUNTRY_CONTROL_VERSION,b.evidenceReference,req.userId]);
+  await audit(db,req.userId,null,'us_country_controls_verified',{accountId,controlVersion:COUNTRY_CONTROL_VERSION,evidenceReference:b.evidenceReference});
+ });
+ await ensureBillingRuntime(sdk,undefined,{force:true});return {recorded:true};
+}));
 router.post('/admin/hives/:id/review', requireSiteAdmin, handle(req => service.review(req.params.id, req.userId, req.body)));
 router.post('/admin/accounts/:userId/resolve', requireSiteAdmin, handle(async req => {
   if (req.body.confirm !== 'ALL_FINANCIAL_OBLIGATIONS_RESOLVED' || typeof req.body.note !== 'string' || req.body.note.trim().length < 20) fail('Document the financial review and explicitly confirm all obligations are resolved.');

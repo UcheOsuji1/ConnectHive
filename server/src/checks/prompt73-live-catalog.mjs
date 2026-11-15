@@ -1,0 +1,14 @@
+﻿import assert from 'node:assert/strict';
+import {provisionPlusCatalog} from '../../release/prepare-live.mjs';
+let products=[],prices=[],creates=0,failPage=false;
+const sdk={products:{list:async()=>({data:products,has_more:failPage}),create:async p=>{creates++;const row={...p,active:true,livemode:true};products.push(row);return row;}},prices:{list:async()=>({data:prices,has_more:false}),create:async p=>{creates++;const row={...p,id:'price_'+p.recurring.interval,active:true,livemode:true,recurring:{...p.recurring,interval_count:1}};prices.push(row);return row;}}};
+let n=0;const pass=t=>{n++;console.log('PASS '+t);};
+await assert.rejects(()=>provisionPlusCatalog(sdk),/missing/);assert.equal(creates,0);pass('read-only catalog check never provisions resources');
+const first=await provisionPlusCatalog(sdk,{createMissing:true});assert.equal(creates,3);assert.equal(prices[0].unit_amount,799);assert.equal(prices[1].unit_amount,6999);pass('missing approved live catalog provisions one product and two correct prices');
+assert.deepEqual(await provisionPlusCatalog(sdk,{createMissing:true}),first);assert.equal(creates,3);pass('repeat provisioning reuses catalog without duplicate resources');
+products.push({...products[0],id:'prod_duplicate'});await assert.rejects(()=>provisionPlusCatalog(sdk,{createMissing:true}),/Ambiguous/);assert.equal(creates,3);products.pop();pass('ambiguous product stops before any create');
+prices.push({...prices[0],id:'price_duplicate'});await assert.rejects(()=>provisionPlusCatalog(sdk,{createMissing:true}),/Ambiguous/);prices.pop();pass('ambiguous recurring price rejected');
+products[0].livemode=false;await assert.rejects(()=>provisionPlusCatalog(sdk,{createMissing:true}),/mode mismatch/);products[0].livemode=true;pass('sandbox product cannot be used for live provisioning');
+prices[0].livemode=false;await assert.rejects(()=>provisionPlusCatalog(sdk,{createMissing:true}),/mode mismatch/);prices[0].livemode=true;pass('sandbox price cannot be used in live catalog');
+failPage=true;await assert.rejects(()=>provisionPlusCatalog(sdk,{createMissing:true}),/pagination/);assert.equal(creates,3);pass('truncated catalog cannot cause duplicate provisioning');
+console.log(`LIVE CATALOG: ${n} checks PASS; SDK simulated; no external requests.`);

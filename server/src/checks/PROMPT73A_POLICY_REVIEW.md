@@ -1,5 +1,13 @@
 # Prompt 73A: business and professional review packet
 
+> November 8 update: owner provisional launch decisions are implemented in
+> `src/lib/launchPolicy.js` and documented in `../../release/PROVISIONAL_POLICY.md`.
+> Refund windows, proportional fee reversals and U.S.-only scope are provisionally
+> decided; legal/tax review and final owner release approval remain pending. The
+> original decision register below is historical, not a claim those choices are
+> still unanswered or professionally approved.
+
+
 17 October 2026. **Draft; no legal/tax/business approval claimed.**
 Read with `PROMPT73A_STRIPE_ADR.md` and the original Subscription and Paid Hive Plan.
 The Terms page remains explicitly draft; consent-policy version is unchanged.

@@ -49,6 +49,18 @@ const USERS = [
     full_name: 'Priya Anand',    location: 'Los Angeles, CA' },
   { key: 'owner4',   email: 'qa-owner4@qa.truehive.test',   verified: true,  age: 31, full: true,
     full_name: 'Derek Okoye',    location: 'Los Angeles, CA' },
+  // Own zero Hives on purpose — Free accounts are capped at 1 active owned
+  // Hive (billingGuardError's P7301), so any flow that creates a real Hive
+  // through the live create form needs an owner starting from zero, not
+  // owner3/owner4 (each already owns one from the fixtures below). Two
+  // separate fresh owners, not one shared, because each of the two
+  // 05-create-manage-hive.spec.js create flows leaves its own Hive active
+  // (the delete/restore test ends with the Hive restored, by design) — one
+  // shared owner would hit the same P7301 cap on the second test.
+  { key: 'owner5',   email: 'qa-owner5@qa.truehive.test',   verified: true,  age: 33, full: true,
+    full_name: 'Nina Álvarez',   location: 'Los Angeles, CA' },
+  { key: 'owner6',   email: 'qa-owner6@qa.truehive.test',   verified: true,  age: 27, full: true,
+    full_name: 'Theo Marchetti', location: 'Los Angeles, CA' },
   { key: 'member1',  email: 'qa-member1@qa.truehive.test',  verified: true,  age: 26, full: true,
     full_name: 'Lena Fischer',   location: 'Echo Park, Los Angeles, CA' },
   { key: 'member2',  email: 'qa-member2@qa.truehive.test',  verified: false, age: 22, full: true,
@@ -108,7 +120,7 @@ async function seedUsers() {
     }
     process.stdout.write('+');
   }
-  console.log(`\n  ✓ ${USERS.length} users (8 LA + 1 Miami)`);
+  console.log(`\n  ✓ ${USERS.length} users (10 LA + 1 Miami)`);
   return idByKey;
 }
 

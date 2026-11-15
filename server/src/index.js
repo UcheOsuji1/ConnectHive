@@ -1,4 +1,7 @@
-import './env.js'; // loads server/.env with explicit path — must be first
+import './env.js'; // Load configuration before database/runtime imports.
+import {ensureBillingRuntime,ensureDatabaseNamespace} from './lib/billingRuntime.js';
+import {stripe} from './lib/stripe.js';
+import { billingAvailability } from './lib/billingAvailability.js';
 import * as Sentry from '@sentry/node';
 import http from 'http';
 import express from 'express';
@@ -112,7 +115,8 @@ app.use(cookieParser());
 // ── Health check ──────────────────────────────────────────────────────────────
 // 503 when the database is behind the deployed code, so a deploy that would
 // 500 on signup is visibly unhealthy instead of quietly serving errors.
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
+  if(process.env.BILLING_ENABLED==='live'){try{await ensureDatabaseNamespace();}catch{return res.status(503).json({status:'billing_not_ready'});}}
   const schema = getSchemaState();
   if (schema.checked && !schema.ok) {
     return res.status(503).json({
@@ -139,6 +143,7 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/config', (_req, res) => {
   res.json({
     googleSignIn: !!process.env.GOOGLE_CLIENT_ID,
+    billing: billingAvailability(),
     maxMembersMin: MAX_MEMBERS_MIN,
     maxMembersCap: MAX_MEMBERS_CAP,
   });
@@ -239,5 +244,6 @@ server.listen(PORT, async () => {
   startPurgeJob();
   startEmailOutboxJob();
   startDigestJob();
+  if(process.env.BILLING_ENABLED==='live'){try{await ensureBillingRuntime(stripe(),undefined,{force:true});}catch(error){reportProblem('[billing/startup] live billing not ready',{code:error.code||'billing_configuration_invalid'});}}
   startBillingJob();
 });

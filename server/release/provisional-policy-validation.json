@@ -1,0 +1,196 @@
+{
+  "policyVersion": "2026-11-08-provisional-1",
+  "status": "POLICY_CONFIGURATION_TESTS_PASS_LIVE_DISABLED",
+  "headAtReview": "3f97338cbd04de396568fa72e9aa58655b88c40d",
+  "businessDecisionsRecorded": true,
+  "legalReview": "pending",
+  "taxReview": "pending",
+  "finalOwnerReleaseApproval": "pending",
+  "liveBillingEnabled": false,
+  "geographyConfigured": "US sellers and customers; USD",
+  "liveCustomerCountryEnforcementComplete": false,
+  "assessmentScope": "review-only helpers; no automatic refund authorization or execution",
+  "testGroups": [
+    {
+      "name": "prompt73",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-fees",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-security",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-concurrency",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-system",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-inbox",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-lifecycle",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-worker",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-connect-callbacks",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-real-cancellation-expiry",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-real-renewal-grace",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-durable-nonces",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-acceptance-cleanup",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-real-dispute-accounting",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-catalog",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-clock-checkout",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-acceptance-budget",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-glob-compatibility",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-refund-accounting",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73a-retry-schedule",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73-release-gates",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "prompt73-launch-policy",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "browser-chromium",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "browser-firefox",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "browser-webkit",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    },
+    {
+      "name": "sanitization",
+      "status": "PASS",
+      "exit": 0,
+      "signal": null
+    }
+  ],
+  "checks": {
+    "existingServerOffline": 313,
+    "releaseGuards": 7,
+    "newPolicy": 58,
+    "billingBrowserEach": 84,
+    "browserEngines": 3,
+    "sanitization": 27,
+    "total": 657
+  },
+  "build": "PASS",
+  "dependencyVulnerabilities": {
+    "client": 0,
+    "server": 0
+  },
+  "financialOperations": 0,
+  "productionOperations": 0,
+  "pushed": false,
+  "deployed": false,
+  "sourceHashes": {
+    "server/src/lib/launchPolicy.js": "b513d1307b5522adcbcf8c4c59b3bd51b3370f99f6ea71a1475776d3e91e620f",
+    "server/src/lib/billingPolicy.js": "23817bd11a750edf369e9c17411ffd04ca29da559c35c7310dba0799415281be",
+    "server/src/checks/prompt73-launch-policy.mjs": "e19f60e65d6f044ad00c6d3cb8333328fb8ffbdac0226e45c61bbb2b0491a2e7",
+    "server/src/checks/acceptance/regressions.mjs": "3b825471444ebfaa6cda43078c398be574cc692e548c06b9c1b3bed352a22372"
+  },
+  "supersededForCurrentReleaseBy": "live-release-validation.json"
+}

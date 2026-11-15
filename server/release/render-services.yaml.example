@@ -1,0 +1,35 @@
+# TEMPLATE ONLY: do not import as new services over existing Render resources.
+# Apply these settings to the VERIFIED existing API and approved worker.
+services:
+  - type: web
+    name: truehive-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    preDeployCommand: node release/predeploy.mjs
+    startCommand: npm start
+    healthCheckPath: /api/health
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: BILLING_WORKER_MODE
+        value: external
+      - key: BILLING_PURCHASES_ENABLED
+        value: "0"
+      # Import ALL approved common values from production.env.example securely.
+  - type: worker
+    name: truehive-billing-worker
+    runtime: node
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run billing:worker
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: BILLING_WORKER_MODE
+        value: external
+      - key: BILLING_PURCHASES_ENABLED
+        value: "0"
+      # Same verified database, Stripe, approval refs and callback configuration as API.

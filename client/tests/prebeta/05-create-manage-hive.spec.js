@@ -11,7 +11,10 @@ test.describe('Flow 5 — Create and manage a Hive', () => {
   test('create a Hive and its metro area is set', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'Desktop Chrome', 'one real Hive-creation pass is enough — mechanism is device-independent');
     const tracked = trackPage(page, { allowedFailedPaths: ['/api/auth/me'] });
-    await loginViaSession(page, QA_USERS.owner3);
+    // owner3 already owns a fixture Hive — a Free account is capped at 1
+    // active owned Hive (P7301), which would block this create. owner5
+    // starts from zero.
+    await loginViaSession(page, QA_USERS.owner5);
     const hiveName = uniqueHiveName('Metro');
 
     await page.goto('/create-hive');
@@ -119,7 +122,11 @@ test.describe('Flow 5 — Create and manage a Hive', () => {
   test('Delete Hive -> restore', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'Desktop Chrome', 'one real create+delete+restore pass is enough');
     const tracked = trackPage(page, { allowedFailedPaths: ['/api/auth/me'] });
-    await loginViaSession(page, QA_USERS.owner3);
+    // owner3 already owns a fixture Hive — a Free account is capped at 1
+    // active owned Hive (P7301), which would block this create. owner6
+    // starts from zero (separate from owner5's test above, since that
+    // test's created Hive stays active too).
+    await loginViaSession(page, QA_USERS.owner6);
     const hiveName = uniqueHiveName('DeleteRestore');
 
     // Create a disposable Hive to delete, rather than risking one of the

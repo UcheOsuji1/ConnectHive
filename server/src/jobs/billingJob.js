@@ -1,3 +1,5 @@
+import {billingConfiguration} from '../lib/billingMode.js';
+import {ensureBillingRuntime} from '../lib/billingRuntime.js';
 import { randomUUID } from 'node:crypto';
 import { reportProblem } from '../lib/reportProblem.js';
 import { query } from '../db/index.js';
@@ -17,6 +19,7 @@ export async function reconcileUnknownDisputeBalances(sdk=stripe()) {
 }
 
 export async function processCancellationTasks(sdk = stripe(), limit=100) {
+  await ensureBillingRuntime(sdk);
   const token=randomUUID();
   const {rows:tasks}=await query(`UPDATE billing_tasks SET claim_token=$1,lease_until=NOW()+INTERVAL '5 minutes',attempts=attempts+1
     WHERE id IN (SELECT id FROM billing_tasks WHERE done_at IS NULL AND next_attempt_at<=NOW()
@@ -48,6 +51,7 @@ export async function processCancellationTasks(sdk = stripe(), limit=100) {
   return tasks.length;
 }
 export async function runBillingMaintenance(sdk = stripe()) {
+  await ensureBillingRuntime(sdk);
   await drainBillingInbox(event=>processEvent(event,sdk));
   // Expiry never depends solely on a delayed webhook.
   const expired = await expireEntitlements();
@@ -103,13 +107,14 @@ export async function runBillingMaintenance(sdk = stripe()) {
     AND NOT EXISTS(SELECT 1 FROM billing_tasks t JOIN billing_subscriptions s ON s.id=t.subscription_id WHERE s.hive_id=m.hive_id AND t.done_at IS NULL)`);
 }
 export function startBillingJob({standalone=false}={}) {
-  if (process.env.BILLING_ENABLED !== 'test' || (!standalone&&process.env.BILLING_WORKER_MODE==='external')) return;
+  if (!billingConfiguration().enabled || (!standalone&&process.env.BILLING_WORKER_MODE==='external')) return;
   const workerId=`${standalone?'worker':'api'}-${randomUUID()}`;
   let running = false;
   const tick = async () => {
     if (running) return;
     running = true;
     try {
+      await ensureBillingRuntime(stripe());
       await query(`INSERT INTO billing_worker_heartbeats(worker_id) VALUES($1) ON CONFLICT(worker_id) DO UPDATE SET last_started_at=NOW()`,[workerId]);
       await runBillingMaintenance();
       await query(`UPDATE billing_worker_heartbeats SET last_succeeded_at=NOW(),last_error_code=NULL WHERE worker_id=$1`,[workerId]);
@@ -122,5 +127,6 @@ export function startBillingJob({standalone=false}={}) {
     finally { running = false; }
   };
   void tick();
-  setInterval(tick, 30_000).unref();
+  const timer=setInterval(tick, 30_000);timer.unref();
+  return {stop:async()=>{clearInterval(timer);const end=Date.now()+30000;while(running&&Date.now()<end)await new Promise(r=>setTimeout(r,100));}};
 }

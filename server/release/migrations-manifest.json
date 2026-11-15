@@ -1,0 +1,66 @@
+{
+  "status": "PREPARED_NOT_APPLIED",
+  "productionTargetVerified": false,
+  "files": [
+    {
+      "file": "server/src/db/schema.sql",
+      "sha256": "284c19aae8af193a8d49b97d4be554c5370d0c9cee89c892e9efb9aacb0f20ba"
+    },
+    {
+      "file": "server/src/db/billing.sql",
+      "sha256": "116220c59f46e08d57621f244caa6087163714bc6698f6791d2fab3246b518d2"
+    },
+    {
+      "file": "server/src/db/migrations/001_backfill_hive_code.sql",
+      "sha256": "e3efecfd9c854cec00292d88ceea09ea92d797471279f174a65da4025c17868c"
+    },
+    {
+      "file": "server/src/db/migrations/002_backfill_welcome_seen.sql",
+      "sha256": "00930ba44704222123eb1f00edd867039dfc5583438b0509229dd676ccb321d2"
+    },
+    {
+      "file": "server/src/db/migrations/003_seed_default_channels.sql",
+      "sha256": "596984c6dcdeac1137cbb1f6fdfa0e1a37479aa7f2aa7abcbc11d340ebf6eccf"
+    },
+    {
+      "file": "server/src/db/migrations/004_backfill_message_channel_id.sql",
+      "sha256": "27ea380f6e3579482091b7d9abf3df979309f15753b4917b427a8a7687156205"
+    },
+    {
+      "file": "server/src/db/migrations/005_repair_stale_member_roles.sql",
+      "sha256": "259e9cdc2b422da149badcaf8da72fa67e83839c6c66657d866eee9e90374749"
+    },
+    {
+      "file": "server/src/db/migrations/006_verify_runner.sql",
+      "sha256": "3e39148218ca495bfdccbbda6468502c38d8e135da657ea4ffc50e8d2a3b3932"
+    },
+    {
+      "file": "server/src/db/migrations/007_seed_metros.sql",
+      "sha256": "d34edbb364e6e16f36508854f2e96e79708463a1b6e2576c77a6ad5a760042ac"
+    },
+    {
+      "file": "server/src/db/migrations/008_backfill_hive_metros.sql",
+      "sha256": "2dca480069b8278d7e2504434548115e4355ee331c6abfef1eec71e923a307db"
+    },
+    {
+      "file": "server/src/db/migrations/009_system_account_billing_guards.sql",
+      "sha256": "1368f21b882de6259943b1a4d5e0cda2245e15143eac56d13d256450065e320d"
+    },
+    {
+      "file": "server/src/db/migrations/010_billing_event_inbox.sql",
+      "sha256": "e8a33d4c032e31d6c90d61b84fa0e8d993d12fe102377e7bada30a1e66b67a24"
+    },
+    {
+      "file": "server/src/db/migrations/011_connect_refresh_nonces.sql",
+      "sha256": "242d744197e41e591bdfd6bb67ebede47e538b6acc317cf66272deec3f235f0d"
+    },
+    {
+      "file": "server/src/db/migrations/012_dispute_balance_accounting.sql",
+      "sha256": "3677ec3d4d4eda3a4224575aca6d39f1f3a5d071674cfcabd31a925dee710f43"
+    },
+    {
+      "file": "server/src/db/migrations/013_live_billing_environment.sql",
+      "sha256": "76b6b92b22a26efc62aecbc000a99f622de578e3774ed93addd1dbbb97b13fdd"
+    }
+  ]
+}

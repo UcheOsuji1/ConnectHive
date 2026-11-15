@@ -149,7 +149,7 @@ try{
  const post=async(payload,signature,source='connect')=>fetch(`${base}/webhook/${source}`,{method:'POST',headers:{'Content-Type':'application/json','stripe-signature':signature},body:payload});
  const payload=JSON.stringify(event('fixture.unknown',{}));
  check((await post(payload,'invalid')).status===400,'invalid raw-body webhook signature rejected');
- await rejects(()=>processEvent({...event('fixture.unknown',{}),livemode:true},sdk),/Live events/,'live-money events rejected');
+ await rejects(()=>processEvent({...event('fixture.unknown',{}),livemode:true},sdk),/mode mismatch/,'live-money events rejected');
  const header=real.webhooks.generateTestHeaderString({payload,secret:process.env.STRIPE_CONNECT_WEBHOOK_SECRET});check((await post(payload,header)).status===200,'valid signed webhook accepted');
  const old=real.webhooks.generateTestHeaderString({payload,secret:process.env.STRIPE_CONNECT_WEBHOOK_SECRET,timestamp:now-1000});check((await post(payload,old)).status===400,'stale signature rejected by timestamp tolerance');
  check((await fetch(`${base}/api/billing/summary`)).status===401,'billing API requires authenticated session');

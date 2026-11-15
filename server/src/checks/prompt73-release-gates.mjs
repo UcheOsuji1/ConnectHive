@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {billingAvailability} from '../lib/billingAvailability.js';
+import {stripe} from '../lib/stripe.js';
+const test={BILLING_ENABLED:'test',STRIPE_SECRET_KEY:'sk_test_fixture'};
+assert.equal(billingAvailability({}).purchasesEnabled,false);
+assert.equal(billingAvailability(test).purchasesEnabled,true);
+assert.equal(billingAvailability({...test,NODE_ENV:'production'}).purchasesEnabled,false);
+assert.equal(billingAvailability({...test,STRIPE_SECRET_KEY:'sk_live_fixture'}).purchasesEnabled,false);
+assert.equal(billingAvailability({...test,BILLING_ENABLED:'live'}).purchasesEnabled,false);
+assert.equal(billingAvailability(test).livePaymentsEnabled,false);
+Object.assign(process.env,test,{NODE_ENV:'production'});assert.throws(stripe,/test mode/);
+console.log('Release gating: 7 checks PASS; no SDK request or database connection.');

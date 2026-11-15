@@ -23,7 +23,7 @@ try {
  pass((await processEvent(refund,sdk)).duplicate,'duplicate fee refund is idempotent');
  await processEvent(event('application_fee.created',{id:fee.id}),sdk);pass(await net()===60,'older event retrieves current fee instead of restoring refunded amount');
  await assert.rejects(()=>processEvent({...event('application_fee.refunded',{id:fee.id}),account:'acct_fees'},sdk),/platform context/);pass(true,'connected destination cannot substitute platform fee context');
- fee.livemode=true;await assert.rejects(()=>processEvent(event('application_fee.created',{id:fee.id}),sdk),/Live fees/);pass(true,'live fee object rejected');fee.livemode=false;
+ fee.livemode=true;await assert.rejects(()=>processEvent(event('application_fee.created',{id:fee.id}),sdk),/fee mode mismatch/);pass(true,'live fee object rejected');fee.livemode=false;
  fee.charge='ch_missing';const early=event('application_fee.created',{id:fee.id});await assert.rejects(()=>processEvent(early,sdk),/retry/);
  pass(!(await query('SELECT 1 FROM billing_events WHERE event_id=$1',[early.id])).rows.length,'early fee delivery rolls back receipt for retry');
  fee.charge='ch_old';await processEvent(early,sdk);pass(await net()===60&&(await query(`SELECT payouts_resolved FROM billing_accounts WHERE user_id=$1`,[owner])).rows[0].payouts_resolved===false,'fee retry reconciles and invalidates prior financial sign-off');

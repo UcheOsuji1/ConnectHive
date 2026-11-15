@@ -1,0 +1,28 @@
+{
+  "status": "PREPARATION_ONLY_NOT_EXECUTED",
+  "currency": "usd",
+  "plus": {
+    "productName": "TrueHive Plus",
+    "monthly": {"unitAmount": 799, "interval": "month", "intervalCount": 1},
+    "annual": {"unitAmount": 6999, "interval": "year", "intervalCount": 1},
+    "provisioning": "Retrieve live catalog first; reuse exactly one verified matching product/price per interval. Stop on ambiguity. Create missing objects only after release authorization with stable keys bound to verified live platform and price specification."
+  },
+  "paidHive": {
+    "model": "connected-account direct charges",
+    "applicationFeePercent": 10,
+    "priceBinding": "One reusable active monthly USD catalog price per live connected account, Hive, revision and amount; never reuse sandbox account/customer/price IDs.",
+    "ownerGate": "Plus, owner binding, real Stripe verification/capabilities, staff approval, published revision and approved operator identity required."
+  },
+  "livePlatformAccount": null,
+  "liveProductId": null,
+  "liveMonthlyPriceId": null,
+  "liveAnnualPriceId": null,
+  "webhooks": {
+    "platform": "https://api.truehive.app/api/billing/webhooks/platform",
+    "connect": "https://api.truehive.app/api/billing/webhooks/connect",
+    "payload": "snapshot; select the reviewed pinned API contract, not thin events",
+    "apiVersion": "2025-02-24.acacia",
+    "events": ["checkout.session.completed", "checkout.session.expired", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "invoice.paid", "invoice.payment_failed", "charge.refunded", "refund.created", "refund.updated", "refund.failed", "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed", "account.updated", "account.application.deauthorized", "application_fee.created", "application_fee.refunded", "application_fee.refund.updated"],
+    "verification": "Separate live endpoint signing secrets; platform rejects connected envelopes and Connect rejects unscoped envelopes. No CLI signing secret in production."
+  }
+}

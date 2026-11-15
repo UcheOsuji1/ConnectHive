@@ -1,0 +1,264 @@
+{
+  "verifiedAt": "2026-11-09T08:37:19.215Z",
+  "headAtReview": "07dd7dc6ecba6d03c3cc7d4fa8d94b47cdf76f9f",
+  "candidate": "local working tree, not pushed",
+  "status": "ENGINEERING_PREPARED_RELEASE_APPROVAL_REQUIRED",
+  "productionReady": false,
+  "livePaymentsEnabled": false,
+  "productionAccess": false,
+  "productionMigrationsApplied": false,
+  "deployed": false,
+  "pushed": false,
+  "newFinancialOperations": 0,
+  "checks": {
+    "groups": 28,
+    "status": "PASS",
+    "existingServerOffline": 313,
+    "releaseGuards": 7,
+    "policy": 58,
+    "liveIntegration": 41,
+    "liveCatalog": 8,
+    "browser": {
+      "chromium": 84,
+      "firefox": 84,
+      "webkit": 84
+    },
+    "sanitization": 27,
+    "total": 706
+  },
+  "build": {
+    "status": "PASS",
+    "warning": "existing large bundle warning",
+    "logSha256": "d3c72fed40d5e0600af9ebefc2a3e1eed34032ebca727d67a34ebb4bd37ec7fe"
+  },
+  "audit": {
+    "server": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "client": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  },
+  "evidenceScope": "Stripe live objects/identity simulated; SDK signatures, local HTTP and private Neon dev SQL real. No live account or production DB access; no real live acceptance claimed.",
+  "migrationManifestSha256": "2321cd65a9811205da73b38aae432247aed7b26935cd7cf3f79ad03abe7acccd",
+  "sources": [
+    {
+      "file": "server/src/lib/billingMode.js",
+      "sha256": "545a1a97c9573f4b01b275153c1d57376b895b75559c33570c384aff26d5dd62"
+    },
+    {
+      "file": "server/src/lib/billingRuntime.js",
+      "sha256": "d512cd6d01ceb14e15d01e9b798018d16fb2704771c3ddb2b2e828c28685ee1f"
+    },
+    {
+      "file": "server/src/lib/billingAvailability.js",
+      "sha256": "a9ea8b406af51e0284d3b29872b4162ff90a7bf86ef29aa00599e26d7a39a16b"
+    },
+    {
+      "file": "server/src/lib/launchPolicy.js",
+      "sha256": "b513d1307b5522adcbcf8c4c59b3bd51b3370f99f6ea71a1475776d3e91e620f"
+    },
+    {
+      "file": "server/src/lib/stripe.js",
+      "sha256": "5fdf3d1154ccb1fda7ce2ea9b730f54e55ffac3f31eaf8fa9b2a0c2bef290edd"
+    },
+    {
+      "file": "server/src/lib/billingEvents.js",
+      "sha256": "47f155e2b06c895bf7549b35effbe24d30e8c1cc761c11d5a090b1724000f848"
+    },
+    {
+      "file": "server/src/lib/billingService.js",
+      "sha256": "fd0bfd2ede403d0608aa12298aea57543b0b073272c9ec6a6866cffe9d10faa5"
+    },
+    {
+      "file": "server/src/jobs/billingJob.js",
+      "sha256": "94e35b5fe65d6f494b747cef0365002ab8d77c823ed88b08bde505a45d79b79c"
+    },
+    {
+      "file": "server/src/jobs/billingWorker.js",
+      "sha256": "24327075a1081cb8a3964eea26c18f84d1643eb4b171f61febe1439475d4adaa"
+    },
+    {
+      "file": "server/src/routes/billing.js",
+      "sha256": "af30908b96f208af884a13ef26d47fbc1fec99c1badc4675b3a722e4f4973a97"
+    },
+    {
+      "file": "server/src/db/migrations/013_live_billing_environment.sql",
+      "sha256": "76b6b92b22a26efc62aecbc000a99f622de578e3774ed93addd1dbbb97b13fdd"
+    },
+    {
+      "file": "server/release/prepare-live.mjs",
+      "sha256": "a3cb184090de979ec488327dc65efc1b871470ac99af635de0afe5045f8025f9"
+    },
+    {
+      "file": "server/release/predeploy.mjs",
+      "sha256": "b3d5bd2c61973b849f8823d81b15fa8eb05bc2dfee0a2a7c6f2fded1fb3aa6a6"
+    },
+    {
+      "file": "client/package-lock.json",
+      "sha256": "d470d93fea21cce088c89035e6a523b104a60f72bb48daafd39f3eb99b07968c"
+    },
+    {
+      "file": "server/package-lock.json",
+      "sha256": "d31c5bd67bfba88b70411ddd074cf3799fa158cdfc270294cc29ac8a031601e1"
+    }
+  ],
+  "logs": [
+    {
+      "name": "prompt73",
+      "status": "PASS",
+      "logSha256": "57fc23e90ba4a25bd61625e049e66695fcb2ed3568305111dd5cced917eba36a"
+    },
+    {
+      "name": "prompt73a-fees",
+      "status": "PASS",
+      "logSha256": "bf1b76870201b1d1f4ab851ea76a73386b54f624d82d8fc83a6ebdf7e6523647"
+    },
+    {
+      "name": "prompt73a-security",
+      "status": "PASS",
+      "logSha256": "226aa83bd2b0f24cef9a4e9fbc6bde7d672f0bcdc9dfa0716b635c154ed4253e"
+    },
+    {
+      "name": "prompt73a-concurrency",
+      "status": "PASS",
+      "logSha256": "5796caac5f406416039e9e90afba9d48ed46f8e3b86789ebc759d66c470784e8"
+    },
+    {
+      "name": "prompt73a-system",
+      "status": "PASS",
+      "logSha256": "20e9a1c8a9d4e5e60a0757e825f44a3a36d664f41f06b103eaf05b23ea13c9c8"
+    },
+    {
+      "name": "prompt73a-inbox",
+      "status": "PASS",
+      "logSha256": "318d7d0d817962fd98c8d6ab637b03630ce74b281d8c89f30468c669c0eed2a2"
+    },
+    {
+      "name": "prompt73a-lifecycle",
+      "status": "PASS",
+      "logSha256": "2a365d8971058be8170e0886afcfc5f02b6327980077dc1b296431add5710d66"
+    },
+    {
+      "name": "prompt73a-worker",
+      "status": "PASS",
+      "logSha256": "615144b3733f3fffe3813aaddd979e88380664d5a9ae54a7f2628ac7cfe34fac"
+    },
+    {
+      "name": "prompt73a-connect-callbacks",
+      "status": "PASS",
+      "logSha256": "fa0d5e7fb7dc481974fa23db933f72feb530a24f71549e9546b085cfc15245eb"
+    },
+    {
+      "name": "prompt73a-real-cancellation-expiry",
+      "status": "PASS",
+      "logSha256": "f699ea91a87d5b4ca851e401ac607f36d685a91d8f467e01555576ac137d35d0"
+    },
+    {
+      "name": "prompt73a-real-renewal-grace",
+      "status": "PASS",
+      "logSha256": "6faf0cda47daf8539325c407a94442bf9ae7d5c0f8c465e46ef1c4e52aaa297a"
+    },
+    {
+      "name": "prompt73a-durable-nonces",
+      "status": "PASS",
+      "logSha256": "fc1d3e9078ff6a849fb0e5e081f86fa391d6a731366dd836f7ef50b5dd0e66c3"
+    },
+    {
+      "name": "prompt73a-acceptance-cleanup",
+      "status": "PASS",
+      "logSha256": "f4751bc7ee87c07f2d3c0b4e0ac64b5c23608c872abae650c9d5113b02d1ffd2"
+    },
+    {
+      "name": "prompt73a-real-dispute-accounting",
+      "status": "PASS",
+      "logSha256": "9414f4efcac41a545cf1651922a4cac119b37ef4c973928b70a1289a63d2a66c"
+    },
+    {
+      "name": "prompt73-live-integration",
+      "status": "PASS",
+      "logSha256": "71f7be052d497276fa6b0540dea822f796d1929261d5cd257ca637bbafe811f3"
+    },
+    {
+      "name": "prompt73a-catalog",
+      "status": "PASS",
+      "logSha256": "b1d3ef645e3c6ce6cd628427ae2be7debe50b5ba2f09d325bcc93786e78129ef"
+    },
+    {
+      "name": "prompt73a-clock-checkout",
+      "status": "PASS",
+      "logSha256": "f87431e47348bd01b3227846c35deaf308185007722bd2e30001d5e7b234c2b0"
+    },
+    {
+      "name": "prompt73a-acceptance-budget",
+      "status": "PASS",
+      "logSha256": "f561b3d9fe784e1cee7d1c81b7339d059c20d64310d04cc4d9e2cdf9fd6c1212"
+    },
+    {
+      "name": "prompt73a-glob-compatibility",
+      "status": "PASS",
+      "logSha256": "530b676577adaf7e9d9d0d670aa8e85e351de1dddc56dcb67076ef92c41e0722"
+    },
+    {
+      "name": "prompt73a-refund-accounting",
+      "status": "PASS",
+      "logSha256": "60aecb3c3fc0a05c36f4141dd04094371602127d30c67c5c0f242c6083ca65ae"
+    },
+    {
+      "name": "prompt73a-retry-schedule",
+      "status": "PASS",
+      "logSha256": "dabacc632605a9fe8e3be0a03419916748c58f1aa0809b466ecaa689fee66313"
+    },
+    {
+      "name": "prompt73-release-gates",
+      "status": "PASS",
+      "logSha256": "46daefba2b3307a55ffe1931f3b2ffb32a2ae5ca16f78315078f9e929c889cde"
+    },
+    {
+      "name": "prompt73-launch-policy",
+      "status": "PASS",
+      "logSha256": "0ff8573391d4da303d8ec4bf7dc8d9f3ee2931ca28b66dba3567da6d205e724e"
+    },
+    {
+      "name": "prompt73-live-catalog",
+      "status": "PASS",
+      "logSha256": "6f789d62089d0eed175061ad21e8246bf36ece297d0237800b1a4e5f3fa568a7"
+    },
+    {
+      "name": "browser-chromium",
+      "status": "PASS",
+      "logSha256": "c393c8be7d8daff172c4ce87dd9f4110ad7a5653a5498595cb70796eaeb4a593"
+    },
+    {
+      "name": "browser-firefox",
+      "status": "PASS",
+      "logSha256": "b81b6d005c90010a0728defd02548611375d567816ff0689f66ae97dbd338888"
+    },
+    {
+      "name": "browser-webkit",
+      "status": "PASS",
+      "logSha256": "3e02871fc897ecce5a8cc04a78cb508316abbeee204718c7c80be0bcea5961ac"
+    },
+    {
+      "name": "sanitization",
+      "status": "PASS",
+      "logSha256": "f8b19d9143a8562a358d83136f20239f6aaac16653a9228aed738a20676b30fe"
+    }
+  ],
+  "releaseGates": [
+    "Attorney/CPA and final owner policy approval",
+    "Secure verified production targets and Stripe/Radar account configuration",
+    "Recorded natural retry-exhaustion risk disposition or separately authorized test",
+    "Explicit backup/migration/push/deployment/activation authorization and passing hosted preflight"
+  ]
+}
