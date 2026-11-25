@@ -17,9 +17,12 @@
  */
 import crypto from 'crypto';
 import { query, getClient } from '../db/index.js';
-import { CATEGORY_NAME_MAP } from '../controllers/hivesController.js';
+import { CATEGORY_SLUGS } from './categoryConfig.js';
 
-export const CATEGORY_KEYS = Object.keys(CATEGORY_NAME_MAP); // social, professional, travel, project, event, specialized
+// CATEGORY_SLUGS mirrors hivesController's CATEGORY_NAME_MAP on purpose (see
+// categoryConfig.js) — importing the controller directly from here closed a
+// cycle back through email.js's CATEGORY_SHORT_LABELS import below.
+export const CATEGORY_KEYS = Object.keys(CATEGORY_SLUGS); // social, professional, travel, project, event, specialized
 export const MEET_PREFS = ['online', 'in_person', 'both'];
 
 // Short display names for the waitlist's "you said you're looking for…" line
