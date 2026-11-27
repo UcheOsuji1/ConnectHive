@@ -28,9 +28,85 @@ a{color:#8a6510}a:hover{color:#5e450b}
       </nav>
     </div>
   </header>
+
   <main style="max-width: 1280px; margin: 0 auto; padding: 36px 24px 56px; display: flex; flex-direction: column; gap: 24px">
-    <h1 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 48px; font-weight: 700">How the waitlist is doing</h1>
-    <p style="margin: 0; font-size: 15px; color: #4a443b">Prompt 91. Not built in Prompt 89.</p>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+      <h1 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 48px; font-weight: 700">How the waitlist is doing</h1>
+      <div style="display: flex; gap: 6px" role="group" aria-label="Time range">
+        <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">7 days</button>
+        <button type="button" aria-pressed="true" style="font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 999px; border: 1px solid #c49a28; background: #fbf3dc; color: #1e1b18">30 days</button>
+        <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">All time</button>
+      </div>
+    </div>
+
+    <!-- Five measures from the doc -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px">
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Sign-up rate</span>
+        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">6.8%</span>
+        <span style="font-size: 13px; color: #4a443b">of landing page visitors (PostHog)</span>
+      </div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Sharing</span>
+        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">31%</span>
+        <span style="font-size: 13px; color: #4a443b">brought at least 1 friend · 2.4 friends each</span>
+      </div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Activation</span>
+        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">67%</span>
+        <span style="font-size: 13px; color: #4a443b">of people let in joined a Hive or sent a message within 7 days</span>
+      </div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Came back</span>
+        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">47%</span>
+        <span style="font-size: 13px; color: #4a443b">active again in their second week</span>
+      </div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Found their people</span>
+        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">72%</span>
+        <span style="font-size: 13px; color: #4a443b">said yes on the 7-day check-in (58 answers)</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <!-- Funnel -->
+      <section style="flex: 1 1 560px; min-width: 0; background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700">From sign-up to coming back</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Signed up</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 100%; height: 100%; background: #8a6510; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">1,212</span></div>
+          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Verified email</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 91%; height: 100%; background: #8a6510; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">1,104</span></div>
+          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Let in</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 15%; height: 100%; background: #c49a28; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">180</span></div>
+          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Activated</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 10%; height: 100%; background: #c49a28; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">121</span></div>
+          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Came back week 2</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 7%; height: 100%; background: #e8c84a; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">84</span></div>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: #5c554a">Let in by: your groups 132 · Hive invites 41 · 10 friends 7</p>
+      </section>
+
+      <!-- What people want -->
+      <section style="flex: 1 1 380px; min-width: 0; background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700">What people in line want</h2>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Social</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 88%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">512</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Events</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 61%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">355</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Project Collab</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 47%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">274</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Professional</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 40%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">231</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Travel</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 26%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">150</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Specialized</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 15%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">87</span></div>
+        </div>
+        <p style="margin: 6px 0 0; font-size: 14px"><strong>Top cities:</strong> Los Angeles 402 · Long Beach 88 · San Diego 61</p>
+        <p style="margin: 0; font-size: 14px"><strong>Meets:</strong> Both 49% · In person 34% · Online 17%</p>
+      </section>
+    </div>
+
+    <!-- Invites that worked -->
+    <section style="background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700">Invites that turned into active members</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; font-size: 14px">
+        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><strong>Ana R.</strong> · 41 friends joined · 12 now active</div>
+        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><strong>LA Startup Hive invites</strong> · 18 joined · 15 active</div>
+        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><strong>Jordan M.</strong> · 27 friends joined · 6 now active</div>
+      </div>
+    </section>
   </main>
 </div>
 </x-dc>

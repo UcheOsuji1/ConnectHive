@@ -6,6 +6,7 @@ import posthog, { isPostHogEnabled } from '../lib/posthog';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import { GROUP_OPTIONS, MEET_OPTIONS } from '../lib/waitlistOptions.js';
+import { copyLinkToClipboard, shareOrCopyLink } from '../lib/shareLink.js';
 
 const GOLD = '#c49a28';
 const INK  = '#1e1b18';
@@ -118,7 +119,7 @@ export default function WaitlistPage() {
 
   const copyLink = (channel) => {
     if (!view) return;
-    navigator.clipboard?.writeText(view.referralLink).catch(() => {});
+    copyLinkToClipboard(view.referralLink);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     if (isPostHogEnabled) posthog.capture('waitlist_link_copied', { channel });
@@ -126,12 +127,9 @@ export default function WaitlistPage() {
 
   const shareLink = () => {
     if (!view) return;
-    if (navigator.share) {
-      navigator.share({ title: 'TrueHive', text: `Join me on TrueHive: ${view.referralLink}` }).catch(() => {});
-      if (isPostHogEnabled) posthog.capture('waitlist_link_copied', { channel: 'native_share' });
-    } else {
-      copyLink('share_fallback');
-    }
+    const shared = shareOrCopyLink(view.referralLink, `Join me on TrueHive: ${view.referralLink}`);
+    if (isPostHogEnabled) posthog.capture('waitlist_link_copied', { channel: shared ? 'native_share' : 'share_fallback' });
+    if (!shared) { setCopied(true); setTimeout(() => setCopied(false), 2000); }
   };
 
   if (error && !view) return <div style={{ padding: 40 }}>{error}</div>;
@@ -144,7 +142,7 @@ export default function WaitlistPage() {
     { key: 'priority',  n: 3,  label: 'Priority',                      shortLabel: 'Priority',              desc: 'Jump into the next group we let in.', shortDesc: 'Jump into the next group',  tier: view.tiers.priority },
     { key: 'skipLine',  n: 10, label: 'Skip the line',                  shortLabel: 'Skip the line',         desc: "You're let in right away.",            shortDesc: "You're let in right away",  tier: view.tiers.skipLine },
     { key: 'freeMonth', n: 25, label: 'A free month on a paid Hive',    shortLabel: 'Free paid-Hive month',  desc: 'For a paid Hive you create or own.',   shortDesc: 'For a paid Hive you own',    tier: view.tiers.freeMonth,
-      reachedLabel: 'Earned', earnedNote: "Earned. We'll apply it to a paid Hive you own once you're in." },
+      reachedLabel: 'Earned', earnedNote: "We'll apply it to a paid Hive you own once you're in." },
   ];
   const nextKey = TIERS.find(t => !t.tier.reached)?.key ?? null;
 
@@ -248,11 +246,10 @@ export default function WaitlistPage() {
                   ? <>Every friend who joins moves you up <strong>as many as 10 spots</strong>.</>
                   : <>Share your link. Every friend who joins moves you up <strong>as many as 10 spots</strong>.</>}
               </p>
-              <input readOnly value={displayLink} aria-label="Your invite link"
-                style={{ font: 'inherit', fontSize: 15, padding: '13px 16px', border: '1px solid #d6c8a8', borderRadius: 12, background: '#fbf8f2', color: INK, width: '100%', boxSizing: 'border-box' }} />
-
               {isMobile ? (
                 <>
+                  <input readOnly value={displayLink} aria-label="Your invite link"
+                    style={{ font: 'inherit', fontSize: 15, padding: '13px 16px', border: '1px solid #d6c8a8', borderRadius: 12, background: '#fbf8f2', color: INK, width: '100%', boxSizing: 'border-box' }} />
                   <button type="button" onClick={shareLink}
                     style={{ font: 'inherit', fontWeight: 700, fontSize: 15, padding: 14, border: 'none', borderRadius: 12, background: `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: 'pointer', minHeight: 44 }}>
                     {copied ? 'Copied' : 'Share my link'}
@@ -263,9 +260,14 @@ export default function WaitlistPage() {
                 </>
               ) : (
                 <>
+                  {/* Copy link back inline, beside the field on the same row
+                      (Main.dc.html) — wraps under the field only when the
+                      row is too narrow for both. */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    <input readOnly value={displayLink} aria-label="Your invite link"
+                      style={{ flex: '1 1 240px', minWidth: 0, font: 'inherit', fontSize: 15, padding: '13px 16px', border: '1px solid #d6c8a8', borderRadius: 12, background: '#fbf8f2', color: INK, boxSizing: 'border-box' }} />
                     <button type="button" onClick={() => copyLink('link_button')}
-                      style={{ flex: '1 1 auto', font: 'inherit', fontWeight: 700, fontSize: 15, padding: '13px 22px', border: 'none', borderRadius: 12, background: `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: 'pointer', minHeight: 44 }}>
+                      style={{ flex: '0 0 auto', font: 'inherit', fontWeight: 700, fontSize: 15, padding: '13px 22px', border: 'none', borderRadius: 12, background: `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: 'pointer', minHeight: 44 }}>
                       {copied ? 'Copied' : 'Copy link'}
                     </button>
                   </div>

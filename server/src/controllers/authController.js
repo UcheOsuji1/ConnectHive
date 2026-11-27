@@ -14,7 +14,8 @@ import { disconnectUserSockets }  from '../realtime/socket.js';
 import { financialBlockers, assertNoFinancialBlockers } from '../lib/billingStore.js';
 import { BILLING_DELETE_MESSAGE } from '../lib/billingPolicy.js';
 import { POLICY_VERSION, MIN_AGE, ageFromDob } from '../lib/policy.js';
-import { isWaitlistOn, createEntry, creditReferral, checkReferralTiers } from '../lib/siteWaitlist.js';
+import { isWaitlistOn, createEntry, recordReferral, creditReferral, checkReferralTiers, letIn } from '../lib/siteWaitlist.js';
+import { resolveCode as resolveHiveInviteCode, trySkipSpot, getPendingInvite } from '../lib/hiveInvites.js';
 import { siteAdminEmails } from '../lib/siteAdmin.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -126,7 +127,7 @@ async function _createVerificationToken(userId) {
 
 export async function register(req, res) {
   try {
-    const { email, password, acceptedTerms, dateOfBirth, newsOptIn, ref } = req.body ?? {};
+    const { email, password, acceptedTerms, dateOfBirth, newsOptIn, ref, hiveInvite } = req.body ?? {};
 
     if (!email || !isValidEmail(email)) {
       return res.status(400).json({ error: 'A valid email address is required.' });
@@ -159,12 +160,23 @@ export async function register(req, res) {
     // Waitlist (Prompt 89): site admins are always 'active'; everyone else
     // gets 'waiting' while the setting is on. Insert + waitlist entry happen
     // in one transaction so a half-created account never exists.
-    const toWaitlist = (await isWaitlistOn()) && !siteAdminEmails().includes(email.toLowerCase());
+    let toWaitlist = (await isWaitlistOn()) && !siteAdminEmails().includes(email.toLowerCase());
+
+    // Hive invite link (Prompt 90) — resolved before the transaction opens;
+    // trySkipSpot itself still runs inside it, atomically with the insert.
+    const inviteHive = hiveInvite ? await resolveHiveInviteCode(hiveInvite) : null;
 
     let user;
+    let skippedLine = false;
     const client = await getClient();
     try {
       await client.query('BEGIN');
+
+      if (inviteHive && toWaitlist) {
+        const spot = await trySkipSpot(client, inviteHive.hive_id);
+        if (spot) { toWaitlist = false; skippedLine = true; }
+      }
+
       const { rows } = await client.query(
         `INSERT INTO users (email, password_hash, date_of_birth, terms_accepted_at, terms_policy_version,
                              email_news, email_news_opted_in_at, access_status)
@@ -173,7 +185,36 @@ export async function register(req, res) {
         [email.toLowerCase(), passwordHash, dateOfBirth, POLICY_VERSION, newsOptInBool, toWaitlist ? 'waiting' : 'active'],
       );
       user = rows[0];
-      if (toWaitlist) await createEntry(client, user.user_id, { refCode: ref });
+
+      if (toWaitlist) {
+        await createEntry(client, user.user_id, { refCode: ref });
+      } else if (skippedLine) {
+        // Same shape a normal waitlist→let-in takes (site_waitlist row,
+        // then flipped), so this person shows up in the admin "recently
+        // let in" list with reason 'hive_invite' — just compressed into
+        // one request instead of two. No verified email yet, hence the
+        // explicit opt-out; no "You're in" screen/email either, since
+        // letIn() itself never sends one (only its admin-batch callers do).
+        await createEntry(client, user.user_id, { refCode: ref });
+        await letIn(client, [user.user_id], { reason: 'hive_invite', batchId: null, requireVerifiedEmail: false });
+        await client.query(`UPDATE site_waitlist SET youre_in_seen_at = NOW() WHERE user_id = $1`, [user.user_id]);
+      } else if (ref) {
+        await recordReferral(client, user.user_id, ref);
+      }
+
+      if (inviteHive) {
+        await client.query(
+          `INSERT INTO hive_invite_joins (hive_id, user_id, skipped_line) VALUES ($1, $2, $3)
+           ON CONFLICT (hive_id, user_id) DO UPDATE SET skipped_line = EXCLUDED.skipped_line`,
+          [inviteHive.hive_id, user.user_id, skippedLine],
+        );
+        await client.query(
+          `INSERT INTO pending_hive_invites (user_id, hive_id) VALUES ($1, $2)
+           ON CONFLICT (user_id) DO UPDATE SET hive_id = EXCLUDED.hive_id, created_at = NOW()`,
+          [user.user_id, inviteHive.hive_id],
+        );
+      }
+
       await client.query('COMMIT');
     } catch (txErr) {
       await client.query('ROLLBACK');
@@ -323,6 +364,8 @@ export async function getMe(req, res) {
       [userId],
     );
 
+    const pending = await getPendingInvite(userId);
+
     return res.json({
       user: {
         userId:          user.user_id,
@@ -338,6 +381,7 @@ export async function getMe(req, res) {
         fullName:        profile?.full_name         ?? null,
         profilePhotoUrl: profile?.profile_photo_url ?? null,
         hasGoogle:       googleResult.rows.length > 0,
+        pendingHiveInvite: pending ? { code: pending.code, hiveId: pending.hiveId, hiveName: pending.hiveName } : null,
       },
     });
   } catch (err) {
@@ -368,6 +412,12 @@ export function googleRedirect(req, res) {
     res.cookie('oauth_ref', req.query.ref, STATE_COOKIE_OPTS);
   }
 
+  // Hive invite link (Prompt 90) — same shape check, same short-lived
+  // cookie pattern as ref above.
+  if (typeof req.query?.hi === 'string' && /^[A-Za-z0-9]{8}$/.test(req.query.hi)) {
+    res.cookie('oauth_hi', req.query.hi, STATE_COOKIE_OPTS);
+  }
+
   const url = googleClient.generateAuthUrl({
     access_type: 'offline',
     scope:       ['openid', 'email', 'profile'],
@@ -394,6 +444,9 @@ export async function googleCallback(req, res) {
 
   const oauthRef = req.cookies?.oauth_ref;
   res.clearCookie('oauth_ref', { ...STATE_COOKIE_OPTS, maxAge: 0 });
+
+  const oauthHi = req.cookies?.oauth_hi;
+  res.clearCookie('oauth_hi', { ...STATE_COOKIE_OPTS, maxAge: 0 });
 
   try {
     const { tokens } = await googleClient.getToken(code);
@@ -471,11 +524,20 @@ export async function googleCallback(req, res) {
       // Consent is recorded here because the "Sign up with Google" button on the
       // signup page is gated behind the Terms checkbox (client-side). The consent
       // timestamp and policy version are stored so the record exists server-side.
-      const toWaitlist = (await isWaitlistOn()) && !siteAdminEmails().includes(email);
+      let toWaitlist = (await isWaitlistOn()) && !siteAdminEmails().includes(email);
+
+      const inviteHive = oauthHi ? await resolveHiveInviteCode(oauthHi) : null;
 
       const client = await getClient();
+      let skippedLine = false;
       try {
         await client.query('BEGIN');
+
+        if (inviteHive && toWaitlist) {
+          const spot = await trySkipSpot(client, inviteHive.hive_id);
+          if (spot) { toWaitlist = false; skippedLine = true; }
+        }
+
         const { rows: [newUser] } = await client.query(
           `INSERT INTO users (email, password_hash, email_verified, terms_accepted_at, terms_policy_version, access_status)
            VALUES ($1, NULL, TRUE, NOW(), $2, $3)
@@ -501,10 +563,32 @@ export async function googleCallback(req, res) {
 
         if (toWaitlist) {
           await createEntry(client, userId, { refCode: oauthRef });
-          // Google emails are verified at creation, so a credited friend
-          // counts immediately — no separate verify-email step for them.
-          await creditReferral(client, userId);
+        } else if (skippedLine) {
+          await createEntry(client, userId, { refCode: oauthRef });
+          await letIn(client, [userId], { reason: 'hive_invite', batchId: null, requireVerifiedEmail: false });
+          await client.query(`UPDATE site_waitlist SET youre_in_seen_at = NOW() WHERE user_id = $1`, [userId]);
+        } else if (oauthRef) {
+          await recordReferral(client, userId, oauthRef);
         }
+        // Google emails are verified at creation, so a credited friend
+        // counts immediately regardless of waitlist status — no separate
+        // verify-email step for them. Safe unconditionally: a no-op when
+        // there's nothing to credit.
+        await creditReferral(client, userId);
+
+        if (inviteHive) {
+          await client.query(
+            `INSERT INTO hive_invite_joins (hive_id, user_id, skipped_line) VALUES ($1, $2, $3)
+             ON CONFLICT (hive_id, user_id) DO UPDATE SET skipped_line = EXCLUDED.skipped_line`,
+            [inviteHive.hive_id, userId, skippedLine],
+          );
+          await client.query(
+            `INSERT INTO pending_hive_invites (user_id, hive_id) VALUES ($1, $2)
+             ON CONFLICT (user_id) DO UPDATE SET hive_id = EXCLUDED.hive_id, created_at = NOW()`,
+            [userId, inviteHive.hive_id],
+          );
+        }
+
         await client.query('COMMIT');
       } catch (txErr) {
         await client.query('ROLLBACK');

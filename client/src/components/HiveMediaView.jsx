@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import Avatar from './Avatar.jsx';
 import { Icon } from './home/HomeBits.jsx';
+import HiveInviteModal from './HiveInviteModal.jsx';
 import { api } from '../lib/api.js';
 import '../styles/hive-media.css';
 
@@ -500,6 +501,7 @@ export default function HiveMediaView({ hive, hiveId, myRole, myUserId, canUploa
   const [toast, setToast]             = useState(null);
   const [overviewError, setOverviewError] = useState(false);
   const [fullError, setFullError]     = useState(false);
+  const [inviteOpen, setInviteOpen]   = useState(false);
   const toastTimer = useRef(null);
 
   // overview*Items stay null (unknown — still loading, or errored) until a
@@ -575,9 +577,12 @@ export default function HiveMediaView({ hive, hiveId, myRole, myUserId, canUploa
     }
   }
 
+  // Not currently wired to a visible button in this view (Prompt 90 found
+  // it dead-code at the time of writing) — kept correct, in case a future
+  // Media & Files entry point calls it, so it opens the shared modal rather
+  // than silently copying a link no one asked for.
   function invite() {
-    const link = `${window.location.origin}/hive/${hiveId}`;
-    navigator.clipboard.writeText(link).then(() => flash('Link copied')).catch(() => flash('Could not copy the link'));
+    setInviteOpen(true);
   }
 
   const chips = [
@@ -769,6 +774,15 @@ export default function HiveMediaView({ hive, hiveId, myRole, myUserId, canUploa
       {linkModal && (
         <AddLinkModal hiveId={hiveId} plans={plans}
           onClose={() => setLinkModal(false)} onAdded={refreshAfterChange} />
+      )}
+
+      {inviteOpen && (
+        <HiveInviteModal
+          hiveId={hiveId}
+          hiveName={hive?.hive_name}
+          isOwnerOrAdmin={['owner', 'admin'].includes(myRole)}
+          onClose={() => setInviteOpen(false)}
+        />
       )}
 
     </div>

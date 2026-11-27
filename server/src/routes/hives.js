@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/index.js';
 import { isUuid } from '../lib/isUuid.js';
+import { getInviteLink, updateInviteLink, resetInviteLink } from '../controllers/hiveInvitesController.js';
 import {
   getHive,
   getHiveMembers,
@@ -273,6 +274,9 @@ router.post('/:id/leave',                requireAuth, leaveHive);
 router.post('/:id/request',              requireAuth, requireVerifiedEmail, hiveJoinLimiter, requestToJoin);
 router.get('/:id/requests',              requireAuth, getHiveRequests);
 router.post('/:id/requests/:requestId',  requireAuth, reviewRequest);
+router.get('/:id/invite-link',           requireAuth, getInviteLink);
+router.put('/:id/invite-link',           requireAuth, updateInviteLink);
+router.post('/:id/invite-link/reset',    requireAuth, resetInviteLink);
 router.get('/:id/messages/unread-count',             requireAuth, getUnreadCount);
 router.post('/:id/messages/upload-signature',        requireAuth, getChatUploadSignature);
 router.get('/:id/messages',                          requireAuth, listMessages);

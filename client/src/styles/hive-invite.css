@@ -1,0 +1,267 @@
+/* Prompt 90 — Hive invite links: the invite modal (owner/admin + member),
+   the public /i/:code page, and the /invite (Invite friends) page. Same
+   palette as the waitlist pages (gold/cream, Cormorant Garamond + DM Sans). */
+
+.hiv-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 27, 24, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 1000;
+  font-family: 'DM Sans', sans-serif;
+  color: #1e1b18;
+}
+
+.hiv-modal {
+  background: #fff;
+  border-radius: 20px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  max-width: 480px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.hiv-modal--member {
+  max-width: 440px;
+  padding: 28px;
+}
+
+.hiv-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.hiv-modal-title {
+  margin: 0;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.hiv-close {
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #e4d9c3;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #1e1b18;
+}
+
+.hiv-body {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #4a443b;
+}
+
+.hiv-link-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hiv-link-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font: inherit;
+  font-size: 15px;
+  padding: 13px 16px;
+  border: 1px solid #d6c8a8;
+  border-radius: 12px;
+  background: #fbf8f2;
+  color: #1e1b18;
+  box-sizing: border-box;
+}
+
+.hiv-copy-btn {
+  flex: 0 0 auto;
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 13px 20px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #e8c84a, #c49a28);
+  color: #1e1b18;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.hiv-spots-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 14px;
+  background: #fbf8f2;
+  border: 1px solid #efe6d3;
+}
+
+.hiv-spots-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.hiv-spots-label {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.hiv-spots-count {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hiv-spots-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #efe6d3;
+  overflow: hidden;
+}
+
+.hiv-spots-bar-fill {
+  height: 100%;
+  background: #c49a28;
+}
+
+.hiv-spots-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5c554a;
+}
+
+.hiv-spots-edit {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.hiv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hiv-field-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hiv-cap-input {
+  width: 90px;
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  border: 1px solid #d6c8a8;
+  border-radius: 10px;
+  background: #fff;
+  color: #1e1b18;
+}
+
+.hiv-save-btn {
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: 1px solid #d6c8a8;
+  background: #fff;
+  color: #1e1b18;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.hiv-cap-error {
+  margin: 0;
+  font-size: 13px;
+  color: #c0512a;
+}
+
+.hiv-joined-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid #efe6d3;
+}
+
+.hiv-joined-text {
+  font-size: 14px;
+  color: #4a443b;
+}
+
+.hiv-reset-btn {
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: 1px solid #e0b4a8;
+  background: #fff;
+  color: #8a2e1c;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.hiv-reset-note {
+  margin: -8px 0 0;
+  font-size: 13px;
+  color: #5c554a;
+}
+
+.hiv-reset-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #fbf3dc;
+  border: 1px solid #ecd9a0;
+}
+
+.hiv-reset-confirm-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hiv-member-link {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5c554a;
+  margin: 0;
+}
+
+.hiv-member-link a {
+  color: #8a6510;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .hiv-modal {
+    padding: 24px;
+  }
+}

@@ -22,7 +22,7 @@ import { query } from '../db/index.js';
 // match, not a prefix: a waiting account can read/save its own profile
 // fields, but /users/profile/setup (the full onboarding save) and
 // /users/:id/profile (browsing another member) stay gated.
-const ALLOWED_PREFIXES = ['/waitlist', '/account', '/blocks'];
+const ALLOWED_PREFIXES = ['/waitlist', '/account', '/blocks', '/hive-invites'];
 const ALLOWED_EXACT = ['/users/profile'];
 
 const CACHE_TTL_MS = 30_000;

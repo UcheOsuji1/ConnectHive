@@ -408,6 +408,17 @@ function SectionLabel({ children }) {
 
 
 // ── CelebrationScreen ─────────────────────────────────────────
+// On finish, a remembered Hive invite (Prompt 90 — signed up through a
+// Hive's invite link) takes over the usual "go find your Hive" CTA, since
+// that's the Hive they're actually here for.
+function CelebrationCta() {
+  const { user } = useAuth();
+  if (user?.pendingHiveInvite) {
+    return <Link to={`/i/${user.pendingHiveInvite.code}`} className="ps-celeb-cta">JOIN {user.pendingHiveInvite.hiveName?.toUpperCase() ?? 'YOUR HIVE'} →</Link>;
+  }
+  return <Link to="/find-your-hive" className="ps-celeb-cta">ENTER THE HIVE — SEE YOUR MATCHES →</Link>;
+}
+
 function CelebrationScreen({ fullName, initials, avatarPreview, typeLine, tags, memberId, purposesCount, mattersCount, interestsTotal, skillsTotal }) {
   const canvasRef = useRef(null);
   const [counts, setCounts] = useState({ interests: '0', skills: '0' });
@@ -576,7 +587,7 @@ function CelebrationScreen({ fullName, initials, avatarPreview, typeLine, tags, 
           <div className="ps-celeb-pill-card"><span className="ps-celeb-pill-num">{counts.skills}</span><span className="ps-celeb-pill-lbl">Skills Logged</span></div>
         </div>
 
-        <Link to="/find-your-hive" className="ps-celeb-cta">ENTER THE HIVE — SEE YOUR MATCHES →</Link>
+        <CelebrationCta />
 
       </div>
     </div>

@@ -86,13 +86,53 @@ export async function isWaitlistOn() {
 
 // ── Referral codes ───────────────────────────────────────────────────────────
 
-async function _uniqueReferralCode(db) {
+// referral_codes is THE source for code lookups (Prompt 90) — uniqueness is
+// checked against both referral_codes AND the legacy site_waitlist.referral_code
+// column (still NOT NULL UNIQUE, still filled, nothing reads it) so the two
+// namespaces never collide while any pre-90 code is still live.
+// Get-or-create: a user who already has a row just gets its code back, so
+// this is safe to call for an existing user (e.g. the /invite page, lazily,
+// on first need) as well as a brand-new one (createEntry).
+export async function getOrCreateReferralCode(db, userId) {
+  const { rows: [existing] } = await db('SELECT code FROM referral_codes WHERE user_id = $1', [userId]);
+  if (existing) return existing.code;
+
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = _randomCode(8);
-    const { rows } = await db('SELECT 1 FROM site_waitlist WHERE referral_code = $1', [code]);
-    if (!rows.length) return code;
+    const { rows: dup1 } = await db('SELECT 1 FROM referral_codes WHERE code = $1', [code]);
+    if (dup1.length) continue;
+    const { rows: dup2 } = await db('SELECT 1 FROM site_waitlist WHERE referral_code = $1', [code]);
+    if (dup2.length) continue;
+    await db(
+      `INSERT INTO referral_codes (user_id, code) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING`,
+      [userId, code],
+    );
+    const { rows: [final] } = await db('SELECT code FROM referral_codes WHERE user_id = $1', [userId]);
+    return final.code;
   }
   throw new Error('Could not generate a unique referral code after 10 attempts.');
+}
+
+// Looks refCode up in referral_codes, ignores a bad/missing code or
+// self-referral, and inserts site_referrals. Called on EVERY new account
+// that came with a ref — email or Google, waitlist on or off — not just
+// ones that also get a site_waitlist row (createEntry calls this instead
+// of doing its own insert, so it happens exactly once either way).
+export async function recordReferral(client, newUserId, refCode) {
+  if (!refCode || !/^[A-Za-z0-9]{8}$/.test(refCode)) return null;
+
+  const { rows: [row] } = await client.query(
+    `SELECT user_id FROM referral_codes WHERE code = $1`,
+    [refCode],
+  );
+  if (!row || row.user_id === newUserId) return null;
+
+  await client.query(
+    `INSERT INTO site_referrals (referred_user_id, referrer_user_id) VALUES ($1, $2)
+     ON CONFLICT (referred_user_id) DO NOTHING`,
+    [newUserId, row.user_id],
+  );
+  return { referrerUserId: row.user_id };
 }
 
 // ── createEntry ───────────────────────────────────────────────────────────────
@@ -101,33 +141,16 @@ async function _uniqueReferralCode(db) {
 // that just inserted the new user row). Never throws on a bad/missing refCode
 // — an invalid code is ignored silently, per spec.
 export async function createEntry(client, userId, { refCode } = {}) {
-  const referralCode = await _uniqueReferralCode(client);
-
-  let referrerUserId = null;
-  if (refCode && /^[A-Za-z0-9]{8}$/.test(refCode)) {
-    const { rows } = await client.query(
-      `SELECT user_id FROM site_waitlist WHERE referral_code = $1`,
-      [refCode],
-    );
-    // Self-referral is impossible by construction: the new user's own row
-    // doesn't exist yet when this lookup runs, so it can never match itself.
-    if (rows.length && rows[0].user_id !== userId) referrerUserId = rows[0].user_id;
-  }
+  const referralCode = await getOrCreateReferralCode((...a) => client.query(...a), userId);
+  const referral = await recordReferral(client, userId, refCode);
 
   await client.query(
     `INSERT INTO site_waitlist (user_id, referral_code, referred_by)
      VALUES ($1, $2, $3)`,
-    [userId, referralCode, referrerUserId],
+    [userId, referralCode, referral?.referrerUserId ?? null],
   );
 
-  if (referrerUserId) {
-    await client.query(
-      `INSERT INTO site_referrals (referred_user_id, referrer_user_id) VALUES ($1, $2)`,
-      [userId, referrerUserId],
-    );
-  }
-
-  return { referralCode, referrerUserId };
+  return { referralCode, referrerUserId: referral?.referrerUserId ?? null };
 }
 
 // ── Tiers ─────────────────────────────────────────────────────────────────────
@@ -146,9 +169,11 @@ async function _liveCredits(db, userId) {
 export async function checkReferralTiers(client, userId) {
   const credits = await _liveCredits((...a) => client.query(...a), userId);
 
+  // referral_codes, not site_waitlist — anyone can earn this, waiting or
+  // active, and only referral_codes is guaranteed to have a row for both.
   if (credits >= FREE_MONTH_CREDITS) {
     await client.query(
-      `UPDATE site_waitlist SET free_month_earned_at = COALESCE(free_month_earned_at, NOW()), updated_at = NOW()
+      `UPDATE referral_codes SET free_month_earned_at = COALESCE(free_month_earned_at, NOW())
         WHERE user_id = $1`,
       [userId],
     );
@@ -225,8 +250,10 @@ function _tierState(credits, reward) {
 
 export async function getWaitlistView(userId) {
   const { rows: [entry] } = await query(
-    `SELECT sw.*, u.email_verified
+    `SELECT sw.status, sw.wants, sw.city, sw.meet_pref, u.email_verified,
+            rc.code AS referral_code, rc.show_on_leaderboard, rc.free_month_earned_at
        FROM site_waitlist sw JOIN users u ON u.user_id = sw.user_id
+       LEFT JOIN referral_codes rc ON rc.user_id = sw.user_id
       WHERE sw.user_id = $1`,
     [userId],
   );
@@ -287,10 +314,12 @@ async function _leaderboard(viewerUserId) {
   }
 
   const userIds = rows.map(r => r.user_id);
+  // referral_codes, not site_waitlist — an active top-inviter (no
+  // site_waitlist row at all) still needs to show up here.
   const { rows: people } = await query(
-    `SELECT sw.user_id, sw.show_on_leaderboard, p.full_name
-       FROM site_waitlist sw LEFT JOIN profiles p ON p.user_id = sw.user_id
-      WHERE sw.user_id = ANY($1)`,
+    `SELECT rc.user_id, rc.show_on_leaderboard, p.full_name
+       FROM referral_codes rc LEFT JOIN profiles p ON p.user_id = rc.user_id
+      WHERE rc.user_id = ANY($1)`,
     [userIds],
   );
   const byId = new Map(people.map(p => [p.user_id, p]));
@@ -349,6 +378,29 @@ export async function getYoureInView(userId) {
   };
 }
 
+// Prompt 90 — the Invite friends page (/invite). Unlike getWaitlistView,
+// this works for ANY user with a referral_codes row: waiting or active.
+// Lazily creates that row (getOrCreateReferralCode) rather than requiring
+// one already exist, since an active user may never have needed a code
+// before their first visit to /invite.
+export async function getInviteStats(userId) {
+  const code = await getOrCreateReferralCode(query, userId);
+  const [{ rows: [rc] }, credits, leaderboard] = await Promise.all([
+    query('SELECT show_on_leaderboard, free_month_earned_at FROM referral_codes WHERE user_id = $1', [userId]),
+    _liveCredits(query, userId),
+    _leaderboard(userId),
+  ]);
+
+  return {
+    referralCode: code,
+    referralLink: `${(process.env.CLIENT_URL || '').replace(/\/$/, '')}/join/${code}`,
+    credits,
+    freeMonth: { ..._tierState(credits, FREE_MONTH_CREDITS), earned: Boolean(rc.free_month_earned_at) },
+    showOnLeaderboard: rc.show_on_leaderboard,
+    leaderboard,
+  };
+}
+
 // ── Letting people in ────────────────────────────────────────────────────────
 
 // Transaction: flips site_waitlist.status -> 'let_in' and users.access_status
@@ -356,13 +408,17 @@ export async function getYoureInView(userId) {
 // 'waiting' or not email-verified. Returns the users actually changed, with
 // each one's place AT THE MOMENT OF LETTING IN (captured before the UPDATE,
 // since once status flips to 'let_in' they drop out of the ranked query).
-export async function letIn(client, userIds, { reason, batchId }) {
+// requireVerifiedEmail defaults true for every existing caller (group
+// batches, manual, the 10-friend tier). A Hive invite sign-up (reason =
+// 'hive_invite') hasn't verified anything yet — the whole point is they go
+// straight in — so register() passes false there, and only there.
+export async function letIn(client, userIds, { reason, batchId, requireVerifiedEmail = true }) {
   if (!userIds.length) return [];
 
   const { rows: eligible } = await client.query(
     `SELECT sw.user_id FROM site_waitlist sw JOIN users u ON u.user_id = sw.user_id
-      WHERE sw.user_id = ANY($1) AND sw.status = 'waiting' AND u.email_verified = TRUE`,
-    [userIds],
+      WHERE sw.user_id = ANY($1) AND sw.status = 'waiting' AND ($2 = FALSE OR u.email_verified = TRUE)`,
+    [userIds, requireVerifiedEmail],
   );
   if (!eligible.length) return [];
   const eligibleIds = eligible.map(r => r.user_id);

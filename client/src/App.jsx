@@ -70,6 +70,8 @@ import JoinRedirectPage from './pages/JoinRedirectPage';
 import WaitlistPage from './pages/WaitlistPage';
 import YoureInPage from './pages/YoureInPage';
 import AdminWaitlistPage from './pages/AdminWaitlistPage';
+import HiveInvitePage from './pages/HiveInvitePage';
+import InviteFriendsPage from './pages/InviteFriendsPage';
 
 import AboutPage from './pages/marketing/AboutPage';
 import MissionPage from './pages/marketing/MissionPage';
@@ -94,6 +96,7 @@ export default function App() {
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/goodbye" element={<GoodbyePage />} />
       <Route path="/join/:code" element={<JoinRedirectPage />} />
+      <Route path="/i/:code" element={<HiveInvitePage />} />
 
       {/* Marketing routes */}
       <Route element={<MarketingLayout />}>
@@ -112,6 +115,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route path="/confirm-details" element={<ConfirmDetailsPage />} />
         <Route path="/waitlist" element={<WaitlistPage />} />
+        <Route path="/invite" element={<InviteFriendsPage />} />
         <Route path="/youre-in" element={<YoureInPage />} />
         <Route path="/admin/waitlist" element={<AdminWaitlistPage />} />
         <Route path="/profile-setup" element={<ProfileSetupPage />} />

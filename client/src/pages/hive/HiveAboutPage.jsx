@@ -3,6 +3,7 @@ import { GenderBadge, NotForYouButton } from '../../components/GenderPolicyBits.
 import { useOutletContext, useNavigate, Link } from 'react-router-dom';
 import Avatar from '../../components/Avatar.jsx';
 import { Icon } from '../../components/home/HomeBits.jsx';
+import HiveInviteModal from '../../components/HiveInviteModal.jsx';
 import { api } from '../../lib/api.js';
 import '../../styles/hive-about.css';
 
@@ -55,6 +56,7 @@ export default function HiveAboutPage() {
   const [pinnedDocs, setPinnedDocs] = useState([]);
   const [toast,   setToast]   = useState(null);
   const [collab,  setCollab]  = useState(null); // Prompt 82 — roles/labels, member view (no viewerFit buttons)
+  const [inviteOpen, setInviteOpen] = useState(false);
   const toastTimer = useRef(null);
 
   useEffect(() => {
@@ -94,10 +96,7 @@ export default function HiveAboutPage() {
   }
 
   function invite() {
-    const link = `${window.location.origin}/hive/${hiveId}`;
-    navigator.clipboard.writeText(link)
-      .then(() => flash('Link copied'))
-      .catch(() => flash('Could not copy the link'));
+    setInviteOpen(true);
   }
 
   async function confirmLeave() {
@@ -449,6 +448,14 @@ export default function HiveAboutPage() {
             </div>
           )}
         </div>
+      )}
+      {inviteOpen && (
+        <HiveInviteModal
+          hiveId={hiveId}
+          hiveName={hive.hive_name}
+          isOwnerOrAdmin={canEdit}
+          onClose={() => setInviteOpen(false)}
+        />
       )}
     </div>
   );

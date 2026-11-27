@@ -47,6 +47,11 @@ export default function SignUpPage() {
   const ref = new URLSearchParams(location.search).get('ref') ||
     (() => { try { return sessionStorage.getItem('th_ref'); } catch { return null; } })();
 
+  // Hive invite link (Prompt 90) — same pattern as ref above: URL wins over
+  // the /i/:code page's sessionStorage drop.
+  const hiveInvite = new URLSearchParams(location.search).get('hi') ||
+    (() => { try { return sessionStorage.getItem('th_hi'); } catch { return null; } })();
+
   const maxDob = (() => {
     const d = new Date();
     d.setFullYear(d.getFullYear() - MIN_AGE);
@@ -75,7 +80,7 @@ export default function SignUpPage() {
     if (!validateConsent()) return;
     setSubmitting(true);
     try {
-      const newUser = await register(email, password, agreed, dob, newsOptIn, ref || undefined);
+      const newUser = await register(email, password, agreed, dob, newsOptIn, ref || undefined, hiveInvite || undefined);
       if (isPostHogEnabled) posthog.capture('account_registered');
       navigate(newUser.accessStatus === 'waiting' ? '/waitlist' : nextPath);
     } catch (err) {
@@ -87,8 +92,11 @@ export default function SignUpPage() {
 
   function handleGoogleClick() {
     if (!validateConsent()) return;
-    const refParam = ref ? `?ref=${encodeURIComponent(ref)}` : '';
-    window.location.href = `${import.meta.env.VITE_API_URL ?? ''}/api/auth/google${refParam}`;
+    const params = new URLSearchParams();
+    if (ref) params.set('ref', ref);
+    if (hiveInvite) params.set('hi', hiveInvite);
+    const qs = params.toString();
+    window.location.href = `${import.meta.env.VITE_API_URL ?? ''}/api/auth/google${qs ? `?${qs}` : ''}`;
   }
 
   return (

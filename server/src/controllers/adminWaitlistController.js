@@ -65,10 +65,18 @@ export async function getWaitlistQueue(req, res) {
       getSetting('waitlist_enabled'),
       getSetting('next_group_size'),
       query(
-        `SELECT sw.user_id, p.full_name, u.email, sw.let_in_reason, sw.let_in_at
+        `SELECT sw.user_id, p.full_name, u.email, sw.let_in_reason, sw.let_in_at, hij.hive_name
            FROM site_waitlist sw
            JOIN users u ON u.user_id = sw.user_id
            LEFT JOIN profiles p ON p.user_id = sw.user_id
+           LEFT JOIN LATERAL (
+             -- The invite that actually got them off the waitlist, not any
+             -- later Hive invite they might open as an already-active
+             -- member — the earliest join row is the one that happened
+             -- while they were still waiting.
+             SELECT h.hive_name FROM hive_invite_joins j JOIN hives h ON h.hive_id = j.hive_id
+              WHERE j.user_id = sw.user_id ORDER BY j.created_at ASC LIMIT 1
+           ) hij ON TRUE
           WHERE sw.status = 'let_in'
           ORDER BY sw.let_in_at DESC LIMIT 20`,
       ),
@@ -81,6 +89,7 @@ export async function getWaitlistQueue(req, res) {
       reasonText: r.let_in_reason === 'group'
         ? `Your group, ${new Date(r.let_in_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
         : r.let_in_reason === 'referrals_10' ? '10 friends joined'
+        : r.let_in_reason === 'hive_invite' ? `Hive invite (${r.hive_name ?? 'a Hive'})`
         : 'Manual let-in',
       letInAt: r.let_in_at,
     }));

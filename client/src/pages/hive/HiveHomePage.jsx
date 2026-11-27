@@ -7,6 +7,7 @@ import {
   UpcomingPlan, Activity, Glance, Goal, RecentChat, Photos, HostPost, FeaturedModule, CoffeeChatCard,
 } from '../../components/home/HomeModules.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import HiveInviteModal from '../../components/HiveInviteModal.jsx';
 import { api } from '../../lib/api.js';
 import { socket, joinHive, leaveHive, onHiveJoinAck } from '../../lib/socket.js';
 import '../../styles/hive-home.css';
@@ -43,6 +44,7 @@ export default function HiveHomePage() {
   const [online, setOnline]   = useState(null);
   const [toast, setToast]     = useState(null);
   const [planOpen, setPlanOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const toastTimer = useRef(null);
 
   const load = useCallback(() => {
@@ -106,10 +108,7 @@ export default function HiveHomePage() {
   }
 
   function invite() {
-    const link = `${window.location.origin}/hive/${hiveId}`;
-    navigator.clipboard.writeText(link)
-      .then(() => flash('Link copied'))
-      .catch(() => flash('Could not copy the link'));
+    setInviteOpen(true);
   }
 
   async function onRsvp(plan, status) {
@@ -293,6 +292,15 @@ export default function HiveHomePage() {
           onClose={() => setPlanOpen(false)}
           onCreated={onPlanCreated}
           preferredTypes={catConfig?.planTypes ?? []}
+        />
+      )}
+
+      {inviteOpen && (
+        <HiveInviteModal
+          hiveId={hiveId}
+          hiveName={hive?.hive_name}
+          isOwnerOrAdmin={isOwner}
+          onClose={() => setInviteOpen(false)}
         />
       )}
     </div>

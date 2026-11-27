@@ -3,6 +3,7 @@ import { GenderBadge, NotForYouButton } from './GenderPolicyBits.jsx';
 import { Link } from 'react-router-dom';
 import HoneycombBg from './HoneycombBg.jsx';
 import StarterHiveBadge from './StarterHiveBadge.jsx';
+import HiveInviteModal from './HiveInviteModal.jsx';
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -85,6 +86,7 @@ export default function HiveCard({ hive, index = 0 }) {
   // Decided synchronously so a reduced-motion user never sees the clipped frame.
   const [reduced] = useState(prefersReduced);
   const [unfolded, setUnfolded] = useState(reduced);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const ref = useRef(null);
 
   // A clipped-away button is invisible but still focusable and still in the
@@ -212,9 +214,9 @@ export default function HiveCard({ hive, index = 0 }) {
           {/* Row 4 — DOM order matches the design (Invite, Manage, Open Hive).
               Below 760px the solid button is lifted to the top with order:-1. */}
           <div className="hc-actions">
-            <Link to={`/hive/${hive.hive_id}/members`} className="hc-btn hc-btn--ghost">
+            <button type="button" className="hc-btn hc-btn--ghost" onClick={() => setInviteOpen(true)}>
               <UserPlusIcon /> Invite
-            </Link>
+            </button>
             {canReview && (
               <Link to={`/hive/${hive.hive_id}/settings`} className="hc-btn hc-btn--ghost">
                 <GearIcon /> Manage
@@ -225,6 +227,14 @@ export default function HiveCard({ hive, index = 0 }) {
 
         </div>
       </div>
+      {inviteOpen && (
+        <HiveInviteModal
+          hiveId={hive.hive_id}
+          hiveName={hive.hive_name}
+          isOwnerOrAdmin={canReview}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
     </article>
   );
 }

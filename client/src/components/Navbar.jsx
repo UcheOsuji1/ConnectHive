@@ -113,6 +113,7 @@ export default function Navbar() {
                       </div>
                       <div className="nav-user-menu-divider" />
                       <Link to="/profile"  className="nav-user-menu-item" role="menuitem">Profile</Link>
+                      <Link to="/invite"   className="nav-user-menu-item" role="menuitem">Invite friends</Link>
                       <Link to="/settings" className="nav-user-menu-item" role="menuitem">Settings</Link>
                       <label className="app-theme-control">Appearance<select aria-label="Appearance" value={theme} onChange={e => setTheme(e.target.value)}><option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
                       <button className="nav-user-menu-item nav-user-menu-logout" role="menuitem" onClick={handleLogout}>Log out</button>

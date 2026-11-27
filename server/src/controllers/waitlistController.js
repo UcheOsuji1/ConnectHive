@@ -50,12 +50,18 @@ export async function updateAnswers(req, res) {
          wants = COALESCE($2::jsonb, wants),
          city = COALESCE($3, city),
          meet_pref = COALESCE($4, meet_pref),
-         show_on_leaderboard = COALESCE($5, show_on_leaderboard),
          updated_at = NOW()
        WHERE user_id = $1`,
-      [req.userId, wants !== undefined ? JSON.stringify(wants) : null, city ?? null, meetPref ?? null,
-       typeof showOnLeaderboard === 'boolean' ? showOnLeaderboard : null],
+      [req.userId, wants !== undefined ? JSON.stringify(wants) : null, city ?? null, meetPref ?? null],
     );
+
+    // referral_codes, not site_waitlist — it's the source of truth now
+    // (Prompt 90). The site_waitlist column is still filled by createEntry
+    // for the old /join codes, but nothing reads it anymore, so this stops
+    // writing it too.
+    if (typeof showOnLeaderboard === 'boolean') {
+      await query(`UPDATE referral_codes SET show_on_leaderboard = $2 WHERE user_id = $1`, [req.userId, showOnLeaderboard]);
+    }
 
     res.json({ saved: true });
   } catch (err) {

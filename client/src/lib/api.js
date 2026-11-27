@@ -35,7 +35,8 @@ async function request(path, { body, method = 'GET', headers = {} } = {}) {
   // Waitlist gate (Prompt 89) — a 'waiting' account's request anywhere else
   // comes back 403 'waitlisted'. One place to catch it, same as 428 above.
   if (res.status === 403 && data?.code === 'waitlisted' &&
-      !['/waitlist', '/settings'].includes(window.location.pathname)) {
+      !['/waitlist', '/settings'].includes(window.location.pathname) &&
+      !window.location.pathname.startsWith('/i/')) {
     window.location.href = '/waitlist';
   }
 

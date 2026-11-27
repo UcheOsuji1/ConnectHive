@@ -2120,3 +2120,66 @@ CREATE TABLE IF NOT EXISTS site_referrals (
   CHECK (referred_user_id <> referrer_user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_site_referrals_referrer ON site_referrals(referrer_user_id, credited_at);
+
+-- ── Prompt 90 — Hive invite links, personal invite links for everyone ──────
+-- site_waitlist.let_in_reason also admits 'hive_invite' now.
+ALTER TABLE site_waitlist DROP CONSTRAINT IF EXISTS site_waitlist_let_in_reason_check;
+ALTER TABLE site_waitlist ADD CONSTRAINT site_waitlist_let_in_reason_check
+  CHECK (let_in_reason IS NULL OR let_in_reason IN ('group', 'manual', 'referrals_10', 'hive_invite'));
+
+-- The source of truth for code lookups, leaderboard opt-in and the free
+-- month, for waiting AND active users alike. site_waitlist keeps its own
+-- referral_code column (NOT NULL UNIQUE) filled with the same value, but
+-- nothing reads it anymore — see siteWaitlist.js.
+CREATE TABLE IF NOT EXISTS referral_codes (
+  user_id              UUID        PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  code                 TEXT        NOT NULL UNIQUE,
+  show_on_leaderboard  BOOLEAN     NOT NULL DEFAULT TRUE,
+  free_month_earned_at TIMESTAMPTZ,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Backfill from site_waitlist. ON CONFLICT (user_id) DO NOTHING makes this
+-- safe forever, not just safe to re-run once: every row inserted here is
+-- keyed by a user_id that can never match again once it exists, and every
+-- user created after this ships gets both rows together via createEntry —
+-- so the set of rows this INSERT can ever affect is fixed at the moment
+-- this schema.sql first runs, and empty on every run after that.
+INSERT INTO referral_codes (user_id, code, show_on_leaderboard, free_month_earned_at)
+SELECT user_id, referral_code, show_on_leaderboard, free_month_earned_at FROM site_waitlist
+ON CONFLICT (user_id) DO NOTHING;
+
+-- One reusable invite link per Hive. Owners/admins only (enforced in
+-- hiveInvites.js / the routes, not here).
+CREATE TABLE IF NOT EXISTS hive_invite_links (
+  hive_id     UUID        PRIMARY KEY REFERENCES hives(hive_id) ON DELETE CASCADE,
+  code        TEXT        NOT NULL UNIQUE,
+  skip_cap    INT         NOT NULL DEFAULT 25 CHECK (skip_cap BETWEEN 0 AND 500),
+  skip_used   INT         NOT NULL DEFAULT 0 CHECK (skip_used >= 0),
+  created_by  UUID        REFERENCES users(user_id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reset_at    TIMESTAMPTZ
+);
+
+-- One row per (hive, user) who ever arrived through that Hive's invite
+-- link — written on arrival (sign-up, or a waiting user spending a spot),
+-- joined_at set when they actually join. "{n} joined with this link" counts
+-- joined_at IS NOT NULL rows; it survives a link reset because skip_used
+-- and this table are never reset, only the code changes.
+CREATE TABLE IF NOT EXISTS hive_invite_joins (
+  hive_id      UUID        REFERENCES hives(hive_id) ON DELETE CASCADE,
+  user_id      UUID        REFERENCES users(user_id) ON DELETE CASCADE,
+  skipped_line BOOLEAN     NOT NULL DEFAULT FALSE,
+  joined_at    TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (hive_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_hive_invite_joins_hive ON hive_invite_joins(hive_id, joined_at);
+
+-- One remembered Hive invite per user — the latest one wins (upsert
+-- replaces, never appends). Cleared once they join.
+CREATE TABLE IF NOT EXISTS pending_hive_invites (
+  user_id    UUID        PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  hive_id    UUID        NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

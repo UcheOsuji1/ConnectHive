@@ -2055,6 +2055,220 @@ export const getHiveRequests = async (req, res) => {
   }
 };
 
+// ── acceptMember ───────────────────────────────────────────────────────────────
+// The exact accept logic reviewRequest always used (capacity lock, role
+// lock/recheck, onboarding status, hive_members upsert, then the best-effort
+// welcome ceremony), factored out so a Hive invite-link accept makes someone
+// an active member through the identical path — same locks, same ceremony,
+// same response shape. withinTransaction(client), if given, runs inside the
+// same BEGIN/COMMIT as the hive_members write — reviewRequest uses it to
+// mark the join_requests row accepted atomically with the membership insert,
+// exactly as before this was split out. Returns { error: 'full' } instead of
+// writing anything if the Hive is at capacity.
+export async function acceptMember(hiveId, userId, { actorUserId, roleId: targetRoleId, withinTransaction } = {}) {
+  let joinExp = null;
+  let roleFilled = false;
+  let assignedRoleId = null;
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: [hiveRow] } = await client.query(
+      `SELECT max_members,
+              EXISTS(SELECT 1 FROM users WHERE user_id=hives.creator_user_id AND is_system) AS system_owned,
+              EXISTS(SELECT 1 FROM users WHERE user_id=$2 AND is_system) AS system_member
+         FROM hives WHERE hive_id = $1 FOR UPDATE`,
+      [hiveId, userId],
+    );
+    const { rows: [countRow] } = await client.query(
+      `SELECT COUNT(*)::int AS member_count FROM hive_members
+        WHERE hive_id = $1 AND membership_status = 'active' AND ${excludeSystemClause()}`,
+      [hiveId],
+    );
+    if (!hiveRow.system_owned && !hiveRow.system_member && hiveRow.max_members &&
+        Number(countRow.member_count) >= Number(hiveRow.max_members)) {
+      await client.query('ROLLBACK');
+      return { error: 'full' };
+    }
+
+    if (targetRoleId) {
+      const { rows: [roleLock] } = await client.query(
+        `SELECT role_id, slots, status FROM hive_roles WHERE role_id = $1 AND hive_id = $2 FOR UPDATE`,
+        [targetRoleId, hiveId],
+      );
+      if (roleLock) {
+        const { rows: [{ filled }] } = await client.query(
+          `SELECT COUNT(*)::int AS filled FROM hive_members hm
+            WHERE hm.collab_role_id = $1 AND hm.membership_status = 'active' AND ${excludeSystemClause('hm')}`,
+          [targetRoleId],
+        );
+        if (roleLock.status === 'open' && Number(filled) < Number(roleLock.slots)) {
+          assignedRoleId = roleLock.role_id;
+        } else {
+          roleFilled = true;
+        }
+      } else {
+        roleFilled = true;
+      }
+    }
+
+    const { rows: [obSettings] } = await client.query(
+      `SELECT join_experience FROM hive_onboarding_settings WHERE hive_id = $1`,
+      [hiveId],
+    );
+    joinExp = obSettings?.join_experience ?? 'standard';
+    const onboardingStatus =
+      joinExp === 'simple'   ? 'completed' :
+      joinExp === 'standard' ? 'completed' : 'pending';
+
+    await client.query(
+      `INSERT INTO hive_members
+         (hive_id, user_id, role, membership_status, welcome_seen_at, onboarding_status, collab_role_id)
+       VALUES ($1, $2, 'member', 'active', NULL, $3, $4)
+       ON CONFLICT (hive_id, user_id) DO UPDATE
+         SET role                    = 'member',
+             membership_status       = 'active',
+             welcome_seen_at         = NULL,
+             onboarding_status       = $3,
+             onboarding_started_at   = NULL,
+             onboarding_completed_at = NULL,
+             collab_role_id          = $4`,
+      [hiveId, userId, onboardingStatus, assignedRoleId],
+    );
+
+    if (withinTransaction) await withinTransaction(client);
+
+    await client.query('COMMIT');
+  } catch (txErr) {
+    await client.query('ROLLBACK');
+    throw txErr;
+  } finally {
+    client.release();
+  }
+
+  const { rows: [{ count }] } = await query(
+    `SELECT COUNT(*)::int FROM hive_members WHERE hive_id = $1 AND membership_status = 'active' AND ${excludeSystemClause()}`,
+    [hiveId],
+  );
+
+  // ── Join ceremony (best-effort — never rolls back the acceptance) ──────────
+  let newMember = null;
+  try {
+    const [{ rows: [requester] }, { rows: [hiveRow] }, { rows: existingMembers }, { rows: [memberRow] }, { rows: [ownerProfile] }, { rows: [assignedRoleRow] }] = await Promise.all([
+      query(
+        `SELECT p.full_name, p.profile_photo_url, u.member_id
+         FROM profiles p JOIN users u ON u.user_id = p.user_id
+         WHERE p.user_id = $1`,
+        [userId],
+      ),
+      query(
+        `SELECT h.hive_name, h.max_members, h.location, c.category_name
+           FROM hives h LEFT JOIN categories c ON c.category_id = h.category_id
+          WHERE h.hive_id = $1`,
+        [hiveId],
+      ),
+      query(
+        `SELECT user_id, role FROM hive_members
+         WHERE hive_id = $1 AND membership_status = 'active' AND user_id != $2`,
+        [hiveId, userId],
+      ),
+      query(
+        `SELECT joined_at FROM hive_members WHERE hive_id = $1 AND user_id = $2`,
+        [hiveId, userId],
+      ),
+      query(
+        `SELECT p.full_name FROM hive_members hm JOIN profiles p ON p.user_id = hm.user_id
+          WHERE hm.hive_id = $1 AND hm.role = 'owner' AND hm.membership_status = 'active'`,
+        [hiveId],
+      ),
+      assignedRoleId
+        ? query(`SELECT title FROM hive_roles WHERE role_id = $1`, [assignedRoleId])
+        : Promise.resolve({ rows: [] }),
+    ]);
+
+    const requesterName = requester?.full_name ?? 'A new member';
+    const hiveName = hiveRow?.hive_name ?? 'the Hive';
+    const assignedRoleTitle = assignedRoleRow?.title ?? null;
+    newMember = {
+      user_id:           userId,
+      full_name:         requesterName,
+      profile_photo_url: requester?.profile_photo_url ?? null,
+      member_id:         requester?.member_id ?? null,
+      joined_at:         memberRow?.joined_at ?? null,
+    };
+
+    await createNotification({
+      userId,
+      type: 'request_accepted', category: 'system',
+      title: assignedRoleTitle ? `You're in ${hiveName} as ${assignedRoleTitle}` : `You're in! Welcome to ${hiveName}`,
+      body: `Open your Hive to see your welcome.`,
+      hiveId,
+      actorUserId: actorUserId ?? userId,
+      link: `/hive/${hiveId}`,
+    });
+
+    for (const m of existingMembers) {
+      const isOwnerAdmin = m.role === 'owner' || m.role === 'admin';
+      await createNotification({
+        userId: m.user_id,
+        type: 'member_joined', category: isOwnerAdmin ? 'system' : 'new_members',
+        title: `${requesterName} joined ${hiveName}`,
+        body: 'Give them a warm welcome 👋',
+        hiveId,
+        actorUserId: userId,
+        link: `/hive/${hiveId}`,
+      });
+    }
+
+    await query(
+      `INSERT INTO hive_posts (hive_id, author_user_id, post_type, headline, body)
+       VALUES ($1, $2, 'milestone', $3, $4)`,
+      [hiveId, userId,
+       `🎉 ${requesterName} joined the Hive`,
+       `Give a warm welcome to your newest member.`],
+    );
+
+    await query(
+      `INSERT INTO hive_posts (hive_id, author_user_id, post_type, headline, body)
+       VALUES ($1, $2, 'welcome', $3, $4)`,
+      [hiveId, userId,
+       `Welcome ${requesterName} to ${hiveName}!`,
+       `Introduce yourself and give them a warm hello! 👋`],
+    );
+
+    const ownerFirstName = (ownerProfile?.full_name ?? 'The owner').split(' ')[0];
+    await sendYoureInEmail(userId, {
+      hiveId, hiveName,
+      categoryName: hiveRow?.category_name ?? null,
+      location: hiveRow?.location ?? null,
+      firstLine: `${ownerFirstName} accepted your request.`,
+      memberName: requesterName,
+      memberNo: existingMembers.length + 1,
+      maxMembers: hiveRow?.max_members ?? null,
+      joinedAt: memberRow?.joined_at ?? new Date(),
+    }).catch(e => console.error('[hives/acceptMember] E1 email failed (non-fatal):', e));
+
+    const owner = existingMembers.find(m => m.role === 'owner');
+    if (owner) {
+      await query(
+        `INSERT INTO email_outbox (recipient_id, hive_id, kind, subject_user_id)
+         VALUES ($1, $2, 'member_joined', $3)`,
+        [owner.user_id, hiveId, userId],
+      );
+    }
+  } catch (ceremonyErr) {
+    console.error('[hives/acceptMember] ceremony failed (non-fatal):', ceremonyErr);
+  }
+
+  return {
+    member_count: Number(count),
+    new_member: newMember,
+    join_experience: joinExp,
+    roleFilled,
+    assignedRoleId,
+  };
+}
+
 // ── reviewRequest ─────────────────────────────────────────────────────────────
 export const reviewRequest = async (req, res) => {
   let reviewApplicantId = null;
@@ -2098,246 +2312,46 @@ export const reviewRequest = async (req, res) => {
     const hasRoleOverride = Object.prototype.hasOwnProperty.call(req.body, 'role_id');
     const targetRoleId = hasRoleOverride ? req.body.role_id : request.role_id;
 
-    let joinExp = null;
-    let roleFilled = false;
-    let assignedRoleId = null;
-    const client = await getClient();
-    try {
-      await client.query('BEGIN');
-
-      if (action === 'accept') {
-        const { rows: [hiveRow] } = await client.query(
-          `SELECT max_members,
-                  EXISTS(SELECT 1 FROM users WHERE user_id=hives.creator_user_id AND is_system) AS system_owned,
-                  EXISTS(SELECT 1 FROM users WHERE user_id=$2 AND is_system) AS system_member
-             FROM hives WHERE hive_id = $1 FOR UPDATE`,
-          [hiveId, request.user_id],
-        );
-        const { rows: [countRow] } = await client.query(
-          `SELECT COUNT(*)::int AS member_count FROM hive_members
-            WHERE hive_id = $1 AND membership_status = 'active' AND ${excludeSystemClause()}`,
-          [hiveId],
-        );
-        if (!hiveRow.system_owned && !hiveRow.system_member && hiveRow.max_members &&
-            Number(countRow.member_count) >= Number(hiveRow.max_members)) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: 'Hive is full.' });
-        }
-
-        // Re-check the role's spot inside this same transaction, locking the
-        // role row so two concurrent accepts for the last spot can't both
-        // pass. If it filled up in the meantime, accept the person into the
-        // Hive anyway (collab_role_id stays NULL) rather than fail the whole
-        // acceptance over a race on one role. targetRoleId null (explicit or
-        // the request's own) skips this block entirely — member, no role.
-        if (targetRoleId) {
-          // FOR UPDATE can't combine with an aggregate in the same query —
-          // lock the role row first, then count filled spots separately.
-          // hive_id = $2 scopes an owner-chosen override to THIS Hive's own
-          // roles — the request's own role_id is already guaranteed to be,
-          // but an override must be checked the same way requestToJoin does.
-          const { rows: [roleLock] } = await client.query(
-            `SELECT role_id, slots, status FROM hive_roles WHERE role_id = $1 AND hive_id = $2 FOR UPDATE`,
-            [targetRoleId, hiveId],
-          );
-          if (roleLock) {
-            const { rows: [{ filled }] } = await client.query(
-              `SELECT COUNT(*)::int AS filled FROM hive_members hm
-                WHERE hm.collab_role_id = $1 AND hm.membership_status = 'active' AND ${excludeSystemClause('hm')}`,
-              [targetRoleId],
-            );
-            if (roleLock.status === 'open' && Number(filled) < Number(roleLock.slots)) {
-              assignedRoleId = roleLock.role_id;
-            } else {
-              roleFilled = true;
-            }
-          } else {
-            roleFilled = true;
-          }
-        }
-
-        // Determine onboarding status from hive settings
-        const { rows: [obSettings] } = await client.query(
-          `SELECT join_experience FROM hive_onboarding_settings WHERE hive_id = $1`,
-          [hiveId],
-        );
-        joinExp = obSettings?.join_experience ?? 'standard';
-        // simple/standard → no onboarding steps, immediately active
-        // guided/application → member must work through steps before full access
-        const onboardingStatus =
-          joinExp === 'simple'   ? 'completed' :
-          joinExp === 'standard' ? 'completed' : 'pending';
-
-        await client.query(
+    if (action === 'accept') {
+      // withinTransaction marks the request accepted inside the SAME
+      // transaction as the hive_members write — the atomicity this used to
+      // get from doing both inline, preserved across the split into
+      // acceptMember (see its own comment).
+      const result = await acceptMember(hiveId, request.user_id, {
+        actorUserId: req.userId,
+        roleId: targetRoleId,
+        withinTransaction: (client) => client.query(
           `UPDATE join_requests
            SET status = 'accepted', reviewed_at = NOW(), reviewed_by = $1
            WHERE request_id = $2`,
           [req.userId, requestId],
-        );
-        await client.query(
-          `INSERT INTO hive_members
-             (hive_id, user_id, role, membership_status, welcome_seen_at, onboarding_status, collab_role_id)
-           VALUES ($1, $2, 'member', 'active', NULL, $3, $4)
-           ON CONFLICT (hive_id, user_id) DO UPDATE
-             SET role                    = 'member',
-                 membership_status       = 'active',
-                 welcome_seen_at         = NULL,
-                 onboarding_status       = $3,
-                 onboarding_started_at   = NULL,
-                 onboarding_completed_at = NULL,
-                 collab_role_id          = $4`,
-          [hiveId, request.user_id, onboardingStatus, assignedRoleId],
-        );
-      } else {
-        await client.query(
-          `UPDATE join_requests
-           SET status = 'rejected', reviewed_at = NOW(), reviewed_by = $1
-           WHERE request_id = $2`,
-          [req.userId, requestId],
-        );
-      }
+        ),
+      });
+      if (result.error === 'full') return res.status(400).json({ error: 'Hive is full.' });
 
-      await client.query('COMMIT');
-    } catch (txErr) {
-      await client.query('ROLLBACK');
-      throw txErr;
-    } finally {
-      client.release();
+      return res.json({
+        reviewed: true,
+        action,
+        member_count: result.member_count,
+        new_member: result.new_member,
+        join_experience: result.join_experience,
+        roleFilled: result.roleFilled,
+      });
     }
+
+    await query(
+      `UPDATE join_requests
+       SET status = 'rejected', reviewed_at = NOW(), reviewed_by = $1
+       WHERE request_id = $2`,
+      [req.userId, requestId],
+    );
 
     const { rows: [{ count }] } = await query(
       `SELECT COUNT(*)::int FROM hive_members WHERE hive_id = $1 AND membership_status = 'active' AND ${excludeSystemClause()}`,
       [hiveId],
     );
 
-    // ── Join ceremony (best-effort — never rolls back the acceptance) ──────────
-    let newMember = null;
-    if (action === 'accept') {
-      try {
-        const [{ rows: [requester] }, { rows: [hiveRow] }, { rows: existingMembers }, { rows: [memberRow] }, { rows: [ownerProfile] }, { rows: [assignedRoleRow] }] = await Promise.all([
-          query(
-            `SELECT p.full_name, p.profile_photo_url, u.member_id
-             FROM profiles p JOIN users u ON u.user_id = p.user_id
-             WHERE p.user_id = $1`,
-            [request.user_id],
-          ),
-          query(
-            `SELECT h.hive_name, h.max_members, h.location, c.category_name
-               FROM hives h LEFT JOIN categories c ON c.category_id = h.category_id
-              WHERE h.hive_id = $1`,
-            [hiveId],
-          ),
-          query(
-            `SELECT user_id, role FROM hive_members
-             WHERE hive_id = $1 AND membership_status = 'active' AND user_id != $2`,
-            [hiveId, request.user_id],
-          ),
-          query(
-            `SELECT joined_at FROM hive_members WHERE hive_id = $1 AND user_id = $2`,
-            [hiveId, request.user_id],
-          ),
-          query(
-            `SELECT p.full_name FROM hive_members hm JOIN profiles p ON p.user_id = hm.user_id
-              WHERE hm.hive_id = $1 AND hm.role = 'owner' AND hm.membership_status = 'active'`,
-            [hiveId],
-          ),
-          assignedRoleId
-            ? query(`SELECT title FROM hive_roles WHERE role_id = $1`, [assignedRoleId])
-            : Promise.resolve({ rows: [] }),
-        ]);
-
-        const requesterName = requester?.full_name ?? 'A new member';
-        const hiveName = hiveRow?.hive_name ?? 'the Hive';
-        const assignedRoleTitle = assignedRoleRow?.title ?? null;
-        newMember = {
-          user_id:           request.user_id,
-          full_name:         requesterName,
-          profile_photo_url: requester?.profile_photo_url ?? null,
-          member_id:         requester?.member_id ?? null,
-          joined_at:         memberRow?.joined_at ?? null,
-        };
-
-        // 1. Welcome the new member — notification links to the Hive (takeover shows there)
-        await createNotification({
-          userId: request.user_id,
-          type: 'request_accepted', category: 'system',
-          title: assignedRoleTitle ? `You're in ${hiveName} as ${assignedRoleTitle}` : `You're in! Welcome to ${hiveName}`,
-          body: `Open your Hive to see your welcome.`,
-          hiveId,
-          actorUserId: req.userId,
-          link: `/hive/${hiveId}`,
-        });
-
-        // 2. Notify all other active members (owner + existing). Owners/
-        // admins always hear it ('system', not gated by a preference);
-        // everyone else keeps the default-off new_members category.
-        for (const m of existingMembers) {
-          const isOwnerAdmin = m.role === 'owner' || m.role === 'admin';
-          await createNotification({
-            userId: m.user_id,
-            type: 'member_joined', category: isOwnerAdmin ? 'system' : 'new_members',
-            title: `${requesterName} joined ${hiveName}`,
-            body: 'Give them a warm welcome 👋',
-            hiveId,
-            actorUserId: request.user_id,
-            link: `/hive/${hiveId}`,
-          });
-        }
-
-        // 3. Milestone post — shows in home feed as a member-count event
-        await query(
-          `INSERT INTO hive_posts (hive_id, author_user_id, post_type, headline, body)
-           VALUES ($1, $2, 'milestone', $3, $4)`,
-          [hiveId, request.user_id,
-           `🎉 ${requesterName} joined the Hive`,
-           `Give a warm welcome to your newest member.`],
-        );
-
-        // 4. Welcome post — lives inside the Hive feed; existing members react with a wave
-        await query(
-          `INSERT INTO hive_posts (hive_id, author_user_id, post_type, headline, body)
-           VALUES ($1, $2, 'welcome', $3, $4)`,
-          [hiveId, request.user_id,
-           `Welcome ${requesterName} to ${hiveName}!`,
-           `Introduce yourself and give them a warm hello! 👋`],
-        );
-
-        // 5. E1 — "You're in!" to the new member (Prompt 70 Part C).
-        const ownerFirstName = (ownerProfile?.full_name ?? 'The owner').split(' ')[0];
-        await sendYoureInEmail(request.user_id, {
-          hiveId, hiveName,
-          categoryName: hiveRow?.category_name ?? null,
-          location: hiveRow?.location ?? null,
-          firstLine: `${ownerFirstName} accepted your request.`,
-          memberName: requesterName,
-          memberNo: existingMembers.length + 1,
-          maxMembers: hiveRow?.max_members ?? null,
-          joinedAt: memberRow?.joined_at ?? new Date(),
-        }).catch(e => console.error('[hives/reviewRequest] E1 email failed (non-fatal):', e));
-
-        // 6. E2 — queue "{name} joined {Hive}" for the owner only (not
-        // admins), bundled and sent by jobs/emailOutboxJob.js.
-        const owner = existingMembers.find(m => m.role === 'owner');
-        if (owner) {
-          await query(
-            `INSERT INTO email_outbox (recipient_id, hive_id, kind, subject_user_id)
-             VALUES ($1, $2, 'member_joined', $3)`,
-            [owner.user_id, hiveId, request.user_id],
-          );
-        }
-      } catch (ceremonyErr) {
-        console.error('[hives/reviewRequest] ceremony failed (non-fatal):', ceremonyErr);
-      }
-    }
-
-    res.json({
-      reviewed:     true,
-      action,
-      member_count: Number(count),
-      new_member:   newMember,
-      join_experience: action === 'accept' ? joinExp : undefined,
-      roleFilled:   action === 'accept' ? roleFilled : undefined,
-    });
+    res.json({ reviewed: true, action, member_count: Number(count), new_member: null });
   } catch (err) {
     // The applicant changed their gender after requesting: the trigger blocked
     // the membership and the transaction rolled back, so the request is still

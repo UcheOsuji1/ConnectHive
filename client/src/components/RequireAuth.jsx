@@ -53,5 +53,21 @@ export default function RequireAuth() {
     return <Navigate to="/youre-in" replace />;
   }
 
+  // Hive invite (Prompt 90) — a remembered invite (from sign-up through a
+  // Hive's link, or from using one once already active) is finished once
+  // the profile is set up. Redirected to once per session only, keyed by
+  // the code itself, so a user who navigates away to browse first isn't
+  // trapped into bouncing back here on every render.
+  if (user.pendingHiveInvite && user.hasProfile &&
+      !['/profile-setup', '/settings'].includes(location.pathname) &&
+      !location.pathname.startsWith('/i/')) {
+    let alreadyRedirected = false;
+    try { alreadyRedirected = sessionStorage.getItem('th_hi_redirected') === user.pendingHiveInvite.code; } catch { /* ignore */ }
+    if (!alreadyRedirected) {
+      try { sessionStorage.setItem('th_hi_redirected', user.pendingHiveInvite.code); } catch { /* ignore */ }
+      return <Navigate to={`/i/${user.pendingHiveInvite.code}`} replace />;
+    }
+  }
+
   return <Outlet />;
 }

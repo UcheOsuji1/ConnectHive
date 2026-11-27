@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hive invite link</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f5f0e8}
+a{color:#8a6510}a:hover{color:#5e450b}
+</style>
+</helmet>
+<div style="min-height: 900px; background: rgba(30,27,24,0.55); font-family: 'DM Sans', sans-serif; color: #1e1b18; padding: 56px 24px; box-sizing: border-box">
+  <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; justify-content: center">
+
+    <!-- Owner / admin -->
+    <div style="flex: 1 1 560px; max-width: 600px; display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #f5f0e8">OWNER OR ADMIN · INVITE BUTTON ON THE HIVE</span>
+      <section role="dialog" aria-labelledby="hi-title" style="background: #fff; border-radius: 20px; padding: 32px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.25)">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+          <h2 id="hi-title" style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 34px; font-weight: 700; line-height: 1.1">Invite people to LA Startup Hive</h2>
+          <button type="button" aria-label="Close" style="flex: 0 0 44px; height: 44px; border-radius: 50%; border: 1px solid #e4d9c3; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e1b18" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4a443b">Anyone with this link joins the Hive directly, no request needed. People new to TrueHive skip the waitlist.</p>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <label for="hi-link" style="position: absolute; left: -9999px">Hive invite link</label>
+          <input id="hi-link" type="text" readonly value="truehive.app/i/K7P2XQ9M" style="flex: 1 1 220px; min-width: 0; font: inherit; font-size: 15px; padding: 13px 16px; border: 1px solid #d6c8a8; border-radius: 12px; background: #fbf8f2; color: #1e1b18">
+          <button type="button" style="font: inherit; font-weight: 700; font-size: 15px; padding: 13px 22px; border: none; border-radius: 12px; background: linear-gradient(135deg,#e8c84a,#c49a28); color: #1e1b18; cursor: pointer">Copy link</button>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; background: #fbf8f2; border: 1px solid #efe6d3">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+            <span style="font-weight: 700; font-size: 15px">Skip-the-line spots</span>
+            <span style="font-size: 14px; font-weight: 600">3 of 25 used</span>
+          </div>
+          <div style="height: 8px; border-radius: 999px; background: #efe6d3; overflow: hidden" role="img" aria-label="3 of 25 used"><div style="width: 12%; height: 100%; background: #c49a28"></div></div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5c554a">Once they're used, new people who open the link wait in line, then join this Hive when they're let in. People who already have an account always join directly.</p>
+          <div style="display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 4px">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="hi-cap" style="font-size: 13px; font-weight: 600">Spots</label>
+              <input id="hi-cap" type="number" value="25" min="0" max="500" style="width: 90px; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #d6c8a8; border-radius: 10px; background: #fff; color: #1e1b18">
+            </div>
+            <button type="button" style="font: inherit; font-weight: 600; font-size: 14px; padding: 11px 16px; border-radius: 10px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18; cursor: pointer">Save</button>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid #efe6d3">
+          <span style="font-size: 14px; color: #4a443b">9 people have joined with this link</span>
+          <button type="button" style="font: inherit; font-weight: 600; font-size: 14px; padding: 11px 16px; border-radius: 10px; border: 1px solid #e0b4a8; background: #fff; color: #8a2e1c; cursor: pointer">Reset link</button>
+        </div>
+        <p style="margin: -8px 0 0; font-size: 13px; color: #5c554a">Resetting makes the old link stop working. Use it if the link was shared somewhere it shouldn't be.</p>
+      </section>
+    </div>
+
+    <!-- Member -->
+    <div style="flex: 1 1 420px; max-width: 460px; display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #f5f0e8">REGULAR MEMBER · SAME BUTTON</span>
+      <section role="dialog" aria-labelledby="hm-title" style="background: #fff; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.25)">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+          <h2 id="hm-title" style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 700; line-height: 1.1">Share LA Startup Hive</h2>
+          <button type="button" aria-label="Close" style="flex: 0 0 44px; height: 44px; border-radius: 50%; border: 1px solid #e4d9c3; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e1b18" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4a443b">People who open this link see the Hive and can ask to join. New people sign up through the TrueHive waitlist.</p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <label for="hm-link" style="position: absolute; left: -9999px">Hive link</label>
+          <input id="hm-link" type="text" readonly value="truehive.app/hive/3f9c2e71…" style="flex: 1 1 200px; min-width: 0; font: inherit; font-size: 15px; padding: 13px 16px; border: 1px solid #d6c8a8; border-radius: 12px; background: #fbf8f2; color: #1e1b18">
+          <button type="button" style="font: inherit; font-weight: 700; font-size: 15px; padding: 13px 20px; border: none; border-radius: 12px; background: linear-gradient(135deg,#e8c84a,#c49a28); color: #1e1b18; cursor: pointer">Copy link</button>
+        </div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #5c554a">Your personal TrueHive link also counts toward your rewards. <a href="#">Invite friends</a></p>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
