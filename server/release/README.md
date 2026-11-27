@@ -1,7 +1,10 @@
 # Prompt 73 release checklist
 
-**Code prepared; not deployed or activated. Prompt 73 is not complete for real
-customers until the approved production deployment and activation succeed.**
+**RELEASED 2026-11-26: deployed (`4c6a899`) and live purchases enabled.** See
+[PROMPT73B_FINAL_REPORT.md](PROMPT73B_FINAL_REPORT.md) for the outcome and the
+open items: attorney/CPA review and attorney-approved Terms are pending, alerts
+aren't configured, and the country-control review expires around Dec 26, 2026.
+The checklist below is kept as the release record and for re-runs.
 
 ## Required owner actions
 
@@ -130,3 +133,6 @@ signatures/local HTTP and isolated Neon dev SQL. They are not actual live
 acceptance. Exact breakdown and hashes: live-release-validation.json.
 No shared migration, protected financial-record mutation, new payment/refund,
 production access, push, deployment or live activation occurred.
+
+Superseded on 2026-11-26 by the production release: see
+[PROMPT73B_FINAL_REPORT.md](PROMPT73B_FINAL_REPORT.md).

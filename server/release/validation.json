@@ -1,4 +1,12 @@
 {
+  "releaseStatus": {
+    "status": "RELEASED_LIVE_PURCHASES_ENABLED",
+    "releasedCommit": "4c6a899",
+    "activatedDatePacific": "2026-11-26",
+    "finalReport": "PROMPT73B_FINAL_REPORT.md",
+    "note": "Fields below this block are the historical pre-release record and are left as they were verified.",
+    "releaseDecision": "RELEASED"
+  },
   "preparedDatePacific": "2026-11-08",
   "headAtReview": "b0ebcbdace66e16cf532457f2bc8302bcdbf01e0",
   "releaseDecision": "BLOCKED",

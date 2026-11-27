@@ -1,5 +1,6 @@
 {
-  "status": "PREPARATION_ONLY_NOT_EXECUTED",
+  "releaseStatus": {"status": "RELEASED_LIVE_PURCHASES_ENABLED", "releasedCommit": "4c6a899", "activatedDatePacific": "2026-11-26", "finalReport": "PROMPT73B_FINAL_REPORT.md"},
+  "status": "EXECUTED_LIVE",
   "currency": "usd",
   "plus": {
     "productName": "TrueHive Plus",
@@ -15,6 +16,9 @@
   },
   "livePlatformAccount": null,
   "liveProductId": null,
+  "liveProductKey": "truehive_plus_live_v1",
+  "livePriceIdsLocation": "Render env STRIPE_PLUS_MONTHLY_PRICE_ID / STRIPE_PLUS_ANNUAL_PRICE_ID",
+  "liveWebhooksConfigured": "platform and connect, Snapshot, API 2025-02-24.acacia, 19 events",
   "liveMonthlyPriceId": null,
   "liveAnnualPriceId": null,
   "webhooks": {

@@ -1,6 +1,13 @@
 {
-  "status": "PREPARED_NOT_APPLIED",
-  "productionTargetVerified": false,
+  "releaseStatus": {
+    "status": "RELEASED_LIVE_PURCHASES_ENABLED",
+    "releasedCommit": "4c6a899",
+    "activatedDatePacific": "2026-11-26",
+    "finalReport": "PROMPT73B_FINAL_REPORT.md",
+    "note": "Fields below this block are the historical pre-release record and are left as they were verified."
+  },
+  "status": "APPLIED_PRODUCTION",
+  "productionTargetVerified": true,
   "files": [
     {
       "file": "server/src/db/schema.sql",
@@ -62,5 +69,6 @@
       "file": "server/src/db/migrations/013_live_billing_environment.sql",
       "sha256": "76b6b92b22a26efc62aecbc000a99f622de578e3774ed93addd1dbbb97b13fdd"
     }
-  ]
+  ],
+  "productionApplyEvidence": "Render deploy log for 4c6a899: \"✓ APPLY 013_live_billing_environment.sql\" and \"Live namespace bound; purchases remain controlled independently.\""
 }

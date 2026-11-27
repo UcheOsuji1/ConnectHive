@@ -1,4 +1,16 @@
 {
+  "releaseStatus": {
+    "status": "RELEASED_LIVE_PURCHASES_ENABLED",
+    "releasedCommit": "4c6a899",
+    "activatedDatePacific": "2026-11-26",
+    "finalReport": "PROMPT73B_FINAL_REPORT.md",
+    "note": "Fields below this block are the historical pre-release record and are left as they were verified.",
+    "livePaymentsEnabled": true,
+    "productionMigrationsApplied": true,
+    "deployed": true,
+    "pushed": true,
+    "liveSmokeTest": "Owner bought TrueHive Plus monthly ($7.99) on own account; Active, paid through 2026-12-26."
+  },
   "verifiedAt": "2026-11-09T08:37:19.215Z",
   "headAtReview": "07dd7dc6ecba6d03c3cc7d4fa8d94b47cdf76f9f",
   "candidate": "local working tree, not pushed",
