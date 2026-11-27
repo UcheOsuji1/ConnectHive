@@ -1,3 +1,5 @@
+import * as mobile from '../controllers/mobileAuthController.js';
+import { enabled } from '../lib/mobileSessions.js';
 import { Router }    from 'express';
 import rateLimit     from 'express-rate-limit';
 import {
@@ -53,6 +55,14 @@ const resetLimiter = rateLimit({
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 
+// Default off; disabled requests must not touch the new session table.
+router.use('/mobile', (req,res,next) => enabled() ? next() : res.status(404).json({ error: 'Not found' }));
+const refreshLimiter = rateLimit({ windowMs: 60_000, max: 60, standardHeaders: true, legacyHeaders: false });
+router.post('/mobile/login', loginLimiter, mobile.login);
+router.post('/mobile/register', registerLimiter, mobile.register);
+router.post('/mobile/refresh', refreshLimiter, mobile.refresh);
+router.post('/mobile/logout', refreshLimiter, mobile.logout);
+
 router.post('/register', registerLimiter, register);
 router.post('/login',    loginLimiter,    login);
 router.post('/logout',                   logout);
@@ -64,7 +74,8 @@ router.get('/google/callback', googleCallback);
 
 // Email verification
 router.post('/verify-email',          verifyEmail);
-router.post('/resend-verification',   requireAuth, resendVerification);
+const mobileResendLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false });
+router.post('/resend-verification', (req,res,next) => req.headers.authorization ? mobileResendLimiter(req,res,next) : next(), requireAuth, resendVerification);
 
 // Password reset
 router.post('/forgot-password', forgotLimiter, forgotPassword);

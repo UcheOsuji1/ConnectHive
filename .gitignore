@@ -16,3 +16,17 @@ __pycache__/
 client/verify*
 client/hero29/
 client/nav40/
+
+# Local environment credentials
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Local environment credentials
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example

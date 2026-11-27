@@ -1,3 +1,4 @@
+import { mobileIdentity } from '../lib/mobileSessions.js';
 /**
  * Closes two gaps at once: the 23 pre-existing accounts that signed up
  * before date_of_birth/terms were collected, and Google signup, which has
@@ -19,12 +20,22 @@ import { query } from '../db/index.js';
 import { POLICY_VERSION } from '../lib/policy.js';
 
 export async function requireConsent(req, res, next) {
+  if (req.headers.authorization) {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const identity = await mobileIdentity(req);
+      if (identity.needsConsent) return res.status(428).json({ needsConsent: true });
+      return next();
+    } catch (error) { return res.status(error.status ?? 503).json({ error: 'Authentication unavailable or session invalid.' }); }
+  }
   const token = req.cookies?.token;
   if (!token) return next();
 
   let userId;
   try {
-    userId = jwt.verify(token, process.env.JWT_SECRET).userId;
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if (payload.purpose === 'mobile-access') return next();
+    userId = payload.userId;
   } catch {
     return next();
   }

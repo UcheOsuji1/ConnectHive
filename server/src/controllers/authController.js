@@ -1,3 +1,5 @@
+import { registerAccount, authenticateAccount, AccountError, _cancelPendingDeletionIfAny, _createVerificationToken } from '../lib/authAccounts.js';
+import { generateToken, hashToken, isValidEmail } from '../lib/authTokens.js';
 import bcrypt       from 'bcryptjs';
 import jwt           from 'jsonwebtoken';
 import crypto        from 'crypto';
@@ -53,119 +55,13 @@ const googleClient = new OAuth2Client(
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function isValidEmail(str) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str);
-}
-
 function signToken(userId, tokenVersion) {
   return jwt.sign({ userId, tokenVersion }, process.env.JWT_SECRET, { expiresIn: JWT_EXPIRY });
 }
 
-function generateToken() {
-  return crypto.randomBytes(32).toString('hex');
-}
-
-function hashToken(rawToken) {
-  return crypto.createHash('sha256').update(rawToken).digest('hex');
-}
-
-// A login while account_status = 'pending_deletion' cancels the deletion —
-// the account and any solo-owned Hives it soft-deleted come back. Only Hives
-// deleted by THIS deletion event are restored (deleted_at >= the moment this
-// deletion was requested), so a Hive the user deleted independently via
-// deleteHive, before ever requesting account deletion, is never touched.
-async function _cancelPendingDeletionIfAny(userId) {
-  const { rows: [u] } = await query(
-    `SELECT account_status, deletion_requested_at FROM users WHERE user_id = $1`,
-    [userId],
-  );
-  if (!u || u.account_status !== 'pending_deletion') return;
-
-  const client = await getClient();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `UPDATE hives
-          SET hive_status = 'active', deleted_at = NULL, deleted_by = NULL, purge_after = NULL, updated_at = NOW()
-        WHERE deleted_by = $1 AND hive_status = 'deleted' AND deleted_at >= $2`,
-      [userId, u.deletion_requested_at],
-    );
-    await client.query(
-      `UPDATE users
-          SET account_status = 'active', deletion_requested_at = NULL, deletion_scheduled_for = NULL
-        WHERE user_id = $1`,
-      [userId],
-    );
-    await client.query('COMMIT');
-    console.log(`[auth] login cancelled pending deletion for user ${userId} — account and any solo-owned Hives restored.`);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    console.error('[auth/_cancelPendingDeletionIfAny]', err);
-    throw err;
-  } finally {
-    client.release();
-  }
-}
-
-async function _createVerificationToken(userId) {
-  const rawToken  = generateToken();
-  const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  await query('DELETE FROM auth_tokens WHERE user_id = $1 AND type = $2', [userId, 'email_verification']);
-  await query(
-    `INSERT INTO auth_tokens (user_id, type, token_hash, expires_at)
-     VALUES ($1, 'email_verification', $2, $3)`,
-    [userId, tokenHash, expiresAt],
-  );
-  return rawToken;
-}
-
-// ── register ──────────────────────────────────────────────────────────────────
-
 export async function register(req, res) {
   try {
-    const { email, password, acceptedTerms, dateOfBirth, newsOptIn } = req.body ?? {};
-
-    if (!email || !isValidEmail(email)) {
-      return res.status(400).json({ error: 'A valid email address is required.' });
-    }
-    if (!password || password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
-    }
-    if (!acceptedTerms) {
-      return res.status(400).json({ error: 'You must accept the Terms of Service and Privacy Policy.' });
-    }
-    if (!dateOfBirth) {
-      return res.status(400).json({ error: 'Date of birth is required.' });
-    }
-    const age = ageFromDob(dateOfBirth);
-    if (isNaN(age) || age < MIN_AGE) {
-      return res.status(400).json({ error: `You must be at least ${MIN_AGE} years old to create an account.` });
-    }
-
-    const existing = await query('SELECT user_id FROM users WHERE email = $1', [email.toLowerCase()]);
-    if (existing.rows.length > 0) {
-      return res.status(409).json({ error: 'Email already registered.' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    // newsOptIn is opt-in only — the checkbox is never pre-ticked (S2), so a
-    // missing/false value here just leaves email_news at its schema default
-    // (false) with no opted_in_at, same as never touching this at all.
-    const newsOptInBool = newsOptIn === true;
-    const { rows } = await query(
-      `INSERT INTO users (email, password_hash, date_of_birth, terms_accepted_at, terms_policy_version,
-                           email_news, email_news_opted_in_at)
-       VALUES ($1, $2, $3, NOW(), $4, $5, CASE WHEN $5 THEN NOW() ELSE NULL END)
-       RETURNING user_id, email, account_status, created_at, member_id, token_version`,
-      [email.toLowerCase(), passwordHash, dateOfBirth, POLICY_VERSION, newsOptInBool],
-    );
-    const user = rows[0];
-
-    // Send verification email (non-blocking — registration succeeds either way)
-    _createVerificationToken(user.user_id)
-      .then(rawToken => sendVerificationEmail(user.email, rawToken))
-      .catch(e => console.error('[auth/register] verification email failed:', e.message));
+    const user = await registerAccount(req.body);
 
     const token = signToken(user.user_id, user.token_version);
     res.cookie('token', token, COOKIE_OPTS);
@@ -181,6 +77,7 @@ export async function register(req, res) {
       },
     });
   } catch (err) {
+    if (err instanceof AccountError) return res.status(err.status).json({ error: err.message });
     console.error('[auth/register]', err);
     return res.status(500).json({ error: 'Registration failed — please try again.' });
   }
@@ -190,37 +87,7 @@ export async function register(req, res) {
 
 export async function login(req, res) {
   try {
-    const { email, password } = req.body ?? {};
-
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required.' });
-    }
-
-    const { rows } = await query(
-      `SELECT user_id, email, password_hash, account_status, token_version
-       FROM users WHERE email = $1`,
-      [email.toLowerCase()],
-    );
-    const user = rows[0];
-
-    const INVALID = 'Invalid credentials.';
-    if (!user) return res.status(401).json({ error: INVALID });
-
-    // Google-only accounts have no password — must not be able to log in here.
-    if (!user.password_hash) return res.status(401).json({ error: INVALID });
-
-    const match = await bcrypt.compare(password, user.password_hash);
-    if (!match) return res.status(401).json({ error: INVALID });
-
-    if (user.account_status === 'suspended') {
-      return res.status(403).json({ error: 'Your account is suspended. Contact hello@truehive.app.' });
-    }
-
-    await _cancelPendingDeletionIfAny(user.user_id);
-    if (user.account_status === 'pending_deletion') user.account_status = 'active';
-
-    query('UPDATE users SET last_login = NOW() WHERE user_id = $1', [user.user_id])
-      .catch(e => console.error('[auth/login] last_login update failed:', e.message));
+    const user = await authenticateAccount(req.body);
 
     const token = signToken(user.user_id, user.token_version);
     res.cookie('token', token, COOKIE_OPTS);
@@ -233,6 +100,7 @@ export async function login(req, res) {
       },
     });
   } catch (err) {
+    if (err instanceof AccountError) return res.status(err.status).json({ error: err.message });
     console.error('[auth/login]', err);
     return res.status(500).json({ error: 'Login failed — please try again.' });
   }
@@ -308,6 +176,7 @@ export async function getMe(req, res) {
         fullName:        profile?.full_name         ?? null,
         profilePhotoUrl: profile?.profile_photo_url ?? null,
         hasGoogle:       googleResult.rows.length > 0,
+        ...(req.mobileIdentity ? { needsConsent: req.mobileIdentity.needsConsent } : {}),
       },
     });
   } catch (err) {

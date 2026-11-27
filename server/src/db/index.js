@@ -10,7 +10,7 @@ const localStaging = process.env.P73A_LOCAL_POSTGRES === '1'
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: localStaging ? false : { rejectUnauthorized: false },
+  ssl: localStaging ? false : { rejectUnauthorized: process.env.MOBILE_AUTH_DEV_ONLY === '1' },
 });
 pool.on('error',error=>reportProblem('[db] idle connection lost',{code:error.code||'connection_error'}));
 

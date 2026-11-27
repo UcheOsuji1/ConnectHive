@@ -1,3 +1,4 @@
+import { mobileIdentity } from '../lib/mobileSessions.js';
 import jwt   from 'jsonwebtoken';
 import * as Sentry from '@sentry/node';
 import { query } from '../db/index.js';
@@ -27,16 +28,19 @@ export function invalidateTokenVersion(userId) {
 
 export async function requireAuth(req, res, next) {
   const token = req.cookies?.token;
-  if (!token) {
+  if (!token && !req.headers.authorization) {
     return res.status(401).json({ error: 'Not authenticated' });
   }
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const native = await mobileIdentity(req);
+    if (native) res.set('Cache-Control', 'no-store');
+    const payload = native ?? jwt.verify(token, process.env.JWT_SECRET);
+    if (!native && payload.purpose === 'mobile-access') throw new Error('Wrong token purpose');
     req.userId = payload.userId;
     Sentry.setUser({ id: payload.userId }); // id only — never email or name
 
     // Verify the token's version matches the DB (detects post-logout sessions).
-    if (payload.tokenVersion !== undefined) {
+    if (!native && payload.tokenVersion !== undefined) {
       const dbVersion = await dbTokenVersion(payload.userId);
       if (payload.tokenVersion !== dbVersion) {
         return res.status(401).json({ error: 'Session expired — please log in again' });
