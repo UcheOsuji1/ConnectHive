@@ -20,15 +20,35 @@ function logProblemOnce(message, extra) {
   reportProblem(message, extra);
 }
 
+const LA_OFFSET_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'shortOffset' });
+
+// The UTC instant for LA midnight on `instant`'s LA calendar date — reads
+// the real, DST-aware offset from Intl's timezone database instead of
+// hardcoding -08:00, which put "Today" at 1 AM LA for most of the year
+// (Mar-Nov, while LA observes PDT/-07:00).
+function laMidnightUtc(instant) {
+  const laDateStr = instant.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); // 'YYYY-MM-DD'
+  // The offset right at UTC-midnight of that date is the same offset LA
+  // midnight itself uses — DST transitions happen at 2 AM local, not at
+  // midnight, so this never straddles a transition.
+  const probe = new Date(`${laDateStr}T00:00:00Z`);
+  const offsetName = LA_OFFSET_FMT.formatToParts(probe).find(p => p.type === 'timeZoneName')?.value ?? 'GMT-8';
+  const match = offsetName.match(/GMT([+-]\d+)(?::(\d+))?/);
+  const hours = match ? parseInt(match[1], 10) : -8;
+  const minutes = match?.[2] ? parseInt(match[2], 10) : 0;
+  const sign = hours < 0 ? '-' : '+';
+  const hh = String(Math.abs(hours)).padStart(2, '0');
+  const mm = String(minutes).padStart(2, '0');
+  return new Date(`${laDateStr}T00:00:00${sign}${hh}:${mm}`);
+}
+
 // LA-time range boundaries. 'today' is used by callers to decide whether to
-// bucket the per-day chart by hour instead of by day.
-export function rangeBounds(range) {
-  const to = new Date();
-  if (range === 'today') {
-    const laToday = to.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-    const from = new Date(`${laToday}T00:00:00-08:00`); // PST offset; HogQL compares by instant, a few hours of DST slack doesn't change which day a visit's local date falls into
-    return { from, to };
-  }
+// bucket the per-day chart by hour instead of by day. `now` is overridable
+// so tests can simulate "the clock reads a July date" without touching the
+// system clock.
+export function rangeBounds(range, now = new Date()) {
+  const to = now;
+  if (range === 'today') return { from: laMidnightUtc(to), to };
   if (range === '7d')  return { from: new Date(to.getTime() - 7  * 86400e3), to };
   if (range === '30d') return { from: new Date(to.getTime() - 30 * 86400e3), to };
   return { from: new Date('2024-01-01T00:00:00Z'), to }; // 'all'

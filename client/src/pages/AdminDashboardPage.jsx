@@ -279,7 +279,7 @@ export default function AdminDashboardPage() {
                       <tr key={r.city}><td style={td}>{r.city}</td><td style={td}>{r.people}</td><td style={td}>{r.waiting}</td><td style={td}>{r.hives}</td></tr>
                     ))}
                     <tr><td style={td}>Online only</td><td style={td}>—</td><td style={td}>—</td><td style={td}>{dash.where.onlineHives}</td></tr>
-                    <tr><td style={{ ...td, color: '#5c554a' }}>No city given</td><td style={td}>{dash.where.noCityGiven.people}</td><td style={td}>{dash.where.noCityGiven.waiting}</td><td style={td}>—</td></tr>
+                    <tr><td style={{ ...td, color: '#5c554a' }}>No city given</td><td style={td}>{dash.where.noCityGiven.people}</td><td style={td}>{dash.where.noCityGiven.waiting}</td><td style={td}>{dash.where.noCityGiven.hives}</td></tr>
                   </tbody>
                 </table>
                 {dash.where.insight && <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>{dash.where.insight}</p>}

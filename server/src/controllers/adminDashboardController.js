@@ -68,7 +68,7 @@ export async function getDashboard(req, res) {
                AND NOT (lower(email) = ANY($3::text[]))) AS signed_up,
            (SELECT COUNT(DISTINCT uad.user_id)::int FROM user_active_days uad
               JOIN users u ON u.user_id = uad.user_id
-             WHERE uad.day BETWEEN $1::date AND $2::date AND u.exclude_from_stats = FALSE
+             WHERE uad.day BETWEEN ($1::timestamptz AT TIME ZONE 'America/Los_Angeles')::date AND ($2::timestamptz AT TIME ZONE 'America/Los_Angeles')::date AND u.exclude_from_stats = FALSE
                AND NOT (lower(u.email) = ANY($3::text[]))) AS signed_in,
            (SELECT COUNT(*)::int FROM site_waitlist sw JOIN users u ON u.user_id = sw.user_id
              WHERE sw.status = 'waiting' AND u.exclude_from_stats = FALSE
@@ -90,17 +90,17 @@ export async function getDashboard(req, res) {
         `SELECT
            (SELECT COUNT(*)::int FROM hives h
              WHERE h.hive_status = 'active' AND h.deleted_at IS NULL
-               AND h.creator_user_id NOT IN (SELECT user_id FROM users WHERE exclude_from_stats = TRUE)) AS active,
+               AND NOT EXISTS (SELECT 1 FROM users ux WHERE ux.user_id = h.creator_user_id AND ux.exclude_from_stats)) AS active,
            (SELECT COUNT(*)::int FROM hives h
              WHERE h.hive_status = 'active' AND h.deleted_at IS NULL AND h.created_at BETWEEN $1 AND $2
-               AND h.creator_user_id NOT IN (SELECT user_id FROM users WHERE exclude_from_stats = TRUE)) AS new`,
+               AND NOT EXISTS (SELECT 1 FROM users ux WHERE ux.user_id = h.creator_user_id AND ux.exclude_from_stats)) AS new`,
         [from.toISOString(), to.toISOString()],
       ),
       query(
         `SELECT c.category_name AS name, COUNT(*)::int AS n
            FROM hives h LEFT JOIN categories c ON c.category_id = h.category_id
           WHERE h.hive_status = 'active' AND h.deleted_at IS NULL
-            AND h.creator_user_id NOT IN (SELECT user_id FROM users WHERE exclude_from_stats = TRUE)
+            AND NOT EXISTS (SELECT 1 FROM users ux WHERE ux.user_id = h.creator_user_id AND ux.exclude_from_stats)
           GROUP BY c.category_name ORDER BY n DESC`,
       ),
       query(
@@ -109,13 +109,13 @@ export async function getDashboard(req, res) {
                   WHERE hm.hive_id = h.hive_id AND hm.membership_status = 'active' AND u2.is_system = FALSE) AS members
            FROM hives h
           WHERE h.hive_status = 'active' AND h.deleted_at IS NULL
-            AND h.creator_user_id NOT IN (SELECT user_id FROM users WHERE exclude_from_stats = TRUE)
+            AND NOT EXISTS (SELECT 1 FROM users ux WHERE ux.user_id = h.creator_user_id AND ux.exclude_from_stats)
           ORDER BY h.created_at DESC LIMIT 5`,
       ),
       query(
         `SELECT COUNT(*)::int AS n FROM hives h
           WHERE h.hive_status = 'active' AND h.deleted_at IS NULL
-            AND h.creator_user_id IN (SELECT user_id FROM users WHERE exclude_from_stats = TRUE)`,
+            AND EXISTS (SELECT 1 FROM users ux WHERE ux.user_id = h.creator_user_id AND ux.exclude_from_stats)`,
       ),
       // People per free-text location, bucketed below by metro.
       query(
@@ -131,7 +131,7 @@ export async function getDashboard(req, res) {
       query(
         `SELECT COUNT(*)::int AS n FROM hives h
           WHERE h.hive_status = 'active' AND h.deleted_at IS NULL AND h.location_type = 'online'
-            AND h.creator_user_id NOT IN (SELECT user_id FROM users WHERE exclude_from_stats = TRUE)`,
+            AND NOT EXISTS (SELECT 1 FROM users ux WHERE ux.user_id = h.creator_user_id AND ux.exclude_from_stats)`,
       ),
       query(
         `SELECT COUNT(*)::int AS n FROM users u
@@ -191,7 +191,7 @@ export async function getDashboard(req, res) {
                 COUNT(*) FILTER (WHERE EXISTS (
                   SELECT 1 FROM user_active_days uad
                    WHERE uad.user_id = cohort.user_id
-                     AND uad.day BETWEEN (cohort.got_in_at + INTERVAL '7 days')::date AND (cohort.got_in_at + INTERVAL '14 days')::date
+                     AND uad.day BETWEEN ((cohort.got_in_at + INTERVAL '7 days') AT TIME ZONE 'America/Los_Angeles')::date AND ((cohort.got_in_at + INTERVAL '14 days') AT TIME ZONE 'America/Los_Angeles')::date
                 ))::int AS numer
            FROM cohort`,
         [from.toISOString(), to.toISOString(), excluded],
@@ -211,43 +211,74 @@ export async function getDashboard(req, res) {
     const hiveInvites = letInByReason.hive_invite ?? 0;
     const byFriends = letInByReason.referrals_10 ?? 0;
 
-    // Bucket free-text locations into metro rows (cached DB-only lookups —
-    // never the live geocoder).
-    const metroTotals = new Map(); // metroKey|rawLabel -> { label, people, waiting }
-    let noAreaMatch = { people: 0, waiting: 0 };
+    // Bucket free-text locations into metro rows — people and Hives are
+    // keyed the SAME way (resolved metro_key when there is one, else a
+    // raw-text bucket), so a Hive stored with "Los Angeles, CA" and no
+    // metro_key lands on the same row as people whose location resolves to
+    // the "Los Angeles" metro, and a city with Hives but no people (or vice
+    // versa) still gets its own row instead of silently disappearing or
+    // dropping out of the Hives total. DB-only lookups (cached), never the
+    // live geocoder.
+    const { rows: hiveLocRows } = await query(
+      `SELECT h.metro_key, h.location, COUNT(*)::int AS n
+         FROM hives h
+        WHERE h.hive_status = 'active' AND h.deleted_at IS NULL AND h.location_type <> 'online'
+          AND NOT EXISTS (SELECT 1 FROM users ux WHERE ux.user_id = h.creator_user_id AND ux.exclude_from_stats)
+        GROUP BY h.metro_key, h.location`,
+    );
+
+    // `knownMetroKey` lets a Hive (which already stores its own metro_key)
+    // skip the resolve step people always need, since profiles/site_waitlist
+    // have no metro_key column of their own.
+    async function bucketKeyFor(locationText, knownMetroKey) {
+      if (knownMetroKey) return { bucketKey: knownMetroKey, metroKey: knownMetroKey, rawLabel: null };
+      if (!locationText) return null; // no location at all — counted separately, never guessed into a bucket
+      const resolved = await metroForLocation(locationText);
+      if (resolved) return { bucketKey: resolved, metroKey: resolved, rawLabel: null };
+      return { bucketKey: `raw:${locationText.toLowerCase().trim()}`, metroKey: null, rawLabel: locationText };
+    }
+
+    const metroTotals = new Map(); // bucketKey -> { metroKey, rawLabel, people, waiting, hives }
+    function bucketFor(b) {
+      let entry = metroTotals.get(b.bucketKey);
+      if (!entry) {
+        entry = { metroKey: b.metroKey, rawLabel: b.rawLabel, people: 0, waiting: 0, hives: 0 };
+        metroTotals.set(b.bucketKey, entry);
+      } else if (!entry.rawLabel && b.rawLabel) {
+        entry.rawLabel = b.rawLabel;
+      }
+      return entry;
+    }
+
     for (const row of whereRows) {
       if (!row.loc) continue; // counted separately as "No city given"
-      const metroKey = await metroForLocation(row.loc);
-      const bucketKey = metroKey ?? `raw:${row.loc.toLowerCase()}`;
-      const existing = metroTotals.get(bucketKey) ?? { label: null, metroKey, people: 0, waiting: 0 };
-      existing.people += row.people;
-      existing.waiting += row.waiting;
-      if (!existing.label) existing.label = row.loc; // placeholder; resolved metro name filled below
-      metroTotals.set(bucketKey, existing);
+      const b = await bucketKeyFor(row.loc, null);
+      const entry = bucketFor(b);
+      entry.people += row.people;
+      entry.waiting += row.waiting;
     }
+
+    // In-person Hives with neither a metro_key nor a location string add to
+    // the "No city given" row's Hives cell instead of a bucket of their own.
+    let noCityHives = 0;
+    for (const row of hiveLocRows) {
+      const b = await bucketKeyFor(row.location, row.metro_key);
+      if (!b) { noCityHives += row.n; continue; }
+      bucketFor(b).hives += row.n;
+    }
+
     const metroKeys = [...metroTotals.values()].map(v => v.metroKey).filter(Boolean);
     const metroNames = metroKeys.length
       ? await query(`SELECT metro_key, name FROM metros WHERE metro_key = ANY($1)`, [metroKeys])
       : { rows: [] };
     const nameByKey = Object.fromEntries(metroNames.rows.map(r => [r.metro_key, r.name]));
-    for (const v of metroTotals.values()) {
-      if (v.metroKey && nameByKey[v.metroKey]) v.label = nameByKey[v.metroKey];
-    }
 
     const whereCityRows = [...metroTotals.values()]
-      .sort((a, b) => b.people - a.people)
-      .map(v => ({ city: v.label, people: v.people, waiting: v.waiting, hives: 0 }));
-
-    // Hives per metro, for the same rows (separate cheap aggregate query).
-    const { rows: hivesByMetro } = await query(
-      `SELECT COALESCE(m.name, h.location) AS label, COUNT(*)::int AS n
-         FROM hives h LEFT JOIN metros m ON m.metro_key = h.metro_key
-        WHERE h.hive_status = 'active' AND h.deleted_at IS NULL AND h.location_type <> 'online'
-          AND h.creator_user_id NOT IN (SELECT user_id FROM users WHERE exclude_from_stats = TRUE)
-        GROUP BY label`,
-    );
-    const hivesByLabel = Object.fromEntries(hivesByMetro.map(r => [r.label, r.n]));
-    for (const row of whereCityRows) row.hives = hivesByLabel[row.city] ?? 0;
+      .map(v => ({
+        city: v.metroKey ? (nameByKey[v.metroKey] ?? v.metroKey) : v.rawLabel,
+        people: v.people, waiting: v.waiting, hives: v.hives,
+      }))
+      .sort((a, b) => b.people - a.people);
 
     let insight = null;
     const candidate = whereCityRows
@@ -278,7 +309,7 @@ export async function getDashboard(req, res) {
       where: {
         rows: whereCityRows,
         onlineHives: onlineHives.n,
-        noCityGiven: { people: noCityGiven.n, waiting: whereRows.filter(r => !r.loc).reduce((s, r) => s + r.waiting, 0) },
+        noCityGiven: { people: noCityGiven.n, waiting: whereRows.filter(r => !r.loc).reduce((s, r) => s + r.waiting, 0), hives: noCityHives },
         insight,
       },
       hives: {
@@ -335,7 +366,7 @@ async function peopleBaseQuery({ tab, q, city, range }) {
   }
   if (tab === 'waiting')     clauses.push(`sw.status = 'waiting'`);
   if (tab === 'letIn')       clauses.push(`sw.status = 'let_in'`, `sw.let_in_at BETWEEN ${addVal(from.toISOString())} AND ${addVal(to.toISOString())}`);
-  if (tab === 'signedInWeek') clauses.push(`EXISTS (SELECT 1 FROM user_active_days uad WHERE uad.user_id = u.user_id AND uad.day >= (NOW() - INTERVAL '7 days')::date)`);
+  if (tab === 'signedInWeek') clauses.push(`EXISTS (SELECT 1 FROM user_active_days uad WHERE uad.user_id = u.user_id AND uad.day >= ((NOW() - INTERVAL '7 days') AT TIME ZONE 'America/Los_Angeles')::date)`);
   if (q) {
     const p = addVal(`%${q}%`);
     clauses.push(`(p.full_name ILIKE ${p} OR u.email ILIKE ${p})`);
@@ -345,6 +376,15 @@ async function peopleBaseQuery({ tab, q, city, range }) {
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   return { where, vals };
 }
+
+// Shared by PEOPLE_SELECT below and getPeople's filtered count — the `r`
+// (waitlist place) join only matters for the SELECT list, never for a
+// WHERE clause peopleBaseQuery builds, so the count query skips it.
+const PEOPLE_JOINS = `
+    FROM users u
+    LEFT JOIN profiles p ON p.user_id = u.user_id
+    LEFT JOIN site_waitlist sw ON sw.user_id = u.user_id
+`;
 
 const PEOPLE_SELECT = `
   SELECT u.user_id, u.email, u.email_verified, u.created_at, u.exclude_from_stats,
@@ -357,9 +397,7 @@ const PEOPLE_SELECT = `
            WHERE j.user_id = u.user_id ORDER BY j.created_at ASC LIMIT 1) AS invite_hive_name,
          (SELECT p2.full_name FROM site_referrals sr LEFT JOIN profiles p2 ON p2.user_id = sr.referrer_user_id
            WHERE sr.referred_user_id = u.user_id LIMIT 1) AS referrer_full_name
-    FROM users u
-    LEFT JOIN profiles p ON p.user_id = u.user_id
-    LEFT JOIN site_waitlist sw ON sw.user_id = u.user_id
+    ${PEOPLE_JOINS}
     LEFT JOIN (${PLACE_CTE} SELECT user_id, place FROM ranked) r ON r.user_id = u.user_id
 `;
 
@@ -404,17 +442,24 @@ export async function getPeople(req, res) {
              WHERE sw.status = 'let_in' AND sw.let_in_at BETWEEN $2 AND $3
                AND u.exclude_from_stats = FALSE AND NOT (lower(u.email) = ANY($1::text[]))) AS let_in,
            (SELECT COUNT(DISTINCT uad.user_id)::int FROM user_active_days uad JOIN users u ON u.user_id = uad.user_id
-             WHERE uad.day >= (NOW() - INTERVAL '7 days')::date AND u.exclude_from_stats = FALSE AND NOT (lower(u.email) = ANY($1::text[]))) AS signed_in_week,
+             WHERE uad.day >= ((NOW() - INTERVAL '7 days') AT TIME ZONE 'America/Los_Angeles')::date AND u.exclude_from_stats = FALSE AND NOT (lower(u.email) = ANY($1::text[]))) AS signed_in_week,
            (SELECT COUNT(*)::int FROM users WHERE exclude_from_stats = TRUE) AS test_seed`,
         [excluded, from.toISOString(), to.toISOString()],
       ),
       peopleBaseQuery({ tab, q, city, range }),
     ]);
 
-    const { rows } = await query(
-      `${PEOPLE_SELECT} ${where} ORDER BY u.created_at DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
-      vals,
-    );
+    // matchCount/pageCount reflect the CURRENT tab + search + city filter —
+    // the tab badge counts above stay unfiltered on purpose, so a search
+    // never changes what "Waiting 58" etc. reads.
+    const [{ rows }, { rows: [matchRow] }] = await Promise.all([
+      query(
+        `${PEOPLE_SELECT} ${where} ORDER BY u.created_at DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
+        vals,
+      ),
+      query(`SELECT COUNT(*)::int AS n ${PEOPLE_JOINS} ${where}`, vals),
+    ]);
+    const matchCount = matchRow.n;
 
     res.json({
       counts: {
@@ -426,11 +471,8 @@ export async function getPeople(req, res) {
       },
       rows: rows.map(mapPeopleRow),
       page,
-      pageCount: Math.max(1, Math.ceil((tab === 'everyone' ? counts.rows[0].everyone
-        : tab === 'waiting' ? counts.rows[0].waiting
-        : tab === 'letIn' ? counts.rows[0].let_in
-        : tab === 'signedInWeek' ? counts.rows[0].signed_in_week
-        : counts.rows[0].test_seed) / PAGE_SIZE)),
+      matchCount,
+      pageCount: Math.max(1, Math.ceil(matchCount / PAGE_SIZE)),
     });
   } catch (err) {
     console.error('[adminDashboard/getPeople]', err);
@@ -525,7 +567,7 @@ export async function getPerson(req, res) {
       ),
       query(`SELECT answer, reasons, note FROM user_checkins WHERE user_id = $1`, [userId]),
       query(`SELECT method, created_at FROM sign_in_events WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`, [userId]),
-      query(`SELECT COUNT(*)::int AS n FROM user_active_days WHERE user_id = $1 AND day >= (NOW() - INTERVAL '30 days')::date`, [userId]),
+      query(`SELECT COUNT(*)::int AS n FROM user_active_days WHERE user_id = $1 AND day >= ((NOW() - INTERVAL '30 days') AT TIME ZONE 'America/Los_Angeles')::date`, [userId]),
     ]);
 
     if (!user) return res.status(404).json({ error: 'Not found.' });
