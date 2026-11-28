@@ -168,7 +168,10 @@ export async function acceptInvite(hiveId, userId, { roleId, portfolioUrl } = {}
     `SELECT 1 FROM hive_members WHERE hive_id = $1 AND user_id = $2 AND membership_status = 'active'`,
     [hiveId, userId],
   );
-  if (existingMember) return { alreadyMember: true, hiveId };
+  if (existingMember) {
+    await clearPendingInvite(userId, hiveId);
+    return { alreadyMember: true, hiveId };
+  }
 
   const { rows: [profile] } = await query('SELECT gender FROM profiles WHERE user_id = $1', [userId]);
   if (!fits(hive.gender_policy, profile?.gender ?? null)) return { ...forbiddenBody(hive.gender_policy), status: 403 };
@@ -238,11 +241,26 @@ async function _isActiveMember(hiveId, userId) {
   return rows.length > 0;
 }
 
-export async function rememberInvite(userId, hiveId) {
-  await query(
+// db is called as db(sql, params) — pass the module's own `query`, or
+// (sql, params) => client.query(sql, params) to stay inside a transaction.
+export async function rememberInvite(db, userId, hiveId) {
+  await db(
     `INSERT INTO pending_hive_invites (user_id, hive_id) VALUES ($1, $2)
      ON CONFLICT (user_id) DO UPDATE SET hive_id = EXCLUDED.hive_id, created_at = NOW()`,
     [userId, hiveId],
+  );
+}
+
+// A remembered invite only ever means "not a member yet." Once someone
+// becomes one — through this link, a direct request, or billing checkout —
+// the reminder is stale and must go, or RequireAuth bounces them back to
+// /i/:code forever.
+export async function clearPendingInvite(userId, hiveId) {
+  await query('DELETE FROM pending_hive_invites WHERE user_id = $1', [userId]);
+  await query(
+    `UPDATE hive_invite_joins SET joined_at = NOW()
+      WHERE hive_id = $1 AND user_id = $2 AND joined_at IS NULL`,
+    [hiveId, userId],
   );
 }
 
@@ -256,5 +274,14 @@ export async function getPendingInvite(userId) {
     [userId],
   );
   if (!row || !row.code) return null; // Hive gone, or (shouldn't happen) no link
+
+  const { rows: [member] } = await query(
+    `SELECT 1 FROM hive_members WHERE hive_id = $1 AND user_id = $2 AND membership_status = 'active'`,
+    [row.hive_id, userId],
+  );
+  if (member) {
+    await clearPendingInvite(userId, row.hive_id);
+    return null;
+  }
   return { code: row.code, hiveId: row.hive_id, hiveName: row.hive_name };
 }

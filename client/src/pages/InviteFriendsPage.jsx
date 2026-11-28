@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
 import { copyLinkToClipboard } from '../lib/shareLink.js';
+import Navbar from '../components/Navbar.jsx';
+import '../styles/hive-invite.css';
 
 const GOLD = '#c49a28';
 const INK = '#1e1b18';
@@ -15,6 +17,14 @@ const STATUS_STYLE = {
   'On TrueHive':             { background: '#e7f1e4', color: '#2f5a2a' },
   'Waiting in line':         { background: '#fbf3dc', color: '#8a6510' },
   "Hasn't verified email":   { background: '#f1ede6', color: '#5c554a' },
+};
+
+// Friend-list avatar initial chip — color carries the same status the
+// badge beside it names, instead of every avatar reading identically.
+const AVATAR_STYLE = {
+  'On TrueHive':           { background: '#8a6510', color: '#fff' },
+  'Waiting in line':       { background: '#c49a28', color: '#1e1b18' },
+  "Hasn't verified email": { background: '#e4d9c3', color: '#1e1b18' },
 };
 
 export default function InviteFriendsPage() {
@@ -65,7 +75,8 @@ export default function InviteFriendsPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: PAPER, fontFamily: "'DM Sans', sans-serif", color: INK }}>
-      <main style={{ maxWidth: 1120, margin: '0 auto', padding: '48px 24px 72px', display: 'flex', flexDirection: 'column', gap: 28 }}>
+      <Navbar />
+      <main style={{ maxWidth: 1120, margin: '0 auto', padding: '48px 24px 72px', paddingTop: 'calc(var(--nav-h, 64px) + 48px)', display: 'flex', flexDirection: 'column', gap: 28 }}>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 720 }}>
           <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 52, lineHeight: 1.04, fontWeight: 700 }}>
@@ -78,7 +89,12 @@ export default function InviteFriendsPage() {
 
         {data.waitlistOn && (
           <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', background: '#fbf3dc', border: '1px solid #ecd9a0', borderRadius: 14, padding: '16px 20px' }}>
-            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8a6510" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }}>
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="11" />
+              <line x1="12" y1="8" x2="12" y2="8" />
+            </svg>
+            <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: '#1e1b18' }}>
               TrueHive has a waitlist right now. Friends who use this link wait in line like everyone else.{' '}
               <strong>To bring someone straight in, invite them to one of your Hives below.</strong>
             </p>
@@ -95,8 +111,8 @@ export default function InviteFriendsPage() {
                 <label htmlFor="if-link" style={{ position: 'absolute', left: -9999 }}>Your invite link</label>
                 <input id="if-link" readOnly value={displayLink}
                   style={{ flex: '1 1 240px', minWidth: 0, font: 'inherit', fontSize: 15, padding: '13px 16px', border: '1px solid #d6c8a8', borderRadius: 12, background: '#fbf8f2', color: INK, boxSizing: 'border-box' }} />
-                <button type="button" onClick={() => copyPersonal('link_button')}
-                  style={{ flex: '0 0 auto', font: 'inherit', fontWeight: 700, fontSize: 15, padding: '13px 22px', border: 'none', borderRadius: 12, background: `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: 'pointer', minHeight: 44 }}>
+                <button type="button" onClick={() => copyPersonal('link_button')} className="if-copy-btn"
+                  style={{ font: 'inherit', fontWeight: 700, fontSize: 15, padding: '13px 22px', border: 'none', borderRadius: 12, background: `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: 'pointer', minHeight: 44 }}>
                   {copiedPersonal ? 'Copied' : 'Copy link'}
                 </button>
               </div>
@@ -134,7 +150,7 @@ export default function InviteFriendsPage() {
                 <p style={{ margin: 0, fontSize: 14, color: '#4a443b' }}>No friends yet. Share your link above.</p>
               ) : data.friends.map((f, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: i < data.friends.length - 1 ? '1px solid #efe6d3' : 'none' }}>
-                  <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#8a6510', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
+                  <span style={{ width: 34, height: 34, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, flexShrink: 0, ...(AVATAR_STYLE[f.status] ?? AVATAR_STYLE['On TrueHive']) }}>
                     {f.name[0]?.toUpperCase() ?? '?'}
                   </span>
                   <span style={{ flex: 1, fontSize: 15 }}>{f.name}</span>
@@ -175,7 +191,9 @@ export default function InviteFriendsPage() {
                         : `Skips the line for ${h.skipUsed} of ${h.skipCap} new accounts`}
                     </span>
                     <button type="button" onClick={() => copyHiveLink(h)}
-                      style={{ alignSelf: 'flex-start', font: 'inherit', fontWeight: 700, fontSize: 14, padding: '10px 16px', borderRadius: 10, border: 'none', background: '#e8c84a', color: INK, cursor: 'pointer' }}>
+                      style={h.skipUsed >= h.skipCap
+                        ? { alignSelf: 'flex-start', font: 'inherit', fontWeight: 700, fontSize: 14, padding: '10px 16px', borderRadius: 10, border: '1px solid #5c554a', background: 'transparent', color: '#f5f0e8', cursor: 'pointer' }
+                        : { alignSelf: 'flex-start', font: 'inherit', fontWeight: 700, fontSize: 14, padding: '10px 16px', borderRadius: 10, border: 'none', background: '#e8c84a', color: INK, cursor: 'pointer' }}>
                       {copiedHiveId === h.hiveId ? 'Copied' : 'Copy Hive invite link'}
                     </button>
                   </div>
@@ -208,7 +226,7 @@ export default function InviteFriendsPage() {
                 </ol>
               )}
               <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14, marginTop: 4 }}>
-                <input type="checkbox" checked={data.showOnLeaderboard} onChange={e => toggleLeaderboard(e.target.checked)} />
+                <input type="checkbox" checked={data.showOnLeaderboard} onChange={e => toggleLeaderboard(e.target.checked)} style={{ accentColor: GOLD }} />
                 Show my first name on this list
               </label>
             </section>

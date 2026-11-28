@@ -265,3 +265,15 @@
     padding: 24px;
   }
 }
+
+/* Invite friends page — personal-link copy button. Full width under the
+   field at phone width instead of sitting half-width beside it. */
+.if-copy-btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 480px) {
+  .if-copy-btn {
+    flex: 1 1 100%;
+  }
+}

@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
 import { query, getClient } from '../db/index.js';
 import {
   resolveCode, acceptInvite, trySkipSpot, recordArrival, rememberInvite,
-  getLinkView, resetLink, setCap,
+  clearPendingInvite, getLinkView, resetLink, setCap,
 } from '../lib/hiveInvites.js';
 import { fits } from '../lib/genderPolicy.js';
 import { isBlockedEitherWay } from '../lib/blocks.js';
@@ -97,6 +97,7 @@ export async function getHiveInvitePreview(req, res) {
         accessStatus: acct?.access_status ?? null,
         isMember: Boolean(member),
         fits: fits(hive.gender_policy, profile?.gender ?? null),
+        genderSet: profile?.gender != null,
         blocked: owner ? await isBlockedEitherWay(owner.user_id, viewerUserId) : false,
       };
     }
@@ -131,7 +132,10 @@ export async function acceptHiveInvite(req, res) {
       `SELECT 1 FROM hive_members WHERE hive_id = $1 AND user_id = $2 AND membership_status = 'active'`,
       [link.hive_id, req.userId],
     );
-    if (existingMember) return res.json({ alreadyMember: true, hiveId: link.hive_id });
+    if (existingMember) {
+      await clearPendingInvite(req.userId, link.hive_id);
+      return res.json({ alreadyMember: true, hiveId: link.hive_id });
+    }
 
     if (acct.access_status === 'waiting') {
       const client = await getClient();
@@ -146,6 +150,11 @@ export async function acceptHiveInvite(req, res) {
           // — email verification isn't one of the rules the invite table
           // lists as still applying.
           await letIn(client, [req.userId], { reason: 'hive_invite', batchId: null, requireVerifiedEmail: false });
+          // Matches the sign-up path exactly (authController.js): seen now,
+          // so /youre-in never shows the "we saved you a spot" screen to
+          // someone this link already let straight in.
+          await client.query(`UPDATE site_waitlist SET youre_in_seen_at = NOW() WHERE user_id = $1`, [req.userId]);
+          await rememberInvite((sql, params) => client.query(sql, params), req.userId, link.hive_id);
         }
         await recordArrival(client, link.hive_id, req.userId, { skippedLine: gotSpot });
         await client.query('COMMIT');
@@ -157,9 +166,16 @@ export async function acceptHiveInvite(req, res) {
       }
 
       if (!gotSpot) {
-        await rememberInvite(req.userId, link.hive_id);
+        await rememberInvite(query, req.userId, link.hive_id);
         return res.json({ waiting: true });
       }
+
+      // They're active now but may have no profile yet — same as a brand
+      // new sign-up, profile setup comes first, then they come back here
+      // (via the remembered invite) to actually join. A user who somehow
+      // already has a profile at this point (re-opening the link) joins now.
+      const { rows: [profile] } = await query('SELECT 1 FROM profiles WHERE user_id = $1', [req.userId]);
+      if (!profile) return res.json({ letIn: true });
     }
 
     const result = await acceptInvite(link.hive_id, req.userId, {

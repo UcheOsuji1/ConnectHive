@@ -122,7 +122,7 @@ function OwnerAdminPanel({ hiveId, hiveName, onClose, modalRef }) {
 
           <div className="hiv-link-row">
             <label htmlFor="hiv-link-input" style={{ position: 'absolute', left: -9999 }}>Hive invite link</label>
-            <input id="hiv-link-input" type="text" readOnly value={link.link} className="hiv-link-input" />
+            <input id="hiv-link-input" type="text" readOnly value={link.link.replace(/^https?:\/\//, '')} className="hiv-link-input" />
             <button type="button" className="hiv-copy-btn" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
           </div>
 
@@ -204,7 +204,7 @@ function MemberPanel({ hiveId, hiveName, onClose, modalRef }) {
       <p className="hiv-body">People who open this link see the Hive and can ask to join. New people sign up through the TrueHive waitlist.</p>
       <div className="hiv-link-row">
         <label htmlFor="hivm-link-input" style={{ position: 'absolute', left: -9999 }}>Hive link</label>
-        <input id="hivm-link-input" type="text" readOnly value={link} className="hiv-link-input" />
+        <input id="hivm-link-input" type="text" readOnly value={link.replace(/^https?:\/\//, '')} className="hiv-link-input" />
         <button type="button" className="hiv-copy-btn" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
       </div>
       <p className="hiv-member-link">
