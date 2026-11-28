@@ -36,6 +36,7 @@ import { requireAccess } from './middleware/access.js';
 import waitlistRoutes from './routes/waitlist.js';
 import hiveInvitesRoutes from './routes/hiveInvites.js';
 import invitesRoutes from './routes/invites.js';
+import checkinRoutes from './routes/checkin.js';
 import { startRsvpReminderJob } from './jobs/rsvpReminderJob.js';
 import { startPlanSuggestionJob } from './jobs/planSuggestionJob.js';
 import { startCostNudgeJob } from './jobs/costNudgeJob.js';
@@ -191,6 +192,7 @@ app.use('/api/admin',         adminRoutes);
 app.use('/api/metros',        metroRoutes);
 app.use('/api/billing',       billingRoutes);
 app.use('/api/dm',            dmRoutes);
+app.use('/api/checkin',       checkinRoutes);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((_req, res) => {

@@ -24,7 +24,7 @@ const REQUIRED = {
           'deletion_requested_at', 'deletion_scheduled_for', 'deleted_at',
           'suspended_at', 'suspension_note',
           'email_joins', 'email_digest', 'email_news', 'email_news_opted_in_at',
-          'last_active_at', 'last_digest_sent_at', 'access_status'],
+          'last_active_at', 'last_digest_sent_at', 'access_status', 'exclude_from_stats'],
   profiles: ['connection_purposes', 'social_preferences', 'venmo_handle', 'cashapp_handle', 'paypal_handle', 'headline',
              'links', 'deep_dive_answers', 'gender'],
   hives: ['hive_code', 'banner_url', 'logo_url', 'cadence', 'hive_values',
@@ -96,6 +96,10 @@ const REQUIRED = {
   site_waitlist: ['referral_code', 'let_in_reason', 'let_in_batch_id', 'youre_in_seen_at',
                   'wants', 'city', 'meet_pref', 'show_on_leaderboard', 'free_month_earned_at'],
   site_referrals: [],
+  // Prompt 91 — founder dashboard, 7-day check-in, sign-in history.
+  sign_in_events: [],
+  user_active_days: [],
+  user_checkins: [],
 };
 
 // What breaks for a user when a given column is absent. Generic guidance is
@@ -212,6 +216,10 @@ const IMPACT = {
   'site_settings (table absent)':        'the waitlist — the on/off toggle and next-group-size setting cannot be read or saved',
   'site_waitlist (table absent)':        'the waitlist — placing in line, invite links and admin let-in all fail',
   'site_referrals (table absent)':       'the waitlist — friend credits and reward tiers fail',
+  'users.exclude_from_stats':            'the founder dashboard and funnel — marking/unmarking test and seed accounts fails',
+  'sign_in_events (table absent)':       'sign-in history — every sign-in write fails silently, and the dashboard\'s Signed in number and People drawer history fail',
+  'user_active_days (table absent)':     'the founder dashboard — the Signed in number, Signed-in-this-week tab and Came back measure fail',
+  'user_checkins (table absent)':        'the 7-day check-in — showing, answering and dismissing the card all fail, and the Found their people measure fails',
 };
 
 let state = { checked: false, ok: true, missing: [] };

@@ -70,6 +70,7 @@ import JoinRedirectPage from './pages/JoinRedirectPage';
 import WaitlistPage from './pages/WaitlistPage';
 import YoureInPage from './pages/YoureInPage';
 import AdminWaitlistPage from './pages/AdminWaitlistPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
 import HiveInvitePage from './pages/HiveInvitePage';
 import InviteFriendsPage from './pages/InviteFriendsPage';
 
@@ -187,6 +188,8 @@ export default function App() {
         <Route path="/admin/reports" element={<AdminReportsPage />} />
         <Route path="/admin/newsletter" element={<AdminNewsletterPage />} />
         <Route path="/admin/funnel" element={<AdminFunnelPage />} />
+        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

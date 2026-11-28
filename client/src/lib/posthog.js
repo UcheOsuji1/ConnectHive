@@ -29,6 +29,11 @@ if (isPostHogEnabled) {
   posthog.init(apiKey, {
     api_host: apiHost,
     defaults: '2026-05-30',
+    // React Router navigates via history.pushState, which the 2026-05-30
+    // defaults bundle does NOT turn into a $pageview on its own — without
+    // this, only the very first full page load of a session was ever
+    // counted, undercounting /admin/dashboard's visitor numbers.
+    capture_pageview: 'history_change',
     logs: {
       serviceName: 'truehive-client',
       environment: import.meta.env.MODE,

@@ -1,10 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
 import NotFoundPage from './NotFoundPage.jsx';
-import TrueHiveMark from '../components/TrueHiveMark.jsx';
-import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
+import AdminHeader from '../components/AdminHeader.jsx';
 import { GROUP_OPTIONS, MEET_OPTIONS, groupShortLabel, meetLabel } from '../lib/waitlistOptions.js';
 
 const INK = '#1e1b18';
@@ -85,21 +83,7 @@ export default function AdminWaitlistPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: PAPER, fontFamily: "'DM Sans', sans-serif", color: INK }}>
-      <header style={{ background: INK, color: PAPER }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <TrueHiveMark size={26} />
-            <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <TrueHiveWordmark variant="dark" size={22} />
-              <span style={{ fontSize: 13, color: '#d8cfbf', fontWeight: 500 }}>Admin</span>
-            </span>
-          </span>
-          <nav style={{ display: 'flex', gap: 18, fontSize: 14 }}>
-            <span style={{ color: '#e8c84a', fontWeight: 700 }}>Waitlist</span>
-            <Link to="/admin/funnel" style={{ color: '#d8cfbf', textDecoration: 'none' }}>Dashboard</Link>
-          </nav>
-        </div>
-      </header>
+      <AdminHeader active="waitlist" />
 
       <main style={{ maxWidth: 1280, margin: '0 auto', padding: '36px 24px 56px', display: 'flex', flexDirection: 'column', gap: 24 }}>
         {error && <div style={{ color: '#c0512a' }}>{error}</div>}
@@ -139,8 +123,13 @@ export default function AdminWaitlistPage() {
                     style={{ width: 96, font: 'inherit', fontSize: 16, padding: 12, border: '1px solid #d6c8a8', borderRadius: 12, background: '#fbf8f2' }} />
                 </div>
                 <button type="button" onClick={saveGroupSize} style={{ font: 'inherit', fontWeight: 600, fontSize: 14, padding: '13px 16px', borderRadius: 12, border: '1px solid #d6c8a8', background: '#fff', cursor: 'pointer' }}>Save as next group size</button>
-                <button type="button" onClick={letInNext} style={{ font: 'inherit', fontWeight: 700, fontSize: 14, padding: '13px 20px', borderRadius: 12, border: 'none', background: `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: 'pointer' }}>Let in {batchSize} people</button>
+                <button type="button" onClick={letInNext} disabled={data.counts.waiting === 0}
+                  title={data.counts.waiting === 0 ? 'Nobody is waiting right now.' : undefined}
+                  style={{ font: 'inherit', fontWeight: 700, fontSize: 14, padding: '13px 20px', borderRadius: 12, border: 'none', background: data.counts.waiting === 0 ? '#d6c8a8' : `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: data.counts.waiting === 0 ? 'not-allowed' : 'pointer' }}>Let in {batchSize} people</button>
               </div>
+              {data.counts.waiting === 0 && (
+                <p style={{ margin: 0, fontSize: 13, color: '#5c554a', width: '100%' }}>Nobody is waiting right now.</p>
+              )}
             </section>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
@@ -181,6 +170,11 @@ export default function AdminWaitlistPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {data.rows.length === 0 && (
+                    <tr><td colSpan={8} style={{ ...td, textAlign: 'center', color: '#5c554a' }}>
+                      {(city || wants || meet || q) ? 'Nobody matches these filters.' : 'Nobody in line yet.'}
+                    </td></tr>
+                  )}
                   {data.rows.map(r => (
                     <tr key={r.userId}>
                       <td style={td}><strong>{r.place}</strong></td>

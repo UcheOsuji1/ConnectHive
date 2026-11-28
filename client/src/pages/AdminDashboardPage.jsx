@@ -1,0 +1,390 @@
+import { useState, useEffect, useCallback } from 'react';
+import { api } from '../lib/api.js';
+import posthog, { isPostHogEnabled } from '../lib/posthog';
+import NotFoundPage from './NotFoundPage.jsx';
+import AdminHeader from '../components/AdminHeader.jsx';
+
+const INK = '#1e1b18';
+const GOLD = '#c49a28';
+const PAPER = '#f5f0e8';
+const API_BASE = import.meta.env.VITE_API_URL ?? '';
+
+const RANGES = [
+  { key: 'today', label: 'Today' },
+  { key: '7d',    label: '7 days' },
+  { key: '30d',   label: '30 days' },
+  { key: 'all',   label: 'All time' },
+];
+
+const PEOPLE_TABS = [
+  { key: 'everyone',     label: 'Everyone' },
+  { key: 'waiting',      label: 'Waiting' },
+  { key: 'letIn',        label: 'Let in' },
+  { key: 'signedInWeek', label: 'Signed in this week' },
+  { key: 'testSeed',     label: 'Test & seed' },
+];
+
+const card = { background: '#fff', border: `1px solid #e4d9c3`, borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', gap: 16 };
+const th = { padding: '12px 14px', textAlign: 'left', fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: '#5c554a', background: '#fbf8f2', borderBottom: '1px solid #efe6d3', whiteSpace: 'nowrap' };
+const td = { padding: '12px 14px', borderBottom: '1px solid #efe6d3', whiteSpace: 'nowrap' };
+const h2Style = { margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 30, fontWeight: 700 };
+
+function Tile({ label, value, sub, dark }) {
+  return (
+    <div style={{ background: dark ? INK : '#fff', color: dark ? PAPER : INK, border: dark ? 'none' : '1px solid #e4d9c3', borderRadius: 16, padding: '16px 18px' }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: dark ? '#d8cfbf' : '#5c554a' }}>{label}</div>
+      <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 40, fontWeight: 700, color: dark ? '#e8c84a' : INK }}>{value}</div>
+      <div style={{ fontSize: 13, color: dark ? '#d8cfbf' : '#4a443b' }}>{sub}</div>
+    </div>
+  );
+}
+
+function fmtDate(iso) {
+  if (!iso) return 'Never';
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export default function AdminDashboardPage() {
+  const [allowed, setAllowed] = useState(null);
+  const [range, setRange] = useState('30d');
+  const [dash, setDash] = useState(null);
+  const [error, setError] = useState(null);
+
+  const [tab, setTab] = useState('everyone');
+  const [q, setQ] = useState('');
+  const [city, setCity] = useState('');
+  const [page, setPage] = useState(1);
+  const [people, setPeople] = useState(null);
+  const [selected, setSelected] = useState(new Set());
+
+  const [drawerId, setDrawerId] = useState(null);
+  const [drawer, setDrawer] = useState(null);
+
+  const loadDashboard = useCallback(() => {
+    api.get(`/api/admin/dashboard?range=${range}`)
+      .then(d => { setAllowed(true); setDash(d); })
+      .catch(e => { if (e.status === 404) setAllowed(false); else setError(e.data?.error ?? 'Could not load the dashboard.'); });
+  }, [range]);
+
+  const loadPeople = useCallback(() => {
+    const params = new URLSearchParams({ tab, range, page });
+    if (q) params.set('q', q);
+    if (city) params.set('city', city);
+    api.get(`/api/admin/people?${params.toString()}`).then(setPeople).catch(() => {});
+  }, [tab, range, q, city, page]);
+
+  useEffect(() => { loadDashboard(); }, [loadDashboard]);
+  useEffect(() => { loadPeople(); }, [loadPeople]);
+  useEffect(() => { if (isPostHogEnabled) posthog.capture('admin_dashboard_viewed', { range }); }, [range]);
+
+  if (allowed === false) return <NotFoundPage />;
+
+  async function markExcluded(userIds, exclude) {
+    await api.put('/api/admin/people/exclude', { userIds, exclude });
+    setSelected(new Set());
+    loadPeople();
+    loadDashboard();
+    if (drawerId && userIds.includes(drawerId)) openDrawer(drawerId);
+  }
+
+  async function openDrawer(userId) {
+    setDrawerId(userId);
+    setDrawer(null);
+    const d = await api.get(`/api/admin/people/${userId}`).catch(() => null);
+    setDrawer(d);
+  }
+
+  function toggleSelected(userId) {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId); else next.add(userId);
+      return next;
+    });
+  }
+
+  const csvUrl = (() => {
+    const params = new URLSearchParams({ tab, range });
+    if (q) params.set('q', q);
+    if (city) params.set('city', city);
+    return `${API_BASE}/api/admin/people.csv?${params.toString()}`;
+  })();
+
+  return (
+    <div style={{ minHeight: '100vh', background: PAPER, fontFamily: "'DM Sans', sans-serif", color: INK }}>
+      <AdminHeader active="dashboard" />
+      <main style={{ maxWidth: 1280, margin: '0 auto', padding: '36px 24px 64px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+        {error && <div style={{ color: '#c0512a' }}>{error}</div>}
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+          <div>
+            <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 48, fontWeight: 700 }}>Dashboard</h1>
+            <p style={{ margin: '4px 0 0', fontSize: 14, color: '#4a443b' }}>
+              Real people only. {dash?.excludedCount ?? 0} test and seed accounts are hidden.{' '}
+              <button type="button" onClick={() => setTab('testSeed')} style={{ font: 'inherit', color: '#8a6510', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Manage</button>
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 6 }} role="group" aria-label="Time range">
+            {RANGES.map(r => (
+              <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)}
+                style={{ font: 'inherit', fontSize: 14, fontWeight: range === r.key ? 600 : 400, padding: '9px 14px', borderRadius: 999, border: `1px solid ${range === r.key ? GOLD : '#d6c8a8'}`, background: range === r.key ? '#fbf3dc' : '#fff', color: INK, cursor: 'pointer' }}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {!dash ? <p>Loading…</p> : (
+          <>
+            {/* Headline */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+              <Tile label="Visitors" value={dash.headline.visitors.connected ? dash.headline.visitors.count.toLocaleString() : '—'} sub="people on truehive.app" />
+              <Tile label="Signed up" value={dash.headline.signedUp.count.toLocaleString()} sub={dash.headline.signedUp.pctOfVisitors != null ? `${dash.headline.signedUp.pctOfVisitors}% of visitors` : ''} />
+              <Tile label="Signed in" value={dash.headline.signedIn.count.toLocaleString()} sub="different people" />
+              <Tile label="Waiting" value={dash.headline.waiting.count.toLocaleString()} sub="in line now" />
+              <Tile label="Let in" value={dash.headline.letIn.count.toLocaleString()} sub={`${dash.headline.letIn.groups} groups · ${dash.headline.letIn.hiveInvites} Hive invites · ${dash.headline.letIn.byFriends} by friends`} />
+              <Tile dark label="Hives" value={dash.headline.hives.active.toLocaleString()} sub={`active · ${dash.headline.hives.new} new`} />
+            </div>
+
+            {/* Visitors */}
+            <section style={card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+                <h2 style={h2Style}>Who's coming to the website</h2>
+                <span style={{ fontSize: 13, color: '#5c554a' }}>From PostHog · visitors aren't signed in, so these are counts, not names</span>
+              </div>
+              {!dash.visitors.connected ? (
+                <div>
+                  <p style={{ margin: 0 }}>Connect PostHog to see visitors.</p>
+                  <ol style={{ fontSize: 14, color: '#4a443b' }}>
+                    <li>Create a personal API key with query:read access, scoped to the TrueHive project.</li>
+                    <li>Find the project ID.</li>
+                    <li>Add POSTHOG_PERSONAL_API_KEY, POSTHOG_PROJECT_ID (and POSTHOG_HOST if not US cloud) to the connecthive-api service on Render.</li>
+                  </ol>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 120, padding: '0 4px', borderBottom: '1px solid #efe6d3' }} role="img" aria-label="Visitors per day">
+                    {dash.visitors.perDay.map((d, i) => {
+                      const max = Math.max(1, ...dash.visitors.perDay.map(p => p.count));
+                      return <div key={i} title={`${d.label}: ${d.count}`} style={{ flex: 1, height: `${Math.max(2, (d.count / max) * 100)}%`, background: '#c49a28', borderRadius: '4px 4px 0 0' }} />;
+                    })}
+                    {dash.visitors.perDay.length === 0 && <span style={{ fontSize: 13, color: '#5c554a' }}>No visitor data yet.</span>}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20, fontSize: 14 }}>
+                    {[['CITIES', dash.visitors.cities], ['CAME FROM', dash.visitors.sources], ['PAGES', dash.visitors.pages]].map(([label, rows]) => (
+                      <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <strong style={{ fontSize: 13, color: '#5c554a' }}>{label}</strong>
+                        {rows.map(r => <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{r.label}</span><span>{r.count.toLocaleString()}</span></div>)}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* People */}
+            <section style={card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <h2 style={h2Style}>People</h2>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="tablist" aria-label="Filter people">
+                  {PEOPLE_TABS.map(t => (
+                    <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
+                      onClick={() => { setTab(t.key); setPage(1); setSelected(new Set()); }}
+                      style={{ font: 'inherit', fontSize: 14, fontWeight: tab === t.key ? 600 : 400, padding: '9px 14px', borderRadius: 999, border: `1px solid ${tab === t.key ? GOLD : '#d6c8a8'}`, background: tab === t.key ? '#fbf3dc' : '#fff', color: INK, cursor: 'pointer' }}>
+                      {t.label} {people?.counts?.[t.key] ?? ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 240px' }}>
+                  <label htmlFor="adm-p-q" style={{ fontSize: 13, fontWeight: 600 }}>Search</label>
+                  <input id="adm-p-q" type="search" placeholder="Name or email" value={q} onChange={e => { setQ(e.target.value); setPage(1); }}
+                    style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10 }} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <label htmlFor="adm-p-city" style={{ fontSize: 13, fontWeight: 600 }}>City</label>
+                  <input id="adm-p-city" placeholder="Any city" value={city} onChange={e => { setCity(e.target.value); setPage(1); }}
+                    style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, minWidth: 180 }} />
+                </div>
+                <a href={csvUrl} target="_blank" rel="noreferrer"
+                  style={{ font: 'inherit', fontSize: 14, fontWeight: 600, padding: '11px 16px', borderRadius: 10, border: '1px solid #d6c8a8', background: '#fff', color: INK, textDecoration: 'none' }}>
+                  Download CSV
+                </a>
+              </div>
+
+              {selected.size > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fbf3dc', border: '1px solid #ecd9a0', borderRadius: 10, padding: '10px 14px' }}>
+                  <span style={{ fontSize: 14 }}>{selected.size} selected</span>
+                  <button type="button" onClick={() => markExcluded([...selected], true)}
+                    style={{ font: 'inherit', fontSize: 13, fontWeight: 600, padding: '8px 12px', borderRadius: 8, border: '1px solid #d6c8a8', background: '#fff', cursor: 'pointer' }}>
+                    Mark selected as test
+                  </button>
+                  <button type="button" onClick={() => setSelected(new Set())} style={{ font: 'inherit', fontSize: 13, background: 'none', border: 'none', color: '#5c554a', cursor: 'pointer' }}>Clear</button>
+                </div>
+              )}
+
+              <div style={{ overflowX: 'auto', border: '1px solid #efe6d3', borderRadius: 12 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                  <thead>
+                    <tr>
+                      <th style={th}><span style={{ position: 'absolute', left: -9999 }}>Select</span></th>
+                      <th style={th}>Name</th><th style={th}>Email</th><th style={th}>City</th><th style={th}>Status</th>
+                      <th style={th}>Signed up</th><th style={th}>Last signed in</th><th style={th}>Hives</th><th style={th}>Came through</th>
+                      <th style={th}><span style={{ position: 'absolute', left: -9999 }}>Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(people?.rows ?? []).map(r => (
+                      <tr key={r.userId}>
+                        <td style={td}><input type="checkbox" checked={selected.has(r.userId)} onChange={() => toggleSelected(r.userId)} style={{ accentColor: GOLD }} aria-label={`Select ${r.name}`} /></td>
+                        <td style={td}><button type="button" onClick={() => openDrawer(r.userId)} style={{ font: 'inherit', fontWeight: 700, background: 'none', border: 'none', color: INK, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>{r.name}</button></td>
+                        <td style={td}>{r.email}</td>
+                        <td style={td}>{r.city || '—'}</td>
+                        <td style={td}><span style={{ fontSize: 12, fontWeight: 700, padding: '4px 9px', borderRadius: 999, background: r.status === 'Active' || r.status.startsWith('Let in') ? '#e7f1e4' : r.status.startsWith('Waiting') ? '#fbf3dc' : '#f1ede6', color: r.status === 'Active' || r.status.startsWith('Let in') ? '#2f5a2a' : r.status.startsWith('Waiting') ? '#8a6510' : '#5c554a' }}>{r.status}</span></td>
+                        <td style={td}>{fmtDate(r.signedUpAt)}</td>
+                        <td style={td}>{fmtDate(r.lastSignedIn)}</td>
+                        <td style={td}>{r.hives}</td>
+                        <td style={td}>{r.cameThrough}</td>
+                        <td style={td}>
+                          <button type="button" onClick={() => markExcluded([r.userId], !r.excluded)}
+                            style={{ font: 'inherit', fontSize: 13, padding: '6px 10px', borderRadius: 8, border: '1px solid #d6c8a8', background: '#fff', cursor: 'pointer' }}>
+                            {r.excluded ? 'Unmark' : 'Mark as test'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {people && people.rows.length === 0 && (
+                      <tr><td colSpan={10} style={{ ...td, textAlign: 'center', color: '#5c554a' }}>Nobody here yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+                <button type="button" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>← Prev</button>
+                <span style={{ fontSize: 14, alignSelf: 'center' }}>Page {page} of {people?.pageCount ?? 1}</span>
+                <button type="button" disabled={!people || page >= people.pageCount} onClick={() => setPage(p => p + 1)}>Next →</button>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>Click a name for their full history: every sign-in, place in line, when and how they were let in, Hives joined.</p>
+            </section>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
+              {/* Where */}
+              <section style={{ ...card, flex: '1 1 520px', minWidth: 0 }}>
+                <h2 style={h2Style}>Where people and Hives are</h2>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead><tr><th style={th}>City</th><th style={th}>People</th><th style={th}>Waiting</th><th style={th}>Hives</th></tr></thead>
+                  <tbody>
+                    {dash.where.rows.map(r => (
+                      <tr key={r.city}><td style={td}>{r.city}</td><td style={td}>{r.people}</td><td style={td}>{r.waiting}</td><td style={td}>{r.hives}</td></tr>
+                    ))}
+                    <tr><td style={td}>Online only</td><td style={td}>—</td><td style={td}>—</td><td style={td}>{dash.where.onlineHives}</td></tr>
+                    <tr><td style={{ ...td, color: '#5c554a' }}>No city given</td><td style={td}>{dash.where.noCityGiven.people}</td><td style={td}>{dash.where.noCityGiven.waiting}</td><td style={td}>—</td></tr>
+                  </tbody>
+                </table>
+                {dash.where.insight && <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>{dash.where.insight}</p>}
+              </section>
+
+              {/* Hives */}
+              <section style={{ ...card, flex: '1 1 520px', minWidth: 0 }}>
+                <h2 style={h2Style}>Hives</h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+                  {dash.hives.categories.map(c => {
+                    const max = Math.max(1, ...dash.hives.categories.map(x => x.count));
+                    return (
+                      <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{ flex: '0 0 150px' }}>{c.name}</span>
+                        <div style={{ flex: 1, height: 12, background: PAPER, borderRadius: 4 }}>
+                          <div style={{ width: `${(c.count / max) * 100}%`, height: '100%', background: GOLD, borderRadius: 4 }} />
+                        </div>
+                        <span style={{ flex: '0 0 28px', textAlign: 'right' }}>{c.count}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead><tr><th style={th}>Newest Hives</th><th style={th}>City</th><th style={th}>Members</th><th style={th}>Created</th></tr></thead>
+                  <tbody>
+                    {dash.hives.newest.map(h => (
+                      <tr key={h.name}><td style={td}>{h.name}</td><td style={td}>{h.city || '—'}</td><td style={td}>{h.members}</td><td style={td}>{fmtDate(h.createdAt)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>Starter (seed) Hives you made are counted separately: {dash.hives.starterCount} starter Hives, not included above.</p>
+              </section>
+            </div>
+
+            {/* Health */}
+            <section style={card}>
+              <h2 style={h2Style}>Is it working?</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                {[
+                  ['Sharing', dash.health.sharing, 'brought at least 1 friend'],
+                  ['Activation', dash.health.activation, 'joined a Hive or messaged within 7 days of getting in'],
+                  ['Came back', dash.health.cameBack, 'signed in again in their second week'],
+                  ['Found their people', dash.health.foundPeople, 'said yes on the 7-day check-in'],
+                ].map(([label, stat, sub]) => (
+                  <div key={label} style={{ padding: 14, borderRadius: 12, background: '#fbf8f2', border: '1px solid #efe6d3' }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: '#5c554a' }}>{label}</div>
+                    <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 32, fontWeight: 700 }}>{stat ? `${stat.pct}%` : '—'}</div>
+                    <div style={{ fontSize: 13, color: '#4a443b' }}>{stat ? `${sub} (of ${stat.denom})` : 'Not enough data yet.'}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+
+      {drawerId && (
+        <div role="dialog" aria-modal="true" aria-label="Person details" style={{ position: 'fixed', inset: 0, background: 'rgba(30,27,24,0.45)', display: 'flex', justifyContent: 'flex-end', zIndex: 1000 }}
+          onClick={() => setDrawerId(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ background: '#fff', width: 440, maxWidth: '100%', height: '100%', overflowY: 'auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <h2 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 26 }}>{drawer?.email ?? 'Loading…'}</h2>
+              <button type="button" onClick={() => setDrawerId(null)} aria-label="Close"
+                style={{ flex: '0 0 36px', height: 36, borderRadius: '50%', border: '1px solid #e4d9c3', background: '#fff', cursor: 'pointer' }}>✕</button>
+            </div>
+            {!drawer ? <p>Loading…</p> : (
+              <>
+                <p style={{ margin: 0, fontSize: 14 }}>{drawer.emailVerified ? 'Verified' : 'Not verified'} · {drawer.city || 'No city'} · Joined {fmtDate(drawer.createdAt)}</p>
+                {drawer.waitlist && (
+                  <p style={{ margin: 0, fontSize: 14 }}>
+                    {drawer.waitlist.status === 'waiting' ? `Waiting · #${drawer.waitlist.place}` : drawer.waitlist.letInAt ? `Let in ${fmtDate(drawer.waitlist.letInAt)} (${drawer.waitlist.letInReason})` : null}
+                    {drawer.waitlist.invitedBy && <> · {drawer.waitlist.invitedBy}</>}
+                  </p>
+                )}
+                <div>
+                  <h3 style={{ fontSize: 15, margin: '0 0 6px' }}>Friends brought</h3>
+                  {drawer.friendsBrought.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>None yet.</p> :
+                    drawer.friendsBrought.map((f, i) => <p key={i} style={{ margin: 0, fontSize: 14 }}>{f.name} — {f.status}</p>)}
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 15, margin: '0 0 6px' }}>Hives joined</h3>
+                  {drawer.hives.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>None yet.</p> :
+                    drawer.hives.map(h => <p key={h.hiveId} style={{ margin: 0, fontSize: 14 }}>{h.name} — {h.role}, {fmtDate(h.joinedAt)}</p>)}
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 15, margin: '0 0 6px' }}>7-day check-in</h3>
+                  {!drawer.checkin || !drawer.checkin.answer ? <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>No answer yet.</p> : (
+                    <p style={{ margin: 0, fontSize: 14 }}>{drawer.checkin.answer}{drawer.checkin.reasons?.length ? ` — ${drawer.checkin.reasons.join(', ')}` : ''}{drawer.checkin.note ? ` — "${drawer.checkin.note}"` : ''}</p>
+                  )}
+                </div>
+                <div>
+                  <h3 style={{ fontSize: 15, margin: '0 0 6px' }}>Last sign-ins</h3>
+                  {drawer.signIns.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: '#5c554a' }}>None recorded yet.</p> :
+                    drawer.signIns.map((s, i) => <p key={i} style={{ margin: 0, fontSize: 13 }}>{new Date(s.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {s.method}</p>)}
+                  <p style={{ margin: '6px 0 0', fontSize: 13, color: '#5c554a' }}>{drawer.activeDaysLast30} active day{drawer.activeDaysLast30 === 1 ? '' : 's'} in the last 30.</p>
+                </div>
+                <button type="button" onClick={() => markExcluded([drawer.userId], !drawer.excluded)}
+                  style={{ font: 'inherit', fontSize: 14, fontWeight: 600, padding: '11px 16px', borderRadius: 10, border: '1px solid #d6c8a8', background: '#fff', cursor: 'pointer', alignSelf: 'flex-start' }}>
+                  {drawer.excluded ? 'Unmark' : 'Mark as test'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ import UpcomingEventsCard from '../components/UpcomingEventsCard.jsx';
 import SuggestedHivesCard from '../components/SuggestedHivesCard.jsx';
 import TrendingCategoriesCard from '../components/TrendingCategoriesCard.jsx';
 import FollowPersonButton from '../components/FollowPersonButton.jsx';
+import CheckInCard from '../components/CheckInCard.jsx';
 import { api } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import '../styles/home.css';
@@ -142,6 +143,7 @@ export default function HomePage() {
   return <><Navbar /><main className="th-home"><div className="th-home-grid">
     <LeftSidebar user={user} profile={profile} hives={hives} requests={requests} loading={loading || hivesUnavailable} network={network} setNetwork={setNetwork} onSaved={() => { setTab('Saved'); setOffset(0); setPosts([]); }} />
     <div className="th-main">
+      <CheckInCard />
       <header className="th-welcome"><h1>Welcome back, {firstName} <span>👋</span></h1><p>What's your vibe today?</p></header>
       <div className="th-quick-actions">{quickActions.map(([icon,label,category]) => <Link key={label} to={`/category-deep-dive?category=${category}`}><HomeIcon name={icon} />{label}</Link>)}</div>
       {dataError && <p role="alert" className="th-feedback">{dataError}</p>}

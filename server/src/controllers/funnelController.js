@@ -5,8 +5,7 @@
 // most" even though it's really just one query, period.
 import { query } from '../db/index.js';
 import { getSystemUserId } from '../lib/systemUser.js';
-import { siteAdminEmails } from '../lib/siteAdmin.js';
-import { funnelExcludedEmails } from '../lib/funnelExclude.js';
+import { excludedEmails } from '../lib/statsExclude.js';
 
 const STUCK_CAP = 50;
 
@@ -40,7 +39,7 @@ export async function getSignupFunnel(req, res) {
     }
 
     const systemUserId = await getSystemUserId();
-    const excluded = [...siteAdminEmails(), ...funnelExcludedEmails()];
+    const excluded = excludedEmails();
 
     const start = Date.now();
     const { rows } = await query(
@@ -76,6 +75,7 @@ export async function getSignupFunnel(req, res) {
        WHERE u.created_at BETWEEN $2 AND $3
          AND u.account_status IN ('active', 'pending_deletion', 'suspended')
          AND u.email <> 'system@truehive.internal'
+         AND u.exclude_from_stats = FALSE
          AND NOT (lower(u.email) = ANY($4::text[]))
        ORDER BY u.created_at DESC`,
       [systemUserId, from.toISOString(), to.toISOString(), excluded],

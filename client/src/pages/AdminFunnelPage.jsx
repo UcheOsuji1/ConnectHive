@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import NotFoundPage from './NotFoundPage.jsx';
+import AdminHeader from '../components/AdminHeader.jsx';
 import '../styles/admin-reports.css';
 import '../styles/admin-funnel.css';
 
@@ -91,12 +92,9 @@ export default function AdminFunnelPage() {
 
   return (
     <div className="admrp-wrap">
+      <AdminHeader active="funnel" />
       <div className="admrp-header" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <h1>Signup Funnel</h1>
-        <div style={{ display: 'flex', gap: 14 }}>
-          <Link to="/admin/reports" className="hw-action-link">Reports →</Link>
-          <Link to="/admin/newsletter" className="hw-action-link">Newsletter →</Link>
-        </div>
       </div>
 
       <div className="admfn-range-row">

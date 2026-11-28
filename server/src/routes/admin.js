@@ -3,6 +3,7 @@ import { getAdminReports, resolveAdminReport, unsuspendUser, getSuspendedUsers, 
 import { getNewsletterStatus, testNewsletter, sendNewsletter } from '../controllers/newsletterController.js';
 import { getSignupFunnel } from '../controllers/funnelController.js';
 import { getWaitlistQueue, updateWaitlistSettings, letInNextBatch, letInOne } from '../controllers/adminWaitlistController.js';
+import { getDashboard, getPeople, getPeopleCsv, getPerson, setExcluded } from '../controllers/adminDashboardController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireSiteAdmin } from '../lib/siteAdmin.js';
 import { isUuid } from '../lib/isUuid.js';
@@ -33,6 +34,12 @@ router.post('/newsletter/test',   testNewsletter);
 router.post('/newsletter/send',   sendNewsletter);
 
 router.get('/funnel', getSignupFunnel);
+
+router.get('/dashboard',       getDashboard);
+router.get('/people',          getPeople);
+router.get('/people.csv',      getPeopleCsv);
+router.put('/people/exclude',  setExcluded);
+router.get('/people/:id',      getPerson);
 
 router.get('/waitlist',                 getWaitlistQueue);
 router.put('/waitlist/settings',        updateWaitlistSettings);

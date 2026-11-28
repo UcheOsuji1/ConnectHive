@@ -6,7 +6,7 @@ import { query } from '../db/index.js';
 import { requireMembership } from '../lib/hiveMembership.js';
 import { requireChannelAccess } from '../lib/hiveChannels.js';
 import { dbTokenVersion } from '../middleware/auth.js';
-import { touchLastActive } from '../lib/activity.js';
+import { touchLastActive, touchActiveDay } from '../lib/activity.js';
 import { relayTyping } from '../controllers/dmController.js';
 
 const DM_TYPING_INTERVAL_MS = 2000;
@@ -150,6 +150,7 @@ export function initSocket(httpServer, allowedOrigins) {
     // Personal room — used for targeted events (access revocation, DMs, etc.)
     socket.join(`user:${userId}`);
     touchLastActive(userId);
+    touchActiveDay(userId);
 
     // Lazy-load display name and stored presence status once per connection.
     // LEFT JOIN profiles so presence_status loads even before profile setup.

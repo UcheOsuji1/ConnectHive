@@ -13,9 +13,11 @@
 body{margin:0;background:#f5f0e8}
 a{color:#8a6510}a:hover{color:#5e450b}
 .th-hive{background:linear-gradient(135deg,#e8c84a,#c49a28 50%,#8a6510);-webkit-background-clip:text;background-clip:text;color:transparent}
+td,th{padding:12px 14px;text-align:left;border-bottom:1px solid #efe6d3;white-space:nowrap;font-size:14px}
+th{font-size:12px;font-weight:700;letter-spacing:.06em;color:#5c554a;background:#fbf8f2}
 </style>
 </helmet>
-<div style="min-height: 1120px; background: #f5f0e8; font-family: 'DM Sans', sans-serif; color: #1e1b18">
+<div style="min-height: 2480px; background: #f5f0e8; font-family: 'DM Sans', sans-serif; color: #1e1b18">
   <header style="background: #1e1b18; color: #f5f0e8">
     <div style="max-width: 1280px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
       <span style="display: flex; align-items: center; gap: 10px">
@@ -23,94 +25,142 @@ a{color:#8a6510}a:hover{color:#5e450b}
         <span style="font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 700; color: #fff">True<span class="th-hive">Hive</span> <span style="font-family: 'DM Sans', sans-serif; font-size: 13px; color: #d8cfbf; font-weight: 500">Admin</span></span>
       </span>
       <nav style="display: flex; gap: 18px; font-size: 14px">
-        <a href="AdminQueue.dc.html" style="color: #d8cfbf; text-decoration: none">Waitlist</a>
         <a href="#" style="color: #e8c84a; font-weight: 700; text-decoration: none">Dashboard</a>
+        <a href="AdminQueue.dc.html" style="color: #d8cfbf; text-decoration: none">Waitlist</a>
+        <a href="#" style="color: #d8cfbf; text-decoration: none">Funnel</a>
+        <a href="#" style="color: #d8cfbf; text-decoration: none">Reports</a>
       </nav>
     </div>
   </header>
 
-  <main style="max-width: 1280px; margin: 0 auto; padding: 36px 24px 56px; display: flex; flex-direction: column; gap: 24px">
+  <main style="max-width: 1280px; margin: 0 auto; padding: 36px 24px 64px; display: flex; flex-direction: column; gap: 24px">
+
+    <!-- Title + controls -->
     <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap">
-      <h1 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 48px; font-weight: 700">How the waitlist is doing</h1>
+      <div>
+        <h1 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 48px; font-weight: 700">Dashboard</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #4a443b">Real people only. 41 test and seed accounts are hidden. <a href="#">Manage</a></p>
+      </div>
       <div style="display: flex; gap: 6px" role="group" aria-label="Time range">
+        <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Today</button>
         <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">7 days</button>
         <button type="button" aria-pressed="true" style="font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 999px; border: 1px solid #c49a28; background: #fbf3dc; color: #1e1b18">30 days</button>
         <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">All time</button>
       </div>
     </div>
 
-    <!-- Five measures from the doc -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px">
-      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Sign-up rate</span>
-        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">6.8%</span>
-        <span style="font-size: 13px; color: #4a443b">of landing page visitors (PostHog)</span>
-      </div>
-      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Sharing</span>
-        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">31%</span>
-        <span style="font-size: 13px; color: #4a443b">brought at least 1 friend · 2.4 friends each</span>
-      </div>
-      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Activation</span>
-        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">67%</span>
-        <span style="font-size: 13px; color: #4a443b">of people let in joined a Hive or sent a message within 7 days</span>
-      </div>
-      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Came back</span>
-        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">47%</span>
-        <span style="font-size: 13px; color: #4a443b">active again in their second week</span>
-      </div>
-      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 13px; font-weight: 600; color: #5c554a">Found their people</span>
-        <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">72%</span>
-        <span style="font-size: 13px; color: #4a443b">said yes on the 7-day check-in (58 answers)</span>
-      </div>
+    <!-- Headline numbers -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px">
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Visitors</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">2,418</div><div style="font-size: 13px; color: #4a443b">people on truehive.app</div></div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Signed up</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">164</div><div style="font-size: 13px; color: #4a443b">6.8% of visitors</div></div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Signed in</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">97</div><div style="font-size: 13px; color: #4a443b">different people</div></div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Waiting</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">58</div><div style="font-size: 13px; color: #4a443b">in line now</div></div>
+      <div style="background: #fff; border: 1px solid #e4d9c3; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Let in</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700">74</div><div style="font-size: 13px; color: #4a443b">41 groups · 22 Hive invites · 11 by friends</div></div>
+      <div style="background: #1e1b18; color: #f5f0e8; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; font-weight: 600; color: #d8cfbf">Hives</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700; color: #e8c84a">37</div><div style="font-size: 13px; color: #d8cfbf">active · 9 new</div></div>
     </div>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
-      <!-- Funnel -->
-      <section style="flex: 1 1 560px; min-width: 0; background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
-        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700">From sign-up to coming back</h2>
-        <div style="display: flex; flex-direction: column; gap: 10px">
-          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Signed up</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 100%; height: 100%; background: #8a6510; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">1,212</span></div>
-          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Verified email</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 91%; height: 100%; background: #8a6510; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">1,104</span></div>
-          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Let in</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 15%; height: 100%; background: #c49a28; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">180</span></div>
-          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Activated</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 10%; height: 100%; background: #c49a28; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">121</span></div>
-          <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 0 0 150px; font-size: 14px">Came back week 2</span><div style="flex: 1; height: 28px; background: #f5f0e8; border-radius: 6px"><div style="width: 7%; height: 100%; background: #e8c84a; border-radius: 6px"></div></div><span style="flex: 0 0 60px; text-align: right; font-weight: 700">84</span></div>
+    <!-- Visitors -->
+    <section style="background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 700">Who's coming to the website</h2>
+        <span style="font-size: 13px; color: #5c554a">From PostHog · visitors aren't signed in, so these are counts, not names</span>
+      </div>
+      <div style="display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 0 4px; border-bottom: 1px solid #efe6d3" role="img" aria-label="Visitors per day, last 30 days">
+        <div style="flex: 1; height: 22%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 30%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 26%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 35%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 31%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 40%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 38%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 44%; background: #e8d9a8; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 52%; background: #d9bf6e; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 48%; background: #d9bf6e; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 57%; background: #d9bf6e; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 61%; background: #d9bf6e; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 55%; background: #d9bf6e; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 68%; background: #c49a28; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 74%; background: #c49a28; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 70%; background: #c49a28; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 88%; background: #c49a28; border-radius: 4px 4px 0 0"></div><div style="flex: 1; height: 100%; background: #c49a28; border-radius: 4px 4px 0 0"></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; font-size: 14px">
+        <div style="display: flex; flex-direction: column; gap: 8px"><strong style="font-size: 13px; color: #5c554a">CITIES</strong><div style="display: flex; justify-content: space-between"><span>Los Angeles</span><span>1,104</span></div><div style="display: flex; justify-content: space-between"><span>Long Beach</span><span>212</span></div><div style="display: flex; justify-content: space-between"><span>San Diego</span><span>158</span></div><div style="display: flex; justify-content: space-between"><span>Other</span><span>944</span></div></div>
+        <div style="display: flex; flex-direction: column; gap: 8px"><strong style="font-size: 13px; color: #5c554a">CAME FROM</strong><div style="display: flex; justify-content: space-between"><span>TikTok</span><span>986</span></div><div style="display: flex; justify-content: space-between"><span>Instagram</span><span>512</span></div><div style="display: flex; justify-content: space-between"><span>Typed it in</span><span>604</span></div><div style="display: flex; justify-content: space-between"><span>Invite links</span><span>316</span></div></div>
+        <div style="display: flex; flex-direction: column; gap: 8px"><strong style="font-size: 13px; color: #5c554a">PAGES</strong><div style="display: flex; justify-content: space-between"><span>Home</span><span>2,201</span></div><div style="display: flex; justify-content: space-between"><span>Product</span><span>640</span></div><div style="display: flex; justify-content: space-between"><span>Sign up</span><span>471</span></div><div style="display: flex; justify-content: space-between"><span>Hive invite</span><span>298</span></div></div>
+      </div>
+    </section>
+
+    <!-- People -->
+    <section style="background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 700">People</h2>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap" role="tablist" aria-label="Filter people">
+          <button type="button" role="tab" aria-selected="true" style="font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 999px; border: 1px solid #c49a28; background: #fbf3dc; color: #1e1b18">Everyone 164</button>
+          <button type="button" role="tab" aria-selected="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Waiting 58</button>
+          <button type="button" role="tab" aria-selected="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Let in 74</button>
+          <button type="button" role="tab" aria-selected="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Signed in this week 61</button>
+          <button type="button" role="tab" aria-selected="false" style="font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Test &amp; seed 41</button>
         </div>
-        <p style="margin: 0; font-size: 13px; color: #5c554a">Let in by: your groups 132 · Hive invites 41 · 10 friends 7</p>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end">
+        <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 240px"><label for="p-q" style="font-size: 13px; font-weight: 600">Search</label><input id="p-q" type="search" placeholder="Name or email" style="font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #d6c8a8; border-radius: 10px; background: #fff; color: #1e1b18"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="p-city" style="font-size: 13px; font-weight: 600">City</label><select id="p-city" style="font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #d6c8a8; border-radius: 10px; background: #fff; color: #1e1b18; min-width: 180px"><option>Any city</option></select></div>
+        <button type="button" style="font: inherit; font-size: 14px; font-weight: 600; padding: 11px 16px; border-radius: 10px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Download CSV</button>
+      </div>
+      <div style="overflow-x: auto; border: 1px solid #efe6d3; border-radius: 12px">
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th>Name</th><th>Email</th><th>City</th><th>Status</th><th>Signed up</th><th>Last signed in</th><th>Hives</th><th>Came through</th><th><span style="position: absolute; left: -9999px">Actions</span></th></tr></thead>
+          <tbody>
+            <tr><td><strong>Lauren Como</strong></td><td>lauren@…</td><td>Los Angeles</td><td><span style="font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: #e7f1e4; color: #2f5a2a">Active</span></td><td>Oct 3</td><td>Today, 2:14 PM</td><td>2</td><td>—</td><td><button type="button" style="font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Mark as test</button></td></tr>
+            <tr><td><strong>Tara Brooks</strong></td><td>tara@…</td><td>Los Angeles</td><td><span style="font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: #e7f1e4; color: #2f5a2a">Let in Nov 26</span></td><td>Nov 26</td><td>Yesterday</td><td>1</td><td>Hive invite · LA Startup Hive</td><td><button type="button" style="font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Mark as test</button></td></tr>
+            <tr><td><strong>Dev Patel</strong></td><td>dev.p@…</td><td>Pasadena</td><td><span style="font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: #fbf3dc; color: #8a6510">Waiting · #12</span></td><td>Nov 25</td><td>Nov 25</td><td>0</td><td>Friend · Tara B.</td><td><button type="button" style="font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Mark as test</button></td></tr>
+            <tr><td><strong>Sam Lee</strong></td><td>sam.l@…</td><td>—</td><td><span style="font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: #f1ede6; color: #5c554a">Not verified</span></td><td>Nov 24</td><td>Never</td><td>0</td><td>TikTok</td><td><button type="button" style="font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Mark as test</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #5c554a">Click a name for their full history: every sign-in, place in line, when and how they were let in, Hives joined.</p>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <!-- Where -->
+      <section style="flex: 1 1 520px; min-width: 0; background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 700">Where people and Hives are</h2>
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th>City</th><th>People</th><th>Waiting</th><th>Hives</th></tr></thead>
+          <tbody>
+            <tr><td>Los Angeles</td><td>88</td><td>31</td><td>21</td></tr>
+            <tr><td>Long Beach</td><td>19</td><td>8</td><td>5</td></tr>
+            <tr><td>Pasadena</td><td>12</td><td>6</td><td>3</td></tr>
+            <tr><td>San Diego</td><td>9</td><td>7</td><td>1</td></tr>
+            <tr><td>Online only</td><td>—</td><td>—</td><td>4</td></tr>
+            <tr><td style="color: #5c554a">No city given</td><td>36</td><td>6</td><td>3</td></tr>
+          </tbody>
+        </table>
+        <p style="margin: 0; font-size: 13px; color: #5c554a">Cities come from profiles, waitlist answers and Hive locations. San Diego has 7 waiting and only 1 Hive.</p>
       </section>
 
-      <!-- What people want -->
-      <section style="flex: 1 1 380px; min-width: 0; background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
-        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700">What people in line want</h2>
+      <!-- Hives -->
+      <section style="flex: 1 1 520px; min-width: 0; background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 700">Hives</h2>
         <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
-          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Social</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 88%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">512</span></div>
-          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Events</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 61%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">355</span></div>
-          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Project Collab</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 47%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">274</span></div>
-          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Professional</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 40%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">231</span></div>
-          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Travel</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 26%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">150</span></div>
-          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 120px">Specialized</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 15%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 36px; text-align: right">87</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 150px">Social Groups</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 100%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 28px; text-align: right">11</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 150px">Project Collaboration</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 64%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 28px; text-align: right">7</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 150px">Professional Networking</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 55%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 28px; text-align: right">6</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 150px">Event Buddies</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 45%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 28px; text-align: right">5</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 150px">Travel Buddies</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 36%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 28px; text-align: right">4</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 150px">Specialized Groups</span><div style="flex: 1; height: 12px; background: #f5f0e8; border-radius: 4px"><div style="width: 36%; height: 100%; background: #c49a28; border-radius: 4px"></div></div><span style="flex: 0 0 28px; text-align: right">4</span></div>
         </div>
-        <p style="margin: 6px 0 0; font-size: 14px"><strong>Top cities:</strong> Los Angeles 402 · Long Beach 88 · San Diego 61</p>
-        <p style="margin: 0; font-size: 14px"><strong>Meets:</strong> Both 49% · In person 34% · Online 17%</p>
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th>Newest Hives</th><th>City</th><th>Members</th><th>Created</th></tr></thead>
+          <tbody>
+            <tr><td>Sunday Runners LB</td><td>Long Beach</td><td>8</td><td>Nov 25</td></tr>
+            <tr><td>LA Startup Hive</td><td>Los Angeles</td><td>12</td><td>Nov 22</td></tr>
+            <tr><td>Silver Lake Film Club</td><td>Los Angeles</td><td>5</td><td>Nov 21</td></tr>
+          </tbody>
+        </table>
+        <p style="margin: 0; font-size: 13px; color: #5c554a">Starter (seed) Hives you made are counted separately: 30 starter Hives, not included above.</p>
       </section>
     </div>
 
-    <!-- Invites that worked -->
-    <section style="background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
-      <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700">Invites that turned into active members</h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; font-size: 14px">
-        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><strong>Ana R.</strong> · 41 friends joined · 12 now active</div>
-        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><strong>LA Startup Hive invites</strong> · 18 joined · 15 active</div>
-        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><strong>Jordan M.</strong> · 27 friends joined · 6 now active</div>
+    <!-- Health strip -->
+    <section style="background: #fff; border: 1px solid #e4d9c3; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 700">Is it working?</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px">
+        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Sharing</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700">31%</div><div style="font-size: 13px; color: #4a443b">brought at least 1 friend</div></div>
+        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Activation</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700">67%</div><div style="font-size: 13px; color: #4a443b">joined a Hive or messaged within 7 days of getting in</div></div>
+        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Came back</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700">47%</div><div style="font-size: 13px; color: #4a443b">signed in again in their second week</div></div>
+        <div style="padding: 14px; border-radius: 12px; background: #fbf8f2; border: 1px solid #efe6d3"><div style="font-size: 13px; font-weight: 600; color: #5c554a">Found their people</div><div style="font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700">72%</div><div style="font-size: 13px; color: #4a443b">said yes on the 7-day check-in</div></div>
       </div>
     </section>
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2480}}'>
 class Component extends DCLogic {
 renderVals() { return {}; }
 }

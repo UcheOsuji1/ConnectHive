@@ -2183,3 +2183,59 @@ CREATE TABLE IF NOT EXISTS pending_hive_invites (
   hive_id    UUID        NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ── Prompt 91 — Founder dashboard, 7-day check-in, test/seed accounts ──────
+
+-- Marks an account as test/seed data: never shown in any real stat or list,
+-- never deleted, never changed anywhere else. See lib/statsExclude.js.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS exclude_from_stats BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- The house account seedHives.js flags is_system = TRUE (posts as "TrueHive
+-- Team", owns every starter Hive) is always test/seed data, by definition —
+-- is_system is itself a one-way flag no code ever clears, so re-asserting
+-- exclude_from_stats = TRUE for exactly those rows on every run converges to
+-- the same state every time: nothing this touches can ever need to be FALSE.
+UPDATE users SET exclude_from_stats = TRUE WHERE is_system = TRUE AND exclude_from_stats = FALSE;
+
+-- A row per successful sign-in (never backfilled — see site_settings.checkin_since
+-- below for the same "nothing before this ships" rule). method distinguishes
+-- password login, Google sign-in (existing OR brand-new account) and the
+-- automatic sign-in right after email verification.
+CREATE TABLE IF NOT EXISTS sign_in_events (
+  id         BIGSERIAL   PRIMARY KEY,
+  user_id    UUID        NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  method     TEXT        NOT NULL CHECK (method IN ('password', 'google', 'verify')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_sign_in_events_user_created ON sign_in_events(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sign_in_events_created      ON sign_in_events(created_at);
+
+-- One row per user per Los Angeles calendar day on which they used the app
+-- while signed in — written from lib/activity.js's touchActiveDay, the same
+-- throttled spot as touchLastActive. "Signed in" on the dashboard counts
+-- distinct users with a row in the range; this is the honest measure because
+-- a session cookie can outlive a visit by weeks.
+CREATE TABLE IF NOT EXISTS user_active_days (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  day     DATE NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_user_active_days_day ON user_active_days(day);
+
+-- The 7-day check-in's single answer per user. reasons is only meaningful
+-- when answer IN ('somewhat','not_yet'); it stays '[]' after a plain "Yes".
+CREATE TABLE IF NOT EXISTS user_checkins (
+  user_id    UUID        PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  answer     TEXT        CHECK (answer IS NULL OR answer IN ('yes', 'somewhat', 'not_yet')),
+  reasons    JSONB       NOT NULL DEFAULT '[]',
+  note       TEXT        CHECK (note IS NULL OR char_length(note) <= 500),
+  dismissed  BOOLEAN     NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- The moment the 7-day check-in shipped — existing users (anyone whose
+-- got-in time is before this) never see it, no matter how long ago they got
+-- in. Written once, ON CONFLICT DO NOTHING, so a second run of this file
+-- never moves it forward.
+INSERT INTO site_settings (key, value) VALUES ('checkin_since', to_jsonb(NOW())) ON CONFLICT DO NOTHING;

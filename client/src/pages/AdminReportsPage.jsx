@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import NotFoundPage from './NotFoundPage.jsx';
+import AdminHeader from '../components/AdminHeader.jsx';
 import '../styles/safety.css';
 import '../styles/hive-manage-reports.css';
 import '../styles/hive-workspace.css';
@@ -313,13 +313,9 @@ export default function AdminReportsPage() {
 
   return (
     <div className="admrp-wrap">
+      <AdminHeader active="reports" />
       <div className="admrp-header" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <h1>TrueHive Report Queue</h1>
-        <div style={{ display: 'flex', gap: 14 }}>
-          <Link to="/admin/funnel" className="hw-action-link">Funnel →</Link>
-          <Link to="/admin/newsletter" className="hw-action-link">Newsletter →</Link>
-          <Link to="/admin/monetization" className="hw-action-link">Paid Hive review ?</Link>
-        </div>
       </div>
 
       <div className="hmrp-tabs" role="tablist">

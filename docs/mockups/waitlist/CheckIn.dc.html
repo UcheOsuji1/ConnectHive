@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>7-day check-in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f5f0e8}
+a{color:#8a6510}a:hover{color:#5e450b}
+</style>
+</helmet>
+<div style="width: 1440px; height: 760px; box-sizing: border-box; background: #f5f0e8; font-family: 'DM Sans', sans-serif; color: #1e1b18; padding: 48px; display: flex; flex-direction: column; gap: 20px">
+  <p style="margin: 0; font-size: 15px; color: #4a443b; max-width: 900px">Shown once at the top of Home's feed, 7 days after someone gets in (or signs up, while the waitlist is off). Three steps of one card.</p>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start">
+
+    <!-- 1 Question -->
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #8a6510">1 · THE QUESTION</span>
+      <section aria-labelledby="ci-q" style="background: #fff; border: 1px solid #ecd9a0; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; justify-content: space-between; gap: 12px; align-items: flex-start">
+          <div style="display: flex; gap: 12px; align-items: center">
+            <img src="/brand/truehive-mark-256.png" alt="" style="width: 36px; height: 36px">
+            <span style="font-size: 13px; color: #5c554a">Your first week</span>
+          </div>
+          <button type="button" aria-label="Dismiss" style="flex: 0 0 44px; height: 44px; border-radius: 50%; border: 1px solid #e4d9c3; background: #fff; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e1b18" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <h2 id="ci-q" style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 700; line-height: 1.15">Have you found your people on TrueHive?</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <button type="button" style="font: inherit; font-weight: 600; font-size: 15px; padding: 13px 8px; border-radius: 12px; border: 1px solid #c49a28; background: #fbf3dc; color: #1e1b18">Yes</button>
+          <button type="button" style="font: inherit; font-weight: 600; font-size: 15px; padding: 13px 8px; border-radius: 12px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Somewhat</button>
+          <button type="button" style="font: inherit; font-weight: 600; font-size: 15px; padding: 13px 8px; border-radius: 12px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Not yet</button>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: #5c554a">One tap. Only Uche sees your answer.</p>
+      </section>
+    </div>
+
+    <!-- 2 Follow-up -->
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #8a6510">2 · AFTER "SOMEWHAT" OR "NOT YET"</span>
+      <section aria-labelledby="ci-f" style="background: #fff; border: 1px solid #ecd9a0; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <h2 id="ci-f" style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700; line-height: 1.15">What's been missing?</h2>
+        <fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px">
+          <legend style="position: absolute; left: -9999px">Pick any</legend>
+          <button type="button" aria-pressed="true" style="font: inherit; font-size: 14px; padding: 10px 14px; border-radius: 999px; border: 1px solid #c49a28; background: #fbf3dc; color: #1e1b18; font-weight: 600">No Hive near me</button>
+          <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 10px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Hives are too quiet</button>
+          <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 10px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Not my kind of group</button>
+          <button type="button" aria-pressed="false" style="font: inherit; font-size: 14px; padding: 10px 14px; border-radius: 999px; border: 1px solid #d6c8a8; background: #fff; color: #1e1b18">Haven't had time</button>
+        </fieldset>
+        <label for="ci-text" style="font-size: 14px; font-weight: 600">Anything else? <span style="font-weight: 400; color: #5c554a">Optional</span></label>
+        <textarea id="ci-text" rows="3" placeholder="A Hive for… / I wish…" style="font: inherit; font-size: 14px; padding: 12px; border: 1px solid #d6c8a8; border-radius: 12px; background: #fbf8f2; color: #1e1b18; resize: vertical"></textarea>
+        <button type="button" style="align-self: flex-start; font: inherit; font-weight: 700; font-size: 15px; padding: 12px 22px; border: none; border-radius: 12px; background: #1e1b18; color: #f5f0e8">Send</button>
+      </section>
+    </div>
+
+    <!-- 3 Thanks -->
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: #8a6510">3 · THANKS (THEN IT'S GONE FOR GOOD)</span>
+      <section style="background: #fff; border: 1px solid #ecd9a0; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 700">Thank you, that helps.</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4a443b">After "Yes": <strong>Glad you found them.</strong> Invite a friend to your Hive?</p>
+        <a href="#" style="font-size: 14px; font-weight: 600">Invite friends</a>
+        <p style="margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: #4a443b">After the others: <strong>Here are Hives that might fit better.</strong></p>
+        <a href="#" style="font-size: 14px; font-weight: 600">Find your Hive</a>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

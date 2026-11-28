@@ -2,7 +2,7 @@ import {ensureDatabaseNamespace} from '../lib/billingRuntime.js';
 import jwt   from 'jsonwebtoken';
 import * as Sentry from '@sentry/node';
 import { query } from '../db/index.js';
-import { touchLastActive } from '../lib/activity.js';
+import { touchLastActive, touchActiveDay } from '../lib/activity.js';
 import { expireEntitlements } from '../lib/billingStore.js';
 
 // Cache DB token_version lookups to avoid a per-request query.
@@ -46,6 +46,7 @@ export async function requireAuth(req, res, next) {
 
     if(process.env.BILLING_ENABLED==='live'){try{await ensureDatabaseNamespace();}catch{return res.status(503).json({error:'Billing environment verification is pending.'});}}
     touchLastActive(req.userId);
+    touchActiveDay(req.userId);
     // Existing controllers also read hive_members directly; expire before ANY
     // authenticated API can use a stale active row.
     await expireEntitlements(req.userId);

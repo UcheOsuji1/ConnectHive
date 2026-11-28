@@ -27,6 +27,15 @@ const COOKIE_TTL  = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
 const isProd       = process.env.NODE_ENV === 'production';
 const CLIENT_URL   = process.env.CLIENT_URL;
 
+// Sign-in history (Prompt 91) — fire-and-forget on every successful sign-in
+// path (password login, Google sign-in, the auto sign-in after email
+// verification). Never awaited by a caller: a failed insert here must never
+// turn a successful sign-in into a failed one.
+function recordSignIn(userId, method) {
+  query('INSERT INTO sign_in_events (user_id, method) VALUES ($1, $2)', [userId, method])
+    .catch(err => console.error('[auth] sign_in_events insert failed:', err.message));
+}
+
 // sameSite is 'lax' in every environment — the API is first-party at
 // api.truehive.app (same site as truehive.app), so it doesn't need 'none'.
 // 'none' was only ever needed for a cross-site API origin, and iOS Safari
@@ -283,6 +292,7 @@ export async function login(req, res) {
 
     query('UPDATE users SET last_login = NOW() WHERE user_id = $1', [user.user_id])
       .catch(e => console.error('[auth/login] last_login update failed:', e.message));
+    recordSignIn(user.user_id, 'password');
 
     const token = signToken(user.user_id, user.token_version);
     res.cookie('token', token, COOKIE_OPTS);
@@ -382,6 +392,7 @@ export async function getMe(req, res) {
         profilePhotoUrl: profile?.profile_photo_url ?? null,
         hasGoogle:       googleResult.rows.length > 0,
         pendingHiveInvite: pending ? { code: pending.code, hiveId: pending.hiveId, hiveName: pending.hiveName } : null,
+        isSiteAdmin:     siteAdminEmails().includes(user.email.toLowerCase()),
       },
     });
   } catch (err) {
@@ -485,6 +496,7 @@ export async function googleCallback(req, res) {
       const { user_id, token_version } = identityRows[0];
       await _cancelPendingDeletionIfAny(user_id);
       query('UPDATE users SET last_login = NOW() WHERE user_id = $1', [user_id]).catch(() => {});
+      recordSignIn(user_id, 'google');
       const jwtToken = signToken(user_id, token_version);
       res.cookie('token', jwtToken, COOKIE_OPTS);
       return res.redirect(postLoginUrl);
@@ -597,11 +609,13 @@ export async function googleCallback(req, res) {
         client.release();
       }
 
+      recordSignIn(userId, 'google');
       const jwtToken = signToken(userId, tokenVersion);
       res.cookie('token', jwtToken, COOKIE_OPTS);
       return res.redirect(toWaitlist ? `${CLIENT_URL}/waitlist` : postLoginUrl);
     }
 
+    recordSignIn(userId, 'google');
     const jwtToken = signToken(userId, tokenVersion);
     res.cookie('token', jwtToken, COOKIE_OPTS);
     return res.redirect(postLoginUrl);
@@ -671,6 +685,7 @@ export async function verifyEmail(req, res) {
       client.release();
     }
 
+    recordSignIn(userId, 'verify');
     return res.json({ message: 'Email verified.' });
   } catch (err) {
     console.error('[auth/verifyEmail]', err);
