@@ -74,7 +74,7 @@ export default function SiteFooter() {
 
       <div className="container">
         <div className="footer-bottom">
-          <p className="footer-copyright">© 2026 TrueHive. All rights reserved.</p>
+          <p className="footer-copyright">© 2026 True Hive LLC. All rights reserved.</p>
           <div className="footer-legal">
             <Link to="/privacy">Privacy Policy</Link>
             <Link to="/terms">Terms of Service</Link>

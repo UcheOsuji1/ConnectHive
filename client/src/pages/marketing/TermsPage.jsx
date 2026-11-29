@@ -11,14 +11,14 @@ export default function TermsPage() {
           <span className="label">Terms of Service</span>
           <h1 className="section-heading" style={{ fontSize: 'clamp(1.8rem, 3vw, 2.4rem)' }}>Terms of Service</h1>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '40px' }}>
-            Last updated: October 2026
+            Last updated: November 2026
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
 
             <div>
               <h2 style={{ fontSize: '1.3rem', marginBottom: '12px' }}>1. Acceptance</h2>
-              <p>By creating an account or using TrueHive, you agree to these terms. If you do not agree, do not use the platform.</p>
+              <p>TrueHive is operated by True Hive LLC, a California limited liability company ("TrueHive," "we," or "us"). By creating an account or using TrueHive, you agree to these terms. If you do not agree, do not use the platform.</p>
             </div>
 
             <div>

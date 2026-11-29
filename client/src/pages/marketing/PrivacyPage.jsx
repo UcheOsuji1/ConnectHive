@@ -11,10 +11,12 @@ export default function PrivacyPage() {
           <span className="label">Privacy Policy</span>
           <h1 className="section-heading" style={{ fontSize: 'clamp(1.8rem, 3vw, 2.4rem)' }}>Privacy Policy</h1>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-light)', marginBottom: '40px' }}>
-            Last updated: October 2026
+            Last updated: November 2026
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '40px' }}>
+
+            <p>This policy explains how True Hive LLC, which operates TrueHive ("we" or "us"), handles your information.</p>
 
             <div>
               <h2 style={{ fontSize: '1.3rem', marginBottom: '12px' }}>1. What we collect</h2>
@@ -53,6 +55,7 @@ export default function PrivacyPage() {
                 <li><strong>Google</strong> — provides optional OAuth sign-in and confirms your identity if you choose that method.</li>
                 <li><strong>Sentry</strong> — error monitoring; receives technical error details and an anonymous account ID.</li>
                 <li><strong>PostHog</strong> — product analytics; receives pages visited and buttons used, linked to an anonymous account ID.</li>
+                <li><strong>Stripe</strong> — processes payments for TrueHive Plus and paid Hives and pays out Hive owners. Card details are entered on Stripe's checkout and go to Stripe; TrueHive doesn't store full card numbers.</li>
               </ul>
             </div>
 

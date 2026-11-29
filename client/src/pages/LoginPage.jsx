@@ -285,7 +285,7 @@ export default function LoginPage() {
             {' '}and{' '}
             <Link to="/privacy">Privacy Policy</Link>.
             <br />
-            © 2026 TrueHive. All rights reserved.
+            © 2026 True Hive LLC. All rights reserved.
           </p>
 
         </div>
