@@ -4,8 +4,6 @@
   const canvas = document.getElementById('particles');
   const stage = document.getElementById('story-stage');
   const core = document.querySelector('.core-emblem');
-  const pauseButton = document.getElementById('toggle-motion');
-  const replayButton = document.getElementById('replay');
   const dialog = document.getElementById('memory-dialog');
   const dialogImage = document.getElementById('dialog-image');
   const dialogTitle = document.getElementById('dialog-title');
@@ -194,10 +192,6 @@
   function setPaused(value){
     motionPaused=!!value;
     experience.classList.toggle('paused',motionPaused);
-    pauseButton.setAttribute('aria-pressed',String(motionPaused));
-    pauseButton.title=motionPaused?'Resume animation':'Pause animation';
-    pauseButton.querySelector('span').textContent=motionPaused?'Resume motion':'Pause motion';
-    pauseButton.querySelector('svg').innerHTML=motionPaused?'<path d="m8 5 11 7-11 7Z"/>':'<path d="M8 5v14M16 5v14"/>';
     syncSVG();
     if(motionPaused){stop();draw(started?elapsed:15);}else{resume();}
   }
@@ -206,14 +200,6 @@
     started=true;startTime=performance.now();elapsed=0;
     experience.classList.add('started');
     if(reducedMotion.matches){elapsed=15;setPaused(true);}else{resume();}
-  }
-  function replay(){
-    started=false;stop();elapsed=0;
-    experience.classList.remove('started');
-    // Force restart only of the existing CSS animations; never refresh the page.
-    void experience.offsetHeight;
-    start();
-    if(motionPaused)draw(15);
   }
 
   for(const button of document.querySelectorAll('[data-memory]')){
@@ -229,8 +215,6 @@
   }
   document.getElementById('close-dialog').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
-  pauseButton.addEventListener('click',()=>setPaused(!motionPaused));
-  replayButton.addEventListener('click',replay);
   experience.addEventListener('pointermove',event=>{
     if(event.pointerType==='touch')return;
     const rect=experience.getBoundingClientRect();

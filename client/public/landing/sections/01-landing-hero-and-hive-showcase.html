@@ -24,8 +24,8 @@ h1{font-size:clamp(43px,6.35vw,106px);font-weight:750;letter-spacing:-.065em;lin
 #hive-name{color:#edbf66}.cursor{display:inline-block;height:.87em;width:3px;background:#e9b75d;vertical-align:-.07em;margin-left:3px;animation:blink .85s step-end infinite;box-shadow:0 0 11px rgba(237,191,102,.8)}@keyframes blink{50%{opacity:0}}
 .desc{max-width:610px;min-height:49px;color:#e6ded0;font-size:clamp(13px,1.45vw,16px);line-height:1.7;margin:0 0 26px;text-shadow:0 1px 9px #000}
 .actions{display:flex;gap:13px;flex-wrap:wrap}.actions a{padding:16px 23px;border-radius:11px;font-size:clamp(13px,1vw,16px);font-weight:750;display:inline-flex;align-items:center;gap:15px;transition:transform .15s ease,filter .15s ease}.actions a:hover{transform:translateY(-2px);filter:brightness(1.06)}.primary{background:linear-gradient(120deg,#f0cb7b,#d9a94c);color:#140e06!important}.secondary{background:rgba(0,0,0,.75);border:1px solid #c7b58d;color:#fff}
-footer{padding:16px clamp(20px,4vw,72px) 26px;display:flex;align-items:center;justify-content:space-between;gap:15px}.signal{font-size:12px;color:#d3c2a5}.signal strong{color:#f3c56f}.controls{display:flex;align-items:center;gap:8px}.controls button{background:#17130f;border:1px solid #7c6137;color:#e8d6b4;padding:10px 13px;border-radius:7px;font:600 12px inherit;cursor:pointer}.controls button.active{background:#e7b65c;color:#171006;border-color:#e7b65c;font-weight:750}.controls button:hover{border-color:#f2cd81}.controls button:focus-visible,.actions a:focus-visible,.links a:focus-visible{outline:2px solid #f4d894;outline-offset:4px}
-@media(max-width:700px){.hero-page,.shell{min-height:700px}nav{padding:21px 20px}.logo{font-size:22px}.links>a:not(.navcta){display:none}.links .navcta{padding:10px 13px}main{padding:70px 23px 30px}h1{font-size:clamp(40px,8.6vw,61px);min-height:3.6em}.desc{font-size:13px}footer{flex-wrap:wrap;padding:16px 20px 22px}.controls{width:100%;justify-content:space-between}.controls button{padding:9px 8px;font-size:11px}}
+.actions a:focus-visible,.links a:focus-visible{outline:2px solid #f4d894;outline-offset:4px}
+@media(max-width:700px){.hero-page,.shell{min-height:700px}nav{padding:21px 20px}.logo{font-size:22px}.links>a:not(.navcta){display:none}.links .navcta{padding:10px 13px}main{padding:70px 23px 30px}h1{font-size:clamp(40px,8.6vw,61px);min-height:3.6em}.desc{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.cursor{animation:none}.actions a{transition:none}}
 
 /* Requested header-only changes: spread navigation to page edges and use Tinder's labels. */
@@ -57,7 +57,6 @@ footer{padding:16px clamp(20px,4vw,72px) 26px;display:flex;align-items:center;ju
 <div class="shell">
 <nav class="tinder-inspired-header"><div class="logo"><svg viewBox="0 0 40 40" fill="none" stroke="#e8b756" stroke-width="2"><path d="M11.5 2 21 7.5v11L11.5 24 2 18.5v-11z M28.5 2 38 7.5v11L28.5 24 19 18.5v-11z M20 18l9.5 5.5v11L20 40l-9.5-5.5v-11z"/></svg><span>True<em>Hive</em></span></div><div class="links tinder-header-links" aria-label="Site navigation"><span title="Coming soon">Product</span><span title="Coming soon">Subscriptions</span><a href="/safety">Safety</a><a href="/contact">Support</a><span title="Coming soon">Download</span><span title="Coming soon">Gift Cards</span><span title="Coming soon">Events</span></div><div class="tinder-header-actions"><span class="language-link" title="Coming soon">⚑ Language</span><a class="header-login" href="/login">Log in</a></div></nav>
 <main><div class="eyebrow"><span class="square"></span>PURPOSE-BASED GROUP MATCHING PLATFORM</div><h1 aria-live="off"><span id="hive-text">Your next unforgettable friendship might begin in </span><span id="hive-name">LA Social Circle.</span><span class="cursor" aria-hidden="true"></span></h1><p class="desc" id="hive-desc">Meet people who share your interests, your energy, and your idea of a great weekend.</p><div class="actions"><a class="primary" href="/find-your-hive" data-th-action="find-your-hive">Find Your Hive ↗</a><a class="secondary" href="#how-it-works" data-th-action="scroll-to:03">See How It Works ↗</a></div></main>
-<footer><div class="signal">▂▅▇ &nbsp;Match signal: <strong id="hive-score">92%</strong> <span style="opacity:.55">· Demo</span></div><div class="controls"><button data-sc="0" class="active" aria-pressed="true">Friendship</button><button data-sc="1" aria-pressed="false">Projects</button><button data-sc="2" aria-pressed="false">Travel</button><button id="pause" aria-pressed="false">Ⅱ Pause</button></div></footer>
 </div>
 </section>
 
@@ -66,7 +65,7 @@ footer{padding:16px clamp(20px,4vw,72px) 26px;display:flex;align-items:center;ju
 .hive-showcase{position:relative;overflow:hidden;background:#f7f3ec;color:#211c17;padding:96px clamp(24px,5.7vw,108px) 108px;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
 .hive-showcase *{box-sizing:border-box}
 .hive-showcase .showcase-bg{position:absolute;inset:0;pointer-events:none;opacity:.55;background:radial-gradient(ellipse at 50% 40%,#fffdf8 0%,transparent 63%),radial-gradient(ellipse at 2% 96%,#e9dbc0 0%,transparent 47%)}
-.hive-showcase .showcase-top,.hive-showcase .showcase-stage,.hive-showcase .showcase-foot{position:relative;max-width:1430px;margin:0 auto}
+.hive-showcase .showcase-top,.hive-showcase .showcase-stage{position:relative;max-width:1430px;margin:0 auto}
 .hive-showcase .showcase-top{display:flex;justify-content:space-between;gap:40px;align-items:end;margin-bottom:36px}
 .hive-showcase .kicker{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:800;letter-spacing:.18em;color:#a37a2c;text-transform:uppercase;margin-bottom:16px}
 .hive-showcase .kicker:before{content:'';width:9px;height:9px;background:#d6a54c;transform:rotate(45deg)}
@@ -112,23 +111,19 @@ footer{padding:16px clamp(20px,4vw,72px) 26px;display:flex;align-items:center;ju
 .hive-showcase .paid-hive-price.visible{display:block}
 .hive-showcase .paid-hive-price strong{font-size:19px;color:#9c7020}
 .hive-showcase .feature-card.is-paid{border-color:#cfaa5c;box-shadow:0 38px 77px rgba(104,70,14,.21),0 0 0 2px rgba(207,170,92,.18)}
-.hive-showcase .showcase-tabs button.paid-tab{border-color:#ca9e4f;color:#90641e}
 .hive-showcase .feature-description{font-size:13px;color:#786f64;line-height:1.6;margin:0 0 18px;min-height:41px}
 .hive-showcase .card-meta{display:flex;gap:18px;flex-wrap:wrap;color:#8a8176;font-size:12px;margin-bottom:19px}
 .hive-showcase .member-stack{display:flex;align-items:center}.hive-showcase .avatar{display:grid;place-items:center;height:30px;width:30px;border:2px solid white;margin-left:-7px;border-radius:50%;color:#fff;font-size:10px;font-weight:700;background:#8c6e4b}.hive-showcase .avatar:first-child{margin-left:0}.hive-showcase .avatar:nth-child(2){background:#577b78}.hive-showcase .avatar:nth-child(3){background:#b07960}.hive-showcase .avatar:nth-child(4){background:#5a637f}
 .hive-showcase .card-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #eee6dc;padding-top:17px}
 .hive-showcase .card-bottom .people{display:flex;gap:9px;align-items:center;font-size:11px;color:#867868}
 .hive-showcase .join-preview{border:0;background:#cca34d;color:#1c1509;font-weight:800;font-size:12px;padding:12px 18px;border-radius:30px;cursor:pointer}
-.hive-showcase .join-preview:hover{background:#e3ba63}.hive-showcase .join-preview:focus-visible,.hive-showcase .showcase-foot button:focus-visible,.hive-showcase .showcase-tabs button:focus-visible{outline:3px solid #c3963e;outline-offset:3px}
+.hive-showcase .join-preview:hover{background:#e3ba63}.hive-showcase .join-preview:focus-visible{outline:3px solid #c3963e;outline-offset:3px}
 .hive-showcase .activity{padding:17px 18px}.hive-showcase .activity-line{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#3c352c}.hive-showcase .activity-dot{width:8px;height:8px;background:#22bd71;border-radius:50%;box-shadow:0 0 0 4px #e0f8e9}.hive-showcase .activity p{font-size:11px;color:#81776b;margin:7px 0 0;line-height:1.5}
 .hive-showcase .message{padding:18px}.hive-showcase .message-head{display:flex;align-items:center;gap:10px;margin-bottom:13px}.hive-showcase .message-head .mini-portrait{width:34px;height:34px;background:#c1a27f;color:#fff;display:grid;place-items:center;border-radius:50%;font-weight:750;font-size:11px}.hive-showcase .message-head strong{font-size:12px}.hive-showcase .message-head small{display:block;color:#a69c90;font-size:10px;margin-top:2px}.hive-showcase .message blockquote{background:#f4eee4;color:#786951;border-radius:12px 12px 12px 3px;margin:0;padding:13px;font-size:12px;line-height:1.55}
-.hive-showcase .showcase-foot{margin-top:27px;display:flex;align-items:center;justify-content:space-between;gap:18px}
-.hive-showcase .showcase-tabs{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.hive-showcase .showcase-tabs button{border:1px solid #d9cab4;background:transparent;color:#786b58;border-radius:22px;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer}.hive-showcase .showcase-tabs button.selected{color:#2d2110;background:#ead5ad;border-color:#caa153}
-.hive-showcase .foot-right{display:flex;align-items:center;gap:12px}.hive-showcase .step-count{color:#947a53;font-size:12px;font-variant-numeric:tabular-nums}.hive-showcase .arrow{display:grid;place-items:center;width:43px;height:43px;background:#fff9f0;border:1px solid #d9c5a3;color:#684a20;border-radius:50%;font-size:20px;cursor:pointer}.hive-showcase .arrow:hover{background:#ead3a6}
 .hive-showcase .reveal{animation:showcaseRise .54s cubic-bezier(.2,.75,.2,1) both}
 @keyframes showcaseRise{from{opacity:.4;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:1050px){.hive-showcase .stage-inner{grid-template-columns:1fr 1.4fr}.hive-showcase .right-col{display:none}.hive-showcase .showcase-top{align-items:start}.hive-showcase .intro{max-width:270px}.hive-showcase .showcase-stage{padding:30px}}
-@media(max-width:660px){.hive-showcase{padding:65px 18px 70px}.hive-showcase .showcase-top{display:block}.hive-showcase .intro{margin-top:15px;max-width:480px}.hive-showcase .showcase-stage{padding:20px 15px;min-height:auto}.hive-showcase .stage-inner{grid-template-columns:1fr;min-height:auto}.hive-showcase .side-col{display:none}.hive-showcase .feature-photo{height:130px}.hive-showcase .feature-body{padding:21px 19px}.hive-showcase .showcase-foot{flex-direction:column;align-items:stretch}.hive-showcase .showcase-tabs{gap:6px}.hive-showcase .showcase-tabs button{font-size:11px;padding:9px 11px}.hive-showcase .foot-right{justify-content:end}}
+@media(max-width:660px){.hive-showcase{padding:65px 18px 70px}.hive-showcase .showcase-top{display:block}.hive-showcase .intro{margin-top:15px;max-width:480px}.hive-showcase .showcase-stage{padding:20px 15px;min-height:auto}.hive-showcase .stage-inner{grid-template-columns:1fr;min-height:auto}.hive-showcase .side-col{display:none}.hive-showcase .feature-photo{height:130px}.hive-showcase .feature-body{padding:21px 19px}}
 @media(prefers-reduced-motion:reduce){.hive-showcase .float-a,.hive-showcase .float-b,.hive-showcase .float-c,.hive-showcase .reveal{animation:none!important}}
 </style>
 
@@ -172,20 +167,13 @@ footer{padding:16px clamp(20px,4vw,72px) 26px;display:flex;align-items:center;ju
    </div>
   </div>
  </div>
- <div class="showcase-foot">
-   <div class="showcase-tabs" aria-label="Explore Hive examples">
-    <button class="selected" data-hive="0" aria-pressed="true">Social</button><button data-hive="1" aria-pressed="false">Professional</button><button data-hive="2" aria-pressed="false">Travel</button><button data-hive="3" aria-pressed="false">Projects</button><button data-hive="4" aria-pressed="false">Events</button><button data-hive="5" aria-pressed="false">Specialized</button><button class="paid-tab" data-hive="6" aria-pressed="false">✦ Paid Hive</button>
-   </div>
-   <div class="foot-right"><span class="step-count" id="hive-showcase-counter">01 / 07</span><button type="button" class="arrow" id="hive-prev" aria-label="Previous Hive">‹</button><button type="button" class="arrow" id="hive-next" aria-label="Next Hive">›</button></div>
- </div>
- <p style="max-width:1430px;margin:17px auto 0;font-size:11px;color:#978a75">Illustrative Hive examples for preview purposes.</p>
 </section>
 
 <script>
 (()=>{
 'use strict';
 const root=document.getElementById('truehive'),canvas=document.getElementById('hive-canvas'),ctx=canvas.getContext('2d',{alpha:false});if(!ctx)return;
-const typed=document.getElementById('hive-text'),name=document.getElementById('hive-name'),desc=document.getElementById('hive-desc'),score=document.getElementById('hive-score'),pauseBtn=document.getElementById('pause');
+const typed=document.getElementById('hive-text'),name=document.getElementById('hive-name'),desc=document.getElementById('hive-desc');
 const scenes=[
 {prefix:"Your next unforgettable friendship might begin in ",name:"LA Social Circle.",desc:"Meet people who share your interests, your energy, and your idea of a great weekend.",score:"92%",group:0},
 {prefix:"That idea you've been sitting on deserves a team like ",name:"Startup Builders.",desc:"Find collaborators, developers, and creators who are ready to turn ideas into reality.",score:"96%",group:1},
@@ -322,11 +310,9 @@ function startPatternCycle(){
   patternTimer=setInterval(()=>{if(!document.hidden&&!paused)morphPattern(pattern+1)},9000);
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function type(s,id){typed.textContent='';name.textContent='';desc.textContent=s.desc;score.textContent=s.score;if(reduced){typed.textContent=s.prefix;name.textContent=s.name;return}for(let j=1;j<=s.prefix.length;j++){if(id!==run)return;typed.textContent=s.prefix.slice(0,j);await wait(19)}for(let j=1;j<=s.name.length;j++){if(id!==run)return;name.textContent=s.name.slice(0,j);await wait(42)}}
+async function type(s,id){typed.textContent='';name.textContent='';desc.textContent=s.desc;if(reduced){typed.textContent=s.prefix;name.textContent=s.name;return}for(let j=1;j<=s.prefix.length;j++){if(id!==run)return;typed.textContent=s.prefix.slice(0,j);await wait(19)}for(let j=1;j<=s.name.length;j++){if(id!==run)return;name.textContent=s.name.slice(0,j);await wait(42)}}
 async function erase(id){const prefix=typed.textContent,ending=name.textContent;for(let j=ending.length;j>=0;j--){if(id!==run)return;name.textContent=ending.slice(0,j);await wait(13)}for(let j=prefix.length;j>=0;j--){if(id!==run)return;typed.textContent=prefix.slice(0,j);await wait(8)}}
-async function cycle(i){const id=++run;scene=i;root.querySelectorAll('[data-sc]').forEach(b=>{const active=Number(b.dataset.sc)===scenes[i].group;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});await type(scenes[i],id);if(id!==run||paused||reduced)return;await wait(3400);if(id!==run||paused)return;await erase(id);if(id!==run||paused)return;cycle((i+1)%scenes.length)}
-root.querySelectorAll('[data-sc]').forEach(b=>b.addEventListener('click',()=>{paused=false;pauseBtn.textContent='Ⅱ Pause';pauseBtn.setAttribute('aria-pressed','false');cycle(Number(b.dataset.sc))}));
-pauseBtn.addEventListener('click',()=>{paused=!paused;pauseBtn.textContent=paused?'▶ Resume':'Ⅱ Pause';pauseBtn.setAttribute('aria-pressed',String(paused));if(paused)++run;else cycle(scene)});
+async function cycle(i){const id=++run;scene=i;await type(scenes[i],id);if(id!==run||paused||reduced)return;await wait(3400);if(id!==run||paused)return;await erase(id);if(id!==run||paused)return;cycle((i+1)%scenes.length)}
 resize();draw(0);cycle(0);startPatternCycle();if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(root);
 })();
 </script>
@@ -357,14 +343,9 @@ resize();draw(0);cycle(0);startPatternCycle();if(typeof ResizeObserver!=='undefi
   $('secondary-name').textContent=d.secondary;$('secondary-score').textContent=d.secondaryScore;$('secondary-caption').textContent=d.secondaryCaption;
   $('secondary-tags').replaceChildren(...d.tags.map(t=>{const el=document.createElement('span');el.textContent=t;return el}));
   $('activity-copy').textContent=d.activity;$('message-name').textContent=d.person;$('message-avatar').textContent=d.initial;$('message-copy').textContent=d.message;$('connection-number').textContent=d.members;$('connection-copy').textContent=d.people;
-  $('hive-showcase-counter').textContent=String(current+1).padStart(2,'0')+' / '+String(data.length).padStart(2,'0');
-  root.querySelectorAll('[data-hive]').forEach(b=>{const selected=Number(b.dataset.hive)===current;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected))});
   const featured=$('featured-hive');featured.classList.remove('reveal');void featured.offsetWidth;if(!reduce)featured.classList.add('reveal');
  }
  function start(){clearInterval(timer);if(!reduce)timer=setInterval(()=>{if(!document.hidden)render(current+1)},6500)}
- root.querySelectorAll('[data-hive]').forEach(b=>b.addEventListener('click',()=>{render(Number(b.dataset.hive));start()}));
- $('hive-prev').addEventListener('click',()=>{render(current-1);start()});$('hive-next').addEventListener('click',()=>{render(current+1);start()});
- $('join-example').addEventListener('click',()=>{root.querySelector('.showcase-tabs button.selected')?.focus()});
  render(0);start();
 })();
 </script>
