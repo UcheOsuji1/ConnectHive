@@ -169,8 +169,6 @@ function positionCards() {
     b.classList.toggle('is-active',active);
     b.setAttribute('aria-current',active?'true':'false');
   });
-  document.getElementById('story-counter-current').textContent=String(current+1).padStart(2,'0');
-  document.getElementById('story-counter-total').textContent=String(total).padStart(2,'0');
   const s=visibleStories[current];
   document.getElementById('step-situation').textContent=s.situation;
   document.getElementById('step-hive').textContent=s.hive;
@@ -261,14 +259,6 @@ canvasCards.addEventListener('click',e=>{
   if(!stage.dataset.swiped) return;
   if(Date.now()-Number(stage.dataset.swiped)<360){e.stopImmediatePropagation();e.preventDefault();}
 },true);
-const autoButton=document.getElementById('autoplay-toggle');
-function syncPauseButton(){
-  autoButton.setAttribute('aria-pressed',String(state.paused));
-  autoButton.setAttribute('aria-label',state.paused?'Resume automatic story rotation':'Pause automatic story rotation');
-  document.getElementById('autoplay-label').textContent=state.paused?'Play':'Pause';
-  autoButton.querySelector('svg').innerHTML=state.paused?'<path d="m9 5 10 7-10 7V5Z"/>':'<path d="M8 5v14M16 5v14"/>';
-}
-autoButton.addEventListener('click',()=>{state.paused=!state.paused;syncPauseButton();});
 document.addEventListener('keydown',e=>{
   if(state.modalOpen){
     if(e.key==='Escape'){e.preventDefault();closeModal();}
@@ -330,4 +320,4 @@ function drawParticles(timestamp){
 }
 window.addEventListener('resize',resetCanvas,{passive:true});
 resetCanvas();requestAnimationFrame(drawParticles);
-createCards();syncPauseButton();
+createCards();
