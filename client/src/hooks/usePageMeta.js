@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 export default function usePageMeta(title, description) {
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = title ? `${title} — TrueHive` : 'TrueHive';
+    document.title = title ? `${title} | TrueHive` : 'TrueHive';
 
     const tag = document.querySelector('meta[name="description"]');
     const prevContent = tag ? tag.getAttribute('content') : '';

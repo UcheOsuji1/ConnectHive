@@ -136,8 +136,6 @@ function money(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
 export default function ProductPage() {
   usePageMeta('Product', 'TrueHive matches you with Hives — small, purpose-based groups with the chat, plans and tools to make it happen.');
 
-  useEffect(() => { document.title = 'Product | TrueHive'; }, []);
-
   const { user } = useAuth();
   const navigate = useNavigate();
 
