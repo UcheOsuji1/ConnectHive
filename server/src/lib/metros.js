@@ -1,8 +1,9 @@
 import { query } from '../db/index.js';
 
-// Metros with a live launch city — "outside LA" screens, prefill copy, etc.
-// branch on this, not on `metros.rank` or any other proxy.
-export const LAUNCH_METROS = ['los-angeles'];
+// Prompt 95: the launch area is no longer a hardcoded constant — it's the
+// open_metros site setting (server/src/lib/siteWaitlist.js's getOpenMetros()),
+// so adding a metro there reclassifies "outside the launch area" screens
+// immediately, with no deploy. Import getOpenMetros() directly from there.
 
 // Mirrors the SQL normalize_place() function in schema.sql EXACTLY — same
 // steps, same order. If these two ever drift, a place inserted by one and

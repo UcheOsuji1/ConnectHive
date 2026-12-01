@@ -4,6 +4,7 @@ import posthog, { isPostHogEnabled } from '../lib/posthog';
 import NotFoundPage from './NotFoundPage.jsx';
 import AdminHeader from '../components/AdminHeader.jsx';
 import { GROUP_OPTIONS, MEET_OPTIONS, groupShortLabel, meetLabel } from '../lib/waitlistOptions.js';
+import { getCachedMetros } from '../lib/geo.js';
 
 const INK = '#1e1b18';
 const GOLD = '#c49a28';
@@ -11,6 +12,20 @@ const PAPER = '#f5f0e8';
 
 const WANTS_FILTER_OPTIONS = [{ key: '', label: 'Any group type' }, ...GROUP_OPTIONS];
 const MEET_FILTER_OPTIONS = [{ key: '', label: 'Any' }, ...MEET_OPTIONS];
+
+// Prompt 95 — early access regions.
+const REGION_FILTER_OPTIONS = [
+  { key: 'open', label: 'Open areas' },
+  { key: 'california', label: 'California' },
+  { key: 'elsewhere', label: 'Elsewhere' },
+  { key: 'unknown', label: 'No location' },
+  { key: 'all', label: 'All' },
+];
+const REGION_LABELS = { open: 'Open', california: 'California', elsewhere: 'Elsewhere', unknown: 'No location' };
+const REGION_PILL_COLORS = {
+  open: { bg: '#e6f2e7', color: '#2b6a35' }, california: { bg: '#fbf3dc', color: '#8a6510' },
+  elsewhere: { bg: '#ece4d3', color: '#5e5244' }, unknown: { bg: '#f1ece2', color: '#8b8070' },
+};
 
 const th = { padding: '12px 14px', textAlign: 'left', fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: '#5c554a', background: '#fbf8f2', borderBottom: '1px solid #efe6d3', whiteSpace: 'nowrap' };
 const td = { padding: '12px 14px', borderBottom: '1px solid #efe6d3', whiteSpace: 'nowrap' };
@@ -23,15 +38,21 @@ export default function AdminWaitlistPage() {
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
 
+  const [region, setRegion] = useState('open');
   const [city, setCity] = useState('');
   const [wants, setWants] = useState('');
   const [meet, setMeet] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [batchSize, setBatchSize] = useState(25);
+  const [allMetros, setAllMetros] = useState([]);
+  const [areaQuery, setAreaQuery] = useState('');
+
+  useEffect(() => { getCachedMetros().then(setAllMetros).catch(() => {}); }, []);
 
   const load = useCallback(() => {
     const params = new URLSearchParams();
+    params.set('region', region);
     if (city) params.set('city', city);
     if (wants) params.set('wants', wants);
     if (meet) params.set('meet', meet);
@@ -43,13 +64,31 @@ export default function AdminWaitlistPage() {
         if (e.status === 404) setAllowed(false);
         else setError(e.data?.error ?? 'Could not load the waitlist.');
       });
-  }, [city, wants, meet, q, page]);
+  }, [region, city, wants, meet, q, page]);
 
   useEffect(() => { load(); }, [load]);
 
   if (allowed === false) return <NotFoundPage />;
 
-  const filters = { city: city || undefined, wants: wants || undefined, meet: meet || undefined };
+  const filters = { region, city: city || undefined, wants: wants || undefined, meet: meet || undefined };
+  const openMetroKeys = new Set((data?.openAreas ?? []).map(a => a.metroKey));
+  const areaResults = areaQuery.trim()
+    ? allMetros.filter(m => !openMetroKeys.has(m.metro_key) && m.name.toLowerCase().includes(areaQuery.trim().toLowerCase())).slice(0, 8)
+    : [];
+
+  const addOpenArea = async (metroKey) => {
+    const metro = allMetros.find(m => m.metro_key === metroKey);
+    const result = await api.put('/api/admin/waitlist/open-metros', { metroKeys: [...openMetroKeys, metroKey] });
+    setAreaQuery('');
+    window.alert(`${metro?.name ?? 'That area'} opens now. ${result.movedIn} people waiting there will move into the open line. They won't get an email yet.`);
+    load();
+  };
+  const removeOpenArea = async (metroKey) => {
+    const remaining = [...openMetroKeys].filter(k => k !== metroKey);
+    if (!remaining.length) { window.alert('At least one open area is required.'); return; }
+    await api.put('/api/admin/waitlist/open-metros', { metroKeys: remaining });
+    load();
+  };
 
   const toggleWaitlist = async (next) => {
     const msg = next
@@ -66,7 +105,8 @@ export default function AdminWaitlistPage() {
   };
 
   const letInNext = async () => {
-    if (!window.confirm(`Let in ${batchSize} people from the top of the line using these filters? They'll each get the You're in email.`)) return;
+    const regionLabel = REGION_FILTER_OPTIONS.find(o => o.key === region)?.label ?? region;
+    if (!window.confirm(`Let in ${batchSize} people from the top of the ${regionLabel} line using these filters? They'll each get the You're in email.`)) return;
     const result = await api.post('/api/admin/waitlist/let-in-next', { n: batchSize, filters });
     if (isPostHogEnabled) posthog.capture('admin_waitlist_let_in', { count: result.letIn });
     setToast(`Let in ${result.letIn}. Skipped ${result.skippedUnverified} unverified.`);
@@ -96,6 +136,9 @@ export default function AdminWaitlistPage() {
                 <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 40, fontWeight: 700 }}>Waitlist</h1>
                 <p style={{ margin: '4px 0 0', fontSize: 15, color: '#4a443b' }}>
                   {data.counts.waiting.toLocaleString()} waiting · {data.counts.letIn.toLocaleString()} let in · {data.counts.joinedThisWeek.toLocaleString()} joined this week
+                </p>
+                <p style={{ margin: '4px 0 0', fontSize: 13, color: '#5c554a' }}>
+                  {data.counts.byRegion.open.toLocaleString()} open · {data.counts.byRegion.california.toLocaleString()} California · {data.counts.byRegion.elsewhere.toLocaleString()} elsewhere · {data.counts.byRegion.unknown.toLocaleString()} no location
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #e4d9c3', borderRadius: 999, padding: '8px 8px 8px 16px' }}>
@@ -132,7 +175,60 @@ export default function AdminWaitlistPage() {
               )}
             </section>
 
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+              <section style={{ flex: '1 1 320px', background: '#fff', border: '1px solid #e4d9c3', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <h2 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 22, fontWeight: 700 }}>Open areas</h2>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {(data.openAreas ?? []).map(a => (
+                    <span key={a.metroKey} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, padding: '6px 6px 6px 14px', borderRadius: 999, background: '#e6f2e7', color: '#2b6a35' }}>
+                      {a.name}
+                      <button type="button" onClick={() => removeOpenArea(a.metroKey)} aria-label={`Remove ${a.name}`}
+                        style={{ width: 22, height: 22, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,.08)', color: '#2b6a35', cursor: 'pointer', fontSize: 13, lineHeight: 1 }}>×</button>
+                    </span>
+                  ))}
+                </div>
+                <div style={{ position: 'relative' }}>
+                  <label htmlFor="wl-area-add" style={fieldLabel}>Add area</label>
+                  <input id="wl-area-add" placeholder="Search metro areas…" value={areaQuery} onChange={e => setAreaQuery(e.target.value)}
+                    style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, width: '100%', boxSizing: 'border-box', marginTop: 6 }} />
+                  {areaResults.length > 0 && (
+                    <div style={{ position: 'absolute', zIndex: 5, top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #e4d9c3', borderRadius: 10, marginTop: 4, overflow: 'hidden' }}>
+                      {areaResults.map(m => (
+                        <button key={m.metro_key} type="button" onClick={() => addOpenArea(m.metro_key)}
+                          style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', fontSize: 14, padding: '10px 14px', border: 'none', background: '#fff', cursor: 'pointer' }}>
+                          {m.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section style={{ flex: '1 1 320px', background: '#fff', border: '1px solid #e4d9c3', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <h2 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 22, fontWeight: 700 }}>Where people are waiting</h2>
+                {(data.topAreas ?? []).length === 0 ? (
+                  <p style={{ margin: 0, fontSize: 14, color: '#4a443b' }}>Nobody outside the open area yet.</p>
+                ) : (
+                  <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {data.topAreas.map(a => (
+                      <li key={`${a.metroKey ?? a.stateCode}-${a.areaName}`} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #efe6d3', fontSize: 14 }}>
+                        <span>{a.areaName}</span>
+                        <strong>{a.count}</strong>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+            </div>
+
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <label htmlFor="wl-region-filter" style={fieldLabel}>Region</label>
+                <select id="wl-region-filter" value={region} onChange={e => { setRegion(e.target.value); setPage(1); }}
+                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, minWidth: 150 }}>
+                  {REGION_FILTER_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+                </select>
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <label htmlFor="wl-city-filter" style={fieldLabel}>City</label>
                 <input id="wl-city-filter" placeholder="City" value={city} onChange={e => { setCity(e.target.value); setPage(1); }}
@@ -164,23 +260,27 @@ export default function AdminWaitlistPage() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                 <thead>
                   <tr>
-                    <th style={th}>Line</th><th style={th}>Name</th><th style={th}>City</th><th style={th}>Wants</th>
+                    <th style={th}>Line</th><th style={th}>Name</th><th style={th}>Region</th><th style={th}>City</th><th style={th}>Wants</th>
                     <th style={th}>Meets</th><th style={th}>Friends joined</th><th style={th}>Signed up</th>
                     <th style={th}><span style={srOnly}>Action</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.length === 0 && (
-                    <tr><td colSpan={8} style={{ ...td, textAlign: 'center', color: '#5c554a' }}>
+                    <tr><td colSpan={9} style={{ ...td, textAlign: 'center', color: '#5c554a' }}>
                       {(city || wants || meet || q) ? 'Nobody matches these filters.' : 'Nobody in line yet.'}
                     </td></tr>
                   )}
                   {data.rows.map(r => (
                     <tr key={r.userId}>
-                      <td style={td}><strong>{r.place}</strong></td>
+                      <td style={td}><strong>{r.place ?? '—'}</strong></td>
                       <td style={td}>{r.name}{r.priority && (
                         <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, background: '#fbf3dc', border: '1px solid #ecd9a0', color: '#8a6510', padding: '3px 8px', borderRadius: 999 }}>Priority</span>
                       )}</td>
+                      <td style={td}>
+                        <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: REGION_PILL_COLORS[r.region]?.bg, color: REGION_PILL_COLORS[r.region]?.color }}>{REGION_LABELS[r.region] ?? r.region}</span>
+                        {r.areaName && <span style={{ marginLeft: 6, color: '#5c554a' }}>{r.areaName}</span>}
+                      </td>
                       <td style={td}>{r.city || '—'}</td>
                       <td style={td}>{(r.wants || []).map(groupShortLabel).join(', ') || '—'}</td>
                       <td style={td}>{r.meetPref ? meetLabel(r.meetPref) : '—'}</td>

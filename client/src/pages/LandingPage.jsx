@@ -7,13 +7,21 @@ import PublicHeader from '../components/PublicHeader.jsx';
 import SectionFrame from '../components/landing/SectionFrame.jsx';
 import { landingSections } from '../components/landing/landingSections.js';
 import { goToFindYourHive } from '../components/FindYourHiveCTA.jsx';
+import { EARLY_ACCESS_BAR_HEIGHT } from '../components/EarlyAccessBar.jsx';
 import '../styles/landing-sections.css';
+
+// The only two static landing sections with a "Find Your Hive" CTA of their
+// own (grep: `grep -n "Find Your Hive" client/public/landing/sections/**`).
+// Each reads `?ea=1` off its own iframe src and relabels its own button —
+// the parent page passes the state in rather than each section calling the API.
+const EARLY_ACCESS_IFRAME_IDS = new Set(['01', '10']);
 
 // New landing page (Nov 2026). The previous page is kept in
 // LegacyLandingPage.jsx — point the "/" route back at it to roll back.
 export default function LandingPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, siteStatus } = useAuth();
   const navigate = useNavigate();
+  const earlyAccess = siteStatus?.earlyAccess === true;
 
   // Same rule as before: signed-in visitors go straight to Find Your Hive,
   // unless they arrived on a #link into the page.
@@ -25,24 +33,29 @@ export default function LandingPage() {
   // Buttons inside the sections that are marked data-th-action="…".
   const handleAction = useCallback((action, link) => {
     if (action === 'find-your-hive') {
-      goToFindYourHive({ user, navigate, label: 'Find Your Hive', source: 'landing' });
+      goToFindYourHive({ user, navigate, label: earlyAccess ? 'Get early access' : 'Find Your Hive', source: 'landing' });
     } else if (action.startsWith('scroll-to:')) {
       const id = action.slice('scroll-to:'.length);
       document.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
       console.warn('TrueHive landing: unknown button action', action, link);
     }
-  }, [user, navigate]);
+  }, [user, navigate, earlyAccess]);
 
   const handleNavigate = useCallback((path) => navigate(path), [navigate]);
 
   return (
     <>
-      <main id="truehive-landing">
+      {/* Prompt 95: the early-access bar is fixed above everything, including
+          this overlay header — the hero itself has to move down by the bar's
+          height so the bar never covers it. Nothing else about the hero changes. */}
+      <main id="truehive-landing" style={earlyAccess ? { marginTop: EARLY_ACCESS_BAR_HEIGHT } : undefined}>
         {/* The site header, laid over the hero (the hero's own copy is hidden). */}
         <PublicHeader overlay />
         {landingSections.map((s) => (
-          <SectionFrame key={s.id} {...s} onAction={handleAction} onNavigate={handleNavigate} />
+          <SectionFrame key={s.id} {...s}
+            src={earlyAccess && EARLY_ACCESS_IFRAME_IDS.has(s.id) ? `${s.src}?ea=1` : s.src}
+            onAction={handleAction} onNavigate={handleNavigate} />
         ))}
       </main>
 

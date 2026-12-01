@@ -7,6 +7,7 @@ import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import { GROUP_OPTIONS, MEET_OPTIONS } from '../lib/waitlistOptions.js';
 import { copyLinkToClipboard, shareOrCopyLink } from '../lib/shareLink.js';
+import WaitlistLocationStep from '../components/WaitlistLocationStep.jsx';
 
 const GOLD = '#c49a28';
 const INK  = '#1e1b18';
@@ -32,6 +33,16 @@ const chipActive = { ...chipBase, border: `1px solid ${GOLD}`, background: '#fbf
 function Chip({ active, onClick, children, style }) {
   return <button type="button" aria-pressed={active} onClick={onClick} style={{ ...(active ? chipActive : chipBase), ...style }}>{children}</button>;
 }
+
+function pluralPerson(n) { return n === 1 ? 'person' : 'people'; }
+function pluralIs(n) { return n === 1 ? 'is' : 'are'; }
+function joinNames(names) {
+  if (!names?.length) return '';
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+const pillStyle = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 16px', borderRadius: 999, border: '1px solid #ecd9a0', background: '#fbf3dc', color: '#8a6510', fontSize: 13, fontWeight: 700 };
 
 // highlight = this is the first tier not yet reached ("N more to go", gold row)
 function TierRow({ n, label, desc, tier, highlight, reachedLabel = 'Reached', earnedNote, mobile }) {
@@ -67,6 +78,7 @@ export default function WaitlistPage() {
   const [meetPref, setMeetPref] = useState(null);
   const [showOnLeaderboard, setShowOnLeaderboard] = useState(true);
   const [saved, setSaved] = useState(false);
+  const [forceLocationStep, setForceLocationStep] = useState(false);
   const [copied, setCopied] = useState(false);
   const loadedRef = useRef(false);
 
@@ -147,6 +159,7 @@ export default function WaitlistPage() {
   const nextKey = TIERS.find(t => !t.tier.reached)?.key ?? null;
 
   const firstName = fullName.split(' ')[0] || user?.email;
+  const showLocationStep = view.needsLocation || forceLocationStep;
 
   return (
     <div style={{ minHeight: '100vh', background: PAPER, fontFamily: "'DM Sans', sans-serif", color: INK }}>
@@ -182,6 +195,19 @@ export default function WaitlistPage() {
           </div>
         )}
 
+        {showLocationStep ? (
+          <WaitlistLocationStep
+            initialName={fullName}
+            initialPlaceLabel={view.location.placeLabel || ''}
+            initialMetroKey={view.location.metroKey}
+            onSaved={freshView => {
+              setView(freshView);
+              setFullName(freshView.answers.fullName || fullName);
+              setForceLocationStep(false);
+              if (isPostHogEnabled) posthog.capture('waitlist_location_saved', { region: freshView.region });
+            }}
+          />
+        ) : (
         <section style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 14 }}>
           {isMobile ? (
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: '#8a6510' }}>YOU'RE ON THE LIST</span>
@@ -192,14 +218,36 @@ export default function WaitlistPage() {
               <span style={{ width: 28, height: 1, background: '#8a6510' }} />
             </div>
           )}
-          <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontWeight: 700, fontSize: isMobile ? 52 : 76, lineHeight: 1.02 }}>
-            You're <span style={{ color: GOLD }}>#{view.place ?? '—'}</span> in line.
-          </h1>
+
+          {view.region === 'open' && (
+            <span style={pillStyle}>{joinNames(view.openAreaNames)} · open now</span>
+          )}
+          {view.region === 'california' && <span style={pillStyle}>California · coming next</span>}
+          {view.region === 'elsewhere' && <span style={pillStyle}>Not in {view.areaName} yet</span>}
+
+          {view.region === 'open' ? (
+            <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontWeight: 700, fontSize: isMobile ? 52 : 76, lineHeight: 1.02 }}>
+              You're <span style={{ color: GOLD }}>#{view.place ?? '—'}</span> in line.
+            </h1>
+          ) : (
+            <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontWeight: 700, fontSize: isMobile ? 40 : 60, lineHeight: 1.05 }}>
+              You're on the list for <span style={{ color: GOLD }}>{view.areaName}</span>
+            </h1>
+          )}
+
           <p style={{ margin: 0, maxWidth: 620, fontSize: isMobile ? 15 : 18, lineHeight: 1.6, color: '#4a443b' }}>
-            We let people {isMobile ? 'in' : 'into TrueHive'} in small groups so we can welcome each one personally. Invite friends to move up.
+            {view.region === 'open' && (
+              <>We let people {isMobile ? 'in' : 'into TrueHive'} in small groups so we can welcome each one personally. Invite friends to move up.</>
+            )}
+            {view.region === 'california' && (
+              <>We're starting in {joinNames(view.openAreaNames)}. {view.areaWaitingCount} {pluralPerson(view.areaWaitingCount)} in {view.areaName} {pluralIs(view.areaWaitingCount)} waiting. Invite friends nearby to bring TrueHive there sooner.</>
+            )}
+            {view.region === 'elsewhere' && (
+              <>TrueHive isn't in {view.areaName} yet. {view.areaWaitingCount} {pluralPerson(view.areaWaitingCount)} there {pluralIs(view.areaWaitingCount)} waiting. We'll email you when we open. Invite friends there to bring it sooner.</>
+            )}
           </p>
 
-          {isMobile ? (
+          {view.region === 'open' && (isMobile ? (
             <div style={{ width: '100%', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
               <div style={{ background: '#fff', border: '1px solid #e4d9c3', borderRadius: 12, padding: '12px 8px', textAlign: 'center' }}>
                 <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 24, fontWeight: 700 }}>{view.waitingCount.toLocaleString()}</div>
@@ -233,9 +281,12 @@ export default function WaitlistPage() {
                 <div style={{ fontSize: 13, color: '#d8cfbf' }}>{view.nextGroupSize ? 'in the next group' : 'Next group opens soon'}</div>
               </div>
             </div>
-          )}
+          ))}
         </section>
+        )}
 
+        {!showLocationStep && (
+        <>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
           <div style={{ flex: '1 1 460px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: isMobile ? 20 : 24 }}>
 
@@ -337,9 +388,14 @@ export default function WaitlistPage() {
               </fieldset>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <label htmlFor="wl-city" style={{ fontWeight: 600, fontSize: 14 }}>Where are you?</label>
-                <input id="wl-city" type="text" value={city} onChange={e => setCity(e.target.value)}
-                  style={{ font: 'inherit', fontSize: 15, padding: '12px 14px', border: '1px solid #d6c8a8', borderRadius: 12, background: '#fbf8f2', color: INK }} />
+                <span style={{ fontWeight: 600, fontSize: 14 }}>Where are you?</span>
+                <p style={{ margin: 0, fontSize: 15 }}>
+                  📍 {view.location.placeLabel || city || '—'}{' '}
+                  <button type="button" onClick={() => setForceLocationStep(true)}
+                    style={{ background: 'none', border: 'none', color: '#8a6510', fontWeight: 600, cursor: 'pointer', padding: 0, fontSize: 14 }}>
+                    Change
+                  </button>
+                </p>
               </div>
 
               <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
@@ -409,6 +465,8 @@ export default function WaitlistPage() {
             ? "Invited to a friend's Hive? Open their link and you'll go straight in."
             : "Did a friend invite you to their Hive? Open their invite link and you'll go straight in."}
         </p>
+        </>
+        )}
         {error && <div style={{ textAlign: 'center', color: '#c0512a', fontSize: 13 }}>{error}</div>}
       </main>
     </div>

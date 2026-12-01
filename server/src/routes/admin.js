@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getAdminReports, resolveAdminReport, unsuspendUser, getSuspendedUsers, getHivesWithoutArea, setHiveMetro } from '../controllers/adminController.js';
 import { getNewsletterStatus, testNewsletter, sendNewsletter } from '../controllers/newsletterController.js';
 import { getSignupFunnel } from '../controllers/funnelController.js';
-import { getWaitlistQueue, updateWaitlistSettings, letInNextBatch, letInOne } from '../controllers/adminWaitlistController.js';
+import { getWaitlistQueue, updateWaitlistSettings, letInNextBatch, letInOne, updateOpenMetros } from '../controllers/adminWaitlistController.js';
 import { getDashboard, getPeople, getPeopleCsv, getPerson, setExcluded } from '../controllers/adminDashboardController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireSiteAdmin } from '../lib/siteAdmin.js';
@@ -45,5 +45,6 @@ router.get('/waitlist',                 getWaitlistQueue);
 router.put('/waitlist/settings',        updateWaitlistSettings);
 router.post('/waitlist/let-in-next',    letInNextBatch);
 router.post('/waitlist/:id/let-in',     letInOne);
+router.put('/waitlist/open-metros',     updateOpenMetros);
 
 export default router;

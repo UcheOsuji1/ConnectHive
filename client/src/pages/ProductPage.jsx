@@ -136,7 +136,9 @@ function money(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
 export default function ProductPage() {
   usePageMeta('Product', 'TrueHive matches you with Hives — small, purpose-based groups with the chat, plans and tools to make it happen.');
 
-  const { user } = useAuth();
+  const { user, siteStatus } = useAuth();
+  const earlyAccess = siteStatus?.earlyAccess === true;
+  const findHiveLabel = !user && earlyAccess ? 'Get early access' : 'Find Your Hive';
   const navigate = useNavigate();
 
   const [cat, setCat] = useState(0);
@@ -190,8 +192,8 @@ export default function ProductPage() {
               <h1>Find your people.<br /><em>Then do something together.</em></h1>
               <p className="lead" style={{ maxWidth: 540 }}>TrueHive matches you with Hives: small, purpose-based groups built around what you actually want to do. Then it gives every Hive the chat, plans and tools to make it happen.</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 36 }}>
-                <button type="button" className="btn-gold" onClick={() => goToFindYourHive({ user, navigate, label: 'Find Your Hive', source: 'product' })}>
-                  Find Your Hive <span aria-hidden="true">→</span>
+                <button type="button" className="btn-gold" onClick={() => goToFindYourHive({ user, navigate, label: findHiveLabel, source: 'product' })}>
+                  {findHiveLabel} <span aria-hidden="true">→</span>
                 </button>
                 <button type="button" className="btn-ghost" onClick={() => navigate('/create-hive')}>Start a Hive</button>
               </div>
@@ -594,8 +596,8 @@ export default function ProductPage() {
             <h2 style={{ margin: '22px auto 20px', maxWidth: 820 }}>Your people are out there. <em>Go find your Hive.</em></h2>
             <p className="lead" style={{ maxWidth: 560, margin: '0 auto' }}>It’s free to join, and the first Hive is usually the hardest one to find. We’ll help with that.</p>
             <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 14, marginTop: 36 }}>
-              <button type="button" className="btn-gold" onClick={() => goToFindYourHive({ user, navigate, label: 'Find Your Hive', source: 'product' })}>
-                Find Your Hive <span aria-hidden="true">→</span>
+              <button type="button" className="btn-gold" onClick={() => goToFindYourHive({ user, navigate, label: findHiveLabel, source: 'product' })}>
+                {findHiveLabel} <span aria-hidden="true">→</span>
               </button>
               <button type="button" className="btn-ghost" onClick={() => navigate('/create-hive')}>Create a Hive</button>
             </div>

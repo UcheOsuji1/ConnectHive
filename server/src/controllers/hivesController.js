@@ -20,7 +20,8 @@ import { PLAN_END } from './eventsController.js';
 import { getAttendanceRate } from './checkinsController.js';
 import { blockedIdsFor, isBlockedEitherWay } from '../lib/blocks.js';
 import { sendYoureInEmail } from '../lib/email.js';
-import { resolveMetro, resolveLocationMetro, metroByKey, LAUNCH_METROS } from '../lib/metros.js';
+import { resolveMetro, resolveLocationMetro, metroByKey } from '../lib/metros.js';
+import { getOpenMetros } from '../lib/siteWaitlist.js';
 import { validateMaxMembers } from '../lib/policy.js';
 import { readRefineFilters, matchesRefine, sizeBucket, withinDistance } from '../lib/discoveryFilters.js';
 import { excludeSystemClause } from '../lib/systemUser.js';
@@ -475,7 +476,7 @@ export const matchHives = async (req, res) => {
     // 7. Area info for the client — name lookup only when something resolved.
     const resolvedMetro = resolvedMetroKey ? await metroByKey(resolvedMetroKey) : null;
     const area = resolvedMetro ? { metro_key: resolvedMetro.metro_key, name: resolvedMetro.name } : null;
-    const isLaunchArea = LAUNCH_METROS.includes(resolvedMetroKey);
+    const isLaunchArea = (await getOpenMetros()).includes(resolvedMetroKey);
 
     res.json({ hives: await withPaidOffers(results), waitingCount, needsProfile: false, area, isLaunchArea, needsArea, limitedByDistance });
   } catch (err) {

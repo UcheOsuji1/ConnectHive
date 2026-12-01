@@ -25,6 +25,12 @@ import { CATEGORY_SLUGS } from './categoryConfig.js';
 export const CATEGORY_KEYS = Object.keys(CATEGORY_SLUGS); // social, professional, travel, project, event, specialized
 export const MEET_PREFS = ['online', 'in_person', 'both'];
 
+// Prompt 95 — early access launch area, by metro.
+export const US_STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA',
+  'KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND',
+  'OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
+export const REGIONS = ['open', 'california', 'elsewhere', 'unknown'];
+
 // Short display names for the waitlist's "you said you're looking for…" line
 // and the admin table — CATEGORY_NAME_MAP's own names ("Social Groups") read
 // stiff in a sentence, so this trims them the way the Prompt 89 mockup does.
@@ -82,6 +88,44 @@ export async function setSetting(key, value) {
 
 export async function isWaitlistOn() {
   return (await getSetting('waitlist_enabled')) === true;
+}
+
+// ── Early access regions (Prompt 95) ────────────────────────────────────────
+// The region is NEVER stored — always computed from metro_key/state_code/
+// outside_us plus this setting, so adding a metro to open_metros reclassifies
+// everyone at once with no data change. Cached 30s via the same settings
+// cache as waitlist_enabled/next_group_size.
+export async function getOpenMetros() {
+  const metros = await getSetting('open_metros');
+  return Array.isArray(metros) && metros.length ? metros : ['los-angeles'];
+}
+
+// JS version — used by the route/controller layer. hasAnyLocation is
+// `Boolean(metroKey || stateCode || outsideUs)`; it (not locationSetAt) is
+// what makes a row 'unknown'. A row the one-time backfill matched (metro_key
+// set, location_set_at still null because they haven't confirmed the step
+// yet) is classified by its matched data immediately — "unknown" means no
+// location was ever resolved at all, not merely "not yet confirmed." The
+// SQL version below (regionCaseSql) must compute the exact same thing; the
+// PGlite check runs both against the same 10 sample rows and asserts they agree.
+export function regionOf({ metroKey, stateCode, outsideUs, locationSetAt, hasAnyLocation }, openMetros) {
+  void locationSetAt; // accepted for symmetry with the row's columns; not part of the rule above
+  if (!hasAnyLocation) return 'unknown';
+  if (metroKey && openMetros.includes(metroKey)) return 'open';
+  if (!outsideUs && stateCode === 'CA') return 'california';
+  return 'elsewhere';
+}
+
+// SQL version of regionOf(), as a CASE expression. `idx` is the 1-based
+// positional parameter holding the open-metros text[] array; `alias` is the
+// site_waitlist table alias in the surrounding query.
+export function regionCaseSql(idx, alias = 'sw') {
+  return `CASE
+    WHEN NOT (${alias}.metro_key IS NOT NULL OR ${alias}.state_code IS NOT NULL OR ${alias}.outside_us) THEN 'unknown'
+    WHEN ${alias}.metro_key = ANY($${idx}::text[]) THEN 'open'
+    WHEN NOT ${alias}.outside_us AND ${alias}.state_code = 'CA' THEN 'california'
+    ELSE 'elsewhere'
+  END`;
 }
 
 // ── Referral codes ───────────────────────────────────────────────────────────
@@ -216,27 +260,47 @@ export async function creditReferral(client, referredUserId) {
 // One query, one window function — no JS loop over the whole line. Exported
 // so the admin queue listing can build on the exact same ordering/credits
 // logic instead of a second, driftable copy of it.
-export const PLACE_CTE = `
+//
+// Prompt 95: `place` is numbered ONLY within the open region (PARTITION BY
+// membership in open_metros) — non-open rows get a NULL place, straight from
+// the ROW_NUMBER() CASE below, never a second filtered query. `overall_rank`
+// carries the exact same priority/credits/joined_seq ordering across EVERY
+// waiting entry regardless of region, so group let-ins into California/
+// elsewhere/unknown still respect Priority and move-up credits — nobody's
+// invite rewards stop working just because their region isn't open yet.
+// `idx` is the 1-based positional parameter for the open-metros text[] array;
+// every caller must include that array in its params at that position.
+export function rankedCte(idx) {
+  const order = `ORDER BY (COALESCE(c.credits, 0) >= ${PRIORITY_CREDITS}) DESC,
+                      (sw.joined_seq - ${MOVE_UP_PER_CREDIT} * COALESCE(c.credits, 0)) ASC,
+                      sw.joined_seq ASC`;
+  return `
   WITH credits_cte AS (
     SELECT referrer_user_id AS user_id, COUNT(*)::int AS credits
       FROM site_referrals WHERE credited_at IS NOT NULL GROUP BY referrer_user_id
   ),
   ranked AS (
     SELECT sw.user_id,
-           ROW_NUMBER() OVER (
-             ORDER BY (COALESCE(c.credits, 0) >= ${PRIORITY_CREDITS}) DESC,
-                      (sw.joined_seq - ${MOVE_UP_PER_CREDIT} * COALESCE(c.credits, 0)) ASC,
-                      sw.joined_seq ASC
-           ) AS place
+           ${regionCaseSql(idx, 'sw')} AS region,
+           CASE WHEN sw.metro_key = ANY($${idx}::text[])
+                THEN ROW_NUMBER() OVER (PARTITION BY (sw.metro_key = ANY($${idx}::text[])) ${order})
+           END AS place,
+           ROW_NUMBER() OVER (${order}) AS overall_rank
       FROM site_waitlist sw
       LEFT JOIN credits_cte c ON c.user_id = sw.user_id
      WHERE sw.status = 'waiting'
   )`;
+}
+// Kept as a function, not a plain string, now that the ranking depends on
+// the (dynamic) open_metros setting — adminWaitlistController.js calls this
+// directly rather than interpolating a static constant.
+export const PLACE_CTE = rankedCte;
 
 export async function getPlace(userId) {
+  const openMetros = await getOpenMetros();
   const { rows } = await query(
-    `${PLACE_CTE} SELECT place FROM ranked WHERE user_id = $1`,
-    [userId],
+    `${rankedCte(2)} SELECT place FROM ranked WHERE user_id = $1`,
+    [userId, openMetros],
   );
   return rows[0]?.place ?? null;
 }
@@ -251,15 +315,26 @@ function _tierState(credits, reward) {
 export async function getWaitlistView(userId) {
   const { rows: [entry] } = await query(
     `SELECT sw.status, sw.wants, sw.city, sw.meet_pref, u.email_verified,
-            rc.code AS referral_code, rc.show_on_leaderboard, rc.free_month_earned_at
+            rc.code AS referral_code, rc.show_on_leaderboard, rc.free_month_earned_at,
+            sw.metro_key, sw.state_code, sw.outside_us, sw.place_label, sw.location_set_at,
+            m.name AS metro_name
        FROM site_waitlist sw JOIN users u ON u.user_id = sw.user_id
        LEFT JOIN referral_codes rc ON rc.user_id = sw.user_id
+       LEFT JOIN metros m ON m.metro_key = sw.metro_key
       WHERE sw.user_id = $1`,
     [userId],
   );
   if (!entry) return null;
 
-  const [{ rows: [counts] }, credits, place, settings] = await Promise.all([
+  const hasAnyLocation = Boolean(entry.metro_key || entry.state_code || entry.outside_us);
+  const openMetros = await getOpenMetros();
+  const region = regionOf({
+    metroKey: entry.metro_key, stateCode: entry.state_code, outsideUs: entry.outside_us,
+    locationSetAt: entry.location_set_at, hasAnyLocation,
+  }, openMetros);
+  const areaName = entry.metro_name || entry.place_label || null;
+
+  const [{ rows: [counts] }, credits, place, settings, { rows: [areaCounts] }, { rows: openMetroRows }] = await Promise.all([
     query(
       `SELECT
          (SELECT COUNT(*)::int FROM site_waitlist WHERE status = 'waiting') AS waiting_count,
@@ -271,12 +346,32 @@ export async function getWaitlistView(userId) {
       waitlistEnabled: (await getSetting('waitlist_enabled')) === true,
       nextGroupSize:   await getSetting('next_group_size'),
     }))(),
+    query(
+      `SELECT COUNT(*)::int AS n FROM site_waitlist
+        WHERE status = 'waiting' AND CASE
+          WHEN $1::text IS NOT NULL THEN metro_key = $1
+          WHEN $3::boolean THEN outside_us = TRUE
+          WHEN $2::text IS NOT NULL THEN metro_key IS NULL AND state_code = $2
+          ELSE FALSE
+        END`,
+      [entry.metro_key, entry.state_code, entry.outside_us],
+    ),
+    query(`SELECT name FROM metros WHERE metro_key = ANY($1) ORDER BY rank ASC NULLS LAST`, [openMetros]),
   ]);
 
   const leaderboard = await _leaderboard(userId);
 
   return {
     place,
+    region,
+    areaName,
+    areaWaitingCount: hasAnyLocation ? areaCounts.n : 0,
+    openAreaNames: openMetroRows.map(r => r.name),
+    needsLocation: entry.location_set_at === null,
+    location: {
+      metroKey: entry.metro_key, metroName: entry.metro_name,
+      stateCode: entry.state_code, outsideUs: entry.outside_us, placeLabel: entry.place_label,
+    },
     waitingCount: counts.waiting_count,
     letInCount:   counts.let_in_count,
     nextGroupSize: settings.nextGroupSize,
@@ -423,9 +518,10 @@ export async function letIn(client, userIds, { reason, batchId, requireVerifiedE
   if (!eligible.length) return [];
   const eligibleIds = eligible.map(r => r.user_id);
 
+  const openMetros = await getOpenMetros();
   const { rows: placed } = await client.query(
-    `${PLACE_CTE} SELECT user_id, place FROM ranked WHERE user_id = ANY($1)`,
-    [eligibleIds],
+    `${rankedCte(2)} SELECT user_id, place FROM ranked WHERE user_id = ANY($1)`,
+    [eligibleIds, openMetros],
   );
   const placeByUser = new Map(placed.map(r => [r.user_id, r.place]));
 
@@ -444,21 +540,34 @@ export async function letIn(client, userIds, { reason, batchId, requireVerifiedE
 // users — skipping (and counting) any unverified rows encountered along the
 // way. Returns the candidate userIds plus the skip count; the caller runs
 // the actual letIn transaction and the post-commit side effects.
+//
+// Prompt 95: filters.region defaults to 'open' — the default group let-in
+// only ever picks open-region people. 'all' skips the region filter
+// entirely. Within the open region, order is r.place (open-only numbering);
+// for every other region bucket there is no "place" to sort by, so order
+// falls back to r.overall_rank — the same Priority/credits/joined_seq
+// formula, just not exposed as a line position. Nobody's invite rewards
+// stop mattering just because their region isn't open yet.
 export async function letInCandidates(n, filters = {}) {
+  const region = filters.region ?? 'open';
+  if (region !== 'all' && !REGIONS.includes(region)) throw Object.assign(new Error('Invalid region filter.'), { status: 400 });
+  const openMetros = await getOpenMetros();
   const clauses = [`sw.status = 'waiting'`];
-  const vals = [];
+  const vals = [openMetros];
+  if (region !== 'all') { vals.push(region); clauses.push(`r.region = $${vals.length}`); }
   if (filters.city) { vals.push(`%${filters.city}%`); clauses.push(`sw.city ILIKE $${vals.length}`); }
   if (filters.wants) { vals.push(JSON.stringify(filters.wants)); clauses.push(`sw.wants @> $${vals.length}::jsonb`); }
   if (filters.meet) { vals.push(filters.meet); clauses.push(`sw.meet_pref = $${vals.length}`); }
 
+  const orderCol = region === 'open' ? 'r.place' : 'r.overall_rank';
   const { rows } = await query(
-    `${PLACE_CTE}
+    `${rankedCte(1)}
      SELECT sw.user_id, u.email_verified, r.place
        FROM site_waitlist sw
        JOIN users u ON u.user_id = sw.user_id
        JOIN ranked r ON r.user_id = sw.user_id
       WHERE ${clauses.join(' AND ')}
-      ORDER BY r.place ASC`,
+      ORDER BY ${orderCol} ASC NULLS LAST`,
     vals,
   );
 
@@ -470,6 +579,56 @@ export async function letInCandidates(n, filters = {}) {
     chosen.push(row.user_id);
   }
   return { userIds: chosen, skippedUnverified };
+}
+
+// GET /api/site-status (Prompt 95) — public, no auth, read before login.
+// Exported as a plain function (not inlined in index.js) so it's testable
+// against the PGlite fixture without booting the whole app.
+export async function getSiteStatus() {
+  const [earlyAccess, openMetros] = await Promise.all([isWaitlistOn(), getOpenMetros()]);
+  const { rows } = await query('SELECT name FROM metros WHERE metro_key = ANY($1) ORDER BY rank ASC NULLS LAST', [openMetros]);
+  return { earlyAccess, openAreaNames: rows.map(r => r.name) };
+}
+
+// ── Admin: open areas + region counts (Prompt 95) ──────────────────────────
+
+export async function setOpenMetros(metroKeys) {
+  if (!Array.isArray(metroKeys) || !metroKeys.length) throw Object.assign(new Error('At least one open area is required.'), { status: 400 });
+  const unique = [...new Set(metroKeys)];
+  const { rows } = await query('SELECT metro_key FROM metros WHERE metro_key = ANY($1)', [unique]);
+  if (rows.length !== unique.length) throw Object.assign(new Error('One or more metro keys do not exist.'), { status: 400 });
+  await setSetting('open_metros', unique);
+}
+
+export async function getRegionCounts() {
+  const openMetros = await getOpenMetros();
+  const { rows } = await query(
+    `SELECT ${regionCaseSql(1, 'sw')} AS region, COUNT(*)::int AS n
+       FROM site_waitlist sw WHERE sw.status = 'waiting' GROUP BY 1`,
+    [openMetros],
+  );
+  const counts = { open: 0, california: 0, elsewhere: 0, unknown: 0 };
+  for (const r of rows) counts[r.region] = r.n;
+  return counts;
+}
+
+// The 10 areas (outside the open region) with the most people waiting —
+// the data for choosing the next city. Grouped by metro_key when resolved,
+// else by state_code (US, no recognized metro), else individually by the
+// free-text place_label (outside the US).
+export async function getTopAreas() {
+  const openMetros = await getOpenMetros();
+  const { rows } = await query(
+    `SELECT sw.metro_key, sw.state_code, COALESCE(m.name, sw.state_code, sw.place_label) AS area_name,
+            COUNT(*)::int AS n
+       FROM site_waitlist sw LEFT JOIN metros m ON m.metro_key = sw.metro_key
+      WHERE sw.status = 'waiting' AND NOT (sw.metro_key = ANY($1::text[]))
+        AND (sw.metro_key IS NOT NULL OR sw.state_code IS NOT NULL OR sw.outside_us)
+      GROUP BY sw.metro_key, sw.state_code, COALESCE(m.name, sw.state_code, sw.place_label)
+      ORDER BY n DESC LIMIT 10`,
+    [openMetros],
+  );
+  return rows.map(r => ({ areaName: r.area_name, metroKey: r.metro_key, stateCode: r.state_code, count: r.n }));
 }
 
 export async function letInNext(n, filters = {}) {

@@ -11,7 +11,8 @@ import '../styles/subscriptions.css';
 function money(cents) { return `$${(cents / 100).toFixed(2)}`; }
 
 export default function SubscriptionsPage() {
-  const { user, config } = useAuth();
+  const { user, config, siteStatus } = useAuth();
+  const earlyAccess = siteStatus?.earlyAccess === true;
   const { plan } = usePlan();
   const [interval, setInterval_] = useState('month');
   const [hasOpenCheckout, setHasOpenCheckout] = useState(false);
@@ -56,9 +57,17 @@ export default function SubscriptionsPage() {
     ? `Just ${annual.perMonthLabel} a month, billed yearly. You save ${annual.savingsLabel}.`
     : `Billed monthly. Switch to annual anytime and save ${annual.percent}%.`;
 
+  // Prompt 95 — label only, no checkout/plan logic touched. Signed-out gets
+  // the early-access label; a signed-in user who hasn't been let off the
+  // waitlist yet (access_status='waiting', already on the /api/auth/me user
+  // object — no billing code involved) can't check out at all, so the
+  // button is disabled rather than silently failing at Checkout.
   function PlusCta({ className = 'subs-cta subs-cta--primary' }) {
-    if (!user) return <Link to="/signup?next=%2Fsubscriptions" className={className}>{trial.available ? 'Start 7-day free trial' : 'Get Plus'}</Link>;
+    if (!user) return <Link to="/signup?next=%2Fsubscriptions" className={className}>{earlyAccess ? 'Get early access' : trial.available ? 'Start 7-day free trial' : 'Get Plus'}</Link>;
     if (plan?.plan === 'plus') return <Link to="/settings/billing" className={className}>You're on Plus</Link>;
+    if (earlyAccess && user.accessStatus === 'waiting') {
+      return <button type="button" className={className} disabled>Available once you're in</button>;
+    }
     return (
       <button type="button" className={className} disabled={busy || !purchasesEnabled} onClick={handleUpgrade}>
         {!purchasesEnabled ? 'Plus is temporarily unavailable' : hasOpenCheckout ? 'Resume checkout' : trial.available ? 'Start 7-day free trial' : 'Get Plus'}

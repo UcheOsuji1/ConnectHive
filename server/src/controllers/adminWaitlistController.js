@@ -1,5 +1,6 @@
 import { query, getClient } from '../db/index.js';
-import { getSetting, setSetting, letInNext, letIn, PLACE_CTE } from '../lib/siteWaitlist.js';
+import { getSetting, setSetting, letInNext, letIn, rankedCte, getOpenMetros, setOpenMetros,
+  getRegionCounts, getTopAreas, REGIONS } from '../lib/siteWaitlist.js';
 import { sendLetInEmail } from '../lib/email.js';
 import { invalidateAccessStatus } from '../middleware/access.js';
 import { reportProblem } from '../lib/reportProblem.js';
@@ -18,9 +19,13 @@ export async function getWaitlistQueue(req, res) {
   try {
     const { city, wants, meet, q } = req.query;
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const region = req.query.region || 'open';
+    if (region !== 'all' && !REGIONS.includes(region)) return res.status(400).json({ error: 'Invalid region filter.' });
 
+    const openMetros = await getOpenMetros();
     const clauses = [`sw.status = 'waiting'`];
-    const vals = [];
+    const vals = [openMetros];
+    if (region !== 'all') { vals.push(region); clauses.push(`r.region = $${vals.length}`); }
     if (city)  { vals.push(`%${city}%`); clauses.push(`sw.city ILIKE $${vals.length}`); }
     if (wants) { vals.push(JSON.stringify([wants])); clauses.push(`sw.wants @> $${vals.length}::jsonb`); }
     if (meet)  { vals.push(meet); clauses.push(`sw.meet_pref = $${vals.length}`); }
@@ -31,31 +36,41 @@ export async function getWaitlistQueue(req, res) {
     const where = clauses.join(' AND ');
 
     const countResult = await query(
-      `SELECT COUNT(*)::int AS n FROM site_waitlist sw
+      `${rankedCte(1)}
+       SELECT COUNT(*)::int AS n FROM site_waitlist sw
          JOIN users u ON u.user_id = sw.user_id
+         JOIN ranked r ON r.user_id = sw.user_id
          LEFT JOIN profiles p ON p.user_id = sw.user_id
         WHERE ${where}`,
       vals,
     );
     const matchCount = countResult.rows[0].n;
 
+    // 'open' sorts by its own line position; any other single region (or a
+    // mixed 'all' view) has no line position to sort by, so it falls back to
+    // the universal Priority/credits/joined_seq ordering — open rows (which
+    // do have a place) still sort first within 'all' via the +1e6 offset.
+    const orderCol = region === 'open' ? 'r.place'
+      : region === 'all' ? 'COALESCE(r.place, r.overall_rank + 1000000)' : 'r.overall_rank';
     const rowsResult = await query(
-      `${PLACE_CTE}
+      `${rankedCte(1)}
        SELECT sw.user_id, u.email, u.email_verified, p.full_name, sw.city, sw.wants, sw.meet_pref,
               sw.created_at, COALESCE(c.credits, 0) AS credits,
-              (COALESCE(c.credits, 0) >= 3) AS priority, r.place
+              (COALESCE(c.credits, 0) >= 3) AS priority, r.place, r.region,
+              COALESCE(m.name, sw.place_label) AS area_name
          FROM site_waitlist sw
          JOIN users u ON u.user_id = sw.user_id
          JOIN ranked r ON r.user_id = sw.user_id
          LEFT JOIN credits_cte c ON c.user_id = sw.user_id
          LEFT JOIN profiles p ON p.user_id = sw.user_id
+         LEFT JOIN metros m ON m.metro_key = sw.metro_key
         WHERE ${where}
-        ORDER BY r.place ASC
+        ORDER BY ${orderCol} ASC NULLS LAST
         LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
       vals,
     );
 
-    const [{ rows: [counts] }, waitlistEnabled, nextGroupSize, { rows: recentRaw }] = await Promise.all([
+    const [{ rows: [counts] }, waitlistEnabled, nextGroupSize, { rows: recentRaw }, byRegion, topAreas, { rows: openMetroRows }] = await Promise.all([
       query(
         `SELECT
            (SELECT COUNT(*)::int FROM site_waitlist WHERE status = 'waiting') AS waiting,
@@ -80,6 +95,9 @@ export async function getWaitlistQueue(req, res) {
           WHERE sw.status = 'let_in'
           ORDER BY sw.let_in_at DESC LIMIT 20`,
       ),
+      getRegionCounts(),
+      getTopAreas(),
+      query('SELECT metro_key, name FROM metros WHERE metro_key = ANY($1) ORDER BY rank ASC NULLS LAST', [openMetros]),
     ]);
 
     const recent = recentRaw.map(r => ({
@@ -96,18 +114,49 @@ export async function getWaitlistQueue(req, res) {
 
     res.json({
       settings: { waitlistEnabled: waitlistEnabled === true, nextGroupSize },
-      counts: { waiting: counts.waiting, letIn: counts.let_in, joinedThisWeek: counts.joined_this_week },
+      counts: { waiting: counts.waiting, letIn: counts.let_in, joinedThisWeek: counts.joined_this_week, byRegion },
       matchCount,
       rows: rowsResult.rows.map(r => ({
-        place: r.place, userId: r.user_id, name: r.full_name || r.email, email: r.email,
+        place: r.place, region: r.region, areaName: r.area_name,
+        userId: r.user_id, name: r.full_name || r.email, email: r.email,
         emailVerified: r.email_verified, city: r.city, wants: r.wants, meetPref: r.meet_pref,
         credits: r.credits, priority: r.priority, createdAt: r.created_at,
       })),
       recent,
+      topAreas,
+      openAreas: openMetroRows.map(m => ({ metroKey: m.metro_key, name: m.name })),
     });
   } catch (err) {
     console.error('[adminWaitlist/getWaitlistQueue]', err);
     res.status(500).json({ error: 'Failed to load the waitlist queue.' });
+  }
+}
+
+// Prompt 95 — "{metro name} opens now. {n} people waiting there will move
+// into the open line." n is read just before the setting changes (same
+// query getRegionCounts/the open filter would see), since afterward those
+// rows are simply 'open' and no longer distinguishable as "the ones that
+// just moved."
+export async function updateOpenMetros(req, res) {
+  try {
+    const metroKeys = req.body?.metroKeys;
+    if (!Array.isArray(metroKeys) || !metroKeys.every(k => typeof k === 'string')) {
+      return res.status(400).json({ error: 'metroKeys must be a non-empty array of metro keys.' });
+    }
+    const before = await getOpenMetros();
+    const added = metroKeys.filter(k => !before.includes(k));
+    let movedIn = 0;
+    if (added.length) {
+      const { rows: [row] } = await query(`SELECT COUNT(*)::int AS n FROM site_waitlist WHERE status = 'waiting' AND metro_key = ANY($1)`, [added]);
+      movedIn = row.n;
+    }
+    await setOpenMetros(metroKeys);
+    const { rows: metros } = await query('SELECT metro_key, name FROM metros WHERE metro_key = ANY($1)', [metroKeys]);
+    res.json({ openAreas: metros.map(m => ({ metroKey: m.metro_key, name: m.name })), movedIn });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('[adminWaitlist/updateOpenMetros]', err);
+    res.status(500).json({ error: 'Failed to save open areas.' });
   }
 }
 

@@ -2081,6 +2081,10 @@ CREATE TABLE IF NOT EXISTS site_settings (
 );
 INSERT INTO site_settings (key, value) VALUES ('waitlist_enabled', 'false') ON CONFLICT DO NOTHING;
 INSERT INTO site_settings (key, value) VALUES ('next_group_size', 'null')  ON CONFLICT DO NOTHING;
+-- Prompt 95: which metros are open for real. Starts covering LA + Orange
+-- County (the 'los-angeles' metro's own metro_places already span both).
+-- ON CONFLICT DO NOTHING — never resets an admin's later edit on a re-run.
+INSERT INTO site_settings (key, value) VALUES ('open_metros', '["los-angeles"]'::jsonb) ON CONFLICT DO NOTHING;
 
 CREATE SEQUENCE IF NOT EXISTS site_waitlist_seq;
 
@@ -2107,6 +2111,18 @@ CREATE TABLE IF NOT EXISTS site_waitlist (
 );
 CREATE INDEX IF NOT EXISTS idx_site_waitlist_status_seq  ON site_waitlist(status, joined_seq);
 CREATE INDEX IF NOT EXISTS idx_site_waitlist_referred_by ON site_waitlist(referred_by);
+
+-- Prompt 95: early access launch area, by metro. The region (open/california/
+-- elsewhere/unknown) is never stored — always computed from these three plus
+-- the open_metros setting, in lib/siteWaitlist.js's regionOf()/SQL CASE. The
+-- legacy `city` free-text column stays in place (place_label is also written
+-- into it so anything still reading city keeps working).
+ALTER TABLE site_waitlist ADD COLUMN IF NOT EXISTS metro_key TEXT REFERENCES metros(metro_key);
+ALTER TABLE site_waitlist ADD COLUMN IF NOT EXISTS state_code TEXT;
+ALTER TABLE site_waitlist ADD COLUMN IF NOT EXISTS outside_us BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE site_waitlist ADD COLUMN IF NOT EXISTS place_label TEXT;
+ALTER TABLE site_waitlist ADD COLUMN IF NOT EXISTS location_set_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_site_waitlist_status_metro ON site_waitlist(status, metro_key);
 
 -- credits are never cached on site_waitlist — always COUNT(*) over credited_at
 -- IS NOT NULL rows here. That's what makes account purge (both FKs CASCADE)

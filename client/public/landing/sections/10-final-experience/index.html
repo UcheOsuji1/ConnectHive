@@ -116,5 +116,24 @@
       <a href="/find-your-hive" class="dialog-link" data-th-action="find-your-hive">Find Your Hive <span aria-hidden="true">↗</span></a>
     </div>
   </dialog>
+
+<!-- Prompt 95: relabels this section's two "Find Your Hive" CTAs to "Get
+     early access" when the parent page's iframe src carries ?ea=1. Reads
+     the query string once; never calls the API itself. -->
+<script>
+(function(){
+  if (new URLSearchParams(location.search).get('ea') !== '1') return;
+  document.querySelectorAll('[data-th-action="find-your-hive"]').forEach(function(el){
+    el.childNodes.forEach(function(node){
+      if (node.nodeType === 3 && node.textContent.indexOf('Find Your Hive') !== -1) {
+        node.textContent = node.textContent.replace('Find Your Hive', 'Get early access');
+      }
+    });
+    var span = el.querySelector('span');
+    if (span && span.textContent.trim() === 'Find Your Hive') span.textContent = 'Get early access';
+  });
+})();
+</script>
+
 </body>
 </html>

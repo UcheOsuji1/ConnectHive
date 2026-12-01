@@ -5,6 +5,7 @@ import posthog, { isPostHogEnabled, posthogLog } from '../lib/posthog';
 import '../styles/signin.css';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
+import EarlyAccessBar, { EarlyAccessTag, EARLY_ACCESS_BAR_HEIGHT } from '../components/EarlyAccessBar.jsx';
 
 export default function LoginPage() {
   const [showPw,     setShowPw]     = useState(false);
@@ -13,7 +14,8 @@ export default function LoginPage() {
   const [error,      setError]      = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const { login, config } = useAuth();
+  const { login, config, siteStatus } = useAuth();
+  const earlyAccess = siteStatus?.earlyAccess === true;
   const navigate        = useNavigate();
   const [searchParams]  = useSearchParams();
 
@@ -67,7 +69,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="si-page">
+    <>
+      <EarlyAccessBar />
+      <div className="si-page" style={earlyAccess ? { marginTop: EARLY_ACCESS_BAR_HEIGHT } : undefined}>
 
       {/* ══ LEFT PANEL ══ */}
       <div className="si-left">
@@ -103,10 +107,13 @@ export default function LoginPage() {
         <div className="si-left-content">
 
           {/* Logo + wordmark — links back to landing page */}
-          <Link to="/" className="si-brand">
-            <TrueHiveMark size={36} />
-            <TrueHiveWordmark variant="dark" className="th-wordmark--auth" />
-          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <Link to="/" className="si-brand">
+              <TrueHiveMark size={36} />
+              <TrueHiveWordmark variant="dark" className="th-wordmark--auth" />
+            </Link>
+            <EarlyAccessTag dark={false} />
+          </div>
 
           {/* Heading */}
           <div className="si-heading">
@@ -292,5 +299,6 @@ export default function LoginPage() {
       </div>
 
     </div>
+    </>
   );
 }

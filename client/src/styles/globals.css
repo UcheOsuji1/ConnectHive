@@ -275,6 +275,27 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   .verify-strip-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
 }
 
+/* ─── Early access bar + tag (Prompt 95) ──────────────────── */
+.early-access-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+  height: 34px; display: flex; align-items: center; justify-content: center;
+  background: #c49a28; color: #1a1200; font-family: 'DM Sans', sans-serif;
+  font-size: 13px; text-align: center; padding: 0 16px;
+}
+.early-access-bar a { color: #1a1200; font-weight: 700; text-decoration: none; }
+.early-access-bar a:hover { text-decoration: underline; }
+.eab-mobile { display: none; }
+@media (max-width: 600px) {
+  .eab-desktop { display: none; }
+  .eab-mobile { display: inline; }
+}
+.early-access-tag {
+  display: inline-flex; align-items: center; font-size: 11px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; border: 0.5px solid #c49a28;
+  border-radius: 999px; padding: 4px 10px; color: #e8c84a;
+}
+.early-access-tag--light { color: #8a6510; }
+
 /* ─── Plus trial-ending strip (Prompt 93) ─────────────────── */
 .trial-strip {
   position: sticky; top: var(--nav-h); margin-top: var(--nav-h); z-index: 48;

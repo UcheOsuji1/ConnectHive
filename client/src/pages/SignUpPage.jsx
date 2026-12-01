@@ -5,6 +5,7 @@ import posthog, { isPostHogEnabled } from '../lib/posthog';
 import '../styles/signup.css';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
+import EarlyAccessBar, { EarlyAccessTag, EARLY_ACCESS_BAR_HEIGHT, joinNames } from '../components/EarlyAccessBar.jsx';
 
 const STEPS = [
   { n: 1, label: 'Create your account', desc: ': takes less than a minute.' },
@@ -36,7 +37,8 @@ export default function SignUpPage() {
   const [error,      setError]      = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const { register, config } = useAuth();
+  const { register, config, siteStatus } = useAuth();
+  const earlyAccess = siteStatus?.earlyAccess === true;
   const navigate = useNavigate();
   const location = useLocation();
   const nextPath = new URLSearchParams(location.search).get('next') || '/profile-setup';
@@ -100,7 +102,9 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="su-page">
+    <>
+      <EarlyAccessBar />
+      <div className="su-page" style={earlyAccess ? { marginTop: EARLY_ACCESS_BAR_HEIGHT } : undefined}>
 
       {/* ══ LEFT PANEL ══ */}
       <div className="su-left">
@@ -132,20 +136,32 @@ export default function SignUpPage() {
         <div className="su-left-content">
 
           {/* Logo — links to landing page */}
-          <Link to="/" className="su-brand">
-            <TrueHiveMark size={36} />
-            <TrueHiveWordmark variant="dark" className="th-wordmark--auth" />
-          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <Link to="/" className="su-brand">
+              <TrueHiveMark size={36} />
+              <TrueHiveWordmark variant="dark" className="th-wordmark--auth" />
+            </Link>
+            <EarlyAccessTag dark={false} />
+          </div>
 
           {/* Heading */}
-          <div className="su-heading">
-            <div className="su-heading-line1">Your Hive</div>
-            <div className="su-heading-line2">starts <em>here.</em></div>
-          </div>
+          {earlyAccess ? (
+            <div className="su-heading">
+              <div className="su-heading-line1">Get early access</div>
+              <div className="su-heading-line2">to <em>TrueHive.</em></div>
+            </div>
+          ) : (
+            <div className="su-heading">
+              <div className="su-heading-line1">Your Hive</div>
+              <div className="su-heading-line2">starts <em>here.</em></div>
+            </div>
+          )}
 
           {/* Subtext */}
           <p className="su-subtext">
-            Create your account, build your profile, and get matched with groups built around your purpose.
+            {earlyAccess
+              ? <>We're letting people in from {joinNames(siteStatus.openAreaNames)} in small groups. Create your account to save your spot.</>
+              : 'Create your account, build your profile, and get matched with groups built around your purpose.'}
           </p>
 
           {/* 3-step journey */}
@@ -384,5 +400,6 @@ export default function SignUpPage() {
       </div>
 
     </div>
+    </>
   );
 }

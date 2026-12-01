@@ -29,6 +29,7 @@ import connectCallbacks from './routes/connectCallbacks.js';
 import { webhook } from './lib/billingEvents.js';
 import { startBillingJob } from './jobs/billingJob.js';
 import { testConnection } from './db/index.js';
+import { getSiteStatus } from './lib/siteWaitlist.js';
 import { checkSchema, getSchemaState, checkHiveChannels, getDataState } from './db/schemaGuard.js';
 import { initSocket }     from './realtime/socket.js';
 import { requireConsent } from './middleware/consent.js';
@@ -168,6 +169,18 @@ app.get('/api/public/product-info', (_req, res) => {
       .map(({ key, name, description, defaultOn }) => ({ key, name, description, defaultOn })),
     platformFeePercent: PLATFORM_FEE_PERCENT,
   });
+});
+
+// ── Public site status (Prompt 95 — the early-access bar/tag, read before
+// login). No auth, outside requireAccess, same reasoning as product-info.
+app.get('/api/site-status', async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json(await getSiteStatus());
+  } catch (err) {
+    console.error('[site-status]', err);
+    res.status(500).json({ error: 'Failed to load site status.' });
+  }
 });
 
 // ── API routes ────────────────────────────────────────────────────────────────

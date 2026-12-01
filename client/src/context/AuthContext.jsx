@@ -37,6 +37,7 @@ function syncPostHogUser(user) {
 export function AuthProvider({ children }) {
   const [user,    setUserState] = useState(null);
   const [config,  setConfig]    = useState(null);
+  const [siteStatus, setSiteStatus] = useState(null);
   const [loading, setLoading]   = useState(true);
 
   // Every state update also syncs error reporting and product analytics to
@@ -52,6 +53,11 @@ export function AuthProvider({ children }) {
     Promise.all([
       api.get('/api/auth/me').then(data => setUser(data.user)).catch(() => setUser(null)),
       api.get('/api/config').then(data => setConfig(data)).catch(() => setConfig({})),
+      // Fetched once per page load, kept in memory — Prompt 95's early-access
+      // bar/tag/labels. A failed call must mean "show nothing new, keep
+      // today's labels," same as earlyAccess:false, so it defaults to {}
+      // rather than null (every reader checks siteStatus?.earlyAccess).
+      api.get('/api/site-status').then(data => setSiteStatus(data)).catch(() => setSiteStatus({})),
     ]).finally(() => setLoading(false));
   }, [setUser]);
 
@@ -95,7 +101,7 @@ export function AuthProvider({ children }) {
   }, [setUser]);
 
   return (
-    <AuthContext.Provider value={{ user, config, loading, register, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, config, siteStatus, loading, register, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
