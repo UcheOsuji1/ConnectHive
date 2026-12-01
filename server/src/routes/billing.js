@@ -9,6 +9,8 @@ import { requireSiteAdmin } from '../lib/siteAdmin.js';
 import { stripe, stripeOptions } from '../lib/stripe.js';
 import * as service from '../lib/billingService.js';
 import { lockSubscription, hasPlus, requireOwner, fail, audit, transaction } from '../lib/billingStore.js';
+import { getPlanUsage } from '../lib/planUsage.js';
+import { PLUS_PRICES } from '../lib/billingPolicy.js';
 
 export const handle = fn => async (req, res) => {
   try { const result = await fn(req, res); if (!res.headersSent) res.json(result); }
@@ -29,9 +31,11 @@ router.get('/summary', handle(async req => {
   const { rows: subscriptions } = await query(`SELECT s.id,s.kind,s.hive_id,h.hive_name,s.status,s.interval,s.price_cents,
     s.paid_through,s.access_until,s.cancel_at_period_end,s.cancellation_requested_at,s.access_revoked,
     EXISTS(SELECT 1 FROM billing_disputes d WHERE d.subscription_id=s.id AND d.status NOT IN ('won','lost','warning_closed')) AS disputed,
-    COALESCE((SELECT SUM(i.refunded_cents) FROM billing_invoices i WHERE i.subscription_id=s.id),0) AS refunded_cents
+    COALESCE((SELECT SUM(i.refunded_cents) FROM billing_invoices i WHERE i.subscription_id=s.id),0) AS refunded_cents,
+    (s.stripe_customer_id IS NOT NULL) AS "hasCustomer",
+    EXISTS(SELECT 1 FROM billing_checkouts c WHERE c.subscription_id=s.id AND c.status IN ('creating','open') AND c.expires_at>NOW()) AS "hasOpenCheckout"
     FROM billing_subscriptions s LEFT JOIN hives h USING(hive_id) WHERE s.user_id=$1 ORDER BY s.created_at DESC`, [req.userId]);
-  const { rows: invoices } = await query(`SELECT i.stripe_invoice_id,i.amount_paid_cents,i.refunded_cents,i.hosted_invoice_url,i.created_at,h.hive_name
+  const { rows: invoices } = await query(`SELECT i.stripe_invoice_id,i.amount_paid_cents,i.refunded_cents,i.hosted_invoice_url,i.created_at,h.hive_name,s.id AS subscription_id
     FROM billing_invoices i JOIN billing_subscriptions s ON s.id=i.subscription_id LEFT JOIN hives h ON h.hive_id=s.hive_id WHERE s.user_id=$1 ORDER BY i.created_at DESC LIMIT 100`, [req.userId]);
   const { rows: ownedHives } = await query(`SELECT m.hive_id,h.hive_name,m.state FROM hive_monetization m JOIN hives h USING(hive_id) WHERE m.owner_id=$1`, [req.userId]);
   const { rows: [connection] } = await query('SELECT status,checked_at FROM billing_accounts WHERE user_id=$1', [req.userId]);
@@ -39,6 +43,59 @@ router.get('/summary', handle(async req => {
   const {rows:refunds}=await query(`SELECT r.stripe_refund_id,r.status,r.amount_cents,h.hive_name FROM billing_refunds r JOIN billing_subscriptions s ON s.id=r.subscription_id LEFT JOIN hives h ON h.hive_id=s.hive_id WHERE s.user_id=$1 ORDER BY r.updated_at DESC LIMIT 100`,[req.userId]);
   return { plus: await hasPlus(req.userId), subscriptions, invoices, refunds, refundRequests, ownedHives, connection: connection || null, ...billingAvailability() };
 }));
+// GET /api/billing/plan — the read-only plan summary every limit sheet,
+// meter and badge in the client reads from. trial is hard-coded unavailable
+// here; Prompt 93 fills it in once the trial itself ships. Exported (not
+// inline) so checks can call it directly, same as hivesController's exports.
+export async function getPlan(req) {
+  const usage = await getPlanUsage(req.userId);
+  let plus = null;
+  if (usage.plan === 'plus') {
+    const { rows: [sub] } = await query(
+      `SELECT id,status,interval,price_cents,paid_through,access_until,cancel_at_period_end
+         FROM billing_subscriptions
+        WHERE user_id=$1 AND kind='plus' AND access_until>NOW() AND NOT access_revoked
+          AND status NOT IN ('refunded','incomplete_expired')
+        ORDER BY created_at DESC LIMIT 1`,
+      [req.userId],
+    );
+    if (sub) {
+      plus = {
+        status: sub.status, interval: sub.interval, priceCents: sub.price_cents,
+        paidThrough: sub.paid_through, accessUntil: sub.access_until,
+        cancelAtPeriodEnd: sub.cancel_at_period_end, subscriptionId: sub.id,
+      };
+    }
+  }
+  return {
+    plan: usage.plan,
+    plus,
+    limits: { ownedHives: usage.ownedHives, freeHiveJoins: usage.freeHiveJoins },
+    prices: PLUS_PRICES,
+    trial: { available: false, days: 0, endsAt: null },
+    purchasesEnabled: billingAvailability().purchasesEnabled,
+  };
+}
+router.get('/plan', handle(getPlan));
+
+// GET /api/billing/plan/free-hives — the user's active free-Hive
+// memberships (the same set freeHiveJoins.used counts), oldest-seen first,
+// for the join-limit sheet's "leave one to free up a spot" list.
+export async function getFreeHives(req) {
+  const { rows } = await query(
+    `SELECT h.hive_id AS "hiveId", h.hive_name AS "hiveName", (hm.role='owner') AS "isOwner", hls.last_seen_at AS "lastSeenAt"
+       FROM hive_members hm
+       JOIN hives h ON h.hive_id = hm.hive_id
+       LEFT JOIN hive_last_seen hls ON hls.hive_id = hm.hive_id AND hls.user_id = hm.user_id
+      WHERE hm.user_id = $1 AND hm.membership_status = 'active' AND h.hive_status = 'active'
+        AND NOT EXISTS (SELECT 1 FROM hive_monetization m WHERE m.hive_id = h.hive_id)
+      ORDER BY hls.last_seen_at ASC NULLS FIRST`,
+    [req.userId],
+  );
+  return { hives: rows };
+}
+router.get('/plan/free-hives', handle(getFreeHives));
+
 const mutations = rateLimit({ windowMs: 60_000, limit: 20, keyGenerator:req=>req.userId, standardHeaders: 'draft-8', legacyHeaders: false });
 router.post('/checkout', mutations, requireVerifiedEmail, handle(req => service.checkout(req.userId, req.body)));
 router.post('/subscriptions/:id/cancel', mutations, handle(req => service.cancelSubscription(req.userId, req.params.id)));
@@ -94,7 +151,7 @@ router.post('/hives/:id/refund-requests/:requestId/respond', mutations, handle(a
     const {rows:[request]}=await db.query(`SELECT r.id,s.user_id FROM billing_refund_requests r JOIN billing_subscriptions s ON s.id=r.subscription_id WHERE r.id=$1 AND s.hive_id=$2 FOR UPDATE OF r`,[req.params.requestId,req.params.id]);
     if(!request)fail('Refund request not found.',404);
     await db.query(`UPDATE billing_refund_requests SET state='resolved',owner_response=$2 WHERE id=$1`,[request.id,req.body.response.trim()]);
-    await db.query(`INSERT INTO notifications(user_id,hive_id,type,title,body,link) VALUES($1,$2,'billing','Hive owner replied to your refund request',$3,'/settings#billing')`,[request.user_id,req.params.id,req.body.response.trim()]);
+    await db.query(`INSERT INTO notifications(user_id,hive_id,type,title,body,link) VALUES($1,$2,'billing','Hive owner replied to your refund request',$3,'/settings/billing')`,[request.user_id,req.params.id,req.body.response.trim()]);
     await audit(db,req.userId,req.params.id,'refund_request_response',{requestId:request.id});
     return {responded:true};
   });

@@ -3,9 +3,54 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import HoneycombBg from '../components/HoneycombBg.jsx';
 import HiveCard from '../components/HiveCard.jsx';
+import PlanMeter from '../components/billing/PlanMeter.jsx';
+import { usePlan } from '../lib/plan.js';
 import { api } from '../lib/api.js';
 import '../styles/myhives.css';
 import '../styles/hivecard.css';
+
+const BANNER_DISMISS_KEY = 'th_myhives_plan_banner_dismissed';
+
+function readDismissed() {
+  try { return localStorage.getItem(BANNER_DISMISS_KEY) === '1'; } catch { return false; }
+}
+function writeDismissed() {
+  try { localStorage.setItem(BANNER_DISMISS_KEY, '1'); } catch { /* ignore */ }
+}
+
+// Free users at the limit (or down to the last spot) see a dismissible
+// nudge toward Plus. Wording follows the real numbers, never a hardcoded
+// "1 spot left".
+function PlanBanner({ plan }) {
+  const [dismissed, setDismissed] = useState(readDismissed);
+  if (dismissed || !plan || plan.plan === 'plus') return null;
+
+  const owned = plan.limits.ownedHives;
+  const joins = plan.limits.freeHiveJoins;
+  const ownedAtLimit = owned.used >= owned.limit;
+  const joinsLow = joins.limit != null && joins.limit - joins.used <= 1;
+  if (!ownedAtLimit && !joinsLow) return null;
+
+  const spotsLeft = joins.limit != null ? Math.max(0, joins.limit - joins.used) : null;
+  const message = ownedAtLimit && joinsLow
+    ? `You've used your free Hive and ${spotsLeft === 0 ? 'all your free Hive spots' : `your last free Hive spot`}.`
+    : ownedAtLimit
+      ? "You've used your free Hive."
+      : spotsLeft === 0
+        ? 'You have no free Hive spots left.'
+        : `You have ${spotsLeft} free Hive spot left.`;
+
+  function dismiss() { writeDismissed(); setDismissed(true); }
+
+  return (
+    <div role="status" className="mhp-plan-banner">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8a6510" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
+      <span className="mhp-plan-banner-text"><b>{message}</b> Plus removes the limit.</span>
+      <Link to="/subscriptions" className="mhp-plan-banner-cta">See Plus</Link>
+      <button type="button" aria-label="Dismiss" className="mhp-plan-banner-dismiss" onClick={dismiss}>×</button>
+    </div>
+  );
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -235,6 +280,7 @@ function DeletedHiveCard({ hive, onRestored }) {
 }
 
 export default function MyHivePage() {
+  const { plan } = usePlan();
   const [hives, setHives]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [deletedHives, setDeletedHives] = useState([]);
@@ -293,8 +339,23 @@ export default function MyHivePage() {
             </div>
             <Link to="/create-hive" className="mhp-create-btn">
               <PlusIcon /> Create a Hive
+              {plan && <span className="mhp-create-used">{plan.limits.ownedHives.used} of {plan.limits.ownedHives.limit} used</span>}
             </Link>
           </header>
+
+          {/* Your plan */}
+          {plan && (
+            <section aria-label="Your plan" className="mhp-plan-card">
+              <div className="mhp-plan-card-name">
+                <div className="mhp-plan-card-eyebrow">Your plan</div>
+                <div className="mhp-plan-card-value">{plan.plan === 'plus' ? 'Plus' : 'Free'}</div>
+              </div>
+              <PlanMeter label="Hives you own" used={plan.limits.ownedHives.used} limit={plan.limits.ownedHives.limit} />
+              <PlanMeter label="Free Hives joined" used={plan.limits.freeHiveJoins.used} limit={plan.limits.freeHiveJoins.limit} />
+              <Link to="/subscriptions" className="mhp-plan-card-link">See Plus</Link>
+            </section>
+          )}
+          <PlanBanner plan={plan} />
 
           {/* Part 2 — Stat rail, or the zero-state line that replaces it */}
           {loading ? null : hasNothing ? (

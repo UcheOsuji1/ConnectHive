@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { api } from '../../lib/api';
 import { validateUrl as validateUrlClient } from '../../lib/validateUrl.js';
+import UpgradeSheet from '../billing/UpgradeSheet.jsx';
 import '../../styles/apply-role-sheet.css';
 
 const MESSAGE_LIMIT = 500;
@@ -108,7 +109,10 @@ export default function ApplyForRoleSheet({ hiveId, hiveName, preselectedRoleId 
       });
       onSuccess(result);
     } catch (err) {
-      if (err.status === 400) {
+      if (err.data?.code === 'plan_limit_joins') {
+        setSendState('idle');
+        setPhase('limit');
+      } else if (err.status === 400) {
         // Role filled between opening and sending — show inline, refresh the
         // role list, keep the message and link exactly as typed.
         setSendError(err.data?.error ?? 'That role is no longer open.');
@@ -119,6 +123,10 @@ export default function ApplyForRoleSheet({ hiveId, hiveName, preselectedRoleId 
         setSendState('idle');
       }
     }
+  }
+
+  if (phase === 'limit') {
+    return <UpgradeSheet variant="join" hiveName={hiveName} onClose={onClose} onContinueJoin={handleSend} />;
   }
 
   const roles = collab?.roles ?? [];

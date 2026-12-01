@@ -7,6 +7,7 @@ import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import StarterHiveBadge from '../components/StarterHiveBadge.jsx';
 import { DISTANCE_STOPS } from '../components/DistanceSlider.jsx';
 import ApplyForRoleSheet from '../components/collab/ApplyForRoleSheet.jsx';
+import UpgradeSheet from '../components/billing/UpgradeSheet.jsx';
 import '../styles/hive-discovery.css';
 
 // The six collab reasons buildReasons (Prompt 81) prepends — matched by
@@ -131,6 +132,7 @@ function HiveMatchCard({ hive, autoFetch = false }) {
   const [aiStatus,    setAiStatus]    = useState('idle'); // 'idle' | 'loading' | 'done'
   const [aiData,      setAiData]      = useState(null);
   const [applyOpen,   setApplyOpen]   = useState(false);
+  const [showLimitSheet, setShowLimitSheet] = useState(false);
   const fetchedRef = useRef(false);
   const tags = Array.isArray(hive.tags) ? hive.tags : [];
   const collab = hive.collab;
@@ -159,6 +161,7 @@ function HiveMatchCard({ hive, autoFetch = false }) {
       const result = await api.post(`/api/hives/${hive.hive_id}/request`, {});
       setJoinState(result.joined ? 'joined' : 'pending');
     } catch (err) {
+      if (err.data?.code === 'plan_limit_joins') { setShowLimitSheet(true); setJoinState('idle'); return; }
       setJoinError(err.data?.error ?? 'Something went wrong. Try again.');
       setJoinState('idle');
     }
@@ -384,6 +387,9 @@ function HiveMatchCard({ hive, autoFetch = false }) {
             setJoinState(result.joined ? 'joined' : 'pending');
           }}
         />
+      )}
+      {showLimitSheet && (
+        <UpgradeSheet variant="join" hiveName={hive.hive_name} onClose={() => setShowLimitSheet(false)} onContinueJoin={() => { setShowLimitSheet(false); handleJoin(); }} />
       )}
 
     </div>

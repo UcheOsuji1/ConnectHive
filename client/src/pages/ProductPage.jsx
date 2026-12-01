@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -474,7 +474,7 @@ export default function ProductPage() {
               <div>
                 <div className="label" style={{ color: '#8a6116' }}>For owners · four steps</div>
                 <div className="owner-steps">
-                  <div className="ostep"><span className="step-no">01</span><div><h3>Get TrueHive Plus</h3><p>Paid Hives are part of <b>TrueHive Plus</b>. Plans and pricing live on the Subscriptions page.</p></div></div>
+                  <div className="ostep"><span className="step-no">01</span><div><h3>Get TrueHive Plus</h3><p>Paid Hives are part of <b>TrueHive Plus</b>. Plans and pricing live on the <Link to="/subscriptions">Subscriptions page</Link>.</p></div></div>
                   <div className="ostep"><span className="step-no">02</span><div><h3>Connect payouts with Stripe</h3><p>Stripe verifies your identity and pays out to your bank. TrueHive never sees a card number.</p></div></div>
                   <div className="ostep"><span className="step-no">03</span><div><h3>Set your price and your promise</h3><p>Choose a monthly price, then describe what members get and your cancellation terms, so everyone knows the deal before they pay.</p></div></div>
                   <div className="ostep"><span className="step-no">04</span><div><h3>Publish and grow</h3><p>Members join through Stripe’s secure checkout. You keep <b>{keepPercent != null ? `${keepPercent}%` : '…'}</b> of every membership, minus card processing.</p></div></div>
@@ -516,6 +516,37 @@ export default function ProductPage() {
               <div className="mem"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10.5h18M7 15h4" /></svg><strong>Secure checkout</strong><p>You pay through Stripe. TrueHive never stores your card details.</p></div>
               <div className="mem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg><strong>In as soon as you’ve paid</strong><p>Your access starts the moment Stripe confirms your payment.</p></div>
               <div className="mem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" /></svg><strong>Cancel anytime</strong><p>Stop renewing whenever you like and keep access until the end of the month you paid for. If a Hive closes, billing stops right away.</p></div>
+            </div>
+          </div>
+        </section>
+
+        {/* PLANS */}
+        <section className="sec" id="plans" style={{ background: '#050505' }}>
+          <div className="wrap" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.25fr)', gap: 64, alignItems: 'center' }}>
+            <div>
+              <div className="eyebrow">Plans</div>
+              <h2 style={{ fontSize: 'clamp(32px,3.4vw,58px)', lineHeight: 1.05, margin: '16px 0 18px' }}>Free for members. <em>Plus for organizers.</em></h2>
+              <p className="lead" style={{ marginBottom: 28 }}>Everyone gets matching, chat, plans and every Hive tool for free. When you want to run more Hives or charge for a membership, Plus is $7.99 a month, with the first 7 days free.</p>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                <Link to="/subscriptions" style={{ background: 'linear-gradient(135deg,#e8c84a,#c49a28 55%,#8a6510)', color: '#17120a', textDecoration: 'none', fontWeight: 700, padding: '15px 26px', borderRadius: 999 }}>See plans &amp; pricing</Link>
+                <Link to="/signup" style={{ color: '#f5f0e8', textDecoration: 'none', padding: '15px 10px', fontWeight: 600 }}>Start free →</Link>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 18 }}>
+              <div style={{ background: '#130e09', border: '1px solid rgba(245,240,232,.1)', borderRadius: 22, padding: 28 }}>
+                <div style={{ fontSize: 12, letterSpacing: '.14em', textTransform: 'uppercase', color: '#a89c88' }}>Free</div>
+                <div style={{ fontFamily: "'Cormorant Garamond',Georgia,serif", fontSize: 48, fontWeight: 600, margin: '6px 0 14px', color: '#f5f0e8' }}>$0</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 15, color: '#ddd5c6' }}>
+                  <span>1 Hive you create</span><span>5 free Hives you join</span><span>Every Hive tool</span>
+                </div>
+              </div>
+              <div style={{ background: 'linear-gradient(160deg,#2a1f0e,#17110a 60%)', border: '1.5px solid #c9a24a', borderRadius: 22, padding: 28, boxShadow: '0 20px 60px rgba(201,162,74,.2)' }}>
+                <div style={{ fontSize: 12, letterSpacing: '.14em', textTransform: 'uppercase', color: '#e8c84a' }}>Plus · 7 days free</div>
+                <div style={{ fontFamily: "'Cormorant Garamond',Georgia,serif", fontSize: 48, fontWeight: 600, margin: '6px 0 14px', color: '#e8c84a' }}>$7.99<span style={{ fontSize: 18, color: '#cfc6b6' }}> /mo</span></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 15, color: '#ddd5c6' }}>
+                  <span>3 Hives you create</span><span>Unlimited Hives you join</span><span>Run paid Hives, keep 90%</span>
+                </div>
+              </div>
             </div>
           </div>
         </section>

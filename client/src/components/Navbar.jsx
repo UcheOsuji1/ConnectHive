@@ -10,6 +10,8 @@ import PublicHeader from './PublicHeader.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import HomeIcon from './HomeIcon.jsx';
 import { useDmUnread } from '../lib/useDmUnread.js';
+import { usePlan } from '../lib/plan.js';
+import PlusBadge from './billing/PlusBadge.jsx';
 
 const AUTH_NAV = [
   { to: '/home',           label: 'Home' },
@@ -28,6 +30,8 @@ export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading, logout } = useAuth();
+  const { plan } = usePlan();
+  const isPlus = plan?.plan === 'plus';
   const menuRef = useRef(null);
   const dmCounts = useDmUnread(!loading && !!user);
   const dmTotal = dmCounts.inbox + dmCounts.requests;
@@ -90,6 +94,11 @@ export default function Navbar() {
                 ))}
               </ul>
               <div className="nav-right">
+                {!isPlus && (
+                  <Link to="/subscriptions" className="nav-plus-pill">
+                    {plan?.trial?.available ? 'Try Plus free' : 'Get Plus'}
+                  </Link>
+                )}
                 <NotificationBell />
                 <div className="nav-user" ref={menuRef} onKeyDown={e => { if (e.key === 'Escape') { setUserMenuOpen(false); menuRef.current?.querySelector('button')?.focus(); } }}>
                   <button
@@ -100,6 +109,7 @@ export default function Navbar() {
                   >
                     <Avatar name={user.fullName} email={user.email} src={user.profilePhotoUrl} size={34} />
                     <span className="nav-user-name">{firstName}</span>
+                    {isPlus && <PlusBadge size="sm" />}
                   </button>
                   {userMenuOpen && (
                     <div className="nav-user-menu" role="menu">
@@ -109,12 +119,20 @@ export default function Navbar() {
                           <span className="nav-user-menu-name">{user.fullName || firstName}</span>
                           <span className="nav-user-menu-email">{user.email}</span>
                           {user.memberId && <span className="nav-user-menu-id">{user.memberId}</span>}
+                          <span className="nav-user-menu-plan">Plan <span className="nav-user-menu-plan-pill">{isPlus ? 'Plus' : 'Free'}</span></span>
                         </div>
                       </div>
+                      {!isPlus && (
+                        <Link to="/subscriptions" className="nav-user-menu-upsell" role="menuitem" onClick={() => setUserMenuOpen(false)}>
+                          <b>{plan?.trial?.available ? 'Try Plus free for 7 days' : 'Get TrueHive Plus'}</b>
+                          <span>3 Hives, unlimited joins, paid Hives</span>
+                        </Link>
+                      )}
                       <div className="nav-user-menu-divider" />
                       <Link to="/profile"  className="nav-user-menu-item" role="menuitem">Profile</Link>
                       <Link to="/invite"   className="nav-user-menu-item" role="menuitem">Invite friends</Link>
                       {user.isSiteAdmin && <Link to="/admin/dashboard" className="nav-user-menu-item" role="menuitem">Admin</Link>}
+                      <Link to="/settings/billing" className="nav-user-menu-item" role="menuitem">Billing &amp; subscriptions</Link>
                       <Link to="/settings" className="nav-user-menu-item" role="menuitem">Settings</Link>
                       <label className="app-theme-control">Appearance<select aria-label="Appearance" value={theme} onChange={e => setTheme(e.target.value)}><option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
                       <button className="nav-user-menu-item nav-user-menu-logout" role="menuitem" onClick={handleLogout}>Log out</button>
@@ -159,10 +177,16 @@ export default function Navbar() {
             <div className="mobile-user-header">
               <Avatar name={user.fullName} email={user.email} src={user.profilePhotoUrl} size={40} />
               <div className="mobile-user-info">
-                <span className="mobile-user-name">{user.fullName || firstName}</span>
+                <span className="mobile-user-name">{user.fullName || firstName}{isPlus && <PlusBadge size="sm" style={{ marginLeft: 8 }} />}</span>
                 {user.memberId && <span className="mobile-user-id">{user.memberId}</span>}
               </div>
             </div>
+            {!isPlus && (
+              <Link to="/subscriptions" className="nav-user-menu-upsell" style={{ margin: '0 16px 12px' }}>
+                <b>{plan?.trial?.available ? 'Try Plus free for 7 days' : 'Get TrueHive Plus'}</b>
+                <span>3 Hives, unlimited joins, paid Hives</span>
+              </Link>
+            )}
             <ul>
               {AUTH_NAV.map(({ to, label }) => (
                   <li key={label}>
@@ -171,6 +195,7 @@ export default function Navbar() {
                   </Link>
                 </li>
               ))}
+              <li><Link to="/settings/billing">Billing &amp; subscriptions</Link></li>
             </ul>
             <div className="mobile-ctas">
               <button

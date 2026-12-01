@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Join Hive limit reached</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#8a6510}a:hover{color:#5e450b}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+</style>
+</helmet>
+<div style="width:1280px;height:820px;position:relative;overflow:hidden;background:#f5f0e8;font-family:'DM Sans',system-ui,sans-serif;color:#2d2416">
+<header style="height:72px;background:#fbf8f1;border-bottom:1px solid rgba(140,127,108,.25);display:flex;align-items:center;gap:28px;padding:0 40px">
+<div style="display:flex;align-items:center;gap:8px"><img src="/_blob/9b1dcdc7ca0489487bcec4434a4f39d5" alt="" style="width:30px;height:30px"><span class="serif" style="font-size:26px;font-weight:600;color:#17120a">True<span style="color:#c49a28">Hive</span></span></div>
+<div style="flex:1"></div>
+<span style="font-size:14px;color:#7a6e5e">Home</span><span style="font-size:14px;color:#7a6e5e">Find Your Hive</span><span style="font-size:14px;color:#7a6e5e">My Hives</span><span style="font-size:14px;color:#7a6e5e">Messages</span>
+<span style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#e8c84a,#c49a28);display:grid;place-items:center;font-weight:700;font-size:13px">UO</span>
+</header>
+<div aria-hidden="true" style="height:220px;background:linear-gradient(120deg,#5b4a33,#2e2418);opacity:.5"></div>
+
+<div style="position:absolute;inset:72px 0 0 0;background:rgba(23,18,10,.45);display:flex;justify-content:flex-end">
+<aside role="dialog" aria-modal="true" aria-labelledby="lj-title" style="width:480px;height:100%;background:#fffdf8;box-shadow:-20px 0 60px rgba(23,18,10,.3);padding:36px 36px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;justify-content:space-between;align-items:flex-start">
+<div><div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a6510">Free plan limit</div>
+<h2 id="lj-title" class="serif" style="font-size:34px;font-weight:600;margin:6px 0 0;line-height:1.1">Your 5 free Hive spots are full</h2></div>
+<button type="button" aria-label="Close" style="width:44px;height:44px;border-radius:50%;border:1px solid rgba(140,127,108,.3);background:#fff;font-size:20px">×</button>
+</div>
+<div style="display:flex;gap:6px" aria-label="5 of 5 free Hive spots used">
+<span style="flex:1;height:10px;border-radius:999px;background:#c49a28"></span><span style="flex:1;height:10px;border-radius:999px;background:#c49a28"></span><span style="flex:1;height:10px;border-radius:999px;background:#c49a28"></span><span style="flex:1;height:10px;border-radius:999px;background:#c49a28"></span><span style="flex:1;height:10px;border-radius:999px;background:#c49a28"></span>
+</div>
+<p style="margin:0;font-size:15px;line-height:1.6;color:#5e5244">To join <b>[Hive you picked]</b>, upgrade for unlimited spots, or leave a Hive you’re not using.</p>
+<a href="#" style="display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#1e160b,#3a2a10);color:#f5f0e8;text-decoration:none;border-radius:20px;padding:20px 22px">
+<span><span style="display:block;font-weight:700;font-size:17px">Join with Plus · 7 days free</span><span style="display:block;font-size:13px;color:#cfc6b6;margin-top:4px">Unlimited free Hives, then $7.99/month</span></span>
+<span style="background:linear-gradient(135deg,#e8c84a,#c49a28);color:#17120a;font-weight:700;padding:10px 16px;border-radius:999px;font-size:14px">Try Plus</span></a>
+<div style="font-size:13px;font-weight:600;color:#7a6e5e;letter-spacing:.06em;text-transform:uppercase;margin-top:4px">Or free up a spot</div>
+<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
+<li style="display:flex;align-items:center;gap:12px;border:1px solid rgba(140,127,108,.25);border-radius:14px;padding:10px 14px"><span style="flex:1"><b style="font-size:15px">[Hive name]</b><span style="display:block;font-size:12px;color:#8b5d16">No activity from you in 41 days</span></span><button type="button" style="min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(140,127,108,.45);background:#fff;font:600 14px DM Sans,sans-serif">Leave</button></li>
+<li style="display:flex;align-items:center;gap:12px;border:1px solid rgba(140,127,108,.25);border-radius:14px;padding:10px 14px"><span style="flex:1"><b style="font-size:15px">[Hive name]</b><span style="display:block;font-size:12px;color:#7a6e5e">Last active 9 days ago</span></span><button type="button" style="min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(140,127,108,.45);background:#fff;font:600 14px DM Sans,sans-serif">Leave</button></li>
+<li style="display:flex;align-items:center;gap:12px;border:1px solid rgba(140,127,108,.25);border-radius:14px;padding:10px 14px"><span style="flex:1"><b style="font-size:15px">[Hive name]</b><span style="display:block;font-size:12px;color:#7a6e5e">Last active 2 days ago</span></span><button type="button" style="min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(140,127,108,.45);background:#fff;font:600 14px DM Sans,sans-serif">Leave</button></li>
+</ul>
+<a href="#" style="font-size:14px;font-weight:600">See all 5 Hives</a>
+<p style="margin:auto 0 0;font-size:13px;color:#7a6e5e;line-height:1.5;border-top:1px solid rgba(140,127,108,.2);padding-top:14px">Paid Hives and Hives you own don’t use these spots.</p>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic { renderVals(){ return {}; } }
+</script>
+</body>
+</html>

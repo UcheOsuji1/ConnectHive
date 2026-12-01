@@ -12,6 +12,7 @@ import { GENDERS, genderVisibleClause } from '../lib/genderPolicy.js';
 import { geocode, reverseGeocode } from '../services/geocode.js';
 import { validateUrl } from '../lib/validateUrl.js';
 import { normalizeDeepDive } from '../lib/collabVocabulary.js';
+import { hasPlus } from '../lib/billingStore.js';
 
 const LINK_LABELS = ['LinkedIn', 'Portfolio', 'GitHub', 'Website', 'Other'];
 
@@ -22,9 +23,9 @@ export const getProfile = async (req, res) => {
       [req.userId],
     );
 
-    const [counts, connection_count] = await Promise.all([followCounts(req.userId), connectionCount(req.userId)]);
+    const [counts, connection_count, isPlus] = await Promise.all([followCounts(req.userId), connectionCount(req.userId), hasPlus(req.userId)]);
     return res.json({
-      profile: rows[0] ?? null,
+      profile: rows[0] ? { ...rows[0], isPlus } : null,
       follower_count: counts.followers,
       following_count: counts.following,
       connection_count,
@@ -528,7 +529,7 @@ export const getMemberProfile = async (req, res) => {
     // public_hives: Hives the target is an active member of that anyone can
     // find — discoverable, not deleted, not closed. viewer_status drives the
     // Join / "You're a member" / "Requested" choice on each row.
-    const [counts, connection_count, fstate, { rows: publicHives }] = await Promise.all([
+    const [counts, connection_count, fstate, { rows: publicHives }, targetIsPlus] = await Promise.all([
       followCounts(targetId),
       connectionCount(targetId),
       followState(viewerId, targetId),
@@ -554,6 +555,7 @@ export const getMemberProfile = async (req, res) => {
           LIMIT 12`,
         [targetId, viewerId],
       ),
+      hasPlus(targetId),
     ]);
 
     return res.json({
@@ -585,6 +587,7 @@ export const getMemberProfile = async (req, res) => {
         links: target.links,
         joined_at: target.joined_at,
         last_login: target.last_login,
+        isPlus: targetIsPlus,
       },
       compatibility,
       sharedHives,

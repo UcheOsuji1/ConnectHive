@@ -3,6 +3,7 @@ import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import Navbar from '../components/Navbar';
 import Avatar from '../components/Avatar.jsx';
+import PlusBadge from '../components/billing/PlusBadge.jsx';
 import HoneycombBg from '../components/HoneycombBg.jsx';
 import ProfileLinkButtons from '../components/ProfileLinkButtons.jsx';
 import BlockModal from '../components/BlockModal.jsx';
@@ -407,7 +408,7 @@ function MemberProfileView({ id }) {
                 onBlocked={handleBlocked}
                 onConnectionRemoved={() => setData(d => ({ ...d, connection: { connected: false, via: null } }))}
               />
-              <h1 className="prof-name">{p.full_name ?? 'Member'}</h1>
+              <h1 className="prof-name">{p.full_name ?? 'Member'}{p.isPlus && <PlusBadge size="sm" style={{ marginLeft: 10, verticalAlign: 'middle' }} />}</h1>
               {headlineParts.length > 0 && (
                 <p className="prof-headline">
                   {headlineParts[0]}

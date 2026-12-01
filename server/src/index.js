@@ -49,7 +49,7 @@ import { startDigestJob } from './jobs/digestJob.js';
 import { reportProblem } from './lib/reportProblem.js';
 import { MAX_MEMBERS_MIN, MAX_MEMBERS_CAP } from './lib/policy.js';
 import { publicCatalog } from './lib/toolCatalog.js';
-import { PLATFORM_FEE_PERCENT } from './lib/billingPolicy.js';
+import { PLATFORM_FEE_PERCENT, PLUS_PRICES } from './lib/billingPolicy.js';
 
 // ── Required env check — fail fast before binding a port ─────────────────────
 {
@@ -149,6 +149,10 @@ app.get('/api/config', (_req, res) => {
     billing: billingAvailability(),
     maxMembersMin: MAX_MEMBERS_MIN,
     maxMembersCap: MAX_MEMBERS_CAP,
+    plusPrices: PLUS_PRICES,
+    // Hard-coded unavailable until Prompt 93 ships the trial — same shape
+    // as /api/billing/plan's trial field, for the signed-out Subscriptions page.
+    trial: { available: false, days: 0 },
   });
 });
 

@@ -1,0 +1,91 @@
+/* Prompt 92 — /settings/billing */
+
+.setbill-plan-card {
+  background: linear-gradient(150deg, #2a1f0e, #17110a 70%);
+  color: #f5f0e8;
+  border-radius: 28px;
+  padding: 32px 36px;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 36px;
+}
+@media (max-width: 780px) {
+  .setbill-plan-card { grid-template-columns: 1fr; }
+}
+
+.setbill-plan-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e8c84a;
+}
+.setbill-plan-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.setbill-gold-text {
+  background: linear-gradient(100deg, #f3d77a, #c49a28 55%, #a67c1c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.setbill-btn {
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 13px 20px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  min-height: 44px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.setbill-btn--gold { background: linear-gradient(135deg, #e8c84a, #c49a28 55%, #8a6510); color: #17120a; }
+.setbill-btn--outline { border: 1px solid rgba(245, 240, 232, 0.3); color: #f5f0e8; background: transparent; }
+.setbill-btn--text { color: #cfc6b6; background: transparent; padding: 13px 6px; }
+.setbill-btn[disabled] { opacity: 0.6; cursor: default; }
+
+.setbill-plan-meters {
+  background: rgba(245, 240, 232, 0.06);
+  border-radius: 20px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.setbill-state-card {
+  border-radius: 16px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.setbill-state-pill {
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.6);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.setbill-state-card p { flex: 1; margin: 0; font-size: 14px; min-width: 200px; color: #2d2416; }
+.setbill-state-card button {
+  font: 600 14px 'DM Sans', sans-serif;
+  padding: 11px 16px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(140, 127, 108, 0.4);
+  background: #fff;
+  cursor: pointer;
+}

@@ -1,5 +1,13 @@
 // Product rules approved in TrueHive_Subscription_and_Paid_Hive_Plan.docx.
 export const PLUS_PRICES = Object.freeze({ month: 799, year: 6999 });
+// The exact numbers billing_hive_create_guard and billing_membership_guard
+// enforce in billing.sql (1/3 active owned Hives, 5/unlimited free-Hive
+// joins) — single source so the API, the error messages and the UI copy
+// can never drift from what the triggers actually do.
+export const PLAN_LIMITS = Object.freeze({
+  free: Object.freeze({ ownedHives: 1, freeHiveJoins: 5 }),
+  plus: Object.freeze({ ownedHives: 3, freeHiveJoins: null }), // null = unlimited
+});
 export const PLATFORM_FEE_PERCENT = 10;
 export const BILLING_DELETE_MESSAGE = 'You cannot delete your account while you have active paid Hives or outstanding paid membership obligations. Close your paid Hives and resolve remaining subscriptions, refunds, disputes, and payouts before continuing.';
 // A failed renewal keeps previously paid access, then allows three days to recover.

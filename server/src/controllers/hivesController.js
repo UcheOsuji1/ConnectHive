@@ -30,6 +30,7 @@ import { hasPlus, fail } from '../lib/billingStore.js';
 import { validatePaidConfig } from '../lib/billingPolicy.js';
 import { withPaidOffers } from '../lib/paidOffers.js';
 import { billingGuardError } from '../lib/billingGuardErrors.js';
+import { getPlanUsage } from '../lib/planUsage.js';
 import { validateCollab, roleCapacityError, openRolesClause, PROJECT_CATEGORY, PROFESSIONAL_CATEGORY } from '../lib/collab.js';
 import { display, PROJECT_TYPES, PROJECT_STAGES, PROJECT_TIMELINES, COMMITMENTS, WORK_STYLES,
          FUNDING, COMPENSATION, PROJECT_INDUSTRIES, PRO_INDUSTRIES, CAREER_STAGES,
@@ -1366,8 +1367,8 @@ export const createHive = async (req, res) => {
       client.release();
     }
   } catch (err) {
-    const guard = billingGuardError(err);
-    if (guard) return res.status(guard.status).json({ error: guard.message });
+    const guard = await billingGuardError(err, req.userId);
+    if (guard) return res.status(guard.status).json(guard.body);
     console.error('[hives/createHive]', err);
     if (err.status || /^P730/.test(err.code || '')) return res.status(err.status || 409).json({ error: err.message });
     res.status(500).json({ error: 'Failed to create Hive.' });
@@ -1874,6 +1875,18 @@ export const requestToJoin = async (req, res) => {
       return res.json({ joined: true, roleFilled: openRoleFilled });
     }
 
+    // By this point the Hive is confirmed free (the monetization check at
+    // the top already returned for any paid Hive) and this is the
+    // approval-required path, where the actual hive_members INSERT (and
+    // the trigger that would catch this) doesn't happen until the owner
+    // accepts — by then the error lands on the OWNER's screen, about the
+    // REQUESTER's plan. Checking here, before a request row even exists,
+    // keeps that error with the person it's actually about.
+    const usage = await getPlanUsage(req.userId);
+    if (usage.plan === 'free' && usage.freeHiveJoins.limit != null && usage.freeHiveJoins.used >= usage.freeHiveJoins.limit) {
+      return res.status(409).json({ error: "You've reached your Free plan limit of five free Hives.", code: 'plan_limit_joins', limits: usage });
+    }
+
     // Check for an existing request row
     const { rows: [existingReq] } = await query(
       `SELECT request_id, status FROM join_requests WHERE hive_id = $1 AND user_id = $2`,
@@ -1943,8 +1956,8 @@ export const requestToJoin = async (req, res) => {
   } catch (err) {
     // The trigger backstop (gender changed between the check and the write).
     if (isGenderPolicyError(err)) return genderForbidden(res, req.params.id);
-    const guard = billingGuardError(err);
-    if (guard) return res.status(guard.status).json({ error: guard.message });
+    const guard = await billingGuardError(err, req.userId);
+    if (guard) return res.status(guard.status).json(guard.body);
     console.error('[hives/requestToJoin]', err);
     if (/^P730/.test(err.code || '')) return res.status(409).json({ error: err.message });
     res.status(500).json({ error: 'Failed to submit request.' });
@@ -2361,8 +2374,27 @@ export const reviewRequest = async (req, res) => {
       const first = p?.full_name?.trim().split(/\s+/)[0] || 'This person';
       return res.status(409).json({ error: `${first} no longer fits this Hive's membership settings.`, code: 'gender_policy' });
     }
-    const guard = billingGuardError(err);
-    if (guard) return res.status(guard.status).json({ error: guard.message });
+    // The applicant hit their own free-Hive limit between requesting and
+    // being accepted — the trigger rolled the transaction back, so the
+    // request is still pending. The owner didn't hit any limit themselves;
+    // billingGuardError's generic P7303 message would wrongly address them
+    // as if they had, so this is handled before falling through to it.
+    if (err.code === 'P7303') {
+      try {
+        const { rows: [h] } = await query('SELECT hive_name FROM hives WHERE hive_id = $1', [req.params.id]);
+        await createNotification({
+          userId: reviewApplicantId, type: 'plan_limit_joins', category: 'system',
+          title: "You've reached your free plan's Hive limit",
+          body: `Upgrade to Plus, or leave a Hive you're not using, to join ${h?.hive_name ?? 'this Hive'}.`,
+          hiveId: req.params.id, link: '/subscriptions',
+        });
+      } catch (e) {
+        console.error('[hives/reviewRequest] plan-limit notification failed (non-fatal):', e);
+      }
+      return res.status(409).json({ error: "This person has reached their free plan's Hive limit. We've let them know.", code: 'plan_limit_joins' });
+    }
+    const guard = await billingGuardError(err, req.userId);
+    if (guard) return res.status(guard.status).json(guard.body);
     console.error('[hives/reviewRequest]', err);
     res.status(500).json({ error: 'Failed to review request.' });
   }

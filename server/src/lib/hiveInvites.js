@@ -15,6 +15,7 @@ import { isBlockedEitherWay } from './blocks.js';
 import { validateUrl } from './validateUrl.js';
 import { excludeSystemClause } from './systemUser.js';
 import { acceptMember } from '../controllers/hivesController.js';
+import { billingGuardError } from './billingGuardErrors.js';
 
 // Same alphabet as siteWaitlist.js's personal codes (drops 0/O, 1/I/l) —
 // its own generator, not shared, since the two code namespaces (personal
@@ -219,7 +220,18 @@ export async function acceptInvite(hiveId, userId, { roleId, portfolioUrl } = {}
     ? link.created_by
     : owner?.user_id ?? userId;
 
-  const result = await acceptMember(hiveId, userId, { actorUserId, roleId: validatedRoleId });
+  let result;
+  try {
+    result = await acceptMember(hiveId, userId, { actorUserId, roleId: validatedRoleId });
+  } catch (err) {
+    // acceptMember's hive_members INSERT runs through the same plan-limit
+    // trigger requestToJoin does — a free-Hive invite link can hit it too,
+    // and without this the accept just 500s instead of offering the same
+    // upgrade sheet the Hive-pages join flow does.
+    const guard = await billingGuardError(err, userId);
+    if (guard) return { error: guard.body.error, code: guard.body.code, status: guard.status, limits: guard.body.limits };
+    throw err;
+  }
   if (result.error === 'full') return { error: RULE_ERRORS.full, status: 400 };
 
   await query(

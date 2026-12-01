@@ -182,7 +182,7 @@ export async function acceptHiveInvite(req, res) {
       roleId: req.body?.roleId ?? null,
       portfolioUrl: req.body?.portfolioUrl ?? null,
     });
-    if (result.error) return res.status(result.status ?? 400).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
+    if (result.error) return res.status(result.status ?? 400).json({ error: result.error, ...(result.code ? { code: result.code } : {}), ...(result.limits ? { limits: result.limits } : {}) });
     res.json(result);
   } catch (err) {
     console.error('[hiveInvites/acceptHiveInvite]', err);

@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import * as Sentry from '@sentry/react';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
+import { PlanProvider } from './lib/plan.js';
 import ScrollToTop from './components/ScrollToTop';
 import TrueHiveMark from './components/TrueHiveMark.jsx';
 import './lib/posthog';
@@ -77,9 +78,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ScrollToTop />
       <AuthProvider>
-        <Sentry.ErrorBoundary fallback={<ErrorFallback />}>
-          <ThemeProvider><App /></ThemeProvider>
-        </Sentry.ErrorBoundary>
+        <PlanProvider>
+          <Sentry.ErrorBoundary fallback={<ErrorFallback />}>
+            <ThemeProvider><App /></ThemeProvider>
+          </Sentry.ErrorBoundary>
+        </PlanProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>

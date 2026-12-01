@@ -17,6 +17,8 @@ import RoleBuilder from '../components/deep-dive/RoleBuilder.jsx';
 import ProjectDetailsFields, { PROJECT_DETAILS_DEFAULTS } from '../components/collab/ProjectDetailsFields.jsx';
 import ProfessionalAudienceFields from '../components/collab/ProfessionalAudienceFields.jsx';
 import { normalizeDeepDive, EXPERIENCE_LEVELS, COLLAB_LIMITS } from '../data/collabVocabulary.js';
+import { usePlan } from '../lib/plan.js';
+import UpgradeSheet from '../components/billing/UpgradeSheet.jsx';
 
 // Flat chip list shared with profile taxonomy — drives tag suggestions
 const ALL_TAXONOMY_CHIPS = [
@@ -254,6 +256,15 @@ function SectionCard({ number, title, desc, children, disabled = false }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function CreateHivePage() {
+  const { plan } = usePlan();
+  const [showLimitSheet, setShowLimitSheet] = useState(false);
+  // Proactive: opening /create-hive already at the limit shows the sheet
+  // before the form, over a blurred page. The server's own plan_limit_hives
+  // (caught below) covers the race where the limit is hit between load and
+  // submit.
+  useEffect(() => {
+    if (plan && plan.limits.ownedHives.used >= plan.limits.ownedHives.limit) setShowLimitSheet(true);
+  }, [plan]);
   const [monetization, setMonetization] = useState({...emptyConfig});
   // Who can join (Prompt 88). myGender is the creator's own private gender
   // (undefined until loaded); pendingGender is chosen in the inline field
@@ -556,6 +567,7 @@ export default function CreateHivePage() {
       navigate(hiveId ? (monetization.mode === 'paid' ? `/hive/${hiveId}/billing` : `/hive/${hiveId}`) : '/my-hive');
     } catch (err) {
       console.error('[CreateHive] launch failed:', err);
+      if (err.data?.code === 'plan_limit_hives') { setShowLimitSheet(true); setSubmitState('idle'); return; }
       if (err.data?.needs_gender) { setMyGender(null); genderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
       setSubmitError(err.data?.error ?? 'Something went wrong — please try again.');
       setSubmitState('error');
@@ -593,7 +605,7 @@ export default function CreateHivePage() {
   return (
     <div className="ch-root">
       <Navbar />
-      <div className="ch-page">
+      <div className="ch-page" style={showLimitSheet ? { filter: 'blur(3px)', pointerEvents: 'none' } : undefined} aria-hidden={showLimitSheet || undefined}>
 
         {/* ── Page header ── */}
         <div className="ch-eyebrow">
@@ -1200,6 +1212,9 @@ export default function CreateHivePage() {
         </div>
       </div>
 
+      {showLimitSheet && (
+        <UpgradeSheet variant="create" onClose={() => navigate(-1)} />
+      )}
     </div>
   );
 }

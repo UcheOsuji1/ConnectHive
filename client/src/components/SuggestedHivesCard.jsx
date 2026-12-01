@@ -3,6 +3,7 @@ import { GenderBadge, NotForYouButton } from './GenderPolicyBits.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { getInitials } from '../lib/initials.js';
+import UpgradeSheet from './billing/UpgradeSheet.jsx';
 
 function HiveAvatar({ hive }) {
   if (hive.logo_url) {
@@ -18,6 +19,7 @@ function HiveAvatar({ hive }) {
 function HiveRow({ hive }) {
   const [joinState, setJoinState] = useState(hive.request_pending ? 'pending' : 'idle');
   const [joinError, setJoinError] = useState(null);
+  const [showLimitSheet, setShowLimitSheet] = useState(false);
 
   async function handleJoin(e) {
     e.stopPropagation();
@@ -28,6 +30,7 @@ function HiveRow({ hive }) {
       const result = await api.post(`/api/hives/${hive.hive_id}/request`, {});
       setJoinState(result.joined ? 'joined' : 'pending');
     } catch (err) {
+      if (err.data?.code === 'plan_limit_joins') { setShowLimitSheet(true); setJoinState('idle'); return; }
       setJoinError(err.data?.error ?? 'Something went wrong.');
       setJoinState('idle');
     }
@@ -63,6 +66,9 @@ function HiveRow({ hive }) {
         >
           {joinState === 'loading' ? '…' : hive.join_policy === 'request' ? 'Request' : 'Join →'}
         </button>
+      )}
+      {showLimitSheet && (
+        <UpgradeSheet variant="join" hiveName={hive.hive_name} onClose={() => setShowLimitSheet(false)} onContinueJoin={() => { setShowLimitSheet(false); handleJoin({ stopPropagation() {} }); }} />
       )}
     </div>
   );

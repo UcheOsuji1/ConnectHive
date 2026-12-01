@@ -99,6 +99,62 @@
 }
 .mhp-create-btn:hover { opacity: 0.88; }
 
+.mhp-create-used {
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(23, 18, 10, 0.15);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+/* ── Your plan card (Prompt 92) ────────────────────────────────────────────────── */
+.mhp-plan-card {
+  background: #fffdf8;
+  border: 1px solid rgba(140, 127, 108, 0.25);
+  border-radius: 24px;
+  padding: 24px 28px;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr auto;
+  gap: 32px;
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .mhp-plan-card { grid-template-columns: 1fr; gap: 18px; }
+}
+.mhp-plan-card-eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #7a6e5e; }
+.mhp-plan-card-value { font-family: 'Cormorant Garamond', serif; font-size: 30px; font-weight: 600; margin-top: 2px; }
+.mhp-plan-card-link {
+  font-weight: 700;
+  text-decoration: none;
+  border: 1.5px solid #c49a28;
+  color: #8a6510;
+  padding: 12px 18px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ── Free-plan limit banner (Prompt 92) ────────────────────────────────────────── */
+.mhp-plan-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fbf0d4;
+  border-radius: 16px;
+  padding: 14px 20px;
+  flex-wrap: wrap;
+}
+.mhp-plan-banner-text { flex: 1; font-size: 15px; min-width: 200px; }
+.mhp-plan-banner-cta { font-weight: 700; text-decoration: none; }
+.mhp-plan-banner-dismiss {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  color: #7a6e5e;
+  cursor: pointer;
+}
+
 /* ── Stat rail ─────────────────────────────────────────────────────────────────── */
 .mhp-rail-wrap {
   margin-bottom: 36px;

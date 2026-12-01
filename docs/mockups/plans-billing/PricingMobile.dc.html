@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TrueHive Subscriptions on phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#e8c84a}a:hover{color:#f5dc86}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.gold-text{background:linear-gradient(100deg,#f3d77a,#c49a28 55%,#a67c1c);-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
+</helmet>
+<div style="width:390px;box-sizing:border-box;background:#0a0705;color:#f5f0e8;font-family:'DM Sans',system-ui,sans-serif;padding-bottom:40px">
+<header style="height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid rgba(201,162,74,.16)">
+<a href="#" style="display:flex;align-items:center;gap:8px;text-decoration:none;color:#f5f0e8"><img src="/_blob/9b1dcdc7ca0489487bcec4434a4f39d5" alt="" style="width:28px;height:28px"><span class="serif" style="font-size:22px;font-weight:600">True<span style="color:#c9a24a">Hive</span></span></a>
+<button type="button" aria-label="Open menu" style="width:44px;height:44px;background:transparent;border:0;color:#f5f0e8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+</header>
+
+<section style="padding:44px 22px 24px;text-align:center">
+<div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#e8c84a">Subscriptions</div>
+<h1 class="serif" style="font-size:44px;line-height:1.05;font-weight:600;margin:14px 0 14px">Free to belong. <em class="gold-text">Plus</em> when you’re ready to lead.</h1>
+<p style="font-size:16px;line-height:1.6;color:#cfc6b6;margin:0">Joining Hives and running your first one is free. Plus gives organizers more Hives and paid memberships.</p>
+<div role="group" aria-label="Billing period" style="display:flex;margin-top:28px;background:#17110b;border:1px solid rgba(201,162,74,.25);border-radius:999px;padding:4px">
+<button type="button" onClick="{{ pickMonth }}" style="{{ monthStyle }}">Monthly</button>
+<button type="button" onClick="{{ pickYear }}" style="{{ yearStyle }}">Annual · save 27%</button>
+</div>
+</section>
+
+<section style="padding:12px 18px;display:flex;flex-direction:column;gap:22px">
+<article style="position:relative;background:linear-gradient(160deg,#2a1f0e,#17110a 60%);border:1.5px solid #c9a24a;border-radius:22px;padding:28px 24px;display:flex;flex-direction:column;gap:16px">
+<div style="position:absolute;top:-13px;left:24px;background:linear-gradient(135deg,#e8c84a,#c49a28);color:#17120a;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:6px 12px;border-radius:999px">7 days free</div>
+<div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#e8c84a">TrueHive Plus</div>
+<div style="display:flex;align-items:baseline;gap:6px"><span class="serif gold-text" style="font-size:54px;font-weight:600">{{ price }}</span><span style="color:#cfc6b6">{{ per }}</span></div>
+<div style="font-size:13px;color:#a89c88;margin-top:-10px">{{ priceNote }}</div>
+<a href="#" style="text-align:center;background:linear-gradient(135deg,#e8c84a,#c49a28 55%,#8a6510);color:#17120a;text-decoration:none;padding:15px;border-radius:999px;font-weight:700">Start 7-day free trial</a>
+<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px;font-size:15px;color:#ddd5c6">
+<li>✓&#8202; <b style="color:#f5f0e8">Create up to 3</b> active Hives</li>
+<li>✓&#8202; <b style="color:#f5f0e8">Join unlimited</b> free Hives</li>
+<li>✓&#8202; <b style="color:#f5f0e8">Run paid Hives</b>, keep 90%</li>
+<li>✓&#8202; Plus badge on your profile</li>
+</ul>
+</article>
+
+<article style="background:#130e09;border:1px solid rgba(245,240,232,.1);border-radius:22px;padding:28px 24px;display:flex;flex-direction:column;gap:14px">
+<div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#a89c88">Free</div>
+<div style="display:flex;align-items:baseline;gap:6px"><span class="serif" style="font-size:54px;font-weight:600">$0</span><span style="color:#a89c88">forever</span></div>
+<a href="#" style="text-align:center;border:1px solid rgba(245,240,232,.3);color:#f5f0e8;text-decoration:none;padding:14px;border-radius:999px;font-weight:600">Get started free</a>
+<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px;font-size:15px;color:#ddd5c6">
+<li>✓&#8202; Create 1 active Hive</li>
+<li>✓&#8202; Join up to 5 free Hives</li>
+<li>✓&#8202; AI matching, chat, plans, every tool</li>
+<li>✓&#8202; Join paid Hives</li>
+</ul>
+</article>
+
+<article style="border:1px dashed rgba(201,162,74,.4);border-radius:22px;padding:24px">
+<div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#a89c88">Not a plan</div>
+<h2 class="serif" style="font-size:28px;font-weight:600;margin:8px 0">Paid Hive memberships</h2>
+<p style="margin:0;color:#cfc6b6;font-size:15px;line-height:1.6">Priced by each owner. You don’t need Plus to join one, and it doesn’t count toward your limit.</p>
+</article>
+</section>
+
+<section style="padding:36px 18px 0">
+<h2 class="serif" style="font-size:34px;font-weight:600;text-align:center;margin:0 0 18px">Compare</h2>
+<div style="border:1px solid rgba(245,240,232,.1);border-radius:18px;overflow:hidden;font-size:14px">
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#130e09;padding:12px 14px;font-weight:600"><span></span><span style="text-align:center">Free</span><span style="text-align:center;color:#e8c84a">Plus</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 14px;border-top:1px solid rgba(245,240,232,.08);color:#ddd5c6"><span>Create Hives</span><span style="text-align:center">1</span><span style="text-align:center;font-weight:600;color:#f5f0e8">3</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 14px;border-top:1px solid rgba(245,240,232,.08);color:#ddd5c6"><span>Join free Hives</span><span style="text-align:center">5</span><span style="text-align:center;font-weight:600;color:#f5f0e8">Unlimited</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 14px;border-top:1px solid rgba(245,240,232,.08);color:#ddd5c6"><span>Run paid Hives</span><span style="text-align:center;color:#7d7262">No</span><span style="text-align:center;font-weight:600;color:#f5f0e8">Keep 90%</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 14px;border-top:1px solid rgba(245,240,232,.08);color:#ddd5c6"><span>Plus badge</span><span style="text-align:center;color:#7d7262">No</span><span style="text-align:center">Yes</span></div>
+</div>
+</section>
+
+<section style="padding:36px 18px 0">
+<h2 class="serif" style="font-size:34px;font-weight:600;text-align:center;margin:0 0 18px">The free trial</h2>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="background:#130e09;border-radius:16px;padding:18px 20px"><b class="serif gold-text" style="font-size:24px">Today</b><p style="color:#cfc6b6;margin:6px 0 0;line-height:1.5">Plus unlocks. Nothing is charged.</p></div>
+<div style="background:#130e09;border-radius:16px;padding:18px 20px"><b class="serif gold-text" style="font-size:24px">Day 5</b><p style="color:#cfc6b6;margin:6px 0 0;line-height:1.5">Reminder by email and in the app.</p></div>
+<div style="background:#130e09;border-radius:16px;padding:18px 20px"><b class="serif gold-text" style="font-size:24px">Day 7</b><p style="color:#cfc6b6;margin:6px 0 0;line-height:1.5">First charge, unless you’ve cancelled.</p></div>
+</div>
+</section>
+
+<div style="position:sticky;bottom:0;margin-top:36px;padding:14px 18px;background:rgba(10,7,5,.95);border-top:1px solid rgba(201,162,74,.2)">
+<a href="#" style="display:block;text-align:center;background:linear-gradient(135deg,#e8c84a,#c49a28 55%,#8a6510);color:#17120a;text-decoration:none;padding:15px;border-radius:999px;font-weight:700">Start 7-day free trial</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2450}}'>
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={annual:false};}
+  renderVals(){
+    const a=this.state.annual;
+    const on='flex:1;border:0;cursor:pointer;font:600 14px DM Sans,sans-serif;min-height:44px;border-radius:999px;background:linear-gradient(135deg,#e8c84a,#c49a28);color:#17120a';
+    const off='flex:1;border:0;cursor:pointer;font:600 14px DM Sans,sans-serif;min-height:44px;border-radius:999px;background:transparent;color:#cfc6b6';
+    return {
+      pickMonth:()=>this.setState({annual:false}), pickYear:()=>this.setState({annual:true}),
+      monthStyle:a?off:on, yearStyle:a?on:off,
+      price:a?'$69.99':'$7.99', per:a?'/ year':'/ month',
+      priceNote:a?'$5.83 a month, billed yearly.':'Billed monthly. Cancel anytime.'
+    };
+  }
+}
+</script>
+</body>
+</html>

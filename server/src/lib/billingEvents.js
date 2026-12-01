@@ -12,7 +12,7 @@ import {recordDispute} from './disputeAccounting.js';
 const idOf = value => typeof value === 'string' ? value : value?.id;
 const date = seconds => seconds ? new Date(seconds * 1000) : null;
 async function notify(db, userId, hiveId, title, body) {
-  await db.query(`INSERT INTO notifications(user_id,hive_id,type,title,body,link) VALUES($1,$2,'billing',$3,$4,'/settings#billing')`, [userId, hiveId, title, body]);
+  await db.query(`INSERT INTO notifications(user_id,hive_id,type,title,body,link) VALUES($1,$2,'billing',$3,$4,'/settings/billing')`, [userId, hiveId, title, body]);
 }
 async function recordInvoice(db, local, invoice, sdk) {
   const { rows: [existingInvoice] } = await db.query('SELECT 1 FROM billing_invoices WHERE stripe_account_id=$1 AND stripe_invoice_id=$2', [local.stripe_account_id,invoice.id]);

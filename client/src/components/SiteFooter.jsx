@@ -52,6 +52,7 @@ export default function SiteFooter() {
                   <li><Link to="/profile-setup">Profile Setup</Link></li>
                   <li><Link to="/home">Home Feed</Link></li>
                   <li><Link to="/my-hive">My Hive</Link></li>
+                  <li><Link to="/subscriptions">Subscriptions</Link></li>
                 </ul>
               </div>
 

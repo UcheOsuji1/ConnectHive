@@ -368,3 +368,11 @@
   .hc { animation: none !important; clip-path: var(--clip-end); }
   .hc .hc-content { animation: none !important; opacity: 1; }
 }
+
+/* Prompt 92 — paid-membership pill + "doesn't use a free spot" note. Styled
+   here (not just via billing.css's .bill-paid-link) so it still looks right
+   on pages like MyHivePage that never load billing.css. */
+.hc-paid-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.hc-paid-row .bill-paid-link { margin: 0; color: #8a6510; font-size: 12px; font-weight: 600; text-decoration: none; }
+.hc-paid-row .bill-paid-link:hover { text-decoration: underline; }
+.hc-paid-note { font-size: 12px; color: #7a6e5e; }

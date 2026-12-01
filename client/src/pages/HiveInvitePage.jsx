@@ -7,6 +7,7 @@ import { NotForYouButton, PrivateGenderField } from '../components/GenderPolicyB
 import { saveMyGender } from '../lib/genderPolicy.js';
 import { validateUrl } from '../lib/validateUrl.js';
 import Navbar from '../components/Navbar.jsx';
+import UpgradeSheet from '../components/billing/UpgradeSheet.jsx';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import '../styles/hive-invite.css';
@@ -36,6 +37,7 @@ export default function HiveInvitePage() {
   const [pendingGender, setPendingGender] = useState(null);
   const [genderSaving, setGenderSaving] = useState(false);
   const [genderError, setGenderError] = useState(null);
+  const [showLimitSheet, setShowLimitSheet] = useState(false);
 
   const load = () => api.get(`/api/hive-invites/${code}`)
     .then(d => {
@@ -96,6 +98,7 @@ export default function HiveInvitePage() {
       if (result.paid) { navigate(result.membershipUrl); return; }
       navigate(`/hive/${result.hiveId}`);
     } catch (e) {
+      if (e.data?.code === 'plan_limit_joins') { setShowLimitSheet(true); setAccepting(false); return; }
       setAcceptError(e.data?.error ?? 'Something went wrong.');
       setAccepting(false);
     }
@@ -223,6 +226,9 @@ export default function HiveInvitePage() {
         </>
       )}
       {acceptError && <p style={{ margin: 0, textAlign: 'center', fontSize: 13, color: '#c0512a' }}>{acceptError}</p>}
+      {showLimitSheet && (
+        <UpgradeSheet variant="join" hiveName={hive.name} onClose={() => setShowLimitSheet(false)} onContinueJoin={() => { setShowLimitSheet(false); handleAccept(); }} />
+      )}
     </>
   );
 

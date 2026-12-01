@@ -11,7 +11,7 @@ import {
 } from '../lib/email.js';
 import { invalidateTokenVersion } from '../middleware/auth.js';
 import { disconnectUserSockets }  from '../realtime/socket.js';
-import { financialBlockers, assertNoFinancialBlockers } from '../lib/billingStore.js';
+import { financialBlockers, assertNoFinancialBlockers, hasPlus } from '../lib/billingStore.js';
 import { BILLING_DELETE_MESSAGE } from '../lib/billingPolicy.js';
 import { POLICY_VERSION, MIN_AGE, ageFromDob } from '../lib/policy.js';
 import { isWaitlistOn, createEntry, recordReferral, creditReferral, checkReferralTiers, letIn } from '../lib/siteWaitlist.js';
@@ -375,6 +375,7 @@ export async function getMe(req, res) {
     );
 
     const pending = await getPendingInvite(userId);
+    const isPlus = await hasPlus(userId);
 
     return res.json({
       user: {
@@ -393,6 +394,7 @@ export async function getMe(req, res) {
         hasGoogle:       googleResult.rows.length > 0,
         pendingHiveInvite: pending ? { code: pending.code, hiveId: pending.hiveId, hiveName: pending.hiveName } : null,
         isSiteAdmin:     siteAdminEmails().includes(user.email.toLowerCase()),
+        isPlus,
       },
     });
   } catch (err) {

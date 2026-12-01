@@ -14,7 +14,7 @@ import '../styles/public-header.css';
 
 const NAV = [
   { label: 'Product', to: '/product' },
-  { label: 'Subscriptions' },
+  { label: 'Subscriptions', to: '/subscriptions' },
   { label: 'Safety', to: '/safety' },
   { label: 'Support', to: '/contact' },
   { label: 'Download' },

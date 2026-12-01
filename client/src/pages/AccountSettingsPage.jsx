@@ -1,9 +1,10 @@
-import BillingPanel from '../components/billing/BillingPanel.jsx';
 import { useState, useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import Avatar from '../components/Avatar.jsx';
+import PlusBadge from '../components/billing/PlusBadge.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePlan } from '../lib/plan.js';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import '../styles/account.css';
 import '../styles/safety.css';
@@ -166,7 +167,7 @@ function DeleteAccountRow() {
             </>
           )}
 
-          {check?.billingMessage && <p className="acct-delete-error">{check.billingMessage} <a href="#billing">Manage monetization</a></p>}
+          {check?.billingMessage && <p className="acct-delete-error">{check.billingMessage} <Link to="/settings/billing">Manage monetization</Link></p>}
           {check && check.canDelete && blockers.length === 0 && (
             <>
               {soloOwnedHives.length > 0 && (
@@ -426,11 +427,18 @@ function EmailVerificationRow({ verified, email }) {
 
 export default function AccountSettingsPage() {
   const { user, logout } = useAuth();
+  const { plan } = usePlan();
   const navigate = useNavigate();
 
   const memberSince = user?.createdAt
     ? new Date(user.createdAt).toLocaleString('en-US', { month: 'long', year: 'numeric' })
     : '—';
+
+  // /settings#billing used to BE the billing section; it's now its own
+  // page. Redirect rather than leave the old link landing on an empty hash.
+  useEffect(() => {
+    if (window.location.hash === '#billing') navigate('/settings/billing', { replace: true });
+  }, [navigate]);
 
   async function handleLogout() {
     await logout();
@@ -451,7 +459,7 @@ export default function AccountSettingsPage() {
           </div>
 
           {/* ── 1. Account info ── */}
-          <div className="acct-card">
+          <div className="acct-card" id="account">
             <div className="acct-section-label">Account info</div>
             <dl className="acct-rows">
               <div className="acct-row">
@@ -494,7 +502,7 @@ export default function AccountSettingsPage() {
           </div>
 
           {/* ── 3. Privacy ── */}
-          <div className="acct-card">
+          <div className="acct-card" id="privacy">
             <div className="acct-section-label">Privacy</div>
             <dl className="acct-rows">
               <div className="acct-row">
@@ -521,7 +529,7 @@ export default function AccountSettingsPage() {
           <PaymentsCard />
 
           {/* ── 4. Notifications — Email ── */}
-          <EmailPrefsCard />
+          <div id="notifications"><EmailPrefsCard /></div>
 
           {/* ── 5. Session ── */}
           <div className="acct-card">
@@ -535,8 +543,17 @@ export default function AccountSettingsPage() {
             </div>
           </div>
 
+          {/* ── Plan — the full Billing & subscriptions page moved to
+              /settings/billing (Prompt 92); this stays as a short pointer. ── */}
+          <div className="acct-card" id="billing">
+            <div className="acct-section-label">Plan</div>
+            <div className="acct-row acct-row-action">
+              <span>{plan?.plan === 'plus' ? <>TrueHive <PlusBadge /></> : 'Free'}</span>
+              <Link to="/settings/billing" className="acct-btn acct-btn-outline">Manage billing</Link>
+            </div>
+          </div>
+
           {/* ── 6. Danger zone ── */}
-          <BillingPanel />
           <div className="acct-card acct-card-danger">
             <div className="acct-section-label acct-section-label-danger">Danger zone</div>
             <DeleteAccountRow />

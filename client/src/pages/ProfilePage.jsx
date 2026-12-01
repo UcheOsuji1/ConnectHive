@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Avatar from '../components/Avatar.jsx';
 import ProfileLinkButtons from '../components/ProfileLinkButtons.jsx';
+import PlusBadge from '../components/billing/PlusBadge.jsx';
 import { getInitials } from '../lib/initials.js';
 import { api } from '../lib/api.js';
 import { validateUrl } from '../lib/validateUrl.js';
@@ -581,7 +582,7 @@ export default function ProfilePage() {
                         aria-invalid={nameInvalid}
                       />
                     ) : (
-                      <h1 className="prof-hero-name">{fullName}</h1>
+                      <h1 className="prof-hero-name">{fullName}{profile?.isPlus && <PlusBadge size="sm" style={{ marginLeft: 10, verticalAlign: 'middle' }} />}</h1>
                     )}
 
                     {editing ? (

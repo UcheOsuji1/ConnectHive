@@ -4,6 +4,7 @@ import AdminMonetizationPage from './pages/AdminMonetizationPage.jsx';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import ProductPage from './pages/ProductPage.jsx';
+import SubscriptionsPage from './pages/SubscriptionsPage.jsx';
 import SignUpPage from './pages/SignUpPage';
 import LoginPage from './pages/LoginPage';
 import ProfileSetupPage from './pages/ProfileSetupPage';
@@ -20,6 +21,7 @@ import MemberProfilePage from './pages/MemberProfilePage';
 import MessagesPage from './pages/MessagesPage';
 import NetworkPage from './pages/NetworkPage';
 import AccountSettingsPage from './pages/AccountSettingsPage';
+import SettingsBillingPage from './pages/SettingsBillingPage';
 import AdminReportsPage from './pages/AdminReportsPage';
 import AdminNewsletterPage from './pages/AdminNewsletterPage';
 import AdminFunnelPage from './pages/AdminFunnelPage';
@@ -90,6 +92,7 @@ export default function App() {
       {/* Public routes */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/product" element={<ProductPage />} />
+      <Route path="/subscriptions" element={<SubscriptionsPage />} />
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -182,6 +185,7 @@ export default function App() {
         <Route path="/messages/:conversationId" element={<MessagesPage />} />
         <Route path="/network" element={<NetworkPage />} />
         <Route path="/settings" element={<AccountSettingsPage />} />
+        <Route path="/settings/billing" element={<SettingsBillingPage />} />
         <Route path="/paid-hive/:id" element={<PaidHivePage />} />
         <Route path="/admin/monetization" element={<AdminMonetizationPage />} />
         <Route path="/welcome/hive/:hiveId" element={<MemberWelcomePage />} />

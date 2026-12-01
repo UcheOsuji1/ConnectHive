@@ -13,6 +13,7 @@ import OwnerCelebrationTakeover from './OwnerCelebrationTakeover.jsx';
 import ReportModal from './ReportModal.jsx';
 import StarterHiveBadge from './StarterHiveBadge.jsx';
 import ApplyForRoleSheet from './collab/ApplyForRoleSheet.jsx';
+import UpgradeSheet from './billing/UpgradeSheet.jsx';
 import { hiddenPlaceholderText } from './HiddenPlaceholder.jsx';
 import '../styles/safety.css';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -373,6 +374,7 @@ function JoinBtn({ hiveId, hiveName, initialPending, paid, hasOpenRoles, bestRol
   const [state, setState] = useState(initialPending ? 'pending' : 'idle');
   const [err, setErr] = useState(null);
   const [applyOpen, setApplyOpen] = useState(false);
+  const [showLimitSheet, setShowLimitSheet] = useState(false);
 
   async function handle() {
     if (state !== 'idle') return;
@@ -386,6 +388,7 @@ function JoinBtn({ hiveId, hiveName, initialPending, paid, hasOpenRoles, bestRol
       }
       setState(r.joined ? 'joined' : 'pending');
     } catch (e) {
+      if (e.data?.code === 'plan_limit_joins') { setShowLimitSheet(true); setState('idle'); return; }
       setErr(e.data?.error ?? 'Something went wrong.');
       setState('idle');
     }
@@ -419,6 +422,9 @@ function JoinBtn({ hiveId, hiveName, initialPending, paid, hasOpenRoles, bestRol
         {state === 'loading' ? 'Requesting…' : 'Request to Join'}
       </button>
       {err && <div className="dhp-join-error">{err}</div>}
+      {showLimitSheet && (
+        <UpgradeSheet variant="join" hiveName={hiveName} onClose={() => setShowLimitSheet(false)} onContinueJoin={() => { setShowLimitSheet(false); handle(); }} />
+      )}
     </div>
   );
 }

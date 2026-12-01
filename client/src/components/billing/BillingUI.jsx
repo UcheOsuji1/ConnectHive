@@ -50,7 +50,7 @@ export function MonetizationForm({ value, onChange, plus, showMode = true }) {
     {value.mode === 'paid' && <Panel>
       <h3>Build something worth belonging to</h3>
       <p>Paid Hives require active TrueHive Plus, Stripe identity and payout verification, and TrueHive review before publication. Members do not need Plus.</p>
-      {!plus && <Notice>Upgrade to <a href="/settings#billing">TrueHive Plus</a> to offer paid memberships.</Notice>}
+      {!plus && <Notice>Upgrade to <a href="/settings/billing">TrueHive Plus</a> to offer paid memberships.</Notice>}
       <label>Monthly price (USD)<input inputMode="decimal" value={value.monthlyPrice} onChange={e => set('monthlyPrice', e.target.value)} placeholder="12.00" maxLength={10} /></label>
       <label>Ongoing member benefits<textarea value={value.benefits} onChange={e => set('benefits',e.target.value)} minLength={30} maxLength={8000} placeholder="Weekly coaching sessions, curated resources, and a monthly workshop…" /></label>
       <label>What members receive<textarea value={value.description} onChange={e => set('description',e.target.value)} minLength={30} maxLength={8000} /></label>

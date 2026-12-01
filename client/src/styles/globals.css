@@ -330,6 +330,35 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   color: var(--gold); letter-spacing: .5px; margin-top: 2px;
 }
 
+.nav-user-menu-plan {
+  display: flex; align-items: center; gap: 6px; font-size: .78rem;
+  color: var(--text-muted); margin-top: 4px;
+}
+.nav-user-menu-plan-pill {
+  font-weight: 700; border: 1px solid var(--beige); border-radius: 999px;
+  padding: 1px 9px; color: var(--text-main);
+}
+
+/* Prompt 92 — "Get Plus" nav pill (Free users) */
+.nav-plus-pill {
+  font-size: .8rem; font-weight: 700; text-decoration: none;
+  background: linear-gradient(135deg, #e8c84a, #c49a28);
+  color: #17120a; padding: 8px 14px; border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Prompt 92 — the dark Plus upsell card in the account menu */
+.nav-user-menu-upsell {
+  display: block; margin: 12px; padding: 14px 16px; border-radius: 14px;
+  text-decoration: none; background: linear-gradient(135deg, #1e160b, #3a2a10);
+}
+.nav-user-menu-upsell b {
+  display: block; color: #e8c84a; font-family: 'DM Sans', sans-serif; font-size: .88rem;
+}
+.nav-user-menu-upsell span {
+  display: block; font-size: .76rem; color: #cfc6b6; margin-top: 3px;
+}
+
 .nav-user-menu-divider { height: 1px; background: var(--beige); margin: 6px 0; }
 
 .nav-user-menu-item {
