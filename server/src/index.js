@@ -150,9 +150,12 @@ app.get('/api/config', (_req, res) => {
     maxMembersMin: MAX_MEMBERS_MIN,
     maxMembersCap: MAX_MEMBERS_CAP,
     plusPrices: PLUS_PRICES,
-    // Hard-coded unavailable until Prompt 93 ships the trial — same shape
-    // as /api/billing/plan's trial field, for the signed-out Subscriptions page.
-    trial: { available: false, days: 0 },
+    // Same shape as /api/billing/plan's trial field, for the signed-out
+    // Subscriptions page. A signed-out visitor has no account to check
+    // eligibility against, so this is the marketing default, not a promise —
+    // the real per-account check happens server-side at Checkout and in
+    // /api/billing/plan once signed in.
+    trial: { available: true, days: 7 },
   });
 });
 

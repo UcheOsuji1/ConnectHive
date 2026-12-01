@@ -275,6 +275,23 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   .verify-strip-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
 }
 
+/* ─── Plus trial-ending strip (Prompt 93) ─────────────────── */
+.trial-strip {
+  position: sticky; top: var(--nav-h); margin-top: var(--nav-h); z-index: 48;
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  background: #2d2416; color: #f5f0e8; border-bottom: 1px solid #4a3a1e;
+  padding: 12px 20px; font-size: .82rem;
+}
+.trial-strip-text { text-align: center; }
+.trial-strip-link { color: #e8c84a; font-weight: 700; text-decoration: none; }
+.trial-strip-close {
+  background: none; border: none; cursor: pointer; font-size: 16px;
+  color: #cfc6b6; line-height: 1; padding: 0 2px;
+}
+@media (max-width: 480px) {
+  .trial-strip { padding: 10px 16px; }
+}
+
 @media (max-width: 900px) {
   .nav-links, .nav-signin { display: none; }
   .hamburger { display: flex; }

@@ -1,6 +1,9 @@
 -- Prompt 73 structural baseline; included by schema.sql/migrate.js, never auto-run by API.
 -- NO CASCADE: billing/audit references deliberately prevent financial history deletion.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_system BOOLEAN NOT NULL DEFAULT false;
+-- Prompt 93: set once a trialing Plus subscription is first reconciled. Never
+-- reset — one 7-day trial per account, for the life of the account.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plus_trial_used_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS billing_accounts (
  user_id UUID PRIMARY KEY REFERENCES users(user_id),
  stripe_account_id TEXT NOT NULL UNIQUE,
@@ -128,6 +131,9 @@ ALTER TABLE billing_tasks ADD COLUMN IF NOT EXISTS lease_until TIMESTAMPTZ;
 ALTER TABLE billing_tasks ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE billing_tasks ADD COLUMN IF NOT EXISTS last_error_code TEXT;
 ALTER TABLE billing_subscriptions ADD COLUMN IF NOT EXISTS cancellation_requested_at TIMESTAMPTZ;
+-- Prompt 93: claimed atomically by the day-5 reminder job so two workers
+-- can't double-send. Never reset once set.
+ALTER TABLE billing_subscriptions ADD COLUMN IF NOT EXISTS trial_reminder_sent_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS billing_task_due ON billing_tasks(next_attempt_at) WHERE done_at IS NULL;
 CREATE TABLE IF NOT EXISTS billing_webhook_attempts (
  event_id TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0,

@@ -12,6 +12,7 @@ import HomeIcon from './HomeIcon.jsx';
 import { useDmUnread } from '../lib/useDmUnread.js';
 import { usePlan } from '../lib/plan.js';
 import PlusBadge from './billing/PlusBadge.jsx';
+import TrialEndingStrip from './billing/TrialEndingStrip.jsx';
 
 const AUTH_NAV = [
   { to: '/home',           label: 'Home' },
@@ -170,6 +171,7 @@ export default function Navbar() {
       {!loading && user && user.emailVerified === false && (
         <VerifyStrip email={user.email} />
       )}
+      {!loading && user && <TrialEndingStrip />}
 
       <div className={`mobile-menu app-mobile-menu${menuOpen ? ' open' : ''}`} role="dialog" aria-label="Mobile navigation" aria-hidden={!menuOpen} inert={menuOpen ? undefined : ''} onKeyDown={e => { if (e.key === 'Escape') { setMenuOpen(false); document.querySelector('.app-navbar .hamburger')?.focus(); } }}>
         {loading ? null : user ? (

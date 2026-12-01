@@ -4,7 +4,7 @@ import Navbar from '../components/Navbar.jsx';
 import SettingsNav from '../components/settings/SettingsNav.jsx';
 import PlanMeter from '../components/billing/PlanMeter.jsx';
 import BillingPanel from '../components/billing/BillingPanel.jsx';
-import { usePlan } from '../lib/plan.js';
+import { usePlan, trialDayNumber } from '../lib/plan.js';
 import { api } from '../lib/api.js';
 import { redirectToStripe } from '../lib/billingLinks.js';
 import '../styles/billing.css';
@@ -50,6 +50,12 @@ export default function SettingsBillingPage() {
       stateCard = { label: 'Checkout unfinished', color: '#5e5244', bg: '#ece4d3', text: "You started Plus but didn't finish.", actionLabel: 'Resume checkout', action: () => act('/api/billing/checkout', true) };
     } else if (['past_due', 'unpaid'].includes(plusSub.status)) {
       stateCard = { label: 'Payment failed', color: '#9b2c1c', bg: '#fbe3dd', text: '3 days to update your card. Failed renewals keep paid access with a grace period.', actionLabel: 'Update card', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
+    } else if (plusSub.status === 'trialing' && plusSub.cancel_at_period_end) {
+      // Stripe ends the subscription at trial_end with no charge — never "Access ends".
+      stateCard = { label: `Trial ends ${day(plusSub.access_until)}`, color: '#8a6510', bg: '#f3ead6', text: "Cancelled. You won't be charged.", actionLabel: 'Keep Plus', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
+    } else if (plusSub.status === 'trialing') {
+      // No bottom notice box for a plain in-progress trial — just the eyebrow pill.
+      stateCard = { label: `Free trial · day ${trialDayNumber(plusSub.access_until)} of 7` };
     } else if (plusSub.cancel_at_period_end) {
       stateCard = { label: `Ends ${day(plusSub.paid_through)}`, color: '#8a6510', bg: '#f3ead6', text: 'Cancelled. Plus stays until then.', actionLabel: 'Keep Plus', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
     } else if (plusSub.status !== 'processing') {
@@ -80,7 +86,9 @@ export default function SettingsBillingPage() {
                   </h2>
                   <p style={{ margin: 0, color: '#cfc6b6', fontSize: 15, lineHeight: 1.6 }}>
                     {plan.plan === 'plus' && plusSub
-                      ? <>{plusSub.cancel_at_period_end ? 'Access ends' : 'Renews'} {day(plusSub.paid_through)}. {money(plusSub.price_cents)}/{plusSub.interval}.</>
+                      ? plusSub.status === 'trialing'
+                        ? <>Trial ends {day(plusSub.access_until)}. Then {money(plusSub.price_cents)}/{plusSub.interval}.</>
+                        : <>{plusSub.cancel_at_period_end ? 'Access ends' : 'Renews'} {day(plusSub.paid_through)}. {money(plusSub.price_cents)}/{plusSub.interval}.</>
                       : `Upgrade for ${money(plan.prices.month)}/month or ${money(plan.prices.year)}/year.`}
                   </p>
                   <div style={{ display: 'flex', gap: 12, marginTop: 22, flexWrap: 'wrap' }}>
@@ -95,7 +103,7 @@ export default function SettingsBillingPage() {
                           <button type="button" className="setbill-btn setbill-btn--outline" disabled={busy} onClick={() => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true)}>Payment method &amp; invoices</button>
                         )}
                         {!plusSub.cancel_at_period_end && !['processing', 'canceled', 'expired', 'refunded', 'incomplete_expired'].includes(plusSub.status) && (
-                          <button type="button" className="setbill-btn setbill-btn--text" disabled={busy} onClick={() => act(`/api/billing/subscriptions/${plusSub.id}/cancel`)}>Cancel {plusSub.status === 'processing' ? 'checkout' : 'Plus'}</button>
+                          <button type="button" className="setbill-btn setbill-btn--text" disabled={busy} onClick={() => act(`/api/billing/subscriptions/${plusSub.id}/cancel`)}>Cancel {plusSub.status === 'processing' ? 'checkout' : plusSub.status === 'trialing' ? 'trial' : 'Plus'}</button>
                         )}
                       </>
                     ) : (
@@ -109,7 +117,7 @@ export default function SettingsBillingPage() {
                 </div>
               </section>
 
-              {stateCard && (
+              {stateCard?.text && (
                 <div className="setbill-state-card" style={{ background: stateCard.bg }}>
                   <span className="setbill-state-pill" style={{ color: stateCard.color }}>{stateCard.label}</span>
                   <p>{stateCard.text}</p>

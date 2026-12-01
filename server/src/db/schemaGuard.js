@@ -24,7 +24,8 @@ const REQUIRED = {
           'deletion_requested_at', 'deletion_scheduled_for', 'deleted_at',
           'suspended_at', 'suspension_note',
           'email_joins', 'email_digest', 'email_news', 'email_news_opted_in_at',
-          'last_active_at', 'last_digest_sent_at', 'access_status', 'exclude_from_stats'],
+          'last_active_at', 'last_digest_sent_at', 'access_status', 'exclude_from_stats',
+          'plus_trial_used_at'],
   profiles: ['connection_purposes', 'social_preferences', 'venmo_handle', 'cashapp_handle', 'paypal_handle', 'headline',
              'links', 'deep_dive_answers', 'gender'],
   hives: ['hive_code', 'banner_url', 'logo_url', 'cadence', 'hive_values',
@@ -68,7 +69,7 @@ const REQUIRED = {
   billing_country_controls: ['account_id','platform_id','control_version','verified_until'],
   billing_accounts: ['status', 'payouts_resolved'],
   hive_monetization: ['state', 'revision', 'approved_revision'],
-  billing_subscriptions: ['access_until', 'paid_through', 'access_revoked'],
+  billing_subscriptions: ['access_until', 'paid_through', 'access_revoked', 'trial_reminder_sent_at'],
   billing_checkouts: ['consent_policy_version','consent_recorded_at'],
   billing_events: [],
   billing_invoices: [],
@@ -220,6 +221,8 @@ const IMPACT = {
   'sign_in_events (table absent)':       'sign-in history — every sign-in write fails silently, and the dashboard\'s Signed in number and People drawer history fail',
   'user_active_days (table absent)':     'the founder dashboard — the Signed in number, Signed-in-this-week tab and Came back measure fail',
   'user_checkins (table absent)':        'the 7-day check-in — showing, answering and dismissing the card all fail, and the Found their people measure fails',
+  'users.plus_trial_used_at':            'the Plus free trial — eligibility cannot be determined, so Checkout cannot decide whether to offer a trial',
+  'billing_subscriptions.trial_reminder_sent_at': 'the Plus trial day-5 reminder — the worker cannot claim rows, so reminders are never sent (or could be sent twice)',
 };
 
 let state = { checked: false, ok: true, missing: [] };

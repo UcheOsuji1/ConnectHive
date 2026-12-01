@@ -3,7 +3,7 @@ import {ensureBillingRuntime,requireLivePurchases} from './billingRuntime.js';
 import { query } from '../db/index.js';
 import { stripe, stripeOptions, clientURL } from './stripe.js';
 import { accountStatus, PLUS_PRICES, PLATFORM_FEE_PERCENT, validatePaidConfig } from './billingPolicy.js';
-import { transaction, fail, hasPlus, requireOwner, audit, lockSubscription } from './billingStore.js';
+import { transaction, fail, hasPlus, requireOwner, audit, lockSubscription, plusTrialEligible } from './billingStore.js';
 import { isBlockedEitherWay } from './blocks.js';
 import { createConnectLink } from './connectOnboarding.js';
 import { ensureHiveCatalogPrice } from './hiveCatalog.js';
@@ -138,6 +138,9 @@ export async function checkout(userId, body, sdk = stripe()) {
   const reservation = await transaction(async db => {
     const { rows: [user] } = await db.query(`SELECT user_id FROM users WHERE user_id=$1 AND account_status='active' AND email_verified=TRUE FOR UPDATE`, [userId]);
     if (!user) fail('An active account with verified email is required.', 403);
+    // Re-checked here, under the same row lock, never trusted from the client.
+    // Paid Hive checkouts never get a trial — this stays false for kind==='hive'.
+    const trialEligible = kind === 'plus' && await plusTrialEligible(userId, db);
     let price = PLUS_PRICES[interval], name = 'TrueHive Plus';
     if (kind === 'hive') {
       const { rows: [h] } = await db.query(`SELECT h.*,m.state,m.monthly_price_cents,m.owner_id FROM hives h JOIN hive_monetization m USING(hive_id) WHERE h.hive_id=$1 FOR UPDATE OF h`, [body.hiveId]);
@@ -163,9 +166,9 @@ export async function checkout(userId, body, sdk = stripe()) {
     }
     const { rows: [sub] } = await db.query(`INSERT INTO billing_subscriptions(user_id,hive_id,kind,stripe_account_id,interval,price_cents) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`, [userId, body.hiveId || null, kind, account, interval, price]);
     const { rows: [attempt] } = await db.query('INSERT INTO billing_checkouts(subscription_id,consent_policy_version) VALUES($1,$2) RETURNING *', [sub.id,expectedLiveMode()?process.env.BILLING_APPROVED_POLICY_VERSION:null]);
-    return { sub, attempt, name };
+    return { sub, attempt, name, trialEligible };
   });
-  const { sub, attempt, name } = reservation;
+  const { sub, attempt, name, trialEligible } = reservation;
   const priceId=plusPrice||await transaction(async db=>{
     // Existing inline prices are archived and cannot be reused by Stripe.
     // Provision one canonical catalog binding for a previously approved Hive;
@@ -178,15 +181,22 @@ export async function checkout(userId, body, sdk = stripe()) {
   });
   const options = stripeOptions(sub.stripe_account_id, `checkout-${attempt.id}`);
   const metadata = { truehive_subscription_id: sub.id, ...(expectedLiveMode()?{truehive_billing_mode:'live',truehive_policy_version:attempt.consent_policy_version}:{}) };
+  // Approximate — the real trial_end is set by Stripe from when Checkout
+  // actually completes, a few minutes after this consent text is shown.
+  const trialEndLabel = trialEligible ? new Date(Date.now() + 7*86400000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
+  const consentMessage = trialEligible
+    ? `Free for 7 days, then $7.99/month (or $69.99/year). Renews automatically; cancel before ${trialEndLabel} and you won't be charged.`
+    : `I agree to the [TrueHive billing terms](${clientURL()}/terms). Renews automatically; cancel at period end in Billing & Subscriptions.`;
   const session = await sdk.checkout.sessions.create({
     ...(expectedLiveMode()?{billing_address_collection:'required',payment_method_types:['card']}:{}),
+    ...(trialEligible?{payment_method_collection:'always'}:{}),
     mode: 'subscription', client_reference_id: sub.id, metadata,
       line_items: [{ quantity: 1, price: priceId }],
-    subscription_data: { metadata, ...(sub.kind === 'hive' ? { application_fee_percent: PLATFORM_FEE_PERCENT } : {}) },
+    subscription_data: { metadata, ...(sub.kind === 'hive' ? { application_fee_percent: PLATFORM_FEE_PERCENT } : {}), ...(trialEligible ? { trial_period_days: 7 } : {}) },
     expires_at: Math.floor(new Date(attempt.expires_at).getTime() / 1000),
     success_url: `${clientURL()}/settings?billing=activating`, cancel_url: `${clientURL()}/settings?billing=canceled`,
     consent_collection: { terms_of_service: 'required' },
-    custom_text: { terms_of_service_acceptance: { message: `I agree to the [TrueHive billing terms](${clientURL()}/terms). Renews automatically; cancel at period end in Billing & Subscriptions.` } },
+    custom_text: { terms_of_service_acceptance: { message: consentMessage } },
   }, options);
   await query(`UPDATE billing_checkouts SET stripe_session_id=$2,status=CASE WHEN status='creating' THEN 'open' ELSE status END WHERE id=$1`, [attempt.id, session.id]);
   if (sub.kind === 'hive') {

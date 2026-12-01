@@ -74,6 +74,15 @@ export async function reconcileSubscription(db, local, stripeId, sdk = stripe())
     if (charge?.refunded && !pendingRefunds.length && !charge.refunds?.data?.some(r=>r.status!=='succeeded') && paidEnd && paidThrough <= paidEnd) revoked = true;
   }
   let accessUntil = paidThrough;
+  // Trial: Stripe's status stays 'trialing' (even with cancel_at_period_end
+  // set) until trial_end. The $0 trial invoice never reaches the paid-invoice
+  // branch above (amount_paid < local.price_cents), so paidThrough stays
+  // null here — which is also what keeps the past_due/unpaid grace branch
+  // below from ever firing for an unpaid trial conversion.
+  if (local.kind === 'plus' && live.status === 'trialing' && typeof live.trial_end === 'number') {
+    accessUntil = date(live.trial_end);
+    await db.query(`UPDATE users SET plus_trial_used_at=COALESCE(plus_trial_used_at,NOW()) WHERE user_id=$1`, [local.user_id]);
+  }
   if (['past_due','unpaid'].includes(live.status) && paidThrough && !live.cancel_at_period_end) accessUntil = new Date(paidThrough.getTime() + GRACE_SECONDS*1000);
   if (revoked) accessUntil = null;
   const status = revoked ? 'refunded' : live.status;
@@ -172,7 +181,10 @@ export async function processEvent(event, sdk = stripe()) {
       if (event.type.startsWith('invoice.') && obj.id && sdk.invoices) {
         const historical = await sdk.invoices.retrieve(obj.id, { expand: ['charge.balance_transaction'] }, stripeOptions(account));
         if (idOf(historical.subscription) !== stripeId) fail('Invoice subscription mismatch.');
-        if (historical.status === 'paid' && historical.currency === 'usd') await recordInvoice(db, local, historical, sdk);
+        // A $0 trial invoice is marked 'paid' by Stripe with no charge at all —
+        // recordInvoice -> assertUsPaidInvoice would quarantine it (400, no
+        // retry) for lacking charge evidence that was never going to exist.
+        if (historical.status === 'paid' && historical.currency === 'usd' && historical.amount_paid > 0) await recordInvoice(db, local, historical, sdk);
       }
       await db.query('UPDATE billing_subscriptions SET last_event_created=GREATEST(last_event_created,$2) WHERE id=$1', [local.id, event.created]);
       if (event.type === 'invoice.payment_failed' && ['past_due','unpaid','incomplete'].includes(reconciled.status)) await notify(db, local.user_id, local.hive_id, 'Payment needs attention', 'Update your payment method in Billing & Subscriptions. Previously paid access is retained, with a three-day renewal grace period.');

@@ -47,3 +47,13 @@ export async function startPlusCheckout(interval) {
   const result = await api.post('/api/billing/checkout', { interval });
   redirectToStripe(result?.url, 'checkout');
 }
+
+// Trial day math (Prompt 93) — shared by the Settings/Billing plan card pill
+// and the app-wide trial-ending banner, so "day N of 7" and "N days left"
+// can never say different things for the same endsAt.
+export function trialDaysLeft(endsAt) {
+  return Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / 86400000));
+}
+export function trialDayNumber(endsAt, days = 7) {
+  return Math.min(days, Math.max(1, days - trialDaysLeft(endsAt)));
+}

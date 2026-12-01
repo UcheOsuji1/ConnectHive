@@ -9,6 +9,29 @@ import { reconcileSubscription, processEvent } from '../lib/billingEvents.js';
 import { drainBillingInbox } from '../lib/billingInbox.js';
 import { disconnectUserSockets } from '../realtime/socket.js';
 import {recordDispute} from '../lib/disputeAccounting.js';
+import {sendPlusTrialEndingEmail} from '../lib/email.js';
+
+// Prompt 93 — day-5 trial reminder. access_until IS the trial_end while
+// status='trialing' (see reconcileSubscription), so no separate trial_end
+// column is needed. The UPDATE...WHERE trial_reminder_sent_at IS NULL
+// RETURNING is the atomic claim: two concurrent workers running this same
+// statement can never both get the same row back, under ordinary MVCC row
+// locking — no claim_token/lease needed for a single unconditional claim.
+export async function sendTrialReminders() {
+  const { rows } = await query(`UPDATE billing_subscriptions SET trial_reminder_sent_at=NOW()
+    WHERE kind='plus' AND status='trialing' AND NOT cancel_at_period_end AND trial_reminder_sent_at IS NULL
+      AND access_until BETWEEN NOW()+INTERVAL '36 hours' AND NOW()+INTERVAL '60 hours'
+    RETURNING id,user_id,price_cents,access_until`);
+  for (const sub of rows) {
+    try {
+      await query(`INSERT INTO notifications(user_id,hive_id,type,title,body,link) VALUES($1,NULL,'billing','Your Plus trial ends in 2 days','Manage your trial before you''re charged.','/settings/billing')`, [sub.user_id]);
+    } catch (e) { reportProblem('[billing/job] trial reminder notification failed', { subscriptionId: sub.id, code: e.code || 'db_error' }); }
+    try {
+      await sendPlusTrialEndingEmail(sub.user_id, { endsAt: sub.access_until, priceCents: sub.price_cents });
+    } catch (e) { reportProblem('[billing/job] trial reminder email failed', { subscriptionId: sub.id, code: e.code || 'email_error' }); }
+  }
+  return rows.length;
+}
 
 export async function reconcileUnknownDisputeBalances(sdk=stripe()) {
  const {rows}=await query(`SELECT s.id,d.stripe_dispute_id FROM billing_disputes d JOIN billing_subscriptions s ON s.id=d.subscription_id
@@ -78,6 +101,7 @@ export async function runBillingMaintenance(sdk = stripe()) {
   }
   await processCancellationTasks(sdk);
   await reconcileUnknownDisputeBalances(sdk);
+  await sendTrialReminders();
   // Periodic retrieval repairs missed webhook delivery, using the same locked path.
   const { rows: unbound } = await query(`SELECT c.id,c.subscription_id,c.stripe_session_id,s.stripe_account_id FROM billing_checkouts c
     JOIN billing_subscriptions s ON s.id=c.subscription_id WHERE s.stripe_subscription_id IS NULL AND s.status='processing'

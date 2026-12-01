@@ -22,6 +22,19 @@ export async function lockSubscription(db,id) {
 export async function hasPlus(userId, db = { query }) {
   return (await db.query('SELECT billing_has_plus($1) AS plus', [userId])).rows[0].plus;
 }
+// Prompt 93: never had a trial AND never had a paid Plus invoice — a Plus
+// subscriber from before trials existed is not retroactively eligible.
+// Shared by checkout (server-side re-check) and GET /api/billing/plan.
+export async function plusTrialEligible(userId, db = { query }) {
+  const { rows: [row] } = await db.query(
+    `SELECT u.plus_trial_used_at IS NULL AND NOT EXISTS(
+       SELECT 1 FROM billing_subscriptions s JOIN billing_invoices i ON i.subscription_id=s.id
+        WHERE s.user_id=u.user_id AND s.kind='plus' AND i.amount_paid_cents>0
+     ) AS eligible FROM users u WHERE u.user_id=$1`,
+    [userId],
+  );
+  return row?.eligible === true;
+}
 export async function requireOwner(hiveId, userId, db = { query }) {
   const { rows: [hive] } = await db.query(`SELECT h.* FROM hives h JOIN hive_members hm USING(hive_id)
     WHERE h.hive_id=$1 AND hm.user_id=$2 AND hm.role='owner' AND hm.membership_status='active'`, [hiveId, userId]);

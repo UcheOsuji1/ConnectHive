@@ -8,7 +8,7 @@ import { requireAuth, requireVerifiedEmail } from '../middleware/auth.js';
 import { requireSiteAdmin } from '../lib/siteAdmin.js';
 import { stripe, stripeOptions } from '../lib/stripe.js';
 import * as service from '../lib/billingService.js';
-import { lockSubscription, hasPlus, requireOwner, fail, audit, transaction } from '../lib/billingStore.js';
+import { lockSubscription, hasPlus, requireOwner, fail, audit, transaction, plusTrialEligible } from '../lib/billingStore.js';
 import { getPlanUsage } from '../lib/planUsage.js';
 import { PLUS_PRICES } from '../lib/billingPolicy.js';
 
@@ -44,9 +44,8 @@ router.get('/summary', handle(async req => {
   return { plus: await hasPlus(req.userId), subscriptions, invoices, refunds, refundRequests, ownedHives, connection: connection || null, ...billingAvailability() };
 }));
 // GET /api/billing/plan — the read-only plan summary every limit sheet,
-// meter and badge in the client reads from. trial is hard-coded unavailable
-// here; Prompt 93 fills it in once the trial itself ships. Exported (not
-// inline) so checks can call it directly, same as hivesController's exports.
+// meter and badge in the client reads from. Exported (not inline) so checks
+// can call it directly, same as hivesController's exports.
 export async function getPlan(req) {
   const usage = await getPlanUsage(req.userId);
   let plus = null;
@@ -67,12 +66,15 @@ export async function getPlan(req) {
       };
     }
   }
+  // available is false for Plus users (usage.plan!=='plus' already excludes
+  // them) and for anyone already ineligible (used their trial, or paid before).
+  const trialEligible = usage.plan !== 'plus' && await plusTrialEligible(req.userId);
   return {
     plan: usage.plan,
     plus,
     limits: { ownedHives: usage.ownedHives, freeHiveJoins: usage.freeHiveJoins },
     prices: PLUS_PRICES,
-    trial: { available: false, days: 0, endsAt: null },
+    trial: { available: trialEligible, days: 7, endsAt: plus?.status === 'trialing' ? plus.accessUntil : null },
     purchasesEnabled: billingAvailability().purchasesEnabled,
   };
 }

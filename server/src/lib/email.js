@@ -289,6 +289,47 @@ export async function sendAccountDeletionEmail(to, scheduledFor) {
   });
 }
 
+// ── Plus trial ending (Prompt 93) ──────────────────────────────────────────────
+// Day-5 reminder, sent by jobs/billingJob.js's sendTrialReminders. Transactional
+// (not a preference anyone opts out of), so it goes through sendEmail
+// directly — same as sendLetInEmail above — rather than sendIfAllowed.
+export async function sendPlusTrialEndingEmail(userId, { endsAt, priceCents }) {
+  const { rows: [row] } = await query('SELECT email FROM users WHERE user_id=$1', [userId]);
+  if (!row?.email) return;
+
+  const dateLabel = new Date(endsAt).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const amount = `$${(priceCents / 100).toFixed(2)}`;
+  const link = `${CLIENT_URL}/settings/billing`;
+
+  const html = _htmlWrap(`
+    <tr>
+      <td style="padding:36px 40px 24px;">
+        <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;
+                   font-size:24px;font-weight:700;color:#1E1B18;line-height:1.2;">
+          Your TrueHive Plus trial ends ${dateLabel}
+        </h1>
+        <p style="margin:0 0 12px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+                  font-size:15px;color:#3a2e1a;line-height:1.6;">
+          Your 7-day free trial ends on ${dateLabel}. You'll be charged ${amount} then.
+        </p>
+        <p style="margin:0;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+                  font-size:14px;color:#7a6a4a;line-height:1.6;">
+          Cancel anytime before then and you won't be charged.
+        </p>
+      </td>
+    </tr>
+    ${_ctaButton(link, 'Manage your trial')}`);
+
+  const text =
+    `Your TrueHive Plus trial ends ${dateLabel}\n\n` +
+    `Your 7-day free trial ends on ${dateLabel}. You'll be charged ${amount} then.\n\n` +
+    `Cancel anytime before then and you won't be charged.\n\n` +
+    `Manage your trial: ${link}\n\n` +
+    `— TrueHive (${CLIENT_URL})`;
+
+  await sendEmail({ to: row.email, subject: `Your TrueHive Plus trial ends ${dateLabel}`, html, text });
+}
+
 // ── Waitlist: "You're in" (Prompt 89) ──────────────────────────────────────────
 // The site waitlist's own "you're in" email — NOT sendYoureInEmail above,
 // which is the unrelated Hive-join email. This is a transactional account
