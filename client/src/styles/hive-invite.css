@@ -5,18 +5,18 @@
 .hiv-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(30, 27, 24, 0.55);
+  background: var(--th-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
   z-index: 1000;
   font-family: 'DM Sans', sans-serif;
-  color: #1e1b18;
+  color: var(--th-text);
 }
 
 .hiv-modal {
-  background: #fff;
+  background: var(--th-card);
   border-radius: 20px;
   padding: 32px;
   display: flex;
@@ -54,20 +54,20 @@
   flex: 0 0 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid #e4d9c3;
-  background: #fff;
+  border: 1px solid var(--th-border);
+  background: var(--th-card);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #1e1b18;
+  color: var(--th-text);
 }
 
 .hiv-body {
   margin: 0;
   font-size: 15px;
   line-height: 1.55;
-  color: #4a443b;
+  color: var(--th-muted);
 }
 
 .hiv-link-row {
@@ -82,10 +82,10 @@
   font: inherit;
   font-size: 15px;
   padding: 13px 16px;
-  border: 1px solid #d6c8a8;
+  border: 1px solid var(--th-input-border);
   border-radius: 12px;
-  background: #fbf8f2;
-  color: #1e1b18;
+  background: var(--th-raised);
+  color: var(--th-text);
   box-sizing: border-box;
 }
 
@@ -109,8 +109,8 @@
   gap: 8px;
   padding: 16px;
   border-radius: 14px;
-  background: #fbf8f2;
-  border: 1px solid #efe6d3;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
 }
 
 .hiv-spots-top {
@@ -133,20 +133,20 @@
 .hiv-spots-bar {
   height: 8px;
   border-radius: 999px;
-  background: #efe6d3;
+  background: var(--th-border);
   overflow: hidden;
 }
 
 .hiv-spots-bar-fill {
   height: 100%;
-  background: #c49a28;
+  background: var(--th-gold);
 }
 
 .hiv-spots-note {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: #5c554a;
+  color: var(--th-muted);
 }
 
 .hiv-spots-edit {
@@ -173,10 +173,10 @@
   font: inherit;
   font-size: 15px;
   padding: 10px 12px;
-  border: 1px solid #d6c8a8;
+  border: 1px solid var(--th-input-border);
   border-radius: 10px;
-  background: #fff;
-  color: #1e1b18;
+  background: var(--th-card);
+  color: var(--th-text);
 }
 
 .hiv-save-btn {
@@ -185,9 +185,9 @@
   font-size: 14px;
   padding: 11px 16px;
   border-radius: 10px;
-  border: 1px solid #d6c8a8;
-  background: #fff;
-  color: #1e1b18;
+  border: 1px solid var(--th-input-border);
+  background: var(--th-card);
+  color: var(--th-text);
   cursor: pointer;
   min-height: 44px;
 }
@@ -195,7 +195,7 @@
 .hiv-cap-error {
   margin: 0;
   font-size: 13px;
-  color: #c0512a;
+  color: var(--th-danger);
 }
 
 .hiv-joined-row {
@@ -205,12 +205,12 @@
   gap: 12px;
   flex-wrap: wrap;
   padding-top: 4px;
-  border-top: 1px solid #efe6d3;
+  border-top: 1px solid var(--th-border);
 }
 
 .hiv-joined-text {
   font-size: 14px;
-  color: #4a443b;
+  color: var(--th-muted);
 }
 
 .hiv-reset-btn {
@@ -219,9 +219,9 @@
   font-size: 14px;
   padding: 11px 16px;
   border-radius: 10px;
-  border: 1px solid #e0b4a8;
-  background: #fff;
-  color: #8a2e1c;
+  border: 1px solid color-mix(in srgb, var(--th-danger) 40%, transparent);
+  background: var(--th-card);
+  color: var(--th-danger);
   cursor: pointer;
   min-height: 44px;
 }
@@ -229,7 +229,7 @@
 .hiv-reset-note {
   margin: -8px 0 0;
   font-size: 13px;
-  color: #5c554a;
+  color: var(--th-muted);
 }
 
 .hiv-reset-confirm {
@@ -238,8 +238,8 @@
   gap: 12px;
   padding: 14px;
   border-radius: 12px;
-  background: #fbf3dc;
-  border: 1px solid #ecd9a0;
+  background: color-mix(in srgb, var(--th-gold) 14%, var(--th-card));
+  border: 1px solid color-mix(in srgb, var(--th-gold) 35%, transparent);
 }
 
 .hiv-reset-confirm-actions {
@@ -251,12 +251,12 @@
 .hiv-member-link {
   font-size: 13px;
   line-height: 1.5;
-  color: #5c554a;
+  color: var(--th-muted);
   margin: 0;
 }
 
 .hiv-member-link a {
-  color: #8a6510;
+  color: var(--th-gold);
   font-weight: 600;
 }
 

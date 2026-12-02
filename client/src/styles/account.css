@@ -1,11 +1,11 @@
 /* ── Account & Settings Page ─────────────────────────────────────────────────
-   Ivory #f5f0e8 bg · Cards #fffdf7 / 1px #ebe1cd / r-16
-   Cormorant Garamond headings · DM Sans body · Gold #c49a28
+   Ivory var(--th-bg) bg · Cards var(--th-card) / 1px var(--th-border) / r-16
+   Cormorant Garamond headings · DM Sans body · Gold var(--th-gold)
 ────────────────────────────────────────────────────────────────────────────── */
 
 .acct-page {
   min-height: 100vh;
-  background: #f5f0e8;
+  background: var(--th-bg);
   padding-top: calc(var(--nav-h) + 32px);
   padding-bottom: 64px;
 }
@@ -29,7 +29,7 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #c49a28;
+  color: var(--th-gold);
   margin-bottom: 4px;
 }
 
@@ -37,7 +37,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 2.2rem;
   font-weight: 600;
-  color: var(--charcoal, #1e1b18);
+  color: var(--th-text);
   line-height: 1.15;
   margin-bottom: 6px;
 }
@@ -45,20 +45,20 @@
 .acct-subtitle {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
-  color: var(--text-muted, #6b6057);
+  color: var(--th-muted);
 }
 
 /* ── Cards ────────────────────────────────────────────────────── */
 .acct-card {
-  background: #fffdf7;
-  border: 1px solid #ebe1cd;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 16px;
   padding: 24px;
 }
 
 .acct-card-danger {
-  background: rgba(239, 68, 68, 0.03);
-  border-color: rgba(239, 68, 68, 0.25);
+  background: color-mix(in srgb, var(--th-danger) 3%, transparent);
+  border-color: color-mix(in srgb, var(--th-danger) 25%, transparent);
 }
 
 /* ── Section label ────────────────────────────────────────────── */
@@ -68,11 +68,11 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #c49a28;
+  color: var(--th-gold);
   margin-bottom: 16px;
 }
 
-.acct-section-label-danger { color: #dc2626; }
+.acct-section-label-danger { color: var(--th-danger); }
 
 /* ── Label / value rows ───────────────────────────────────────── */
 .acct-rows {
@@ -87,7 +87,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 0;
-  border-bottom: 1px solid #f0e8d4;
+  border-bottom: 1px solid var(--th-border);
 }
 .acct-row:last-child { border-bottom: none; padding-bottom: 0; }
 .acct-row:first-child { padding-top: 0; }
@@ -96,7 +96,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
   font-weight: 500;
-  color: var(--text-muted, #6b6057);
+  color: var(--th-muted);
   flex-shrink: 0;
   min-width: 180px;
 }
@@ -104,7 +104,7 @@
 .acct-row-value {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.9rem;
-  color: var(--charcoal, #1e1b18);
+  color: var(--th-text);
   text-align: right;
 }
 
@@ -120,7 +120,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #c49a28;
+  color: var(--th-gold);
   letter-spacing: 0.04em;
 }
 
@@ -153,10 +153,10 @@
 
 .acct-btn-outline {
   background: transparent;
-  border: 1px solid #d4c49a;
-  color: var(--text-muted, #6b6057);
+  border: 1px solid var(--th-input-border);
+  color: var(--th-muted);
 }
-.acct-btn-outline:not(:disabled):hover { background: #f0e8d4; }
+.acct-btn-outline:not(:disabled):hover { background: var(--th-border); }
 
 .acct-btn-gold {
   background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
@@ -165,24 +165,24 @@
 .acct-btn-gold:hover { opacity: 0.88; }
 
 .acct-btn-danger {
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #dc2626;
+  background: color-mix(in srgb, var(--th-danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-danger) 30%, transparent);
+  color: var(--th-danger);
 }
-.acct-btn-danger:not(:disabled):hover { background: rgba(239, 68, 68, 0.15); }
+.acct-btn-danger:not(:disabled):hover { background: color-mix(in srgb, var(--th-danger) 15%, transparent); }
 
 /* ── "Soon" pill ──────────────────────────────────────────────── */
 .acct-soon {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  background: #f0ece4;
-  border: 1px solid #dfd0b0;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
   border-radius: 20px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.7rem;
   font-weight: 600;
-  color: var(--text-muted, #6b6057);
+  color: var(--th-muted);
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
@@ -193,8 +193,8 @@
   width: 40px;
   height: 22px;
   border-radius: 20px;
-  border: 1px solid #dfd0b0;
-  background: #f0ece4;
+  border: 1px solid var(--th-border);
+  background: var(--th-raised);
   cursor: pointer;
   flex-shrink: 0;
   transition: background 150ms, border-color 150ms;
@@ -204,24 +204,24 @@
   top: 2px; left: 2px;
   width: 16px; height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--th-input-bg);
   box-shadow: 0 1px 3px rgba(30,27,24,.2);
   transition: transform 150ms;
 }
-.acct-toggle--on { background: #c49a28; border-color: #c49a28; }
+.acct-toggle--on { background: var(--th-gold); border-color: var(--th-gold); }
 .acct-toggle--on .acct-toggle-knob { transform: translateX(18px); }
 .acct-toggle:disabled { opacity: .6; cursor: default; }
 .acct-row-sub {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
-  color: var(--text-muted, #6b6057);
+  color: var(--th-muted);
   margin: 2px 0 0;
 }
 .acct-row-always-on {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--text-muted, #6b6057);
+  color: var(--th-muted);
 }
 
 /* ── Session / Danger rows ────────────────────────────────────── */
@@ -237,14 +237,14 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--charcoal, #1e1b18);
+  color: var(--th-text);
   margin-bottom: 3px;
 }
 
 .acct-session-sub {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
-  color: var(--text-muted, #6b6057);
+  color: var(--th-muted);
 }
 
 /* ── Email verification row ───────────────────────────────────── */
@@ -261,14 +261,14 @@
   white-space: nowrap;
 }
 .acct-verified-badge {
-  background: rgba(26, 122, 68, 0.1);
-  border: 1px solid rgba(26, 122, 68, 0.3);
-  color: #1a7a44;
+  background: color-mix(in srgb, var(--th-success) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-success) 30%, transparent);
+  color: var(--th-success);
 }
 .acct-unverified-badge {
-  background: rgba(196, 154, 40, 0.1);
-  border: 1px solid rgba(196, 154, 40, 0.35);
-  color: #8a6510;
+  background: color-mix(in srgb, var(--th-gold) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold) 35%, transparent);
+  color: var(--th-gold);
 }
 
 /* ── Blocked people (R6) ───────────────────────────────────────── */
@@ -284,7 +284,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid #f0e8d4;
+  border-bottom: 1px solid var(--th-border);
 }
 .acct-blocked-row:last-child { border-bottom: none; }
 .acct-blocked-name {
@@ -292,7 +292,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
   font-weight: 600;
-  color: var(--charcoal, #1e1b18);
+  color: var(--th-text);
 }
 
 /* ── Delete account panel ─────────────────────────────────────── */
@@ -303,47 +303,47 @@
   gap: 12px;
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid rgba(239, 68, 68, 0.15);
+  border-top: 1px solid color-mix(in srgb, var(--th-danger) 15%, transparent);
 }
 .acct-delete-hint {
   margin: 0;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.84rem;
-  color: var(--text-muted, #6b6057);
+  color: var(--th-muted);
   line-height: 1.5;
 }
 .acct-delete-hint--warn {
-  color: #8a3a18;
-  background: #fdf2ee;
+  color: var(--th-danger);
+  background: color-mix(in srgb, var(--th-danger) 10%, var(--th-card));
   border-radius: 6px;
   padding: 10px 12px;
 }
-.acct-delete-error { margin: 0; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: #dc2626; }
+.acct-delete-error { margin: 0; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--th-danger); }
 .acct-delete-blocker-list {
   margin: 0;
   padding-left: 18px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
-  color: var(--charcoal, #1e1b18);
+  color: var(--th-text);
   line-height: 1.6;
 }
 .acct-delete-password {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.86rem;
-  border: 1px solid #ebe1cd;
+  border: 1px solid var(--th-border);
   border-radius: 10px;
   padding: 10px 12px;
   min-height: 40px;
-  background: #fff;
+  background: var(--th-input-bg);
   width: 100%;
   max-width: 320px;
 }
-.acct-delete-password:focus-visible { outline: 2px solid #c49a28; outline-offset: 1px; }
+.acct-delete-password:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 1px; }
 .acct-delete-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 
 /* ── Payments (Prompt 62 Part 1) ──────────────────────────────── */
 .acct-payments-sub {
-  font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--text-muted, #6b6057);
+  font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--th-muted);
   margin: 0 0 16px; line-height: 1.5;
 }
 .acct-payments-fields {
@@ -351,16 +351,16 @@
 }
 .acct-payments-field {
   display: flex; flex-direction: column; gap: 5px;
-  font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--charcoal, #1e1b18);
+  font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 600; color: var(--th-text);
 }
 .acct-payments-field input {
   font-family: 'DM Sans', sans-serif; font-size: 0.86rem; font-weight: 400;
-  border: 1px solid #ebe1cd; border-radius: 10px; padding: 10px 12px; min-height: 40px;
-  background: #fff;
+  border: 1px solid var(--th-border); border-radius: 10px; padding: 10px 12px; min-height: 40px;
+  background: var(--th-input-bg);
 }
-.acct-payments-field input:focus-visible { outline: 2px solid #c49a28; outline-offset: 1px; }
-.acct-payments-error { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: #dc2626; margin: 0 0 10px; }
-.acct-payments-success { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: #1a7a44; margin: 0 0 10px; }
+.acct-payments-field input:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 1px; }
+.acct-payments-error { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--th-danger); margin: 0 0 10px; }
+.acct-payments-success { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--th-success); margin: 0 0 10px; }
 
 /* ── Responsive ───────────────────────────────────────────────── */
 @media (max-width: 600px) {

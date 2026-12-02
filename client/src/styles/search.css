@@ -2,7 +2,7 @@
 
 .sr-page {
   min-height: 100vh;
-  background: #f5f0e8;
+  background: var(--th-bg);
   padding-top: calc(var(--nav-h, 72px) + 32px);
   padding-bottom: 80px;
 }
@@ -19,7 +19,7 @@
   font-weight: 700;
   letter-spacing: .2em;
   text-transform: uppercase;
-  color: #c49a28;
+  color: var(--th-gold);
   margin-bottom: 8px;
 }
 
@@ -27,11 +27,11 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: clamp(1.9rem, 4vw, 2.6rem);
   font-weight: 600;
-  color: #1e1b18;
+  color: var(--th-text);
   line-height: 1.15;
   margin: 0 0 22px;
 }
-.sr-title em { font-style: italic; color: #a97f16; }
+.sr-title em { font-style: italic; color: var(--th-gold); }
 
 /* ── Search field ───────────────────────────────────────────────────────────── */
 .sr-form {
@@ -49,12 +49,12 @@
   gap: 9px;
   padding: 0 14px;
   min-height: 48px;
-  background: #fffdf9;
-  border: 1px solid rgba(35, 31, 28, .12);
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 999px;
-  color: #8a8070;
+  color: var(--th-muted);
 }
-.sr-field:focus-within { border-color: #c49a28; }
+.sr-field:focus-within { border-color: var(--th-gold); }
 .sr-field input {
   flex: 1;
   min-width: 0;
@@ -63,7 +63,7 @@
   outline: none;
   font-family: 'DM Sans', sans-serif;
   font-size: .9rem;
-  color: #1e1b18;
+  color: var(--th-text);
 }
 
 .sr-submit {
@@ -71,24 +71,24 @@
   padding: 0 26px;
   border: none;
   border-radius: 999px;
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #17120a;
+  background: linear-gradient(120deg, var(--th-highlight) 0%, var(--th-gold) 100%);
+  color: var(--th-on-gold);
   font-family: 'DM Sans', sans-serif;
   font-size: .875rem;
   font-weight: 700;
   cursor: pointer;
 }
 .sr-submit:hover { opacity: .9; }
-.sr-submit:focus-visible { outline: 2px solid #c49a28; outline-offset: 2px; }
+.sr-submit:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
 
 /* ── States ─────────────────────────────────────────────────────────────────── */
 .sr-note {
   font-family: 'DM Sans', sans-serif;
   font-size: .875rem;
-  color: #8a8070;
+  color: var(--th-muted);
   padding: 14px 0;
 }
-.sr-note--error { color: #c0512a; }
+.sr-note--error { color: var(--th-danger); }
 
 .sr-count {
   font-family: 'DM Sans', sans-serif;
@@ -96,13 +96,13 @@
   font-weight: 600;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: #8a8070;
+  color: var(--th-muted);
   margin-bottom: 12px;
 }
 
 .sr-empty {
-  background: #fffdf9;
-  border: 1px dashed rgba(196, 154, 40, .35);
+  background: var(--th-card);
+  border: 1px dashed color-mix(in srgb, var(--th-gold) 35%, transparent);
   border-radius: 16px;
   padding: 40px 28px;
   text-align: center;
@@ -111,13 +111,13 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.3rem;
   font-weight: 600;
-  color: #1e1b18;
+  color: var(--th-text);
   margin-bottom: 6px;
 }
 .sr-empty-sub {
   font-family: 'DM Sans', sans-serif;
   font-size: .85rem;
-  color: #8a8070;
+  color: var(--th-muted);
   margin: 0 0 20px;
 }
 .sr-empty-btn {
@@ -126,8 +126,8 @@
   min-height: 44px;
   padding: 0 22px;
   border-radius: 999px;
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #17120a;
+  background: linear-gradient(120deg, var(--th-highlight) 0%, var(--th-gold) 100%);
+  color: var(--th-on-gold);
   font-family: 'DM Sans', sans-serif;
   font-size: .85rem;
   font-weight: 700;
@@ -142,8 +142,8 @@
   align-items: flex-start;
   gap: 14px;
   padding: 16px;
-  background: #fff;
-  border: 1px solid rgba(35, 31, 28, .09);
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 14px;
   text-decoration: none;
   color: inherit;
@@ -151,10 +151,10 @@
   transition: border-color .15s, box-shadow .15s;
 }
 .sr-card:hover {
-  border-color: rgba(196, 154, 40, .45);
+  border-color: color-mix(in srgb, var(--th-gold) 45%, transparent);
   box-shadow: 0 3px 14px rgba(35, 31, 28, .07);
 }
-.sr-card:focus-visible { outline: 2px solid #c49a28; outline-offset: 2px; }
+.sr-card:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
 
 .sr-thumb {
   width: 56px;
@@ -162,6 +162,9 @@
   flex: 0 0 56px;
   border-radius: 12px;
   overflow: hidden;
+  /* Fixed dark placeholder tile for a missing Hive photo — not a page
+     surface, stays the same regardless of theme (gold initials need a dark
+     backdrop either way). */
   background: linear-gradient(135deg, #2d2415 0%, #1e1b18 100%);
   display: flex;
   align-items: center;
@@ -179,18 +182,18 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.15rem;
   font-weight: 600;
-  color: #1e1b18;
+  color: var(--th-text);
   line-height: 1.2;
 }
 .sr-meta {
   font-family: 'DM Sans', sans-serif;
   font-size: .76rem;
-  color: #8a8070;
+  color: var(--th-muted);
 }
 .sr-desc {
   font-family: 'DM Sans', sans-serif;
   font-size: .82rem;
-  color: #5a5244;
+  color: var(--th-muted);
   line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -200,7 +203,7 @@
 .sr-facts {
   font-family: 'DM Sans', sans-serif;
   font-size: .72rem;
-  color: #a39784;
+  color: var(--th-muted);
   margin-top: 2px;
 }
 
@@ -210,8 +213,8 @@
   font-size: .68rem;
   font-weight: 700;
   letter-spacing: .06em;
-  color: #c49a28;
-  background: rgba(196, 154, 40, .1);
+  color: var(--th-gold);
+  background: color-mix(in srgb, var(--th-gold) 10%, transparent);
   border-radius: 6px;
   padding: 4px 8px;
   white-space: nowrap;
@@ -228,10 +231,10 @@
   font-family: 'DM Sans', sans-serif;
   font-size: .85rem;
   font-weight: 600;
-  color: #c49a28;
+  color: var(--th-gold);
   cursor: pointer;
 }
-.sr-back:focus-visible { outline: 2px solid #c49a28; outline-offset: 2px; }
+.sr-back:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
 
 @media (max-width: 560px) {
   .sr-card { gap: 12px; padding: 14px; }

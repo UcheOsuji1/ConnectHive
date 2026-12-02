@@ -30,6 +30,78 @@
   --transition: 200ms cubic-bezier(.4,0,.2,1);
 }
 
+/* Prompt 102: the signed-in app's whole Light/Dark/System palette, moved
+   here from home-redesign.css (which loaded only on Home and Network) so
+   every signed-in page can use it. Never hardcode a surface, text, border
+   or gold color in signed-in CSS or inline styles again — reach for one of
+   these `--th-*` tokens instead, adding a new one here only when two or
+   more pages need it. The public/marketing tokens above (--charcoal,
+   --gold, --ivory, etc.) are untouched and keep driving the signed-out
+   pages, which never read `--th-*` and never go dark (see ThemeContext.jsx). */
+:root {
+  --th-bg:#f8f4ea; --th-card:#fff; --th-raised:#f2eadf; --th-text:#1e1b18; --th-muted:#70675a; --th-border:#e8ddc7; --th-gold:#876117; --th-highlight:#d5aa48; --th-shadow:0 6px 24px #32220c08;
+  --th-nav:#fcfaf5; --th-edge:color-mix(in srgb,var(--th-border) 72%,transparent); --th-hover:color-mix(in srgb,var(--th-highlight) 10%,transparent);
+  --th-input-bg:#fff; --th-input-border:#d8d0bc;
+  --th-overlay:rgba(26,20,8,.45);
+  --th-chip-bg:#f1eadb;
+  --th-success:#22c55e; --th-danger:#c0392b;
+  --th-on-gold:#261c0c;
+}
+:root[data-theme="dark"] {
+  --th-bg:#0d0d0d; --th-card:#1c1a18; --th-raised:#25211d; --th-text:#f8f4ea; --th-muted:#b8b0a3; --th-border:#51412b; --th-gold:#f0c66b; --th-highlight:#c9a24a; --th-shadow:0 8px 28px #0003;
+  --th-nav:#10100f; --th-edge:color-mix(in srgb,var(--th-border) 68%,transparent); --th-hover:color-mix(in srgb,var(--th-highlight) 12%,transparent);
+  --th-input-bg:#25211d; --th-input-border:#51412b;
+  --th-overlay:rgba(0,0,0,.6);
+  --th-chip-bg:#25211d;
+  --th-success:#4ade80; --th-danger:#f87171;
+}
+
+/* Prompt 102: Navbar and NotificationBell render on every signed-in page,
+   but only Home and Network import home-redesign.css, which is where the
+   fuller set of .app-navbar rules otherwise lives — so on a fresh load of
+   any other page the navbar fell back to the plain, non-reactive .navbar
+   rule below. This duplicates (never moves) only the color-bearing
+   declarations from that fuller set, deliberately leaving out every
+   layout/sizing/visibility one (max-width, padding, gap, font-size, flex,
+   display, width, the hamburger breakpoint): those are Home's own
+   navbar-widening design choice, scoped there on purpose, and copying them
+   here would widen the navbar on every other page — public ones included,
+   since ProductPage, SubscriptionsPage and MarketingLayout render this same
+   Navbar. Home's own file is untouched; the two copies simply agree on
+   color. Public pages still render identically: ThemeContext.jsx forces
+   data-theme="light" there, so these tokens resolve to the same values
+   --ivory/--gold already gave the navbar before this rule existed. */
+.app-navbar :is(button,a,input,select):focus-visible { outline:2px solid var(--th-gold); outline-offset:4px; }
+.app-navbar { background:var(--th-bg); border-bottom:1px solid var(--th-border); color:var(--th-text); }
+.app-navbar .th-true { color:var(--th-text); -webkit-text-stroke:0; }
+.app-navbar .nav-links a { color:var(--th-text); }
+.app-navbar .nav-user-btn { color:var(--th-text); }
+.app-nav-search { color:var(--th-muted); border:1px solid var(--th-border); background:var(--th-raised); }
+.app-nav-search input { color:var(--th-text); }
+.app-nav-search input::placeholder { color:var(--th-muted); }
+.app-navbar .nav-user-menu { background:var(--th-card); color:var(--th-text); border-color:var(--th-border); }
+.app-navbar :is(.nav-user-menu-item,.nav-user-menu-name) { color:var(--th-text); }
+.app-theme-control select { color:var(--th-text); background:var(--th-raised); border:1px solid var(--th-border); }
+.app-navbar .hamburger span { background:var(--th-text); }
+.navbar.app-navbar .th-wordmark .th-true { color:var(--th-text); -webkit-text-stroke:0; }
+.navbar.app-navbar .nav-user-btn:hover,.navbar.app-navbar .nav-user-menu-item:hover { background:var(--th-raised); }
+.navbar.app-navbar :is(.nav-user-name,.nb-bell,.nb-title,.nb-panel-title) { color:var(--th-text); }
+.navbar.app-navbar :is(.nb-panel,.nb-row) { background:var(--th-card); border-color:var(--th-border); }
+.navbar.app-navbar :is(.nb-body,.nb-time,.nb-empty,.nav-user-menu-email) { color:var(--th-muted); }
+.navbar.app-navbar .nb-unread { background:var(--th-raised); }
+.navbar.app-navbar .nav-user-menu-divider { background:var(--th-border); }
+.navbar.app-navbar,.navbar.app-navbar.scrolled { background:var(--th-nav); color:var(--th-text); border-color:var(--th-edge); }
+.navbar.app-navbar .nav-links a:hover { background:var(--th-hover); color:var(--th-text); }
+.navbar.app-navbar .nav-links .app-nav-active { color:var(--th-gold); }
+.navbar.app-navbar .nav-links .app-nav-active::after { background:var(--th-highlight); }
+.app-nav-search { border-color:var(--th-edge); }
+.app-mobile-menu { background:var(--th-card); border-color:var(--th-edge); }
+.app-mobile-menu a,.app-mobile-menu .mobile-user-name,.app-mobile-menu .btn { color:var(--th-text); }
+.app-mobile-menu .app-nav-active { color:var(--th-gold); background:var(--th-hover); }
+.app-mobile-menu a:hover { color:var(--th-text); background:var(--th-hover); }
+.app-mobile-menu .mobile-ctas { border-color:var(--th-edge); }
+.app-navbar .nb-bell:hover { background:var(--th-hover); color:var(--th-gold); }
+
 html { scroll-behavior: smooth; font-size: 16px; overflow-y: auto; }
 
 body {
@@ -40,6 +112,12 @@ body {
   overflow-x: hidden;
   overflow-y: auto;
 }
+
+/* Prompt 102: app-shell dark background. data-theme="dark" can only be set
+   on signed-in routes (ThemeContext.jsx forces "light" on public ones), so
+   this alone keeps every signed-in page's background dark with no ivory
+   showing around panels, without touching public pages at all. */
+:root[data-theme="dark"] body { background: var(--th-bg); color: var(--th-text); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

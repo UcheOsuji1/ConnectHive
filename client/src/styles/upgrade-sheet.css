@@ -3,7 +3,7 @@
 .ups-create-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(23, 18, 10, .45);
+  background: var(--th-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -14,7 +14,7 @@
 .ups-create-modal {
   width: 100%;
   max-width: 620px;
-  background: #fffdf8;
+  background: var(--th-card);
   border-radius: 28px;
   box-shadow: 0 30px 90px rgba(23, 18, 10, .35);
   overflow: hidden;
@@ -25,7 +25,7 @@
 .ups-join-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(23, 18, 10, .45);
+  background: var(--th-overlay);
   display: flex;
   justify-content: flex-end;
   z-index: 1000;
@@ -35,7 +35,7 @@
   width: 480px;
   max-width: 100%;
   height: 100%;
-  background: #fffdf8;
+  background: var(--th-card);
   box-shadow: -20px 0 60px rgba(23, 18, 10, .3);
   padding: 36px 36px 28px;
   box-sizing: border-box;

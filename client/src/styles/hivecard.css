@@ -25,7 +25,7 @@
 
   position: relative;
   max-height: 340px;                 /* backstop; image is out of flow anyway */
-  background: #c49a28;               /* the hairline, revealed by the inset */
+  background: var(--th-gold);        /* the hairline, revealed by the inset */
   clip-path: var(--clip-end);
   /* box-shadow is clipped away by clip-path, so the shadow is a filter and
      follows the hexagon. */
@@ -38,7 +38,7 @@
   margin: 1.5px;
   display: flex;
   align-items: stretch;
-  background: #fffdf9;
+  background: var(--th-card);
   clip-path: var(--clip-end);
 }
 
@@ -140,7 +140,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.62rem;
   font-weight: 600;
-  color: #1e1b18;
+  color: var(--th-text);
   line-height: 1.12;
   margin: 0;
   min-width: 0;
@@ -157,14 +157,14 @@
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
-  background: rgba(138, 128, 112, .13);
-  color: #8a8070;
+  background: color-mix(in srgb, var(--th-muted) 13%, transparent);
+  color: var(--th-muted);
   flex-shrink: 0;
 }
 .hc-pill--owner {
-  background: rgba(196, 154, 40, .16);
-  border: 1px solid rgba(196, 154, 40, .4);
-  color: #a97f16;
+  background: color-mix(in srgb, var(--th-gold) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold) 40%, transparent);
+  color: var(--th-gold);
 }
 
 .hc-topright {
@@ -184,14 +184,14 @@
   gap: 7px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(138, 128, 112, .10);
+  background: color-mix(in srgb, var(--th-muted) 10%, transparent);
   font-family: 'DM Sans', sans-serif;
   font-size: .7rem;
   font-weight: 500;
-  color: #8a8070;
+  color: var(--th-muted);
   white-space: nowrap;
 }
-.hc-unread--on { background: rgba(196, 154, 40, .14); color: #a97f16; font-weight: 600; }
+.hc-unread--on { background: color-mix(in srgb, var(--th-gold) 14%, transparent); color: var(--th-gold); font-weight: 600; }
 .hc-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 
 /* Pending join requests — the one count an owner has to act on. Rendered only
@@ -203,17 +203,17 @@
   gap: 5px;
   padding: 4px 11px;
   border-radius: 999px;
-  background: rgba(196, 154, 40, .18);
-  border: 1px solid rgba(196, 154, 40, .45);
+  background: color-mix(in srgb, var(--th-gold) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold) 45%, transparent);
   font-family: 'DM Sans', sans-serif;
   font-size: .7rem;
   font-weight: 600;
-  color: #8a6510;
+  color: var(--th-gold);
   text-decoration: none;
   white-space: nowrap;
 }
-.hc-requests:hover { background: rgba(196, 154, 40, .28); }
-.hc-requests:focus-visible { outline: 2px solid #c49a28; outline-offset: 2px; }
+.hc-requests:hover { background: color-mix(in srgb, var(--th-gold) 28%, transparent); }
+.hc-requests:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
 /* 44px hit area without making the pill itself look heavier. */
 .hc-requests::after {
   content: '';
@@ -235,18 +235,18 @@
   padding: 0;
   border: none;
   background: none;
-  color: #8a8070;
+  color: var(--th-muted);
   border-radius: 8px;
   cursor: pointer;
 }
-.hc-dots:hover { color: #3a3228; }
-.hc-dots:focus-visible { outline: 2px solid #c49a28; outline-offset: -2px; }
+.hc-dots:hover { color: var(--th-text); }
+.hc-dots:focus-visible { outline: 2px solid var(--th-gold); outline-offset: -2px; }
 
 /* Row 2 */
 .hc-meta {
   font-family: 'DM Sans', sans-serif;
   font-size: .82rem;
-  color: #8a8070;
+  color: var(--th-muted);
   margin: 0;
 }
 
@@ -266,17 +266,17 @@
   gap: 8px;
   font-family: 'DM Sans', sans-serif;
   font-size: .86rem;
-  color: #3a3228;
+  color: var(--th-text);
 }
-.hc-status-row--gold  { color: #a97f16; }
-.hc-status-row--muted { color: #8a8070; font-size: .82rem; }
-.hc-status-row strong { font-weight: 600; color: #1e1b18; }
+.hc-status-row--gold  { color: var(--th-gold); }
+.hc-status-row--muted { color: var(--th-muted); font-size: .82rem; }
+.hc-status-row strong { font-weight: 600; color: var(--th-text); }
 
 .hc-status-sub {
   padding-left: 22px;
   font-family: 'DM Sans', sans-serif;
   font-size: .78rem;
-  color: #8a8070;
+  color: var(--th-muted);
 }
 .hc-last { padding-top: 1px; }
 
@@ -304,19 +304,21 @@
   white-space: nowrap;
   transition: opacity .15s, background .15s;
 }
-.hc-btn:focus-visible { outline: 2px solid #c49a28; outline-offset: 2px; }
+.hc-btn:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
 
-/* Wider than the outlined pair, per the concept. */
+/* Wider than the outlined pair, per the concept. Inverted against the page
+   (dark-on-light in light mode, light-on-dark in dark mode) so it stays the
+   loudest button on the card either way. */
 .hc-btn--solid {
-  background: #1e1b18;
-  color: #f5f0e8;
+  background: var(--th-text);
+  color: var(--th-bg);
   min-width: 190px;
   margin-left: 4px;
 }
 .hc-btn--solid:hover { opacity: .86; }
 
-.hc-btn--ghost { border: 1.5px solid rgba(196, 154, 40, .55); color: #a97f16; }
-.hc-btn--ghost:hover { background: rgba(196, 154, 40, .08); }
+.hc-btn--ghost { border: 1.5px solid color-mix(in srgb, var(--th-gold) 55%, transparent); color: var(--th-gold); }
+.hc-btn--ghost:hover { background: color-mix(in srgb, var(--th-gold) 8%, transparent); }
 
 /* ── 760–900px: shallower angle, cover narrows ───────────────────────────── */
 @media (max-width: 900px) {
@@ -373,6 +375,6 @@
    here (not just via billing.css's .bill-paid-link) so it still looks right
    on pages like MyHivePage that never load billing.css. */
 .hc-paid-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
-.hc-paid-row .bill-paid-link { margin: 0; color: #8a6510; font-size: 12px; font-weight: 600; text-decoration: none; }
+.hc-paid-row .bill-paid-link { margin: 0; color: var(--th-gold); font-size: 12px; font-weight: 600; text-decoration: none; }
 .hc-paid-row .bill-paid-link:hover { text-decoration: underline; }
-.hc-paid-note { font-size: 12px; color: #7a6e5e; }
+.hc-paid-note { font-size: 12px; color: var(--th-muted); }

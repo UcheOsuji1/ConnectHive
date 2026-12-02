@@ -1,6 +1,6 @@
-﻿/* Authenticated home palette. Public/marketing pages retain their existing styles. */
-:root { --th-bg:#f8f4ea; --th-card:#fff; --th-raised:#f2eadf; --th-text:#1e1b18; --th-muted:#70675a; --th-border:#e8ddc7; --th-gold:#876117; --th-highlight:#d5aa48; --th-shadow:0 6px 24px #32220c08; }
-:root[data-theme="dark"] { --th-bg:#0d0d0d; --th-card:#1c1a18; --th-raised:#25211d; --th-text:#f8f4ea; --th-muted:#b8b0a3; --th-border:#51412b; --th-gold:#f0c66b; --th-highlight:#c9a24a; --th-shadow:0 8px 28px #0003; }
+﻿/* Authenticated home palette. The shared --th-* tokens now live in
+   globals.css (Prompt 102) so every signed-in page can use them; this file
+   keeps only the Home-specific pieces that use them. */
 .th-home { background:radial-gradient(ellipse at top left, color-mix(in srgb,var(--th-highlight) 7%,transparent),transparent 40%),var(--th-bg); color:var(--th-text); min-height:100vh; padding:calc(var(--header-h) + 26px) 28px 64px; }
 .th-home-grid { max-width:1450px; margin:auto; display:grid; grid-template-columns:minmax(220px,.9fr) minmax(460px,2fr) minmax(310px,1.4fr); gap:25px; align-items:start; }
 .th-home h1,.th-home h2,.th-home h3 { color:var(--th-text); }
@@ -78,11 +78,9 @@
 .navbar.app-navbar :is(.nb-body,.nb-time,.nb-empty,.nav-user-menu-email) { color:var(--th-muted); }
 .navbar.app-navbar .nb-unread { background:var(--th-raised); }
 .navbar.app-navbar .nav-user-menu-divider { background:var(--th-border); }
-html[data-home="true"] body { background:var(--th-bg); }
-
 /* Phase 2: depth, legible metadata, and compact social controls. */
-:root { --th-nav:#fcfaf5; --th-edge:color-mix(in srgb,var(--th-border) 72%,transparent); --th-hover:color-mix(in srgb,var(--th-highlight) 10%,transparent); --th-button-text:#261c0c; --th-action-fill:linear-gradient(115deg,#f5d98d,#d3a74d); }
-:root[data-theme="dark"] { --th-nav:#10100f; --th-edge:color-mix(in srgb,var(--th-border) 68%,transparent); --th-hover:color-mix(in srgb,var(--th-highlight) 12%,transparent); --th-shadow:0 5px 18px #0003,inset 0 1px 0 #ffffff04; }
+:root { --th-action-fill:linear-gradient(115deg,#f5d98d,#d3a74d); }
+:root[data-theme="dark"] { --th-shadow:0 5px 18px #0003,inset 0 1px 0 #ffffff04; }
 .navbar.app-navbar,.navbar.app-navbar.scrolled { background:var(--th-nav); color:var(--th-text); border-color:var(--th-edge); transition:box-shadow 160ms ease; }
 .navbar.app-navbar .nav-links a { padding:10px 8px; font-size:12px; position:relative; }
 .navbar.app-navbar .nav-links a:hover { background:var(--th-hover); color:var(--th-text); }
@@ -106,17 +104,17 @@ html[data-home="true"] body { background:var(--th-bg); }
 .th-tags span { border-color:var(--th-edge); background:var(--th-hover); font-size:11px; padding:3px 11px; }
 .th-profile-stats { background:color-mix(in srgb,var(--th-raised) 40%,transparent); border-top:1px solid var(--th-edge); border-radius:10px; margin:15px 14px 12px; padding:12px 0; }
 .th-profile-stats>div { border-color:var(--th-edge); }
-.th-profile .th-outline { background:var(--th-action-fill); color:var(--th-button-text); border-color:transparent; min-height:40px; }.th-profile .th-outline:hover { filter:brightness(1.05); }
+.th-profile .th-outline { background:var(--th-action-fill); color:var(--th-on-gold); border-color:transparent; min-height:40px; }.th-profile .th-outline:hover { filter:brightness(1.05); }
 .th-shortcuts { gap:1px; }.th-shortcuts a,.th-saved-link { font-size:13px; gap:14px; padding:7px 10px; min-height:42px; }
 .th-shortcuts svg { width:20px; height:20px; }.th-shortcuts a.active { background:var(--th-hover); border-color:var(--th-edge); color:var(--th-gold); }
-.th-shortcuts b { min-width:22px; min-height:22px; display:grid; place-items:center; background:var(--th-highlight); color:var(--th-button-text); }
+.th-shortcuts b { min-width:22px; min-height:22px; display:grid; place-items:center; background:var(--th-highlight); color:var(--th-on-gold); }
 .th-network { padding-top:14px; margin-top:12px; }.th-network h3 { font-size:21px; }
 .th-quick-actions { margin:15px 0 18px; }.th-quick-actions a { font-size:12px; border-color:var(--th-edge); background:var(--th-hover); }
 .th-composer-input>button { color:var(--th-muted); font-size:14px; min-height:44px; border-color:var(--th-edge); padding:10px 16px; }
 .th-composer-input>button:hover { border-color:var(--th-highlight); }
 .th-composer-actions { gap:4px; margin-top:10px; }.th-composer-actions>button,.th-composer-actions>a { min-height:42px; padding:7px 9px; border-radius:8px; font-size:12px; }
 .th-composer-actions>button:hover,.th-composer-actions>a:hover { background:var(--th-hover); }
-.th-composer-actions>a.th-outline { padding:7px 12px; border-radius:24px; background:var(--th-action-fill); color:var(--th-button-text); border-color:transparent; }
+.th-composer-actions>a.th-outline { padding:7px 12px; border-radius:24px; background:var(--th-action-fill); color:var(--th-on-gold); border-color:transparent; }
 .th-tabs { margin-bottom:14px; }.th-tabs button { padding-top:10px; padding-bottom:10px; }
 /* PostCard uses this presentation only on Home; Hive workspace cards retain their layout. */
 .th-feed .post-card { padding:17px 18px 0; border-color:var(--th-edge); border-radius:14px; margin-bottom:15px; background:var(--th-card); overflow:visible; }

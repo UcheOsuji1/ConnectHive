@@ -195,7 +195,7 @@ function CurveDivider() {
   return (
     <svg className="prof-curve" viewBox="0 0 1200 56" preserveAspectRatio="none"
       xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M0,56 L0,32 Q180,4 360,20 Q600,42 800,12 Q1020,2 1200,24 L1200,56 Z" fill="#fff"/>
+      <path d="M0,56 L0,32 Q180,4 360,20 Q600,42 800,12 Q1020,2 1200,24 L1200,56 Z" fill="var(--th-card)"/>
     </svg>
   );
 }
@@ -508,7 +508,7 @@ export default function ProfilePage() {
           <div className="prof-state">
             <p className="prof-state-msg">Your profile isn't set up yet.</p>
             <p className="prof-state-sub">Complete your questionnaire so we can find your perfect Hives.</p>
-            <Link to="/profile-setup" style={{ display: 'inline-block', marginTop: 16, padding: '10px 22px', background: '#c49a28', color: '#fff', borderRadius: 50, fontFamily: "'DM Sans',sans-serif", fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+            <Link to="/profile-setup" style={{ display: 'inline-block', marginTop: 16, padding: '10px 22px', background: 'var(--th-gold)', color: 'var(--th-on-gold)', borderRadius: 50, fontFamily: "'DM Sans',sans-serif", fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
               Complete your profile
             </Link>
           </div>
@@ -820,7 +820,7 @@ export default function ProfilePage() {
                   <div>
                     <div className="pf-section-title-row">
                       <span className="pf-section-icon" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="#c49a28" stroke="none">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--th-gold)" stroke="none">
                           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                         </svg>
                       </span>
@@ -868,7 +868,7 @@ export default function ProfilePage() {
                     <div className="pf-card-inner">
                       <div className="pf-section-title-row">
                         <span className="pf-section-icon" aria-hidden="true">
-                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#c49a28" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--th-gold)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
                           </svg>
                         </span>
@@ -892,7 +892,7 @@ export default function ProfilePage() {
                     <div className="pf-card-inner">
                       <div className="pf-section-title-row">
                         <span className="pf-section-icon" aria-hidden="true">
-                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#c49a28" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--th-gold)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
                           </svg>
                         </span>
@@ -925,7 +925,7 @@ export default function ProfilePage() {
                 <div className="pf-section-head" style={{ paddingBottom: 12 }}>
                   <div className="pf-section-title-row">
                     <span className="pf-section-icon" aria-hidden="true">
-                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#c49a28" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--th-gold)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                       </svg>
                     </span>
@@ -999,7 +999,7 @@ export default function ProfilePage() {
               <div className="pf-section-head" style={{ paddingBottom: 12 }}>
                 <div className="pf-section-title-row">
                   <span className="pf-section-icon" aria-hidden="true">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#c49a28" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--th-gold)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
                       <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                     </svg>
@@ -1014,16 +1014,16 @@ export default function ProfilePage() {
 
               {hives.length === 0 ? (
                 <div className="prof-hives-empty" style={{ padding: '8px 24px 24px' }}>
-                  <p style={{ marginBottom: 8, fontWeight: 600, color: '#3a3228' }}>No Hives yet</p>
-                  <p style={{ fontSize: 12, color: '#8a7a5e', marginBottom: 12 }}>Your Hives will appear here once you join or found one.</p>
-                  <Link to="/find-your-hive" style={{ fontSize: 13, fontWeight: 600, color: '#c49a28', textDecoration: 'none' }}>Find Your Hive →</Link>
+                  <p style={{ marginBottom: 8, fontWeight: 600, color: 'var(--th-text)' }}>No Hives yet</p>
+                  <p style={{ fontSize: 12, color: 'var(--th-muted)', marginBottom: 12 }}>Your Hives will appear here once you join or found one.</p>
+                  <Link to="/find-your-hive" style={{ fontSize: 13, fontWeight: 600, color: 'var(--th-gold)', textDecoration: 'none' }}>Find Your Hive →</Link>
                 </div>
               ) : (
                 <div className="prof-hive-list" role="list">
                   {hives.map(hive => (
                     <Link key={hive.hive_id} to={`/hive/${hive.hive_id}`} className="prof-hive-row" role="listitem">
                       <div className="prof-hive-hex" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c49a28" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--th-gold)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
                         </svg>
                       </div>
@@ -1078,7 +1078,7 @@ export default function ProfilePage() {
                 <span className="rail-view-all" aria-hidden="true">View All</span>
               </div>
               {activity.length === 0 ? (
-                <p style={{ padding: '0 20px 20px', fontSize: 13, color: '#8a7a5e', fontFamily: "'DM Sans', sans-serif" }}>No activity yet.</p>
+                <p style={{ padding: '0 20px 20px', fontSize: 13, color: 'var(--th-muted)', fontFamily: "'DM Sans', sans-serif" }}>No activity yet.</p>
               ) : (
                 <div className="activity-list" role="list">
                   {activity.map((item, i) => (
@@ -1101,7 +1101,7 @@ export default function ProfilePage() {
                 <div className="suggest-sub">Based on your interests and goals.</div>
               </div>
               {suggestions.length === 0 ? (
-                <p style={{ padding: '14px 20px 20px', fontSize: 13, color: '#8a7a5e', fontFamily: "'DM Sans', sans-serif" }}>
+                <p style={{ padding: '14px 20px 20px', fontSize: 13, color: 'var(--th-muted)', fontFamily: "'DM Sans', sans-serif" }}>
                   No suggestions yet — they'll appear as more people join TrueHive.
                 </p>
               ) : (

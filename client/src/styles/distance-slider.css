@@ -15,7 +15,7 @@
 .dist-slider-input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, #c49a28 0%, #c49a28 var(--dist-fill, 0%), #e6dcc6 var(--dist-fill, 0%), #e6dcc6 100%);
+  background: linear-gradient(to right, var(--th-gold) 0%, var(--th-gold) var(--dist-fill, 0%), var(--th-border) var(--dist-fill, 0%), var(--th-border) 100%);
 }
 
 .dist-slider-input::-webkit-slider-thumb {
@@ -24,8 +24,8 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #c49a28;
-  box-shadow: 0 0 0 3px #fff, 0 1px 3px rgba(0, 0, 0, 0.25);
+  background: var(--th-gold);
+  box-shadow: 0 0 0 3px var(--th-card), 0 1px 3px rgba(0, 0, 0, 0.25);
   margin-top: -7px;
   cursor: pointer;
 }
@@ -33,13 +33,13 @@
 .dist-slider-input::-moz-range-track {
   height: 4px;
   border-radius: 2px;
-  background: #e6dcc6;
+  background: var(--th-border);
 }
 
 .dist-slider-input::-moz-range-progress {
   height: 4px;
   border-radius: 2px;
-  background: #c49a28;
+  background: var(--th-gold);
 }
 
 .dist-slider-input::-moz-range-thumb {
@@ -47,8 +47,8 @@
   height: 18px;
   border: none;
   border-radius: 50%;
-  background: #c49a28;
-  box-shadow: 0 0 0 3px #fff, 0 1px 3px rgba(0, 0, 0, 0.25);
+  background: var(--th-gold);
+  box-shadow: 0 0 0 3px var(--th-card), 0 1px 3px rgba(0, 0, 0, 0.25);
   cursor: pointer;
 }
 
@@ -56,27 +56,27 @@
   outline: none;
 }
 .dist-slider-input:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px #fff, 0 0 0 5px #c49a28;
+  box-shadow: 0 0 0 3px var(--th-card), 0 0 0 5px var(--th-gold);
 }
 .dist-slider-input:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 3px #fff, 0 0 0 5px #c49a28;
+  box-shadow: 0 0 0 3px var(--th-card), 0 0 0 5px var(--th-gold);
 }
 
 .dist-slider--disabled .dist-slider-input {
   cursor: not-allowed;
 }
 .dist-slider--disabled .dist-slider-input::-webkit-slider-runnable-track {
-  background: #e6dcc6;
+  background: var(--th-border);
 }
 .dist-slider--disabled .dist-slider-input::-webkit-slider-thumb {
-  background: #c9c0a8;
+  background: var(--th-muted);
   cursor: not-allowed;
 }
 .dist-slider--disabled .dist-slider-input::-moz-range-progress {
-  background: #c9c0a8;
+  background: var(--th-muted);
 }
 .dist-slider--disabled .dist-slider-input::-moz-range-thumb {
-  background: #c9c0a8;
+  background: var(--th-muted);
   cursor: not-allowed;
 }
 
@@ -85,6 +85,6 @@
   justify-content: space-between;
   margin-top: 2px;
   font-size: 11px;
-  color: #a89a78;
+  color: var(--th-muted);
   font-family: 'DM Sans', sans-serif;
 }
