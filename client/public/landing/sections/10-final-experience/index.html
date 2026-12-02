@@ -117,21 +117,33 @@
     </div>
   </dialog>
 
-<!-- Prompt 95: relabels this section's two "Find Your Hive" CTAs to "Get
-     early access" when the parent page's iframe src carries ?ea=1. Reads
-     the query string once; never calls the API itself. -->
+<!-- Prompt 95/98: relabels this section's two "Find Your Hive" CTAs to "Get
+     early access". The parent page calls window.__thApplyEarlyAccess(on) on
+     the live document (never by reloading this iframe — see SectionFrame.jsx);
+     document.documentElement.dataset.ea and a direct ?ea=1 visit are also
+     read once at script-load, for a standalone/direct open of this file.
+     Never calls the API itself. Captures each CTA's ORIGINAL text once, so
+     toggling on/off/on again always derives from the real original, never
+     from whatever text happens to be showing. -->
 <script>
 (function(){
-  if (new URLSearchParams(location.search).get('ea') !== '1') return;
-  document.querySelectorAll('[data-th-action="find-your-hive"]').forEach(function(el){
-    el.childNodes.forEach(function(node){
-      if (node.nodeType === 3 && node.textContent.indexOf('Find Your Hive') !== -1) {
-        node.textContent = node.textContent.replace('Find Your Hive', 'Get early access');
-      }
-    });
-    var span = el.querySelector('span');
-    if (span && span.textContent.trim() === 'Find Your Hive') span.textContent = 'Get early access';
+  var targets = Array.prototype.map.call(document.querySelectorAll('[data-th-action="find-your-hive"]'), function(el){
+    var textNode = null;
+    for (var i = 0; i < el.childNodes.length; i++) {
+      var n = el.childNodes[i];
+      if (n.nodeType === 3 && n.textContent.indexOf('Find Your Hive') !== -1) { textNode = n; break; }
+    }
+    var span = !textNode ? el.querySelector('span') : null;
+    return { textNode: textNode, originalText: textNode ? textNode.textContent : null, span: span, originalSpan: span ? span.textContent : null };
   });
+  function apply(on) {
+    targets.forEach(function(t){
+      if (t.textNode) t.textNode.textContent = on ? t.originalText.replace('Find Your Hive', 'Get early access') : t.originalText;
+      if (t.span) t.span.textContent = on ? 'Get early access' : t.originalSpan;
+    });
+  }
+  window.__thApplyEarlyAccess = apply;
+  if (document.documentElement.dataset.ea === '1' || new URLSearchParams(location.search).get('ea') === '1') apply(true);
 })();
 </script>
 

@@ -10,12 +10,6 @@ import { goToFindYourHive } from '../components/FindYourHiveCTA.jsx';
 import { EARLY_ACCESS_BAR_HEIGHT } from '../components/EarlyAccessBar.jsx';
 import '../styles/landing-sections.css';
 
-// The only two static landing sections with a "Find Your Hive" CTA of their
-// own (grep: `grep -n "Find Your Hive" client/public/landing/sections/**`).
-// Each reads `?ea=1` off its own iframe src and relabels its own button —
-// the parent page passes the state in rather than each section calling the API.
-const EARLY_ACCESS_IFRAME_IDS = new Set(['01', '10']);
-
 // New landing page (Nov 2026). The previous page is kept in
 // LegacyLandingPage.jsx — point the "/" route back at it to roll back.
 export default function LandingPage() {
@@ -52,9 +46,12 @@ export default function LandingPage() {
       <main id="truehive-landing" style={earlyAccess ? { marginTop: EARLY_ACCESS_BAR_HEIGHT } : undefined}>
         {/* The site header, laid over the hero (the hero's own copy is hidden). */}
         <PublicHeader overlay />
+        {/* Prompt 98: src stays constant across the whole component's life —
+            reloading it mid-flight to carry ?ea=1 is what broke sections 01/10
+            after Prompt 95. earlyAccess is applied to the already-live
+            document instead (see SectionFrame's own early-access effect). */}
         {landingSections.map((s) => (
-          <SectionFrame key={s.id} {...s}
-            src={earlyAccess && EARLY_ACCESS_IFRAME_IDS.has(s.id) ? `${s.src}?ea=1` : s.src}
+          <SectionFrame key={s.id} {...s} earlyAccess={earlyAccess}
             onAction={handleAction} onNavigate={handleNavigate} />
         ))}
       </main>

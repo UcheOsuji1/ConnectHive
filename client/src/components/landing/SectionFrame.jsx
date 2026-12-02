@@ -120,6 +120,24 @@ function placeFixedElements(frame, rules, last) {
   }
 }
 
+// ---------- 4b. Early access (Prompt 98) ----------
+// Applied to the live document directly — never by reloading the iframe
+// (changing its `src` reloads it mid-flight, which is what broke sections
+// 01/10 after Prompt 95: the reload and this effect's own load-time setup
+// could interleave, leaving `measure()` reading an empty/transitional
+// document and permanently sizing the frame at its 350px floor).
+function applyEarlyAccess(doc, win, on) {
+  try {
+    if (on) doc.documentElement.dataset.ea = '1';
+    else delete doc.documentElement.dataset.ea;
+  } catch { /* torn-down document — ignore */ }
+  try { win?.__thApplyEarlyAccess?.(Boolean(on)); } catch { /* section has no relabel hook */ }
+}
+
+function docReady(doc) {
+  return Boolean(doc && doc.readyState === 'complete' && doc.URL !== 'about:blank');
+}
+
 // ---------- 4. Links ----------
 function openLinksInWholeTab(doc, handlersRef) {
   const onClick = (e) => {
@@ -146,12 +164,14 @@ function openLinksInWholeTab(doc, handlersRef) {
   return () => doc.removeEventListener('click', onClick);
 }
 
-export default function SectionFrame({ id, src, title, label, background, loadWhenVisible = false, placeholderHeight = 1200, injectCss, onAction, onNavigate }) {
+export default function SectionFrame({ id, src, title, label, background, loadWhenVisible = false, placeholderHeight = 1200, injectCss, earlyAccess, onAction, onNavigate }) {
   const sectionRef = useRef(null);
   const frameRef = useRef(null);
   // Kept in a ref so new handler functions on re-render don't reload the frame.
   const handlersRef = useRef({ onAction, onNavigate });
   handlersRef.current = { onAction, onNavigate };
+  const earlyAccessRef = useRef(earlyAccess);
+  earlyAccessRef.current = earlyAccess;
   const [active, setActive] = useState(!loadWhenVisible);
 
   // Optionally wait until the visitor scrolls near this section before loading it.
@@ -174,7 +194,14 @@ export default function SectionFrame({ id, src, title, label, background, loadWh
     let rules = { vh: [], fixed: [], dialogStyle: null };
     const lastFixed = {};
     let scrollQueued = false;
-    const cleanups = [];
+    let cleanups = [];
+    // The document this closure has actually wired up (CSS injected, rules
+    // collected, link handler attached, observer watching). Never the same
+    // kind of thing as `src` — this is compared against the frame's LIVE
+    // contentDocument on every resize/safety-net tick, so a document swap
+    // nothing told us about (bfcache, a stray reload, timing) is caught
+    // instead of silently measuring the wrong (or an empty) document.
+    let setupDoc = null;
 
     const placeFixed = () => {
       scrollQueued = false;
@@ -193,6 +220,17 @@ export default function SectionFrame({ id, src, title, label, background, loadWh
 
     const resize = () => {
       try {
+        const doc = frame.contentDocument;
+        if (doc !== setupDoc) {
+          // The live document isn't the one we set up. If it's actually
+          // ready, wire it up properly (onLoad calls resize() itself once
+          // done) instead of measuring here. If it's still loading or a
+          // transitional about:blank, measuring would read an empty body —
+          // exactly how a frame gets stuck at measure()'s 350px floor — so
+          // skip this tick entirely and wait for the next one.
+          if (docReady(doc)) onLoad();
+          return;
+        }
         pinViewportUnits(rules.vh);
         const h = measure(frame);
         if (h && Math.abs(lastHeight - h) > 2) {
@@ -208,7 +246,8 @@ export default function SectionFrame({ id, src, title, label, background, loadWh
 
     const onLoad = () => {
       const doc = frame.contentDocument;
-      if (!doc) return;
+      if (!docReady(doc) || doc === setupDoc) return;
+      setupDoc = doc;
       cleanups.splice(0).forEach((fn) => fn());
       if (injectCss && !doc.querySelector('style[data-th-inject]')) {
         const extra = doc.createElement('style');
@@ -218,6 +257,7 @@ export default function SectionFrame({ id, src, title, label, background, loadWh
       }
       rules = collectRules(doc);
       cleanups.push(openLinksInWholeTab(doc, handlersRef));
+      applyEarlyAccess(doc, frame.contentWindow, earlyAccessRef.current);
       resize();
       if ('ResizeObserver' in window) {
         observer?.disconnect();
@@ -249,21 +289,65 @@ export default function SectionFrame({ id, src, title, label, background, loadWh
       requestAnimationFrame(resize);
     };
 
+    // Safety net: for a few seconds after mount (and again after the tab
+    // becomes visible, or a pageshow), poll for a document swap or a missed
+    // measurement instead of trusting 'load' alone. `resize()` already does
+    // both checks, so ticking it is enough; it's a cheap no-op once the
+    // right document is wired and correctly sized.
+    let netTimer = null, netUntil = 0;
+    const safetyTick = () => {
+      if (Date.now() > netUntil) { clearInterval(netTimer); netTimer = null; return; }
+      resize();
+    };
+    const startSafetyNet = (ms = 5000) => {
+      netUntil = Date.now() + ms;
+      if (!netTimer) netTimer = setInterval(safetyTick, 250);
+    };
+
+    const onPageShow = (e) => {
+      if (e.persisted) {
+        // bfcache restore. This closure's own state (setupDoc, rules,
+        // observer, cleanups) may or may not have survived with it — force
+        // a full re-wire of whatever document is actually live now rather
+        // than trust that nothing changed.
+        setupDoc = null;
+        onLoad();
+      }
+      startSafetyNet();
+    };
+    const onVisibilityChange = () => { if (document.visibilityState === 'visible') startSafetyNet(); };
+
     frame.addEventListener('load', onLoad);
     window.addEventListener('resize', resize);
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pageshow', onPageShow);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startSafetyNet();
     // The iframe may already have loaded before the effect ran.
-    const doc = frame.contentDocument;
-    if (doc?.readyState === 'complete' && doc.URL !== 'about:blank') onLoad();
+    onLoad();
 
     return () => {
       frame.removeEventListener('load', onLoad);
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pageshow', onPageShow);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (netTimer) clearInterval(netTimer);
       observer?.disconnect();
       cleanups.forEach((fn) => fn());
     };
   }, [src, active]);
+
+  // Prompt 98: applies early-access state to whatever document is already
+  // live, in place — never by touching `src` (that's a reload, the original bug).
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    try {
+      const doc = frame.contentDocument;
+      if (docReady(doc)) applyEarlyAccess(doc, frame.contentWindow, earlyAccess);
+    } catch { /* ignore */ }
+  }, [earlyAccess]);
 
   return (
     <section ref={sectionRef} className="th-section" data-section={id} aria-label={label} style={{ background }}>
