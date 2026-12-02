@@ -15,6 +15,22 @@
   --hdl-muted2:     #685e54;
   --hdl-ink:        #2d2416;
 }
+/* Prompt 102: every token above except --hdl-charcoal/--hdl-gold/--hdl-gold-dim
+   is "page chrome" — the identity rail stays its own fixed dark charcoal in
+   both modes (same reasoning as the Navbar/CreatePostModal dark chrome), so
+   its own gold accent (tuned for sitting on that charcoal) is untouched too.
+   Everything else repoints to the shared --th-* tokens in dark mode only, so
+   light mode's own values (left alone above) can't drift. */
+:root[data-theme="dark"] {
+  --hdl-bg:      var(--th-bg);
+  --hdl-ivory:   var(--th-bg);
+  --hdl-surface: var(--th-card);
+  --hdl-border:  var(--th-border);
+  --hdl-border2: var(--th-border);
+  --hdl-muted:   var(--th-muted);
+  --hdl-muted2:  var(--th-muted);
+  --hdl-ink:     var(--th-text);
+}
 
 /* ── Outer wrapper ────────────────────────────────────────────────────────── */
 .hdl-wrapper {
@@ -201,9 +217,9 @@
 
 .hnp-panel {
   position: absolute; top: calc(100% + 8px); left: 0; z-index: 60;
-  width: 280px; background: #fffdf8; border: 1.5px solid #e9dfcf; border-radius: 12px;
+  width: 280px; background: var(--hdl-surface); border: 1.5px solid var(--hdl-border2); border-radius: 12px;
   box-shadow: 0 16px 44px rgba(23,18,10,.3); padding: 14px;
-  color: #17120a; font-family: 'DM Sans', system-ui, sans-serif;
+  color: var(--hdl-ink); font-family: 'DM Sans', system-ui, sans-serif;
 }
 /* Rendered through a portal into document.body — the sidebar rail's own
    overflow-y: auto clips an absolutely-positioned child (both axes, not
@@ -214,15 +230,15 @@
   top: auto; left: auto; /* overridden inline by the measured coords */
 }
 .hnp-panel-title { font-size: .84rem; font-weight: 700; margin-bottom: 10px; }
-.hnp-loading { font-size: .8rem; color: #665e53; }
-.hnp-error { font-size: .76rem; color: #c0392b; margin-bottom: 8px; }
+.hnp-loading { font-size: .8rem; color: var(--hdl-muted2); }
+.hnp-error { font-size: .76rem; color: var(--th-danger); margin-bottom: 8px; }
 .hnp-list { display: flex; flex-direction: column; gap: 10px; }
 .hnp-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; cursor: pointer; }
 .hnp-row-text { display: flex; flex-direction: column; gap: 1px; }
-.hnp-row-label { font-size: .8rem; font-weight: 600; color: #17120a; }
-.hnp-row-desc { font-size: .7rem; color: #665e53; }
-.hnp-row input { accent-color: #c49a28; width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
-.hnp-hint { font-size: .68rem; color: #685e54; margin: 12px 0 0; line-height: 1.5; }
+.hnp-row-label { font-size: .8rem; font-weight: 600; color: var(--hdl-ink); }
+.hnp-row-desc { font-size: .7rem; color: var(--hdl-muted2); }
+.hnp-row input { accent-color: var(--hdl-gold); width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
+.hnp-hint { font-size: .68rem; color: var(--hdl-muted2); margin: 12px 0 0; line-height: 1.5; }
 
 /* Decorative tail — a heavily darkened cover instead of flat charcoal. */
 .hdl-rail-wash {
@@ -430,8 +446,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  background: #fdf5e2;
-  border: 1.5px solid #f6ecd1;
+  background: color-mix(in srgb, var(--th-gold) 12%, var(--th-card));
+  border: 1.5px solid color-mix(in srgb, var(--th-gold) 30%, transparent);
   border-radius: 12px;
   padding: 14px 18px;
   margin-bottom: 22px;
@@ -443,15 +459,15 @@
 .hdl-ob-gate-btn {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #17120a;
-  background: #c49a28;
+  color: var(--th-on-gold);
+  background: var(--th-gold);
   border-radius: 8px;
   padding: 8px 16px;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 0.13s;
+  transition: filter 0.13s;
 }
-.hdl-ob-gate-btn:hover { background: #ad7f16; color: #fff; }
+.hdl-ob-gate-btn:hover { filter: brightness(.9); }
 
 /* ── Loading / error states ──────────────────────────────────────────────── */
 .hdl-loading {
@@ -459,7 +475,7 @@
   max-width: 800px;
 }
 .hdl-skel {
-  background: linear-gradient(90deg, #ede7d9 25%, #e6dcc9 50%, #ede7d9 75%);
+  background: linear-gradient(90deg, var(--th-raised) 25%, var(--th-hover) 50%, var(--th-raised) 75%);
   background-size: 200% 100%;
   animation: hdl-shimmer 1.5s infinite;
   border-radius: 8px;
