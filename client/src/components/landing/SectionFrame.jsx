@@ -245,48 +245,60 @@ export default function SectionFrame({ id, src, title, label, background, loadWh
     };
 
     const onLoad = () => {
-      const doc = frame.contentDocument;
-      if (!docReady(doc) || doc === setupDoc) return;
-      setupDoc = doc;
-      cleanups.splice(0).forEach((fn) => fn());
-      if (injectCss && !doc.querySelector('style[data-th-inject]')) {
-        const extra = doc.createElement('style');
-        extra.setAttribute('data-th-inject', '');
-        extra.textContent = injectCss;
-        doc.head.appendChild(extra);
+      // Some extensions don't just leave contentDocument/contentWindow unreachable —
+      // they make the getters throw. Wrapped so that case degrades to "direct access
+      // never wires up" (th-embed.js's postMessage fallback still runs independently)
+      // instead of an uncaught exception.
+      try {
+        const doc = frame.contentDocument;
+        if (!docReady(doc) || doc === setupDoc) return;
+        setupDoc = doc;
+        // Tells th-embed.js (Prompt 99's postMessage fallback, running inside this
+        // same document) that direct access is working, so it steps back instead of
+        // fighting this path on height and link clicks.
+        frame.contentWindow.__thDirectWired = true;
+        cleanups.splice(0).forEach((fn) => fn());
+        if (injectCss && !doc.querySelector('style[data-th-inject]')) {
+          const extra = doc.createElement('style');
+          extra.setAttribute('data-th-inject', '');
+          extra.textContent = injectCss;
+          doc.head.appendChild(extra);
+        }
+        rules = collectRules(doc);
+        cleanups.push(openLinksInWholeTab(doc, handlersRef));
+        applyEarlyAccess(doc, frame.contentWindow, earlyAccessRef.current);
+        resize();
+        if ('ResizeObserver' in window) {
+          observer?.disconnect();
+          observer = new ResizeObserver(resize);
+          observer.observe(doc.body);
+          doc.querySelectorAll('body > section, body > main').forEach((el) => observer.observe(el));
+        }
+        doc.fonts?.ready?.then(resize);
+        for (const img of doc.images) {
+          if (!img.complete) img.addEventListener('load', resize, { once: true });
+        }
+        // When we change the frame's height to fit its content, the section sees
+        // a window "resize" that never happens on a standalone page. Scripts that
+        // re-measure on resize (e.g. Section 10's particle honeycomb, mid-entrance)
+        // then lock onto wrong sizes. Hide height-only resizes from the section;
+        // real width changes (the visitor resizing the browser) still go through.
+        // Capture listeners on the window run before the section's own listeners.
+        const win = frame.contentWindow;
+        if (win) {
+          let lastWidth = win.innerWidth;
+          const filterResize = (e) => {
+            const width = win.innerWidth;
+            if (width === lastWidth) e.stopImmediatePropagation();
+            lastWidth = width;
+          };
+          win.addEventListener('resize', filterResize, true);
+          cleanups.push(() => win.removeEventListener('resize', filterResize, true));
+        }
+        requestAnimationFrame(resize);
+      } catch (err) {
+        console.warn('TrueHive section direct access unavailable, relying on postMessage fallback:', err);
       }
-      rules = collectRules(doc);
-      cleanups.push(openLinksInWholeTab(doc, handlersRef));
-      applyEarlyAccess(doc, frame.contentWindow, earlyAccessRef.current);
-      resize();
-      if ('ResizeObserver' in window) {
-        observer?.disconnect();
-        observer = new ResizeObserver(resize);
-        observer.observe(doc.body);
-        doc.querySelectorAll('body > section, body > main').forEach((el) => observer.observe(el));
-      }
-      doc.fonts?.ready?.then(resize);
-      for (const img of doc.images) {
-        if (!img.complete) img.addEventListener('load', resize, { once: true });
-      }
-      // When we change the frame's height to fit its content, the section sees
-      // a window "resize" that never happens on a standalone page. Scripts that
-      // re-measure on resize (e.g. Section 10's particle honeycomb, mid-entrance)
-      // then lock onto wrong sizes. Hide height-only resizes from the section;
-      // real width changes (the visitor resizing the browser) still go through.
-      // Capture listeners on the window run before the section's own listeners.
-      const win = frame.contentWindow;
-      if (win) {
-        let lastWidth = win.innerWidth;
-        const filterResize = (e) => {
-          const width = win.innerWidth;
-          if (width === lastWidth) e.stopImmediatePropagation();
-          lastWidth = width;
-        };
-        win.addEventListener('resize', filterResize, true);
-        cleanups.push(() => win.removeEventListener('resize', filterResize, true));
-      }
-      requestAnimationFrame(resize);
     };
 
     // Safety net: for a few seconds after mount (and again after the tab
@@ -347,7 +359,84 @@ export default function SectionFrame({ id, src, title, label, background, loadWh
       const doc = frame.contentDocument;
       if (docReady(doc)) applyEarlyAccess(doc, frame.contentWindow, earlyAccess);
     } catch { /* ignore */ }
+    try { frame.contentWindow?.postMessage({ type: 'th-ea', on: Boolean(earlyAccess) }, window.location.origin); } catch { /* ignore */ }
   }, [earlyAccess]);
+
+  // Prompt 99: postMessage fallback. Some browser extensions (confirmed with a real
+  // "popup blocker" extension against production) prevent SectionFrame's own
+  // `load`-driven direct-access setup above from ever completing, without throwing
+  // anything it could catch — the frame is then stuck at its placeholder height
+  // forever. This channel is independent of direct access entirely: th-embed.js
+  // (running inside every section) announces itself, we answer, and height/links
+  // flow over postMessage from then on. `__thDirectWired` (set in onLoad above) is
+  // the single arbiter that keeps this path from fighting a working direct-access one.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    let lastMsgHeight = 0;
+    // Path of this instance's own section, used to tell messages apart when
+    // `e.source === frame.contentWindow` itself can't be evaluated (see below).
+    let sectionPath = null;
+    try { sectionPath = new URL(src, window.location.origin).pathname; } catch { /* ignore */ }
+
+    const directWired = () => {
+      try { return Boolean(frame.contentWindow.__thDirectWired); } catch { return false; }
+    };
+    const postToChild = (msg) => {
+      try { frame.contentWindow.postMessage(msg, window.location.origin); } catch { /* unreachable — e.g. an extension that makes contentWindow itself throw */ }
+    };
+
+    const onMessage = (e) => {
+      if (e.origin !== window.location.origin) return;
+      const data = e.data;
+      if (!data || typeof data !== 'object' || typeof data.type !== 'string' || !data.type.startsWith('th-')) return;
+      // Reading `frame.contentWindow` to compare against `e.source` is itself
+      // one of the things the real "popup blocker" extension can make throw —
+      // exactly the case this whole channel exists for. Fall back to matching
+      // the section path th-embed.js includes on every message instead of
+      // bailing out of the handler entirely.
+      let isOurs;
+      try { isOurs = e.source === frame.contentWindow; }
+      catch { isOurs = sectionPath != null && data.path === sectionPath; }
+      if (!isOurs) return;
+      if (data.type === 'th-ready') {
+        postToChild({
+          type: 'th-setup',
+          css: injectCss || null,
+          earlyAccess: Boolean(earlyAccessRef.current),
+          viewportHeight: window.innerHeight,
+        });
+      } else if (data.type === 'th-height') {
+        if (directWired()) return;
+        const h = data.height;
+        if (typeof h === 'number' && Math.abs(lastMsgHeight - h) > 2) {
+          lastMsgHeight = h;
+          frame.style.height = `${h}px`;
+        }
+      } else if (data.type === 'th-link') {
+        if (data.action) { handlersRef.current.onAction?.(data.action, null); return; }
+        if (!data.href) return;
+        if (data.target === '_blank') { window.open(data.href, '_blank', 'noopener'); return; }
+        try {
+          const url = new URL(data.href);
+          if (url.origin === window.location.origin && handlersRef.current.onNavigate) {
+            handlersRef.current.onNavigate(url.pathname + url.search + url.hash);
+            return;
+          }
+        } catch { /* fall through to a whole-page navigation */ }
+        window.location.assign(data.href);
+      }
+    };
+
+    const onResize = () => postToChild({ type: 'th-viewport', height: window.innerHeight });
+
+    window.addEventListener('message', onMessage);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [src, injectCss]);
 
   return (
     <section ref={sectionRef} className="th-section" data-section={id} aria-label={label} style={{ background }}>

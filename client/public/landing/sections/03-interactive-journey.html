@@ -81,4 +81,5 @@ document.querySelectorAll('[data-scenario]').forEach(btn=>btn.addEventListener('
 const c=$('dust'),ctx=c.getContext('2d'),reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;let dots=[],w=0,h=0,tick=0;function resize(){const box=c.getBoundingClientRect();w=box.width;h=box.height;let d=Math.min(devicePixelRatio||1,2);c.width=Math.floor(w*d);c.height=Math.floor(h*d);ctx.setTransform(d,0,0,d,0,0);dots=Array.from({length:Math.min(500,Math.round(w*h/2600))},()=>({x:Math.random()*w,y:Math.random()*h,size:Math.random()*1.4+.35,phase:Math.random()*6.28}))}
 function draw(){ctx.clearRect(0,0,w,h);for(const p of dots){const gl=.18+.34*Math.sin(tick*.012+p.phase);ctx.fillStyle=`rgba(236,167,73,${Math.max(.07,gl)})`;ctx.fillRect(p.x+Math.sin(tick*.005+p.phase)*1.1,p.y+Math.cos(tick*.004+p.phase)*1.1,p.size,p.size)}tick++;if(!reduced)requestAnimationFrame(draw)}resize();draw();new ResizeObserver(resize).observe(c);
 })();
-</script></body></html>
+</script><script src="/landing/sections/th-embed.js"></script>
+</body></html>
