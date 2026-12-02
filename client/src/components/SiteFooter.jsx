@@ -10,9 +10,13 @@ export default function SiteFooter() {
           <div className="footer-grid">
 
             <div className="footer-brand">
-              <div className="footer-logo">
+              <div className="footer-logo" role="img" aria-label="© 2026 TrueHive LLC">
                 <TrueHiveMark size={30} />
-                <TrueHiveWordmark variant="dark" className="th-wordmark--footer" />
+                <span className="footer-legal-prefix" aria-hidden="true">© 2026</span>
+                <span aria-hidden="true" style={{ display: 'contents' }}>
+                  <TrueHiveWordmark variant="dark" className="th-wordmark--footer" />
+                </span>
+                <span className="footer-legal-suffix" aria-hidden="true">LLC</span>
               </div>
               <p className="footer-tagline">Find your Hive. Build meaningful connections with people who share your purpose.</p>
               <div className="footer-socials" aria-label="Social media links">
@@ -75,7 +79,6 @@ export default function SiteFooter() {
 
       <div className="container">
         <div className="footer-bottom">
-          <p className="footer-copyright">© 2026 True Hive LLC. All rights reserved.</p>
           <div className="footer-legal">
             <Link to="/privacy">Privacy Policy</Link>
             <Link to="/terms">Terms of Service</Link>
