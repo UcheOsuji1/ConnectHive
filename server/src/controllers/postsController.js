@@ -315,9 +315,10 @@ export const createPost = async (req, res) => {
 // ── getFeed ───────────────────────────────────────────────────────────────────
 // Members see all posts from their Hives.
 // Followers see only public posts from Hives they follow (but are not members of).
-// Personal posts (Prompt 87): your own and those of people you follow
-// (personalScope, per tab). No post from someone blocked either way, Hive
-// posts included; Hive posts from blocked authors were not excluded before.
+// Personal posts (Prompt 87, extended by 101): your own, people you follow,
+// and your connections (personalScope, per tab). No post from someone
+// blocked either way, Hive posts included; Hive posts from blocked authors
+// were not excluded before.
 export const getFeed = async (req, res) => {
   try {
     const { limit, offset, filter, order, personalScope } = homeFeedOptions(req.query);

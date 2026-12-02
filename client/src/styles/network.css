@@ -5,7 +5,7 @@
   font-family: 'DM Sans', sans-serif; color: var(--th-text, #1e1b18); min-height: 100vh; box-sizing: border-box;
 }
 .nw-panel { padding: 20px 0 8px !important; }
-.nw-title { font: 600 30px/1.1 'Cormorant Garamond', serif; margin: 0 20px 4px; }
+.nw-title { font: 600 30px/1.1 'Cormorant Garamond', serif; margin: 0 20px 4px; color: var(--th-text, #1e1b18); }
 .nw-sub { margin: 0 20px 14px; font-size: 13px; color: var(--th-muted, #70675a); }
 .nw-tabs { display: flex; gap: 8px; padding: 0 20px 12px; border-bottom: 1px solid var(--th-border, #e8ddc7); flex-wrap: wrap; }
 .nw-tabs button {
@@ -28,6 +28,7 @@
 .nw-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .nw-row-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nw-row-meta { font-size: 12px; color: var(--th-muted, #70675a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw-connected-chip { flex-shrink: 0; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--th-gold, #876117); color: var(--th-gold, #876117); font: 600 12px 'DM Sans', sans-serif; }
 .nw-muted, .nw-empty { margin: 18px 20px; font-size: 13.5px; color: var(--th-muted, #70675a); }
 .nw-more { display: flex; margin: 14px auto 12px; }
 @media (max-width: 768px) {

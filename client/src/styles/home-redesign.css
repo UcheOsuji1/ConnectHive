@@ -217,21 +217,20 @@ html[data-home="true"] body { background:var(--th-bg); }
 .fpb:disabled { opacity:.7; cursor:default; }
 .fpb:focus-visible { outline:2px solid #c49a28; outline-offset:2px; }
 
-/* Your Network panel (th-left, under the profile card). */
-.th-net-tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-.th-net-tiles a { display:flex; flex-direction:column; align-items:center; gap:2px; padding:12px 4px; border-radius:10px; background:var(--th-raised); color:var(--th-text); text-decoration:none; }
-.th-net-tiles a:hover { background:var(--th-hover); }
-.th-net-tiles strong { font:600 22px/1.1 'DM Sans',sans-serif; }
-.th-net-tiles span { font-size:11.5px; color:var(--th-muted); }
-.th-net-new { margin-top:14px; padding-top:12px; border-top:1px solid var(--th-border); }
-.th-net-new h3 { font:600 13px 'DM Sans',sans-serif; margin:0 0 8px; letter-spacing:0; }
-.th-net-row { display:flex; align-items:center; gap:8px; padding:6px 0; }
-.th-net-person { display:flex; align-items:center; gap:9px; min-width:0; flex:1; color:var(--th-text); text-decoration:none; }
-.th-net-person span { display:flex; flex-direction:column; min-width:0; }
+/* Your Network panel (th-left, under the profile card). Prompt 101: one
+   full-width connection-count tile, then up to 4 recent connections. */
+.th-net-tile { display:flex; align-items:baseline; gap:6px; padding:12px 14px; border-radius:10px; background:var(--th-raised); color:var(--th-text); text-decoration:none; font-size:13px; }
+.th-net-tile:hover { background:var(--th-hover); }
+.th-net-tile strong { font:600 22px/1.1 'DM Sans',sans-serif; }
+.th-net-recent { margin-top:12px; }
+.th-net-row { display:flex; align-items:center; gap:9px; padding:7px 0; color:var(--th-text); text-decoration:none; min-width:0; }
+.th-net-person { display:flex; flex-direction:column; min-width:0; flex:1; }
 .th-net-person strong { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .th-net-person small { font-size:11.5px; color:var(--th-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.th-net-chip { flex-shrink:0; display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:999px; border:1px solid var(--th-gold); color:var(--th-gold); font:600 11px 'DM Sans',sans-serif; }
 .th-net-all { display:block; margin-top:10px; color:var(--th-gold); font-size:12.5px; }
-.th-net-note { margin:6px 0 0; font-size:11.5px; color:var(--th-muted); line-height:1.45; }
+.th-net-empty { margin:6px 0 0; font-size:11.5px; color:var(--th-muted); line-height:1.45; }
+.th-net-empty a { color:var(--th-gold); }
 
 /* Personal post header (PostCard is_personal). */
 .th-post-namerow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:var(--th-text) !important; }

@@ -190,22 +190,16 @@ export async function connectionList(viewerId, q = '', offset = 0) {
   return { people: rows.slice(0, CONNECTION_PAGE), has_more: rows.length > CONNECTION_PAGE };
 }
 
-// Up to 3 connections made in the last 30 days, newest first.
-export async function newConnections(viewerId) {
+// The newest `limit` connections, for the Home "Your Network" panel
+// (Prompt 101) — no 30-day window, just the most recent few.
+export async function recentConnections(viewerId, limit = 4) {
   const { rows } = await query(
-    `SELECT u.user_id, p.full_name, p.profile_photo_url,
-            EXISTS (SELECT 1 FROM user_follows f WHERE f.follower_id = $1 AND f.followed_id = u.user_id) AS is_following,
-            (SELECT h.hive_name
-               FROM user_connection_sources s
-               JOIN hives h ON h.hive_id = s.hive_id AND h.hive_status <> 'deleted'
-              WHERE s.user_a = LEAST($1::uuid, u.user_id) AND s.user_b = GREATEST($1::uuid, u.user_id)
-              ORDER BY s.created_at ASC LIMIT 1) AS via
+    `SELECT u.user_id, p.full_name, p.profile_photo_url, p.headline
        FROM (${CONNECTED_PEOPLE}) cp
        ${VISIBLE_PERSON}
-         AND cp.created_at > NOW() - INTERVAL '30 days'
       ORDER BY cp.created_at DESC, u.user_id
-      LIMIT 3`,
-    [viewerId],
+      LIMIT $2`,
+    [viewerId, limit],
   );
   return rows;
 }

@@ -9,7 +9,6 @@ import CreatePostModal from '../components/CreatePostModal.jsx';
 import UpcomingEventsCard from '../components/UpcomingEventsCard.jsx';
 import SuggestedHivesCard from '../components/SuggestedHivesCard.jsx';
 import TrendingCategoriesCard from '../components/TrendingCategoriesCard.jsx';
-import FollowPersonButton from '../components/FollowPersonButton.jsx';
 import CheckInCard from '../components/CheckInCard.jsx';
 import { api } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -22,34 +21,29 @@ const quickActions = [['people', 'Meet People', 'social'], ['calendar', 'Find an
 function values(value) { if (Array.isArray(value)) return value; try { return JSON.parse(value || '[]'); } catch { return []; } }
 function Panel({ title, children, id, className = '' }) { return <section className={`th-panel${className ? ` ${className}` : ''}`} id={id}><h2>{title}</h2>{children}</section>; }
 
-// "Your Network" (Prompt 87, Home_Feed_Network mockup, adapted into th-left
-// under the profile card). Hidden entirely if /api/users/me/network failed.
-function NetworkPanel({ network, setNetwork }) {
+// "Your Network" (Prompt 87, extended by 101 to lead with connections —
+// LinkedIn style). Hidden entirely if /api/users/me/network failed.
+function NetworkPanel({ network }) {
   if (!network) return null;
-  const fresh = network.new_connections ?? [];
-  const tiles = [['followers', network.followers, 'Followers'], ['following', network.following, 'Following'], ['connections', network.connections, 'Connections']];
-  function followed(id, next) {
-    setNetwork(n => ({
-      ...n,
-      following: Math.max(0, n.following + (next ? 1 : -1)),
-      new_connections: n.new_connections.map(c => c.user_id === id ? { ...c, is_following: next } : c),
-    }));
-  }
+  const recent = network.recent ?? [];
   return <Panel title="Your Network">
-    <div className="th-net-tiles">{tiles.map(([tab, n, label]) => <Link key={tab} to={`/network?tab=${tab}`}><strong>{n}</strong><span>{label}</span></Link>)}</div>
-    {fresh.length > 0 && <div className="th-net-new">
-      <h3>New connections · {fresh.length}</h3>
-      {fresh.map(c => <div className="th-net-row" key={c.user_id}>
-        <Link to={`/profile/${c.user_id}`} className="th-net-person"><Avatar name={c.full_name} src={c.profile_photo_url} size={34} /><span><strong>{c.full_name}</strong>{c.via && <small>via {c.via}</small>}</span></Link>
-        {!c.is_following && <FollowPersonButton userId={c.user_id} following={false} size="sm" className="fpb--outline" onChange={next => followed(c.user_id, next)} />}
-      </div>)}
-    </div>}
-    <Link className="th-net-all" to="/network?tab=connections">See all connections →</Link>
-    {fresh.length === 0 && network.following === 0 && <p className="th-net-note">Connections come automatically from shared Hives. Follow is what fills your feed.</p>}
+    <Link className="th-net-tile" to="/network?tab=connections"><strong>{network.connections}</strong> Connections</Link>
+    {recent.length === 0
+      ? <p className="th-net-empty">You'll connect automatically with people in your Hives. <Link to="/find-your-hive">Find Your Hive →</Link></p>
+      : <>
+        <div className="th-net-recent">
+          {recent.map(c => <Link to={`/profile/${c.user_id}`} className="th-net-row" key={c.user_id}>
+            <Avatar name={c.full_name} src={c.profile_photo_url} size={34} />
+            <span className="th-net-person"><strong>{c.full_name}</strong>{c.headline && <small>{c.headline}</small>}</span>
+            <span className="th-net-chip">✓ Connected</span>
+          </Link>)}
+        </div>
+        {network.connections > recent.length && <Link className="th-net-all" to="/network?tab=connections">See more →</Link>}
+      </>}
   </Panel>;
 }
 
-function LeftSidebar({ user, profile, hives, requests, loading, onSaved, network, setNetwork }) {
+function LeftSidebar({ user, profile, hives, requests, loading, onSaved, network }) {
   const name = profile?.full_name || user?.fullName || 'Your profile';
   const requestLink = requests[0] ? `/hive/${requests[0].hive_id}/requests` : '/my-hive';
   return <aside className="th-left" aria-label="Your profile and shortcuts">
@@ -62,7 +56,7 @@ function LeftSidebar({ user, profile, hives, requests, loading, onSaved, network
       <div className="th-profile-stats"><div><strong>{loading ? '—' : hives.length}</strong><span>Hives</span></div><div><strong>{values(profile?.interests).length}</strong><span>Interests</span></div></div>
       <Link className="th-outline" to="/profile">View Profile <span>→</span></Link>
     </section>
-    <NetworkPanel network={network} setNetwork={setNetwork} />
+    <NetworkPanel network={network} />
     <Panel title="Quick Access" className="th-quick-access"><nav className="th-shortcuts" aria-label="Quick access">
       {[['home','Home','/home'],['hive','Find Your Hive','/find-your-hive'],['work','My Hives','/my-hive'],['calendar','Events','#upcoming'],['people','Join Requests',requestLink],['message','Messages','/messages']].map(([icon,label,to]) => <Link key={label} to={to} className={label === 'Home' ? 'active' : ''}><HomeIcon name={icon} />{label}{label === 'My Hives' && hives.length > 0 && <b>{hives.length}</b>}{label === 'Join Requests' && requests.length > 0 && <b>{requests.length}</b>}</Link>)}
       <button className="th-saved-link" onClick={onSaved}><HomeIcon name="save" />Saved Posts</button>
@@ -141,7 +135,7 @@ export default function HomePage() {
   }, [tab, offset, retry]);
   const firstName = (profile?.full_name || user?.fullName || 'there').split(' ')[0];
   return <><Navbar /><main className="th-home"><div className="th-home-grid">
-    <LeftSidebar user={user} profile={profile} hives={hives} requests={requests} loading={loading || hivesUnavailable} network={network} setNetwork={setNetwork} onSaved={() => { setTab('Saved'); setOffset(0); setPosts([]); }} />
+    <LeftSidebar user={user} profile={profile} hives={hives} requests={requests} loading={loading || hivesUnavailable} network={network} onSaved={() => { setTab('Saved'); setOffset(0); setPosts([]); }} />
     <div className="th-main">
       <CheckInCard />
       <header className="th-welcome"><h1>Welcome back, {firstName} <span>👋</span></h1><p>What's your vibe today?</p></header>

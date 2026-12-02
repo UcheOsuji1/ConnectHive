@@ -4,7 +4,7 @@ import { MIN_AGE } from '../lib/policy.js';
 import { flatten, norm } from '../lib/compatibility.js';
 import { getPairScore } from '../lib/pairScoreCache.js';
 import { isBlockedEitherWay } from '../lib/blocks.js';
-import { contextFor, removeConnection, connectionCount, connectionList, newConnections } from '../lib/connections.js';
+import { contextFor, removeConnection, connectionCount, connectionList, recentConnections } from '../lib/connections.js';
 import { follow, unfollow, followCounts, followState, followList, recentlyNotifiedFollow } from '../lib/follows.js';
 import { createNotification } from './notificationsController.js';
 import { excludeSystemClause } from '../lib/systemUser.js';
@@ -665,18 +665,14 @@ export const getMyConnections = async (req, res) => {
   }
 };
 
-// GET /api/users/me/network — the Home "Your Network" panel.
+// GET /api/users/me/network — the Home "Your Network" panel (Prompt 101:
+// connections only; follower/following counts live on profile pages).
 export const getMyNetwork = async (req, res) => {
   try {
-    const [counts, connections, fresh] = await Promise.all([
-      followCounts(req.userId), connectionCount(req.userId), newConnections(req.userId),
+    const [connections, recent] = await Promise.all([
+      connectionCount(req.userId), recentConnections(req.userId, 4),
     ]);
-    res.json({
-      followers: counts.followers,
-      following: counts.following,
-      connections,
-      new_connections: fresh,
-    });
+    res.json({ connections, recent });
   } catch (err) {
     console.error('[users/getMyNetwork]', err);
     res.status(500).json({ error: 'Failed to load your network.' });

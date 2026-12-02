@@ -75,7 +75,7 @@ export default function NetworkPage() {
       <main className="nw-page">
         <section className="th-panel nw-panel">
           <h1 className="nw-title">Your network</h1>
-          <p className="nw-sub">Connections come automatically from shared Hives. Follow is what fills your feed.</p>
+          <p className="nw-sub">People you're connected with through your Hives.</p>
           <div className="nw-tabs" role="tablist" aria-label="Network">
             {TABS.map(t => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
@@ -98,16 +98,17 @@ export default function NetworkPage() {
                       <span className="nw-row-body">
                         <span className="nw-row-name">{person.full_name ?? 'Member'}</span>
                         {person.headline && <span className="nw-row-meta">{person.headline}</span>}
-                        {tab === 'connections' && <span className="nw-row-meta">{person.via ? `via ${person.via}` : 'Connected'}</span>}
                       </span>
-                      {!person.is_me && (
-                        <FollowPersonButton
-                          userId={person.user_id}
-                          following={!!person.is_following}
-                          size="sm"
-                          onChange={next => setPeople(list => list.map(x => x.user_id === person.user_id ? { ...x, is_following: next } : x))}
-                        />
-                      )}
+                      {tab === 'connections'
+                        ? <span className="nw-connected-chip">✓ Connected</span>
+                        : !person.is_me && (
+                          <FollowPersonButton
+                            userId={person.user_id}
+                            following={!!person.is_following}
+                            size="sm"
+                            onChange={next => setPeople(list => list.map(x => x.user_id === person.user_id ? { ...x, is_following: next } : x))}
+                          />
+                        )}
                     </Link>
                   </li>
                 ))}
