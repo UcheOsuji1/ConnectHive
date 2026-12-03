@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { query } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
-import { getDefaultChannelId, requireChannelAccess, loadChannel, isPairMember } from '../lib/hiveChannels.js';
+import { getDefaultChannelId, requireChannelAccess, canPostInChannel, loadChannel, isPairMember } from '../lib/hiveChannels.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
 import { isPairChannelBlocked } from '../lib/blocks.js';
 import { getIO } from '../realtime/socket.js';
@@ -322,7 +322,7 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
 
     const [{ rows: [hiveRow] }, { rows: [chRow] }] = await Promise.all([
       query(`SELECT hive_name FROM hives WHERE hive_id = $1`, [hiveId]),
-      query(`SELECT name FROM hive_channels WHERE channel_id = $1`, [channelId]),
+      query(`SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]),
     ]);
     const hiveName = hiveRow?.hive_name ?? 'your Hive';
     const roomName = chRow?.name ?? 'chat';
@@ -330,12 +330,12 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
 
     await Promise.all(allowed.map(userId => createNotification({
       userId, type: 'room_activity', category: 'all_messages',
-      title: `1 new message in #${roomName} · ${hiveName}`, body: `Latest from ${senderName}`,
+      title: `1 new message in ${roomName} · ${hiveName}`, body: `Latest from ${senderName}`,
       hiveId, actorUserId: senderId, link,
       groupKey: `chat:${channelId}`,
       skipPrefsCheck: true, // already filtered against DEFAULTS.all_messages above
       buildGrouped: (n) => ({
-        title: `${n} new message${n === 1 ? '' : 's'} in #${roomName} · ${hiveName}`,
+        title: `${n} new message${n === 1 ? '' : 's'} in ${roomName} · ${hiveName}`,
         body: `Latest from ${senderName}`,
       }),
     })));
@@ -376,7 +376,7 @@ export const listMessages = async (req, res) => {
 export const createMessage = async (req, res) => {
   try {
     const hiveId = req.params.id;
-    await requireMembership(hiveId, req.userId);
+    const membership = await requireMembership(hiveId, req.userId);
 
     const { message_text, reply_to_message_id, attachments: rawAtts,
             channel_id: reqChannelId, planPostId, mentionUserIds, client_nonce } = req.body ?? {};
@@ -425,7 +425,11 @@ export const createMessage = async (req, res) => {
       return res.status(429).json({ error: 'Slow down — you are sending messages too quickly.' });
     }
 
-    const { channel_id: channelId, kind: channelKind } = await _resolveChannel(hiveId, reqChannelId, req.userId);
+    const channel = await _resolveChannel(hiveId, reqChannelId, req.userId);
+    if (!canPostInChannel(channel, membership.role)) {
+      return res.status(403).json({ error: 'Only Hive owners and admins can post in Announcements.' });
+    }
+    const { channel_id: channelId, kind: channelKind } = channel;
     // An ended mentorship's chat stays readable to both members but takes no
     // new messages — the one place that rule is enforced.
     if (channelKind === 'pair' && await isEndedMentorshipChannel(channelId)) {
@@ -536,14 +540,14 @@ export const createMessage = async (req, res) => {
     // One notification per mentioned member, never to yourself.
     if (mentioned.length) {
       const { rows: [ch] } = await query(
-        `SELECT name FROM hive_channels WHERE channel_id = $1`, [channelId]);
+        `SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]);
       const who = msg.sender?.full_name ?? 'Someone';
       await Promise.all(mentioned
         .filter(r => r.user_id !== req.userId)
         .map(r => createNotification({
           userId: r.user_id,
           type: 'mention', category: 'mentions',
-          title: `${who} mentioned you in #${ch?.name ?? 'chat'}`,
+          title: `${who} mentioned you in ${channelKind === 'pair' ? 'a private chat' : ch?.name ?? 'chat'}`,
           body: text ? text.slice(0, 140) : null,
           hiveId,
           actorUserId: req.userId,

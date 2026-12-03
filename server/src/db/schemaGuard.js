@@ -34,7 +34,7 @@ const REQUIRED = {
   account_mfa: ['encrypted_secret', 'last_step', 'recovery_hashes'],
   account_mfa_setup: ['verified_step'],
   account_mfa_challenges: ['token_version', 'expires_at'],
-  hives: ['hive_code', 'banner_url', 'logo_url', 'cadence', 'hive_values',
+  hives: ['hive_code', 'banner_url', 'logo_url', 'cadence', 'hive_values', 'chat_background',
           'tagline', 'purpose', 'founder_note',
           'plan_proposers', 'plan_approval', 'vote_min_yes', 'vote_window_hours', 'suggestions_per_day',
           'deleted_at', 'deleted_by', 'purge_after', 'metro_key',

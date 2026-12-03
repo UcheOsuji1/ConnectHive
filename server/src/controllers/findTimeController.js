@@ -1,7 +1,7 @@
 // Find a time (Prompt 61 Part 3, tool_key = 'find_time').
 import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
-import { getDefaultChannelId, requireChannelAccess } from '../lib/hiveChannels.js';
+import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { getIO } from '../realtime/socket.js';
 import { createNotification } from './notificationsController.js';
 import { insertPlan, PLAN_SELECT, shapePlan } from './eventsController.js';
@@ -128,7 +128,7 @@ export const listTimePolls = async (req, res) => {
 export const createTimePoll = async (req, res) => {
   try {
     const hiveId = req.params.id;
-    await requireCanPost(hiveId, req.userId);
+    const member = await requireCanPost(hiveId, req.userId);
 
     const { title, durationMinutes, location, closesAt, slots, channelId: bodyChannelId } = req.body ?? {};
     const t = String(title ?? '').trim();
@@ -167,6 +167,9 @@ export const createTimePoll = async (req, res) => {
     const channelId = bodyChannelId || await getDefaultChannelId(hiveId);
     const chCheck = await requireChannelAccess(hiveId, channelId, req.userId).catch(() => null);
     if (!chCheck || chCheck.archived_at) return res.status(400).json({ error: 'That room does not belong to this Hive.' });
+    if (!canPostInChannel(chCheck, member.role)) {
+      return res.status(403).json({ error: 'Only Hive owners and admins can post in Announcements.' });
+    }
 
     const client = await getClient();
     let pollId, messageId;

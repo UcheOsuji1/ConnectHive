@@ -27,6 +27,12 @@ export function getIO() {
   return io;
 }
 
+export function publishHiveChatBackground(hiveId, background) {
+  io?.to(`hive:${hiveId}`).emit('hive_chat_background_updated', {
+    hive_id: hiveId, chat_background: background,
+  });
+}
+
 // Build the presence payload for a hive, omitting invisible members.
 // Other clients must never learn that an invisible user is connected.
 function _buildPresence(hiveId) {
@@ -320,39 +326,17 @@ export function initSocket(httpServer, allowedOrigins) {
     });
 
     // ── typing ───────────────────────────────────────────────────────────────
-    socket.on('typing_start', ({ hiveId } = {}) => {
-      try {
-        const room = `hive:${hiveId}`;
-        if (!socket.rooms.has(room)) return;
-        socket.to(room).emit('typing_update', {
-          hive_id:   hiveId,
-          user_id:   userId,
-          full_name: socket.data.fullName,
-          typing:    true,
-        });
-      } catch (err) {
-        Sentry.captureException(err, { tags: { socketEvent: 'typing_start' } });
-      }
-    });
+    function relayRoomTyping({ hiveId, channelId } = {}, typing) {
+      if (!hiveId || !channelId) return;
+      const room = `hive:${hiveId}:ch:${channelId}`;
+      if (!socket.rooms.has(room)) return;
+      socket.to(room).emit('typing_update', {
+        hive_id: hiveId, channel_id: channelId, user_id: userId, full_name: socket.data.fullName, typing,
+      });
+    }
+    socket.on('typing_start', payload => relayRoomTyping(payload ?? {}, true));
+    socket.on('typing_stop', payload => relayRoomTyping(payload ?? {}, false));
 
-    socket.on('typing_stop', ({ hiveId } = {}) => {
-      try {
-        const room = `hive:${hiveId}`;
-        if (!socket.rooms.has(room)) return;
-        socket.to(room).emit('typing_update', {
-          hive_id:   hiveId,
-          user_id:   userId,
-          full_name: socket.data.fullName,
-          typing:    false,
-        });
-      } catch (err) {
-        Sentry.captureException(err, { tags: { socketEvent: 'typing_stop' } });
-      }
-    });
-
-    // ── Direct-message typing (Prompt 86) ────────────────────────────────────
-    // At most one relay per 2 s per socket; relayTyping checks membership and
-    // blocks before telling the other person.
     socket.on('dm_typing', ({ conversationId } = {}) => {
       const now = Date.now();
       if (now - (socket.data.lastDmTypingAt ?? 0) < DM_TYPING_INTERVAL_MS) return;

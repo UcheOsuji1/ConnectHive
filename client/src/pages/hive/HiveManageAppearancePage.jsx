@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import '../../styles/hive-workspace.css';
+import '../../styles/hive-chat-redesign.css';
+
+const chatBackgrounds = { classic: 'Classic', 'gold-glow': 'Gold glow', noir: 'Noir' };
 
 // Cover, logo, tagline and pinned goal (spec §10) — the same fields the
 // identity rail and Settings already edit separately, gathered in one place.
@@ -13,6 +16,7 @@ export default function HiveManageAppearancePage() {
 
   const [tagline, setTagline] = useState(hive.tagline ?? '');
   const [pinnedGoal, setPinnedGoal] = useState(hive.pinned_goal ?? '');
+  const [chatBackground, setChatBackground] = useState(hive.chat_background ?? 'classic');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
@@ -40,6 +44,7 @@ export default function HiveManageAppearancePage() {
       const result = await api.patch(`/api/hives/${hiveId}`, {
         tagline: t || null,
         pinned_goal: pinnedGoal.trim() || null,
+        chat_background: chatBackground,
       });
       refreshHive(result.hive);
       setSuccess(true);
@@ -87,6 +92,15 @@ export default function HiveManageAppearancePage() {
 
       <form className="hw-settings-form" onSubmit={handleSave}>
         <div className="hw-settings-card">
+          <div className="hw-settings-field">
+            <label className="hw-settings-label" htmlFor="hive-chat-background">Chat background</label>
+            <select id="hive-chat-background" className="hw-settings-input" value={chatBackground}
+              onChange={event => setChatBackground(event.target.value)}>
+              {Object.entries(chatBackgrounds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <div className="hc-background-preview" data-chat-background={chatBackground}>Chat preview</div>
+            <button type="button" className="hw-leave-cancel-btn" onClick={() => setChatBackground('classic')}>Reset to Classic</button>
+          </div>
           <div className="hw-settings-field">
             <div className="hw-settings-field-head">
               <label className="hw-settings-label">Tagline</label>

@@ -161,7 +161,7 @@ export default function HiveAnalyticsPage() {
                   const max = Math.max(1, ...data.activeRooms.map(x => x.messageCount));
                   return (
                     <li key={r.channel_id} className="han-room-row">
-                      <span className="han-room-name">#{r.name}</span>
+                      <span className="han-room-name">{r.name}</span>
                       <div className="han-room-bar-track">
                         <div className="han-room-bar" style={{ width: `${(r.messageCount / max) * 100}%` }} />
                       </div>

@@ -19,7 +19,7 @@ import '../styles/safety.css';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
-import { joinHive, leaveHive } from '../lib/socket.js';
+import { joinHive, leaveHive, socket } from '../lib/socket.js';
 import '../styles/hive-dashboard-layout.css';
 import '../styles/hive-workspace.css';
 // PublicHiveView below uses .dhp-*, .hive-page, .hive-inner and .hive-dark-card,
@@ -856,8 +856,15 @@ export default function HiveDashboardLayout() {
   // the room, so other members never see you blink offline mid-navigation.
   useEffect(() => {
     if (!hiveId || !hive?.my_role) return;
+    const onBackgroundUpdate = ({ hive_id, chat_background }) => {
+      if (hive_id === hiveId) setHive(previous => previous?.hive_id === hiveId ? { ...previous, chat_background } : previous);
+    };
+    socket.on('hive_chat_background_updated', onBackgroundUpdate);
     joinHive(hiveId);
-    return () => leaveHive(hiveId);
+    return () => {
+      socket.off('hive_chat_background_updated', onBackgroundUpdate);
+      leaveHive(hiveId);
+    };
   }, [hiveId, hive?.my_role]);
 
   const isOwner  = ['owner', 'admin'].includes(hive?.my_role);

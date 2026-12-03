@@ -1,3 +1,4 @@
+import { roomDisplayName } from '../../lib/roomDisplayName.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -221,7 +222,7 @@ export default function HiveManageRoomsPage() {
               ) : (
                 <>
                   <div className="hmr-identity">
-                    <span className="hmr-name">#{r.name}{r.is_default && <span className="hmr-default-tag">default</span>}</span>
+                    <span className="hmr-name">{roomDisplayName(r)}{r.is_default && <span className="hmr-default-tag">default</span>}</span>
                     {r.description && <span className="hmr-desc">{r.description}</span>}
                   </div>
                   <div className="hmr-actions">
@@ -258,7 +259,7 @@ export default function HiveManageRoomsPage() {
             {archived.map(r => (
               <div key={r.channel_id} className="hmr-row hmr-row--archived">
                 <div className="hmr-identity">
-                  <span className="hmr-name">#{r.name}</span>
+                  <span className="hmr-name">{roomDisplayName(r)}</span>
                 </div>
                 <div className="hmr-actions">
                   <button type="button" className="hw-leave-cancel-btn" onClick={() => handleRestore(r)}>Restore</button>

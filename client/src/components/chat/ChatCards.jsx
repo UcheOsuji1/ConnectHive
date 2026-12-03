@@ -388,7 +388,7 @@ export function CreatePollModal({ hiveId, channelId, channelName, onClose, onCre
       <div className="hc-modal" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true"
            aria-label="Create a poll">
         <div className="hc-modal-header">
-          <span>Poll in #{channelName}</span>
+          <span>Poll in {channelName}</span>
           <button className="hc-modal-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <form className="hc-modal-body" onSubmit={submit}>

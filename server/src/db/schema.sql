@@ -108,6 +108,8 @@ CREATE TABLE IF NOT EXISTS hives (
 );
 
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS cadence TEXT;
+ALTER TABLE hives ADD COLUMN IF NOT EXISTS chat_background TEXT NOT NULL DEFAULT 'classic'
+  CHECK (chat_background IN ('classic', 'gold-glow', 'noir'));
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS hive_values JSONB NOT NULL DEFAULT '[]';
 
 -- Idempotent: Hive deletion lifecycle ('active'/'archived' -> 'deleted').

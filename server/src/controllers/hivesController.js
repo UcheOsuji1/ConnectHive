@@ -14,7 +14,7 @@ import {
   hiveHasCollabData,
 } from '../lib/compatibility.js';
 import { createNotification } from './notificationsController.js';
-import { evictUserFromHive } from '../realtime/socket.js';
+import { evictUserFromHive, publishHiveChatBackground } from '../realtime/socket.js';
 import { getCategoryConfig, getProjectRooms } from '../lib/categoryConfig.js';
 import { PLAN_END } from './eventsController.js';
 import { getAttendanceRate } from './checkinsController.js';
@@ -1393,7 +1393,7 @@ export const updateHive = async (req, res) => {
       'description', 'pinned_goal', 'ground_rules', 'icebreaker',
       'cadence', 'location', 'location_type', 'max_members',
       'join_policy', 'discoverable', 'tagline', 'purpose', 'founder_note',
-      'metro_key',
+      'metro_key', 'chat_background',
     ];
     const updates = {};
     if (req.body.join_policy && req.body.join_policy !== 'open' && (await query('SELECT 1 FROM hive_monetization WHERE hive_id=$1', [hiveId])).rows.length) {
@@ -1514,6 +1514,9 @@ export const updateHive = async (req, res) => {
       updates[key] = trimmed;
     }
 
+    if ('chat_background' in updates && !['classic', 'gold-glow', 'noir'].includes(updates.chat_background)) {
+      return res.status(400).json({ error: 'Choose an available chat background.' });
+    }
     if (policyChange) updates.gender_policy = policyChange;
     const keys = Object.keys(updates);
     const vals = Object.values(updates);
@@ -1563,6 +1566,9 @@ export const updateHive = async (req, res) => {
       [hiveId],
     );
 
+    if ('chat_background' in updates) {
+      publishHiveChatBackground(hiveId, updated.chat_background);
+    }
     res.json({ hive: updated, closed_requests: closed.length });
   } catch (err) {
     console.error('[hives/updateHive]', err);

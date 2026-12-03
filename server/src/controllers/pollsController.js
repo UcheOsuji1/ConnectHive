@@ -1,6 +1,6 @@
 import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
-import { requireChannelAccess } from '../lib/hiveChannels.js';
+import { requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { getIO } from '../realtime/socket.js';
 import { getEnrichedMessage, depersonalise } from './messagesController.js';
 
@@ -111,7 +111,10 @@ export const createPoll = async (req, res) => {
     }
 
     const ch = await requireChannelAccess(hiveId, channelId, req.userId).catch(() => null);
-    if (!ch) return res.status(400).json({ error: 'That room does not belong to this Hive.' });
+    if (!ch || ch.archived_at) return res.status(400).json({ error: 'That room does not belong to this Hive.' });
+    if (!canPostInChannel(ch, member.role)) {
+      return res.status(403).json({ error: 'Only Hive owners and admins can post in Announcements.' });
+    }
 
     let closes = null;
     if (closesAt) {
