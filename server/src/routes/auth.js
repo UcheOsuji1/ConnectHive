@@ -46,6 +46,15 @@ const mfaLimiter = rateLimit({
   message: { error: 'Too many verification attempts. Try again in 15 minutes.' },
 });
 
+const resendVerificationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 4,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many verification emails. Try again in 15 minutes.' },
+});
+
 const forgotLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,  // 1 hour
   max: 3,
@@ -76,7 +85,7 @@ router.get('/google/callback', googleCallback);
 
 // Email verification
 router.post('/verify-email',          verifyEmail);
-router.post('/resend-verification',   requireAuth, resendVerification);
+router.post('/resend-verification',   requireAuth, resendVerificationLimiter, resendVerification);
 
 // Password reset
 router.post('/forgot-password', forgotLimiter, forgotPassword);

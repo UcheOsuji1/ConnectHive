@@ -46,6 +46,10 @@ try {
       }
       if (path === '/api/billing/plan') response = fixturePlan;
       if (path === '/api/billing/summary') response = fixtureBilling;
+      if (path === '/api/account/security') response = {
+        email: fixtureUser.email, email_verified: true, has_password: true, has_google: true,
+        session_count: 1, tracked: true, mfa_available: true, mfa_enabled: false,
+      };
       if (path === '/api/users/profile') {
         if (method === 'PUT') {
           const { venmoHandle, cashappHandle, paypalHandle } = request.postDataJSON();
@@ -116,7 +120,7 @@ try {
     await search.fill('location');
     await expect(page.getByRole('link', { name: /Profile location.*Hive & Discovery/ })).toBeVisible();
     await search.fill('password');
-    await page.getByRole('link', { name: /Reset password.*Sign-In & Security/ }).click();
+    await page.getByRole('link', { name: /Change password.*Sign-In & Security/ }).click();
     await expect(page).toHaveURL(/settings\/security#password$/);
     await expect(page.locator('#password')).toBeFocused();
     await page.goBack();

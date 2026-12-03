@@ -677,7 +677,9 @@ export async function resendVerification(req, res) {
 export async function verifyEmail(req, res) {
   try {
     const { token: rawToken } = req.body ?? {};
-    if (!rawToken) return res.status(400).json({ error: 'Token is required.' });
+    if (typeof rawToken !== 'string' || !/^[a-f0-9]{64}$/.test(rawToken)) {
+      return res.status(400).json({ error: 'This verification link is invalid or has expired.' });
+    }
 
     const tokenHash = hashToken(rawToken);
     const { rows } = await query(
@@ -696,7 +698,14 @@ export async function verifyEmail(req, res) {
     const client = await getClient();
     try {
       await client.query('BEGIN');
-      await client.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [tokenId]);
+      await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE', [userId]);
+      const consumed = await client.query(
+        'UPDATE auth_tokens SET used_at = NOW() WHERE id = $1 AND used_at IS NULL AND expires_at > NOW()', [tokenId],
+      );
+      if (!consumed.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'This verification link is invalid or has expired.' });
+      }
       await client.query('UPDATE users SET email_verified = TRUE WHERE user_id = $1', [userId]);
       // Credit whoever referred this user (now that their email is verified),
       // and separately re-check this user's OWN tier in case they already
