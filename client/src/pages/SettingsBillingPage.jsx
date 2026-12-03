@@ -46,19 +46,19 @@ export default function SettingsBillingPage() {
   let stateCard = null;
   if (plusSub) {
     if (plusSub.status === 'processing' && plusSub.hasOpenCheckout) {
-      stateCard = { label: 'Checkout unfinished', color: '#5e5244', bg: '#ece4d3', text: "You started Plus but didn't finish.", actionLabel: 'Resume checkout', action: () => act('/api/billing/checkout', true) };
+      stateCard = { label: 'Checkout unfinished', text: "You started Plus but didn't finish.", actionLabel: 'Resume checkout', action: () => act('/api/billing/checkout', true) };
     } else if (['past_due', 'unpaid'].includes(plusSub.status)) {
-      stateCard = { label: 'Payment failed', color: '#9b2c1c', bg: '#fbe3dd', text: '3 days to update your card. Failed renewals keep paid access with a grace period.', actionLabel: 'Update card', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
+      stateCard = { label: 'Payment failed', tone: 'danger', text: '3 days to update your card. Failed renewals keep paid access with a grace period.', actionLabel: 'Update card', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
     } else if (plusSub.status === 'trialing' && plusSub.cancel_at_period_end) {
       // Stripe ends the subscription at trial_end with no charge — never "Access ends".
-      stateCard = { label: `Trial ends ${day(plusSub.access_until)}`, color: '#8a6510', bg: '#f3ead6', text: "Cancelled. You won't be charged.", actionLabel: 'Keep Plus', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
+      stateCard = { label: `Trial ends ${day(plusSub.access_until)}`, text: "Cancelled. You won't be charged.", actionLabel: 'Keep Plus', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
     } else if (plusSub.status === 'trialing') {
       // No bottom notice box for a plain in-progress trial — just the eyebrow pill.
       stateCard = { label: `Free trial · day ${trialDayNumber(plusSub.access_until)} of 7` };
-    } else if (plusSub.cancel_at_period_end) {
-      stateCard = { label: `Ends ${day(plusSub.paid_through)}`, color: '#8a6510', bg: '#f3ead6', text: 'Cancelled. Plus stays until then.', actionLabel: 'Keep Plus', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
+    } else if (plusSub.cancel_at_period_end && plan?.plan === 'plus' && !plusSub.access_revoked && ['active', 'canceled'].includes(plusSub.status)) {
+      stateCard = { label: `Ends ${day(plusSub.paid_through)}`, text: 'Cancelled. Plus stays until then.', actionLabel: 'Keep Plus', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
     } else if (plusSub.status === 'active') {
-      stateCard = { label: 'Active', color: '#2b6a35', bg: '#e6f2e7', text: `Renews ${day(plusSub.paid_through)} · ${money(plusSub.price_cents)}`, actionLabel: 'Manage', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
+      stateCard = { label: 'Active', tone: 'success', text: `Renews ${day(plusSub.paid_through)} · ${money(plusSub.price_cents)}`, actionLabel: 'Manage', action: () => act(`/api/billing/subscriptions/${plusSub.id}/portal`, true) };
     } else {
       stateCard = { label: plusSub.status.replaceAll('_', ' ') };
     }
@@ -115,10 +115,11 @@ export default function SettingsBillingPage() {
         </section>
 
         {stateCard?.text && (
-          <div className="setbill-state-card" style={{ background: stateCard.bg }}>
-            <span className="setbill-state-pill" style={{ color: stateCard.color }}>{stateCard.label}</span>
+          <div className="setbill-state-card" data-tone={stateCard.tone}>
+            <span className="setbill-state-pill">{stateCard.label}</span>
             <p>{stateCard.text}</p>
-            <button type="button" disabled={busy} onClick={stateCard.action}>{stateCard.actionLabel}</button>
+            {(stateCard.actionLabel === 'Resume checkout' || plusSub.hasCustomer) &&
+              <button type="button" disabled={busy} onClick={stateCard.action}>{stateCard.actionLabel}</button>}
           </div>
         )}
 

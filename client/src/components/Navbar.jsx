@@ -133,8 +133,8 @@ export default function Navbar() {
                       <Link to="/profile"  className="nav-user-menu-item" role="menuitem">Profile</Link>
                       <Link to="/invite"   className="nav-user-menu-item" role="menuitem">Invite friends</Link>
                       {user.isSiteAdmin && <Link to="/admin/dashboard" className="nav-user-menu-item" role="menuitem">Admin</Link>}
-                      <Link to="/settings/billing" className="nav-user-menu-item" role="menuitem">Billing &amp; subscriptions</Link>
-                      <Link to="/settings" className="nav-user-menu-item" role="menuitem">Settings</Link>
+                      <Link to="/settings/billing" className="nav-user-menu-item" role="menuitem" onClick={() => setUserMenuOpen(false)}>Billing &amp; subscriptions</Link>
+                      <Link to="/settings" className="nav-user-menu-item" role="menuitem" onClick={() => setUserMenuOpen(false)}>Settings</Link>
                       <label className="app-theme-control">Appearance<select aria-label="Appearance" value={theme} onChange={e => setTheme(e.target.value)}><option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
                       <button className="nav-user-menu-item nav-user-menu-logout" role="menuitem" onClick={handleLogout}>Log out</button>
                     </div>
@@ -197,7 +197,8 @@ export default function Navbar() {
                   </Link>
                 </li>
               ))}
-              <li><Link to="/settings/billing">Billing &amp; subscriptions</Link></li>
+              <li><Link to="/settings" onClick={() => setMenuOpen(false)}>Settings</Link></li>
+              <li><Link to="/settings/billing" onClick={() => setMenuOpen(false)}>Billing &amp; subscriptions</Link></li>
             </ul>
             <div className="mobile-ctas">
               <button

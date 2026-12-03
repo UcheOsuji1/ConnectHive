@@ -209,7 +209,7 @@ export default function AccountSettingsPage() {
   }, [category, hash, key, details, redirect, autoOpenedDelete]);
 
   if (redirect) return <Navigate to={`/settings/${redirect}${search}`} replace />;
-  if (!details) return <Navigate to="/settings" replace />;
+  if (!details) return <Navigate to={{ pathname: '/settings', search, hash }} replace />;
 
   return (
     <>

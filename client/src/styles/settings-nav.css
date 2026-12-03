@@ -134,29 +134,6 @@
 .stn-main .acct-toggle::after { content: ''; position: absolute; inset: -10px -3px; }
 .stn-main .acct-verified-badge { color: color-mix(in srgb, var(--th-success) 38%, var(--th-text)); }
 
-.stn-billing .bill-root {
-  --bill-ink: var(--th-text);
-  --bill-muted: var(--th-muted);
-}
-.stn-billing .bill-card, .stn-billing .bill-dialog {
-  background: var(--th-card);
-  border-color: var(--th-border);
-  color: var(--th-text);
-}
-.stn-billing .bill-tabs, .stn-billing .bill-details { border-color: var(--th-border); }
-.stn-billing a:not(.setbill-btn), .stn-billing .bill-price small { color: var(--th-muted); }
-.stn-billing .bill-btn.bill-secondary { color: var(--th-text); border-color: var(--th-input-border); }
-.stn-billing .bill-btn:not(.bill-secondary) { background: #a47b32; color: #17120a; }
-.stn-billing .bill-notice { background: var(--th-raised); color: var(--th-text); }
-.stn-billing .bill-error { color: var(--th-danger); }
-.stn-billing .setbill-state-card button { color: #2d2416; }
-.stn-billing .bill-dialog textarea {
-  max-width: 100%;
-  color: var(--th-text);
-  background: var(--th-input-bg);
-  border: 1px solid var(--th-input-border);
-}
-
 .stn-page :focus-visible, .stn-search:focus-within {
   outline: 2px solid var(--th-gold);
   outline-offset: 2px;
@@ -209,6 +186,7 @@
 .stn-security-card .stn-row-content, .stn-security-card .stn-row-link { padding-inline: 4px; }
 .stn-security-card { scroll-margin-top: calc(var(--nav-h, 64px) + 18px); }
 .stn-security-card p { color: var(--th-muted); margin: 8px 0; }
+.stn-security-card h3 { color: var(--th-text); }
 .stn-security-card .acct-payments-error { color: var(--th-danger); }
 .stn-security-card .acct-payments-success { color: var(--th-text); }
 .stn-security-form { display: grid; gap: 12px; max-width: 480px; margin-top: 16px; }
