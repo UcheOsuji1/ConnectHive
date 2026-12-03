@@ -25,7 +25,7 @@
 
   position: relative;
   max-height: 340px;                 /* backstop; image is out of flow anyway */
-  background: var(--th-gold);        /* the hairline, revealed by the inset */
+  background: var(--th-gold-fill);   /* the hairline, revealed by the inset */
   clip-path: var(--clip-end);
   /* box-shadow is clipped away by clip-path, so the shadow is a filter and
      follows the hexagon. */
@@ -162,9 +162,9 @@
   flex-shrink: 0;
 }
 .hc-pill--owner {
-  background: color-mix(in srgb, var(--th-gold) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--th-gold) 40%, transparent);
-  color: var(--th-gold);
+  background: color-mix(in srgb, var(--th-gold-fill) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 40%, transparent);
+  color: var(--th-gold-fill);
 }
 
 .hc-topright {
@@ -191,7 +191,7 @@
   color: var(--th-muted);
   white-space: nowrap;
 }
-.hc-unread--on { background: color-mix(in srgb, var(--th-gold) 14%, transparent); color: var(--th-gold); font-weight: 600; }
+.hc-unread--on { background: color-mix(in srgb, var(--th-gold-fill) 14%, transparent); color: var(--th-gold-fill); font-weight: 600; }
 .hc-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 
 /* Pending join requests — the one count an owner has to act on. Rendered only
@@ -203,17 +203,17 @@
   gap: 5px;
   padding: 4px 11px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--th-gold) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--th-gold) 45%, transparent);
+  background: color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 45%, transparent);
   font-family: 'DM Sans', sans-serif;
   font-size: .7rem;
   font-weight: 600;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   text-decoration: none;
   white-space: nowrap;
 }
-.hc-requests:hover { background: color-mix(in srgb, var(--th-gold) 28%, transparent); }
-.hc-requests:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
+.hc-requests:hover { background: color-mix(in srgb, var(--th-gold-fill) 28%, transparent); }
+.hc-requests:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 2px; }
 /* 44px hit area without making the pill itself look heavier. */
 .hc-requests::after {
   content: '';
@@ -240,7 +240,7 @@
   cursor: pointer;
 }
 .hc-dots:hover { color: var(--th-text); }
-.hc-dots:focus-visible { outline: 2px solid var(--th-gold); outline-offset: -2px; }
+.hc-dots:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: -2px; }
 
 /* Row 2 */
 .hc-meta {
@@ -304,7 +304,7 @@
   white-space: nowrap;
   transition: opacity .15s, background .15s;
 }
-.hc-btn:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
+.hc-btn:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 2px; }
 
 /* Wider than the outlined pair, per the concept. Inverted against the page
    (dark-on-light in light mode, light-on-dark in dark mode) so it stays the
@@ -317,8 +317,8 @@
 }
 .hc-btn--solid:hover { opacity: .86; }
 
-.hc-btn--ghost { border: 1.5px solid color-mix(in srgb, var(--th-gold) 55%, transparent); color: var(--th-gold); }
-.hc-btn--ghost:hover { background: color-mix(in srgb, var(--th-gold) 8%, transparent); }
+.hc-btn--ghost { border: 1.5px solid color-mix(in srgb, var(--th-gold-fill) 55%, transparent); color: var(--th-gold-fill); }
+.hc-btn--ghost:hover { background: color-mix(in srgb, var(--th-gold-fill) 8%, transparent); }
 
 /* ── 760–900px: shallower angle, cover narrows ───────────────────────────── */
 @media (max-width: 900px) {

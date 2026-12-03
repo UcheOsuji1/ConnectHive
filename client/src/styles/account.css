@@ -1,6 +1,6 @@
 /* ── Account & Settings Page ─────────────────────────────────────────────────
    Ivory var(--th-bg) bg · Cards var(--th-card) / 1px var(--th-border) / r-16
-   Cormorant Garamond headings · DM Sans body · Gold var(--th-gold)
+   Cormorant Garamond headings · DM Sans body · Gold var(--th-gold-fill)
 ────────────────────────────────────────────────────────────────────────────── */
 
 .acct-page {
@@ -29,7 +29,7 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   margin-bottom: 4px;
 }
 
@@ -68,7 +68,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   margin-bottom: 16px;
 }
 
@@ -120,7 +120,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   letter-spacing: 0.04em;
 }
 
@@ -208,7 +208,7 @@
   box-shadow: 0 1px 3px rgba(30,27,24,.2);
   transition: transform 150ms;
 }
-.acct-toggle--on { background: var(--th-gold); border-color: var(--th-gold); }
+.acct-toggle--on { background: var(--th-gold-fill); border-color: var(--th-gold-fill); }
 .acct-toggle--on .acct-toggle-knob { transform: translateX(18px); }
 .acct-toggle:disabled { opacity: .6; cursor: default; }
 .acct-row-sub {
@@ -266,8 +266,8 @@
   color: var(--th-success);
 }
 .acct-unverified-badge {
-  background: color-mix(in srgb, var(--th-gold) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--th-gold) 35%, transparent);
+  background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
   color: var(--th-gold);
 }
 
@@ -338,7 +338,7 @@
   width: 100%;
   max-width: 320px;
 }
-.acct-delete-password:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 1px; }
+.acct-delete-password:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 1px; }
 .acct-delete-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 
 /* ── Payments (Prompt 62 Part 1) ──────────────────────────────── */
@@ -358,7 +358,7 @@
   border: 1px solid var(--th-border); border-radius: 10px; padding: 10px 12px; min-height: 40px;
   background: var(--th-input-bg);
 }
-.acct-payments-field input:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 1px; }
+.acct-payments-field input:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 1px; }
 .acct-payments-error { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--th-danger); margin: 0 0 10px; }
 .acct-payments-success { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--th-success); margin: 0 0 10px; }
 

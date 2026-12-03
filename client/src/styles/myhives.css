@@ -60,7 +60,7 @@
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   margin-bottom: 8px;
 }
 
@@ -126,7 +126,7 @@
 .mhp-plan-card-link {
   font-weight: 700;
   text-decoration: none;
-  border: 1.5px solid var(--th-gold);
+  border: 1.5px solid var(--th-gold-fill);
   color: var(--th-gold);
   padding: 12px 18px;
   border-radius: 999px;
@@ -138,7 +138,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  background: color-mix(in srgb, var(--th-gold) 14%, var(--th-card));
+  background: color-mix(in srgb, var(--th-gold-fill) 14%, var(--th-card));
   border-radius: 16px;
   padding: 14px 20px;
   flex-wrap: wrap;
@@ -162,7 +162,7 @@
 
 .mhp-rail {
   background: var(--th-card);
-  border: 1px solid color-mix(in srgb, var(--th-gold) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 20%, transparent);
   border-radius: 4px;
   clip-path: polygon(20px 0%, calc(100% - 20px) 0%, 100% 50%, calc(100% - 20px) 100%, 20px 100%, 0% 50%);
   padding: 0 44px;
@@ -193,7 +193,7 @@
   transform: translateY(-50%);
   width: 1px;
   height: 36px;
-  border-left: 2px dotted color-mix(in srgb, var(--th-gold) 35%, transparent);
+  border-left: 2px dotted color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
 }
 
 /* Hexagon badge */
@@ -206,7 +206,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
 }
 
 .mhp-stat-text {}
@@ -258,12 +258,12 @@
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  background: var(--th-gold);
+  background: var(--th-gold-fill);
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
 }
 .mhp-section-hex::before {
   content: '';
@@ -297,7 +297,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
@@ -332,7 +332,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
 }
 
 .mhp-empty-title {
@@ -378,9 +378,9 @@
   display: inline-flex;
   align-items: center;
   padding: 9px 20px;
-  border: 1.5px solid color-mix(in srgb, var(--th-gold) 50%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--th-gold-fill) 50%, transparent);
   border-radius: 999px;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   font-family: 'DM Sans', sans-serif;
   font-size: 0.875rem;
   font-weight: 600;
@@ -390,7 +390,7 @@
 /* Section-level empty */
 .mhp-section-empty {
   background: var(--th-card);
-  border: 1px dashed color-mix(in srgb, var(--th-gold) 30%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--th-gold-fill) 30%, transparent);
   border-radius: 14px;
   padding: 28px 24px;
   display: flex;
@@ -407,7 +407,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
 }
 
 .mhp-se-text {
@@ -508,7 +508,7 @@
 /* ── No-hive rail (zero state) ─────────────────────────────────────────────────── */
 .mhp-rail-zero {
   background: var(--th-card);
-  border: 1px solid color-mix(in srgb, var(--th-gold) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 15%, transparent);
   border-radius: 12px;
   padding: 20px 24px;
   display: flex;

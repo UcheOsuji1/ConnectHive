@@ -84,8 +84,8 @@
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  background: var(--th-gold);
-  color: var(--th-on-gold);
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
   border-radius: 50px;
   font-family: 'DM Sans', sans-serif;
   font-size: 12.5px;
@@ -158,7 +158,7 @@
 .prof-quote-rule {
   width: 36px;
   height: 2px;
-  background: var(--th-gold);
+  background: var(--th-gold-fill);
   margin: 10px 0 0 auto;
 }
 
@@ -184,7 +184,7 @@
 .prof-loc-dot {
   width: 5px; height: 5px;
   border-radius: 50%;
-  background: var(--th-gold);
+  background: var(--th-gold-fill);
   flex-shrink: 0;
 }
 
@@ -324,9 +324,9 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.prof-badge-id   { background: var(--th-gold); color: var(--th-on-gold); }
+.prof-badge-id   { background: var(--th-gold-fill); color: var(--th-on-gold-fill); }
 .prof-badge-date { background: var(--th-bg); color: var(--th-muted); border: 1px solid var(--th-border); }
-.prof-badge-ok   { background: var(--th-success); color: var(--th-success); border: 1px solid color-mix(in srgb, var(--th-success) 40%, transparent); }
+.prof-badge-ok   { background: var(--th-success-bg); color: var(--th-success-text); border: 1px solid var(--th-success-border); }
 .prof-badge-bar  {
   width: 100%;
   background: var(--th-bg);
@@ -457,7 +457,7 @@
   cursor: pointer;
   transition: background .18s, opacity .18s;
 }
-.prof-edit-pill--save { background: var(--th-gold); color: var(--th-on-gold); }
+.prof-edit-pill--save { background: var(--th-gold-fill); color: var(--th-on-gold-fill); }
 .prof-edit-pill--save:hover:not(:disabled) { filter: brightness(.9); }
 .prof-edit-pill--cancel { background: var(--th-card); color: var(--th-muted); border: 1px solid var(--th-border); }
 .prof-edit-pill--cancel:hover:not(:disabled) { background: var(--th-hover); }
@@ -960,7 +960,7 @@
   white-space: nowrap;
   transition: background .15s, color .15s;
 }
-.suggest-cta:hover { background: var(--th-gold); color: var(--th-on-gold); }
+.suggest-cta:hover { background: var(--th-gold-fill); color: var(--th-on-gold-fill); }
 
 /* Shared right-rail card header */
 .rail-head {

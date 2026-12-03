@@ -170,7 +170,7 @@
 .mp-act-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .mp-act { display: flex; gap: 10px; align-items: flex-start; }
 .mp-act-dot {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--th-gold);
+  width: 7px; height: 7px; border-radius: 50%; background: var(--th-gold-fill);
   margin-top: 6px; flex-shrink: 0;
 }
 .mp-act-body { display: flex; flex-direction: column; min-width: 0; }
