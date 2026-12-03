@@ -21,7 +21,6 @@ import MemberProfilePage from './pages/MemberProfilePage';
 import MessagesPage from './pages/MessagesPage';
 import NetworkPage from './pages/NetworkPage';
 import AccountSettingsPage from './pages/AccountSettingsPage';
-import SettingsBillingPage from './pages/SettingsBillingPage';
 import AdminReportsPage from './pages/AdminReportsPage';
 import AdminNewsletterPage from './pages/AdminNewsletterPage';
 import AdminFunnelPage from './pages/AdminFunnelPage';
@@ -185,7 +184,7 @@ export default function App() {
         <Route path="/messages/:conversationId" element={<MessagesPage />} />
         <Route path="/network" element={<NetworkPage />} />
         <Route path="/settings" element={<AccountSettingsPage />} />
-        <Route path="/settings/billing" element={<SettingsBillingPage />} />
+        <Route path="/settings/:category" element={<AccountSettingsPage />} />
         <Route path="/paid-hive/:id" element={<PaidHivePage />} />
         <Route path="/admin/monetization" element={<AdminMonetizationPage />} />
         <Route path="/welcome/hive/:hiveId" element={<MemberWelcomePage />} />

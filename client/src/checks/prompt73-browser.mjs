@@ -20,6 +20,7 @@ for(const width of [1440,390])for(const reducedMotion of ['no-preference','reduc
   const req=r.request(),path=new URL(req.url()).pathname,body=req.postDataJSON();requests.push({path,method:req.method(),body});let data={};
   if(path==='/api/auth/me')data={user:{userId:'viewer',fullName:'Jordan Morgan',hasProfile:true,hasActiveHive:true,emailVerified:true,email:'fixture@example.invalid',createdAt:new Date().toISOString()}};
   else if(path==='/api/config')data={maxMembersMin:2,maxMembersCap:100};
+  else if(path==='/api/billing/plan')data={plan:plus?'plus':'free',prices:{month:799,year:6999},limits:{ownedHives:{used:1,limit:3},freeHiveJoins:{used:2,limit:null}}};
   else if(path==='/api/billing/summary')data={plus,subscriptions:[{id:'paid-sub',kind:'hive',hive_id:'fixture',hive_name:offering.hive_name,status,interval:'month',price_cents:1200,paid_through:'2026-11-17T20:00:00Z',access_until:'2026-11-17T20:00:00Z',cancel_at_period_end:cancel}],invoices:[{stripe_invoice_id:'in_fixture',amount_paid_cents:1200,refunded_cents:0,created_at:'2026-10-17',hive_name:offering.hive_name,hosted_invoice_url:'https://invoice.stripe.com/fixture'}],refundRequests,connection:{status:'connected'},ownedHives:[{hive_id:'fixture',hive_name:offering.hive_name,state:ownerState}],testMode:true};
   else if(path==='/api/billing/subscriptions/paid-sub/cancel'){cancel=true;data={cancelAtPeriodEnd:true};}
   else if(path==='/api/billing/subscriptions/paid-sub/refund-request'){refundRequests=[{id:'refund-request',reason:body.reason,state:'requested',hive_name:offering.hive_name}];data={requested:true};}
@@ -41,7 +42,7 @@ for(const width of [1440,390])for(const reducedMotion of ['no-preference','reduc
   await r.fulfill({contentType:'application/json',body:JSON.stringify(data)});
  });
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
- await page.goto(`${base}/settings`);await expect(page.getByRole('heading',{name:'Billing & Subscriptions'})).toBeVisible();await page.locator('#billing').scrollIntoViewIfNeeded();
+ await page.goto(`${base}/settings/billing`);await expect(page.getByRole('heading',{name:'Payments & Billing'})).toBeVisible();await page.locator('#billing').scrollIntoViewIfNeeded();
  await expect(page.getByText('$12.00',{exact:false}).first()).toBeVisible();check(true,`member price and subscription visible ${width}/${reducedMotion}`);
  await page.getByRole('button',{name:'Cancel subscription',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await expect(page.getByRole('dialog')).toContainText('Nov 17, 2026');
  await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).not.toBeVisible();check(true,'confirmation dialog supports Escape and restores focus');
@@ -52,7 +53,7 @@ for(const width of [1440,390])for(const reducedMotion of ['no-preference','reduc
  await page.goto(`${base}/settings?billing=activating`);status='processing';await page.reload();await expect(page.getByText('Activating membership — waiting',{exact:false})).toBeVisible();check(true,'Checkout redirect displays waiting instead of granting membership');
  status='active';await expect(page.getByText('Check the verified subscription statuses below.',{exact:false})).toBeVisible({timeout:7000});check(true,'activation screen refreshes backend subscription state');
  await page.goto(`${base}/settings?billing=canceled`);await expect(page.getByText('Checkout canceled.',{exact:false})).toBeVisible();check(true,'canceled Checkout does not claim payment success');
- await page.getByRole('button',{name:'Delete',exact:true}).click();await expect(page.getByText('You cannot delete your account while',{exact:false})).toBeVisible();check(true,'paid financial deletion blocker displayed');
+ await page.goto(`${base}/settings/account-management`);await page.getByRole('button',{name:'Delete',exact:true}).click();await expect(page.getByText('You cannot delete your account while',{exact:false})).toBeVisible();check(true,'paid financial deletion blocker displayed');
  await page.goto(`${base}/paid-hive/fixture`);await expect(page.getByRole('heading',{name:offering.hive_name,exact:true})).toBeVisible();const subscribe=page.getByRole('button',{name:'Subscribe to Join'});await expect(subscribe).toBeDisabled();await page.getByRole('checkbox').check();await expect(subscribe).toBeEnabled();await subscribe.click();await expect(page.getByRole('alert')).toContainText('No payment created');check(true,'member disclosures required and Checkout failure surfaced');
  if(reducedMotion==='no-preference')await screenshot(page,`paid-offer-${width}`);
  await page.goto(`${base}/hive/fixture/billing`);await expect(page.getByRole('heading',{name:'Monetization',exact:true})).toBeVisible();await expect(page.getByText('Gross collected')).toBeVisible();check(true,'owner dashboard shows separate revenue and processing costs');await expect(page.getByText('Recorded dispute fees: $15.00',{exact:true})).toBeVisible();check(true,'won dispute retains actual recorded fee');await expect(page.getByText('Dispute balance impact: -$15.00',{exact:true})).toBeVisible();check(true,'dispute balance adjustment is distinct from payment gross');
@@ -64,11 +65,10 @@ for(const width of [1440,390])for(const reducedMotion of ['no-preference','reduc
  const overflow=await page.locator('.bill-root button,.bill-root input,.bill-root textarea,.bill-card').evaluateAll(elements=>elements.filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&(b.left< -1||b.right>innerWidth+1);}).map(e=>e.tagName));check(!overflow.length,`element bounds remain inside ${width}px viewport`);
  // Disabled release state must not advertise an actionable purchase.
  await ctx.route('**/api/billing/summary',r=>r.fulfill({json:{plus:false,purchasesEnabled:false,livePaymentsEnabled:false,subscriptions:[],invoices:[],refundRequests:[],ownedHives:[],connection:null,testMode:false}}));
- await page.goto(`${base}/settings`);
- await expect(page.getByRole('button',{name:/Plus.*\$7\.99 \/ month/})).toBeDisabled();
- await expect(page.getByRole('button',{name:/Plus.*\$69\.99 \/ year/})).toBeDisabled();
- check(true,'disabled release blocks both Plus purchase buttons');
+ await page.goto(`${base}/settings/billing`);
  await expect(page.getByText('Paid subscriptions are not available for purchase yet.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'See Plus'})).toHaveCount(0);
+ check(true,'disabled release hides the Plus upgrade action');
  check(true,'disabled release discloses purchases unavailable');
  await ctx.route('**/api/billing/hives/fixture/offer',r=>r.fulfill({json:{offer:{...offering,available:false}}}));
  await page.goto(`${base}/paid-hive/fixture`);await page.getByRole('checkbox').check();
