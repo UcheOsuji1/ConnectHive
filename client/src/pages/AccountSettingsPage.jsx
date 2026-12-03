@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
 import SettingsNav, { SettingsIcon } from '../components/settings/SettingsNav.jsx';
@@ -11,6 +11,8 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import { api } from '../lib/api.js';
 import { usePlan } from '../lib/plan.js';
 import SettingsBillingPage from './SettingsBillingPage.jsx';
+
+const SecuritySettings = lazy(() => import('../components/settings/SecuritySettings.jsx'));
 
 function SettingsRow({ id, title, description, to, value, children }) {
   const label = <span className="stn-row-copy">
@@ -221,7 +223,9 @@ export default function AccountSettingsPage() {
               <h1 ref={heading} tabIndex={-1}>{details.title}</h1>
               <p>{details.description}</p>
             </header>
-            <CategoryContent key={active} active={active} user={user} plan={plan} />
+            {active === 'security' ? <Suspense fallback={<p role="status">Loading security settings…</p>}>
+              <SecuritySettings />
+            </Suspense> : <CategoryContent key={active} active={active} user={user} plan={plan} />}
           </main>
         </div>
       </div>

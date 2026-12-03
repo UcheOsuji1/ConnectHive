@@ -29,9 +29,13 @@ export const settingsCategories = {
     title: 'Sign-In & Security', icon: 'lock',
     description: 'Manage how you access and protect your TrueHive account.',
     groups: [['Account access', [
-      ['email-address', 'Email address', 'The address associated with your account.'],
-      ['sign-in-methods', 'Connected sign-in', 'Whether Google is connected to your TrueHive account.'],
-      ['password', 'Reset password', 'Request a verification link to change your password.', '/forgot-password'],
+      ['email-address', 'Email addresses', 'Change your primary address or verify a pending email.'],
+      ['sign-in-methods', 'Connected sign-in methods', 'Review your Google and password sign-in methods.'],
+      ['password', 'Change password', 'Update your password or reset a forgotten password.'],
+      ['active-sessions', 'Where you’re signed in', 'Review active sessions and sign out of other devices.'],
+      ['security-activity', 'Recent security activity', 'Review past sign-ins and account security changes.'],
+      ['two-factor', 'Two-factor authentication & recovery codes', 'Set up or replace an authenticator app and manage recovery codes.'],
+      ['security-alerts', 'Account security emails', 'Review the status of transactional security alerts.'],
     ]]],
   },
   privacy: {
@@ -93,7 +97,8 @@ export const settingsCategories = {
     title: 'Account Management', icon: 'gear',
     description: 'Manage your current session and the lifecycle of your TrueHive account.',
     groups: [['Account actions', [
-      ['log-out', 'Log out', 'Sign out and end your current TrueHive sessions.'],
+      ['log-out', 'Log out', 'Sign out of TrueHive on this device.'],
+      ['manage-other-sessions', 'Manage other sessions', 'Review devices and sign out of other sessions.', '/settings/security?view=sessions'],
     ]], ['Danger zone', [
       ['delete-account', 'Delete TrueHive account', 'Review ownership and billing requirements before scheduling deletion.'],
     ]]],

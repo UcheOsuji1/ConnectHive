@@ -204,3 +204,32 @@
   .stn-row-link, .stn-row-content, .stn-card > h2, .stn-card > .stn-control { padding-inline: 13px; }
   .stn-radius { margin-inline: 13px; }
 }
+
+.stn-security-card .stn-row + .stn-row, .stn-security-device { border-top: 1px solid var(--th-border); }
+.stn-security-card .stn-row-content, .stn-security-card .stn-row-link { padding-inline: 4px; }
+.stn-security-card { scroll-margin-top: calc(var(--nav-h, 64px) + 18px); }
+.stn-security-card p { color: var(--th-muted); margin: 8px 0; }
+.stn-security-card .acct-payments-error { color: var(--th-danger); }
+.stn-security-card .acct-payments-success { color: var(--th-text); }
+.stn-security-form { display: grid; gap: 12px; max-width: 480px; margin-top: 16px; }
+.stn-security-form label { display: grid; gap: 5px; font-weight: 600; }
+.stn-security-form input:not([type='checkbox']) {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--th-input-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--th-input-bg);
+  color: var(--th-text);
+  font: inherit;
+}
+.stn-security-form .stn-security-checkbox { display: flex; align-items: center; gap: 8px; }
+.stn-security-actions, .stn-security-device { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.stn-security-actions { margin-block: 12px; }
+.stn-security-device { justify-content: space-between; padding: 12px 4px; }
+.stn-security-device p { margin: 3px 0; }
+.stn-security-back, .stn-security-card a:not(.stn-row-link) { color: var(--th-text); text-decoration: underline; }
+
+.stn-mfa-qr { max-width: 100%; height: auto; }
+.stn-mfa-codes { display: grid; gap: 4px; padding: 12px; list-style: none; background: var(--th-raised); border-radius: 8px; }
+.stn-mfa-codes code, .stn-security-form code { overflow-wrap: anywhere; }

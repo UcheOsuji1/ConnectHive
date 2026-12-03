@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled, posthogLog } from '../lib/posthog';
 import '../styles/signin.css';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
@@ -13,11 +14,14 @@ export default function LoginPage() {
   const [password,   setPassword]   = useState('');
   const [error,      setError]      = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
 
-  const { login, config, siteStatus } = useAuth();
+  const { login, refreshUser, config, siteStatus } = useAuth();
   const earlyAccess = siteStatus?.earlyAccess === true;
   const navigate        = useNavigate();
   const [searchParams]  = useSearchParams();
+  const showMfa = mfaRequired || searchParams.get('mfa') === '1';
 
   // Surface errors from the OAuth callback redirect, or a verified=1 success flag
   useEffect(() => {
@@ -27,6 +31,7 @@ export default function LoginPage() {
         oauth_state_mismatch: 'Sign-in was interrupted — please try again.',
         google_email_unverified: 'Your Google account email is not verified.',
         oauth_failed: 'Google sign-in failed — please try again.',
+        oauth_account_mismatch: 'Choose the Google account linked to this TrueHive account.',
         account_suspended: 'Your account is suspended. Contact hello@truehive.app.',
       };
       setError(messages[oauthError] ?? 'Sign-in failed — please try again.');
@@ -40,7 +45,14 @@ export default function LoginPage() {
     setError('');
     setSubmitting(true);
     try {
-      const user = await login(email, password);
+      const challenge = showMfa ? await api.post('/api/auth/mfa', { code: mfaCode.trim() }) : null;
+      const user = challenge ? await refreshUser() : await login(email, password);
+      if (user?.mfaRequired) {
+        setPassword('');
+        setMfaRequired(true);
+        return;
+      }
+      if (!user) throw new Error('Could not complete sign-in. Please start again.');
       if (isPostHogEnabled) {
         posthog.capture('user_logged_in', {
           has_profile: Boolean(user.hasProfile),
@@ -51,8 +63,8 @@ export default function LoginPage() {
           has_active_hive: Boolean(user.hasActiveHive),
         });
       }
-      const next = searchParams.get('next');
-      if (next) {
+      const next = challenge?.next ?? searchParams.get('next');
+      if (next?.startsWith('/') && !/^\/[/\\]/.test(next)) {
         navigate(next, { replace: true });
       } else if (!user.hasProfile) {
         navigate('/profile-setup');
@@ -155,6 +167,24 @@ export default function LoginPage() {
             <span className="si-eyebrow-text">Welcome Back</span>
           </div>
 
+          {showMfa ? (
+            <form onSubmit={event => { event.preventDefault(); void handleSubmit(); }}>
+              <h1 className="si-title">Two-factor authentication</h1>
+              <p className="si-subtitle">Enter a code from your authenticator app or one of your saved recovery codes.</p>
+              <div className="si-field">
+                <label className="si-label" htmlFor="signin-mfa">Authentication or recovery code</label>
+                <div className="si-input-wrap">
+                  <input className="si-input" id="signin-mfa" autoComplete="one-time-code" autoFocus required
+                    maxLength={40} value={mfaCode} onChange={event => setMfaCode(event.target.value)} />
+                </div>
+              </div>
+              {error && <p role="alert">{error}</p>}
+              <button className="si-cta" disabled={submitting}>{submitting ? 'Verifying…' : 'Verify and sign in'}</button>
+              <button type="button" className="si-forgot" onClick={() => {
+                setMfaRequired(false); setMfaCode(''); setError(''); navigate('/login', { replace: true });
+              }}>Start sign-in again</button>
+            </form>
+          ) : <>
           {/* Title */}
           <h1 className="si-title">
             Sign in to your <em>Hive</em>
@@ -294,6 +324,7 @@ export default function LoginPage() {
             <br />
             © 2026 True Hive LLC. All rights reserved.
           </p>
+          </>}
 
         </div>
       </div>

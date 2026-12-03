@@ -118,7 +118,7 @@ export function DeleteAccountRow() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      const result = await api.post('/api/account/delete', password ? { password } : undefined);
+      const result = await api.post('/api/account/delete', { confirm: true, ...(password ? { password } : {}) });
       await logout();
       navigate('/goodbye', { state: { scheduledFor: result.scheduledFor } });
     } catch (err) {

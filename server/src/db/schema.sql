@@ -2255,3 +2255,61 @@ CREATE TABLE IF NOT EXISTS user_checkins (
 -- in. Written once, ON CONFLICT DO NOTHING, so a second run of this file
 -- never moves it forward.
 INSERT INTO site_settings (key, value) VALUES ('checkin_since', to_jsonb(NOW())) ON CONFLICT DO NOTHING;
+
+-- Account security. Session handles are only usable inside a signed cookie.
+CREATE TABLE IF NOT EXISTS account_sessions (
+  session_id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  token_version INT NOT NULL,
+  device TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_active TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reauthenticated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_sessions_user_idx ON account_sessions(user_id, expires_at);
+CREATE INDEX IF NOT EXISTS account_sessions_expiry_idx ON account_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS account_security_events (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  device TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS account_security_events_user_idx ON account_security_events(user_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS pending_account_emails (
+  user_id UUID PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS account_mfa (
+  user_id UUID PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  encrypted_secret TEXT NOT NULL,
+  last_step BIGINT NOT NULL,
+  recovery_hashes TEXT[] NOT NULL,
+  failed_attempts INT NOT NULL DEFAULT 0,
+  blocked_until TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS account_mfa_setup (
+  user_id UUID PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  session_id UUID NOT NULL REFERENCES account_sessions(session_id) ON DELETE CASCADE,
+  encrypted_secret TEXT NOT NULL,
+  verified_step BIGINT,
+  recovery_hashes TEXT[],
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS account_mfa_challenges (
+  token_hash TEXT PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  token_version INT NOT NULL,
+  method TEXT NOT NULL CHECK (method IN ('password', 'google')),
+  destination TEXT NOT NULL CHECK (destination IN ('default', 'delete', 'email', 'mfa', 'home')),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_mfa_challenges_user_idx ON account_mfa_challenges(user_id);

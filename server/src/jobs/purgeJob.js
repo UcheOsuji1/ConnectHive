@@ -173,6 +173,11 @@ async function _destroyHiveMedia(hiveId, mediaUrls) {
 }
 
 export async function runPurgeJob() {
+  await query("DELETE FROM account_sessions WHERE expires_at <= NOW()");
+  await query("DELETE FROM account_mfa_setup WHERE expires_at <= NOW()");
+  await query("DELETE FROM account_mfa_challenges WHERE expires_at <= NOW()");
+  await query("DELETE FROM pending_account_emails WHERE expires_at <= NOW()");
+  await query("DELETE FROM account_security_events WHERE created_at <= NOW() - interval '90 days'");
   const cascadeCols = await _userCascadeColumns();
 
   const { rows: dueUsers } = await query(

@@ -1,7 +1,7 @@
 // Prompt 90 — Hive invite links: the public preview/accept endpoints
 // (/api/hive-invites/*) and the owner/admin management endpoints that hang
 // off the Hives routes (/api/hives/:id/invite-link*).
-import jwt from 'jsonwebtoken';
+import { readAccountSession } from '../lib/accountSessions.js';
 import { query, getClient } from '../db/index.js';
 import {
   resolveCode, acceptInvite, trySkipSpot, recordArrival, rememberInvite,
@@ -14,10 +14,10 @@ import { excludeSystemClause } from '../lib/systemUser.js';
 
 const INVALID_CODE = { error: "This invite link isn't valid anymore. Ask the Hive for a new one." };
 
-function _viewerUserId(req) {
+async function _viewerUserId(req) {
   const token = req.cookies?.token;
   if (!token) return null;
-  try { return jwt.verify(token, process.env.JWT_SECRET).userId; } catch { return null; }
+  try { return (await readAccountSession(token))?.userId ?? null; } catch { return null; }
 }
 
 async function _myRole(hiveId, userId) {
@@ -84,7 +84,7 @@ export async function getHiveInvitePreview(req, res) {
       if (openRoles.length) joinForm = { openRoles };
     }
 
-    const viewerUserId = _viewerUserId(req);
+    const viewerUserId = await _viewerUserId(req);
     let viewer = null;
     if (viewerUserId) {
       const [{ rows: [acct] }, { rows: [member] }, { rows: [profile] }, { rows: [owner] }] = await Promise.all([

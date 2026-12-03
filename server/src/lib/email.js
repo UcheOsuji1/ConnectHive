@@ -118,6 +118,23 @@ function _ctaButton(href, label) {
     </tr>`;
 }
 
+export async function sendAccountSecurityEmail(to, title, message, confirmationUrl) {
+  const timestamp = new Date().toISOString();
+  const guidance = 'If you do not recognize this activity, review your TrueHive sessions and contact hello@truehive.app.';
+  const response = await sendEmail({
+    to,
+    subject: `TrueHive account security: ${title}`,
+    text: [title, message, timestamp, confirmationUrl, guidance].filter(Boolean).join('\n\n'),
+    html: _htmlWrap(`
+      <tr><td style="padding:24px 40px;color:#1E1B18;">
+        <h1>${title}</h1><p>${message}</p><p>${timestamp}</p><p>${guidance}</p>
+      </td></tr>
+      ${confirmationUrl ? _ctaButton(confirmationUrl, 'Confirm email address') : ''}
+    `),
+  });
+  if (!response || response.error) throw new Error('Transactional email was not accepted.');
+}
+
 // ── Verification email ─────────────────────────────────────────────────────────
 
 export async function sendVerificationEmail(to, rawToken) {
