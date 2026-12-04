@@ -169,6 +169,7 @@ try {
             await expect(preview).toHaveAttribute('data-preview-theme', mode);
             await expect(preview).toHaveAttribute('data-chat-pattern', 'honeycomb');
             await expect(preview).toContainText('Welcome, neighbors');
+            await expect(preview.locator('p')).toHaveCSS('color', mode === 'dark' ? 'rgb(248, 244, 234)' : 'rgb(30, 27, 24)');
             const opacity = page.getByRole('slider', { name: 'Background opacity' });
             await opacity.focus();
             await opacity.press('ArrowRight');

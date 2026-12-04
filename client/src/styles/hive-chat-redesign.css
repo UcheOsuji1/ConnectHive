@@ -817,6 +817,7 @@
   align-items: start;
 }
 .hc-appearance-preview-panel { position: sticky; top: 20px; }
+.hc-appearance-editor .hc-background-preview p { color: var(--th-text); }
 .hc-appearance-layout input[type='file'] { width: 100%; }
 .hc-appearance-layout input[type='color'] { min-height: 36px; }
 @media (max-width: 800px) {
