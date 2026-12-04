@@ -740,7 +740,8 @@ function loadCategoryConfig() {
 
 // ── Main layout ───────────────────────────────────────────────────────────────
 export default function HiveDashboardLayout() {
-  const { id: hiveId } = useParams();
+  const { id } = useParams();
+  const hiveId = id?.toLowerCase();
   const navigate       = useNavigate();
   const { user }       = useAuth();
 
@@ -820,29 +821,34 @@ export default function HiveDashboardLayout() {
   }, [hiveId]);
 
   useEffect(() => {
+    let current = true;
     setLoading(true);
     setHiveError(null);
+    setChatUnread(0);
+    setReportCount(0);
     api.get(`/api/hives/${hiveId}`)
       .then(data => {
+        if (!current) return;
         setHive(data.hive);
         if (data.hive?.my_role) {
           api.post(`/api/hives/${hiveId}/seen`, {}).catch(() => {});
           // Fetch chat unread count for badge
           api.get(`/api/hives/${hiveId}/messages/unread-count`)
-            .then(d => setChatUnread(d.count ?? 0))
+            .then(d => { if (current) setChatUnread(d.count ?? 0); })
             .catch(() => {});
           // Open report-group count for the sidebar badge — 403s quietly for
           // a plain member (api.get rejects), which is the correct "no badge"
           // outcome for them anyway.
           if (['owner', 'admin'].includes(data.hive?.my_role)) {
             api.get(`/api/hives/${hiveId}/reports?status=open`)
-              .then(d => setReportCount((d.groups ?? []).length))
+              .then(d => { if (current) setReportCount((d.groups ?? []).length); })
               .catch(() => {});
           }
         }
       })
-      .catch(err => setHiveError(err.status === 404 ? 'not_found' : 'error'))
-      .finally(() => setLoading(false));
+      .catch(err => { if (current) setHiveError(err.status === 404 ? 'not_found' : 'error'); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, [hiveId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadTools = useCallback(() => {
@@ -855,7 +861,7 @@ export default function HiveDashboardLayout() {
   // the claims are reference counted, moving between Hive pages never releases
   // the room, so other members never see you blink offline mid-navigation.
   useEffect(() => {
-    if (!hiveId || !hive?.my_role) return;
+    if (!hiveId || hive?.hive_id !== hiveId || !hive.my_role) return;
     const onBackgroundUpdate = ({ hive_id, chat_background, chat_appearance }) => {
       if (hive_id === hiveId) setHive(previous => previous?.hive_id === hiveId ? { ...previous, chat_background, chat_appearance } : previous);
     };
@@ -865,17 +871,17 @@ export default function HiveDashboardLayout() {
       socket.off('hive_chat_background_updated', onBackgroundUpdate);
       leaveHive(hiveId);
     };
-  }, [hiveId, hive?.my_role]);
+  }, [hiveId, hive?.hive_id, hive?.my_role]);
 
   const isOwner  = ['owner', 'admin'].includes(hive?.my_role);
   const isMember = Boolean(hive?.my_role);
 
   function refreshHive(updates) {
-    setHive(prev => ({ ...prev, ...updates }));
+    setHive(prev => prev?.hive_id === hiveId ? { ...prev, ...updates } : prev);
   }
 
   // ── Loading ──────────────────────────────────────────────────────────────────
-  if (loading) {
+  if (loading || (!hiveError && hive && hive.hive_id !== hiveId)) {
     return (
       <>
         <Navbar />

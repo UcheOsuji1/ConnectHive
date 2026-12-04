@@ -22,20 +22,22 @@ try {
     await context.route('**/api/**', async route => {
       const url = new URL(route.request().url());
       const path = url.pathname;
+      const isOtherHive = path.startsWith('/api/hives/other-sample');
       if (path.endsWith('/chat-wallpaper')) {
         const method = route.request().method();
         if (method === 'PUT') wallpaper = true;
         if (method === 'DELETE') wallpaper = false;
-        return route.fulfill(method === 'GET' && wallpaper
+        return route.fulfill(method === 'GET' && wallpaper && !isOtherHive
           ? { body: wallpaperFixture, contentType: 'image/webp' }
           : { status: 204 });
       }
       let data;
       if (path === '/api/auth/me') data = { user: { userId: 'viewer', fullName: 'Sam Rivera', emailVerified: true, hasProfile: true, hasActiveHive: true } };
-      if (path === '/api/hives/sample') data = { hive: {
-        hive_id: 'sample', hive_name: 'Sunday Workshop', category_name: 'Social Groups', category_slug: 'social',
+      if (path === '/api/hives/sample' || path === '/api/hives/other-sample') data = { hive: {
+        hive_id: isOtherHive ? 'other-sample' : 'sample', hive_name: isOtherHive ? 'Book Club' : 'Sunday Workshop',
+        category_name: 'Social Groups', category_slug: 'social',
         my_role: role, role, member_count: 2, max_members: 10, welcome_seen_at: '2026-12-01', onboarding_status: 'completed',
-        chat_background: 'gold-glow',
+        chat_background: isOtherHive ? 'classic' : 'gold-glow',
       } };
       if (path === '/api/hives/sample/home') data = { recentMessages: [], activity: [], recentPhotos: [], stats: {} };
       if (path.endsWith('/plans')) data = { plans: [], summary: {} };
@@ -152,14 +154,33 @@ try {
           await page.screenshot({ path: join(out, prefix + '-' + view + '.png') });
           if (!before && view === 'appearance') {
             const preview = page.getByRole('region', { name: 'Chat appearance preview' });
-            await page.getByLabel('Preview theme').selectOption('dark');
+            const editor = page.locator('.hc-appearance-layout');
+            const panelIsDark = await editor.evaluate(el => {
+              const canvas = document.createElement('canvas').getContext('2d');
+              canvas.fillStyle = getComputedStyle(el).backgroundColor;
+              canvas.fillRect(0, 0, 1, 1);
+              return canvas.getImageData(0, 0, 1, 1).data[0] < 100;
+            });
+            expect(panelIsDark).toBe(mode === 'dark');
+            await page.getByLabel('Preview theme').selectOption(mode);
             await page.getByLabel('Pattern', { exact: true }).selectOption('honeycomb');
             await page.getByLabel('Chat welcome banner').fill('Welcome, neighbors');
             await expect(preview).toHaveAttribute('data-chat-wallpaper', 'visible');
-            await expect(preview).toHaveAttribute('data-preview-theme', 'dark');
+            await expect(preview).toHaveAttribute('data-preview-theme', mode);
             await expect(preview).toHaveAttribute('data-chat-pattern', 'honeycomb');
             await expect(preview).toContainText('Welcome, neighbors');
-            await page.screenshot({ path: join(out, prefix + '-appearance-editor.png') });
+            const opacity = page.getByRole('slider', { name: 'Background opacity' });
+            await opacity.focus();
+            await opacity.press('ArrowRight');
+            await expect(opacity).toHaveValue('66');
+            await editor.screenshot({ path: join(out, prefix + '-appearance-editor.png') });
+            for (const editorWidth of [850, 390]) {
+              await page.setViewportSize({ width: editorWidth, height: 900 });
+              await expect(preview).toBeVisible();
+              expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+              await editor.screenshot({ path: join(out, prefix + '-appearance-editor-' + editorWidth + '.png') });
+            }
+            await page.setViewportSize({ width, height: 900 });
             await page.getByRole('button', { name: 'Reset chat appearance' }).click();
             await expect(page.getByLabel('Chat background')).toHaveValue('classic');
             await page.getByRole('button', { name: 'Cancel edits' }).click();
@@ -186,6 +207,18 @@ try {
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
             await page.screenshot({ path: join(out, prefix + '-matrix-' + (view.replace('/', '-') || 'home') + '.png') });
           }
+        }
+        if (!before) {
+          await page.goto(base + '/hive/sample/appearance');
+          await expect(page.getByLabel('Chat background')).toHaveValue('gold-glow');
+          await page.evaluate(() => {
+            history.pushState(null, '', '/hive/other-sample/appearance');
+            dispatchEvent(new PopStateEvent('popstate'));
+          });
+          await expect(page.locator('.hdl-wrapper')).toContainText('Book Club');
+          await expect(page.getByLabel('Chat background')).toHaveValue('classic');
+          await expect(page.getByRole('region', { name: 'Chat appearance preview' }))
+            .not.toHaveAttribute('data-chat-wallpaper', 'visible');
         }
       }
     } else {

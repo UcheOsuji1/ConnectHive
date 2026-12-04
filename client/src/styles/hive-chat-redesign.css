@@ -783,3 +783,43 @@
   box-shadow: inset 2px 0 color-mix(in srgb, var(--hc-accent, var(--th-gold)) 30%, var(--th-gold));
 }
 .hc-wallpaper-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.hc-appearance-editor {
+  max-width: 960px;
+  --hw-charcoal: var(--th-text);
+  --hw-text-primary: var(--th-text);
+  --hw-text-secondary: var(--th-muted);
+  --hw-text-muted: var(--th-muted);
+  --hw-taupe: var(--th-muted);
+  --hw-ivory-50: var(--th-input-bg);
+  --hw-sand-200: var(--th-input-border);
+  --hw-border: var(--th-border);
+  --hw-gold: var(--th-highlight);
+  --hw-gold-text: var(--th-gold);
+  --hw-gold-dim: var(--th-hover);
+  color: var(--th-text);
+}
+.hc-appearance-editor .hw-settings-card { background: var(--th-card); }
+.hc-appearance-editor .hw-settings-footer { flex-wrap: wrap; }
+.hc-appearance-editor .hw-settings-save-btn { color: var(--th-on-gold); }
+.hc-appearance-editor .hw-settings-error { color: var(--th-danger); }
+.hc-appearance-editor .hw-settings-success { color: var(--th-text); }
+.hc-appearance-editor .hw-leave-cancel-btn { background: var(--th-card); }
+.hc-appearance-editor .hw-leave-cancel-btn:hover:not(:disabled) { background: var(--th-hover); }
+.hc-appearance-editor :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--th-gold);
+  outline-offset: 3px;
+}
+.hc-appearance-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.hc-appearance-preview-panel { position: sticky; top: 20px; }
+.hc-appearance-layout input[type='file'] { width: 100%; }
+.hc-appearance-layout input[type='color'] { min-height: 36px; }
+@media (max-width: 800px) {
+  .hc-appearance-layout { grid-template-columns: minmax(0, 1fr); }
+  .hc-appearance-preview-panel { position: static; }
+}

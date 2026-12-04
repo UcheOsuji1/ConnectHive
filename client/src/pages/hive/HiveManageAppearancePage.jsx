@@ -99,10 +99,10 @@ export default function HiveManageAppearancePage() {
   }
 
   return (
-    <div className="hw-settings">
+    <div className="hw-settings hc-appearance-editor">
       <div className="hw-overview-header">
         <h2 className="hw-overview-title">Appearance</h2>
-        <p className="hw-overview-sub">Cover, logo, tagline and pinned goal — what members see first.</p>
+        <p className="hw-overview-sub">Manage your Hive identity and default chat appearance.</p>
       </div>
 
       <div className="hw-settings-card">
@@ -133,7 +133,7 @@ export default function HiveManageAppearancePage() {
       </div>
 
       <form className="hw-settings-form" onSubmit={handleSave}>
-        <div className="hw-settings-card">
+        <div className="hw-settings-card hc-appearance-layout">
           <div className="hw-settings-field">
             <label className="hw-settings-label" htmlFor="hive-chat-background">Chat background</label>
             <select id="hive-chat-background" className="hw-settings-input" value={chatBackground}
@@ -179,11 +179,12 @@ export default function HiveManageAppearancePage() {
               ['blur', 'Background blur', 0, 16, 'px'],
               ['scale', 'Background scaling', 100, 200, '%'],
             ].map(([key, label, min, max, unit]) => (
-              <label key={key} className="hw-settings-label hc-appearance-range">
-                <span>{label}</span><output aria-hidden="true">{appearance[key]}{unit}</output>
-                <input type="range" min={min} max={max} value={appearance[key]}
+              <div key={key} className="hw-settings-label hc-appearance-range">
+                <label htmlFor={`hive-chat-${key}`}>{label}</label>
+                <output aria-hidden="true">{appearance[key]}{unit}</output>
+                <input id={`hive-chat-${key}`} type="range" min={min} max={max} value={appearance[key]}
                   onChange={event => changeAppearance(key, event.target.valueAsNumber)} />
-              </label>
+              </div>
             ))}
             <label className="hw-settings-label" htmlFor="hive-chat-position">Background positioning</label>
             <select id="hive-chat-position" className="hw-settings-input" value={appearance.position}
@@ -193,6 +194,8 @@ export default function HiveManageAppearancePage() {
             <label className="hw-settings-label" htmlFor="hive-chat-banner">Chat welcome banner</label>
             <input id="hive-chat-banner" className="hw-settings-input" maxLength={140} value={appearance.banner}
               onChange={event => changeAppearance('banner', event.target.value)} />
+          </div>
+          <div className="hw-settings-field hc-appearance-preview-panel">
             <label className="hw-settings-label" htmlFor="hive-chat-preview-theme">Preview theme</label>
             <select id="hive-chat-preview-theme" className="hw-settings-input" value={previewTheme}
               onChange={event => setPreviewTheme(event.target.value)}>
@@ -211,22 +214,24 @@ export default function HiveManageAppearancePage() {
               setResetWallpaper(true);
             }}>Reset chat appearance</button>
           </div>
+        </div>
+        <div className="hw-settings-card">
           <div className="hw-settings-field">
             <div className="hw-settings-field-head">
-              <label className="hw-settings-label">Tagline</label>
+              <label className="hw-settings-label" htmlFor="hive-appearance-tagline">Tagline</label>
               <span className={['hw-settings-charcount', tagline.length > 90 ? 'hw-settings-charcount--over' : ''].filter(Boolean).join(' ')}>
                 {tagline.length}/90
               </span>
             </div>
             <div className="hw-settings-hint">One line under your Hive's name</div>
-            <input type="text" className="hw-settings-input" value={tagline} maxLength={90}
+            <input id="hive-appearance-tagline" type="text" className="hw-settings-input" value={tagline} maxLength={90}
                    onChange={e => setTagline(e.target.value)} placeholder="A short line that captures your Hive" />
           </div>
 
           <div className="hw-settings-field">
-            <label className="hw-settings-label">Pinned Goal</label>
+            <label className="hw-settings-label" htmlFor="hive-appearance-goal">Pinned Goal</label>
             <div className="hw-settings-hint">Shown on Hive Home</div>
-            <textarea className="hw-settings-textarea" rows={2} value={pinnedGoal}
+            <textarea id="hive-appearance-goal" className="hw-settings-textarea" rows={2} value={pinnedGoal}
                       onChange={e => setPinnedGoal(e.target.value)}
                       placeholder="What is this Hive working toward?" />
           </div>
