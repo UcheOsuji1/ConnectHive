@@ -74,7 +74,8 @@ export function AuthProvider({ children }) {
 
   // ── login ─────────────────────────────────────────────────────────────────────
   const login = useCallback(async (email, password) => {
-    await api.post('/api/auth/login', { email, password });
+    const result = await api.post('/api/auth/login', { email, password });
+    if (result.mfaRequired) return result;
     // Always follow up with /me so we get hasProfile + hasActiveHive
     const me = await api.get('/api/auth/me');
     setUser(me.user);

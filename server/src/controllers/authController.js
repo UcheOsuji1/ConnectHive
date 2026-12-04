@@ -1,5 +1,4 @@
 import bcrypt       from 'bcryptjs';
-import jwt           from 'jsonwebtoken';
 import crypto        from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { query, getClient } from '../db/index.js';
@@ -8,9 +7,11 @@ import {
   sendPasswordResetEmail,
   sendPasswordChangedEmail,
   sendAccountDeletionEmail,
+  sendAccountSecurityEmail,
 } from '../lib/email.js';
-import { invalidateTokenVersion } from '../middleware/auth.js';
-import { disconnectUserSockets }  from '../realtime/socket.js';
+import { accountDevice, accountTransaction, createAccountSession, readAccountSession, recentlyAuthenticated, securityEvent, sessionCookie as COOKIE_OPTS, setAccountSession } from '../lib/accountSessions.js';
+import { consumeMfaChallenge, requireMfaChallenge } from './accountMfaController.js';
+import { disconnectAccountSession, disconnectUserSockets }  from '../realtime/socket.js';
 import { financialBlockers, assertNoFinancialBlockers, hasPlus } from '../lib/billingStore.js';
 import { BILLING_DELETE_MESSAGE } from '../lib/billingPolicy.js';
 import { POLICY_VERSION, MIN_AGE, ageFromDob } from '../lib/policy.js';
@@ -21,9 +22,6 @@ import { siteAdminEmails } from '../lib/siteAdmin.js';
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const SALT_ROUNDS = 10;
-const JWT_EXPIRY  = '7d';
-const COOKIE_TTL  = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
-
 const isProd       = process.env.NODE_ENV === 'production';
 const CLIENT_URL   = process.env.CLIENT_URL;
 
@@ -35,18 +33,6 @@ function recordSignIn(userId, method) {
   query('INSERT INTO sign_in_events (user_id, method) VALUES ($1, $2)', [userId, method])
     .catch(err => console.error('[auth] sign_in_events insert failed:', err.message));
 }
-
-// sameSite is 'lax' in every environment — the API is first-party at
-// api.truehive.app (same site as truehive.app), so it doesn't need 'none'.
-// 'none' was only ever needed for a cross-site API origin, and iOS Safari
-// in particular refuses cross-site SameSite=None cookies in several cases.
-const COOKIE_OPTS = {
-  httpOnly: true,
-  sameSite: 'lax',
-  secure:   isProd,
-  maxAge:   COOKIE_TTL,
-  path:     '/',
-};
 
 // Short-lived cookie used only during the OAuth redirect round-trip.
 const STATE_COOKIE_OPTS = {
@@ -69,8 +55,27 @@ function isValidEmail(str) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str);
 }
 
-function signToken(userId, tokenVersion) {
-  return jwt.sign({ userId, tokenVersion }, process.env.JWT_SECRET, { expiresIn: JWT_EXPIRY });
+async function startSession(req, res, userId, version, kind, fresh = true) {
+  const device = accountDevice(req);
+  const { session, notifyAddress } = await accountTransaction(async client => {
+    const { rows: [account] } = await client.query(
+      'SELECT email, email_verified FROM users WHERE user_id = $1 AND token_version = $2 FOR UPDATE', [userId, version],
+    );
+    const canNotify = account?.email_verified && kind.startsWith('login_') && device !== 'Unknown device';
+    const seen = canNotify && await client.query(
+      `SELECT 1 FROM account_security_events WHERE user_id = $1 AND device = $2
+       AND kind IN ('registered', 'login_password', 'login_google')
+       AND created_at > NOW() - interval '90 days' LIMIT 1`, [userId, device],
+    );
+    const session = await createAccountSession(client, userId, version, device, fresh);
+    await securityEvent(client, userId, kind, device);
+    return { session, notifyAddress: canNotify && !seen.rowCount ? account.email : null };
+  });
+  setAccountSession(res, session);
+  if (notifyAddress) {
+    void sendAccountSecurityEmail(notifyAddress, 'New sign-in', 'Your TrueHive account signed in using ' + device + '.')
+      .catch(() => console.error('[auth] sign-in notification delivery failed'));
+  }
 }
 
 function generateToken() {
@@ -237,8 +242,7 @@ export async function register(req, res) {
       .then(rawToken => sendVerificationEmail(user.email, rawToken))
       .catch(e => console.error('[auth/register] verification email failed:', e.message));
 
-    const token = signToken(user.user_id, user.token_version);
-    res.cookie('token', token, COOKIE_OPTS);
+    await startSession(req, res, user.user_id, user.token_version, 'registered', false);
 
     return res.status(201).json({
       user: {
@@ -263,7 +267,7 @@ export async function login(req, res) {
   try {
     const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password || password.length > 4096) {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
 
@@ -281,12 +285,22 @@ export async function login(req, res) {
     if (!user.password_hash) return res.status(401).json({ error: INVALID });
 
     const match = await bcrypt.compare(password, user.password_hash);
-    if (!match) return res.status(401).json({ error: INVALID });
+    if (!match) {
+      void query(`INSERT INTO account_security_events (user_id, kind, device)
+        SELECT $1, 'login_failed', $2 WHERE NOT EXISTS (
+          SELECT 1 FROM account_security_events WHERE user_id = $1 AND kind = 'login_failed'
+            AND created_at > NOW() - interval '15 minutes')`, [user.user_id, accountDevice(req)])
+        .catch(() => console.error('[auth] failed sign-in event was not recorded'));
+      return res.status(401).json({ error: INVALID });
+    }
 
     if (user.account_status === 'suspended') {
       return res.status(403).json({ error: 'Your account is suspended. Contact hello@truehive.app.' });
     }
 
+    if (await requireMfaChallenge(res, user.user_id, user.token_version, 'password', 'default')) {
+      return res.status(202).json({ mfaRequired: true });
+    }
     await _cancelPendingDeletionIfAny(user.user_id);
     if (user.account_status === 'pending_deletion') user.account_status = 'active';
 
@@ -294,8 +308,7 @@ export async function login(req, res) {
       .catch(e => console.error('[auth/login] last_login update failed:', e.message));
     recordSignIn(user.user_id, 'password');
 
-    const token = signToken(user.user_id, user.token_version);
-    res.cookie('token', token, COOKIE_OPTS);
+    await startSession(req, res, user.user_id, user.token_version, 'login_password');
 
     return res.json({
       user: {
@@ -312,25 +325,41 @@ export async function login(req, res) {
 
 // ── logout ────────────────────────────────────────────────────────────────────
 
-export async function logout(req, res) {
-  // Invalidate all existing sessions for this user by bumping token_version.
-  const raw = req.cookies?.token;
-  if (raw) {
-    try {
-      const payload = jwt.verify(raw, process.env.JWT_SECRET);
-      const userId = payload.userId;
-      // Clear cache immediately so the 30s window doesn't shelter the old token.
-      invalidateTokenVersion(userId);
-      // Disconnect any open sockets for this user.
-      disconnectUserSockets(userId);
-      query('UPDATE users SET token_version = token_version + 1 WHERE user_id = $1', [userId])
-        .catch(e => console.error('[auth/logout] version bump failed:', e.message));
-    } catch { /* expired/invalid token — no bump needed */ }
+export async function completeMfaLogin(req, res) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const user = await consumeMfaChallenge(req, res);
+    if (!user) return res.status(401).json({ error: 'The code or sign-in request was not accepted. Try a current code or start sign-in again.' });
+    await _cancelPendingDeletionIfAny(user.user_id);
+    await startSession(req, res, user.user_id, user.token_version, user.method === 'google' ? 'login_google' : 'login_password');
+    query('UPDATE users SET last_login = NOW() WHERE user_id = $1', [user.user_id]).catch(() => {});
+    recordSignIn(user.user_id, user.method);
+    const destinations = { delete: '/settings?confirmDelete=1', email: '/settings/security?view=email', mfa: '/settings/security?view=mfa', home: '/home' };
+    return res.json({ next: destinations[user.destination] ?? null });
+  } catch {
+    return res.status(503).json({ error: 'Could not complete sign-in. Please try again.' });
   }
-  // Reuse COOKIE_OPTS directly — a clearCookie with options that don't match
-  // the cookie's original attributes silently fails to clear it.
+}
+
+export async function logout(req, res) {
   res.clearCookie('token', COOKIE_OPTS);
-  return res.json({ message: 'Logged out.' });
+  try {
+    const session = await readAccountSession(req.cookies?.token).catch(error => {
+      if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') return null;
+      throw error;
+    });
+    if (session?.sid) {
+      await query('DELETE FROM account_sessions WHERE user_id = $1 AND session_id = $2', [session.userId, session.sid]);
+      disconnectAccountSession(session.sid);
+    } else if (session) {
+      await query('UPDATE users SET token_version = token_version + 1 WHERE user_id = $1 AND token_version = $2',
+        [session.userId, session.tokenVersion]);
+      disconnectUserSockets(session.userId);
+    }
+    return res.json({ message: 'Logged out.' });
+  } catch {
+    return res.status(503).json({ error: 'The browser was signed out, but session revocation could not be confirmed.' });
+  }
 }
 
 // ── getMe ─────────────────────────────────────────────────────────────────────
@@ -405,7 +434,7 @@ export async function getMe(req, res) {
 
 // ── Google OAuth ──────────────────────────────────────────────────────────────
 
-export function googleRedirect(req, res) {
+export async function googleRedirect(req, res) {
   if (!process.env.GOOGLE_CLIENT_ID) {
     return res.status(503).json({ error: 'Google sign-in is not configured on this server.' });
   }
@@ -415,8 +444,15 @@ export function googleRedirect(req, res) {
   // Only the literal value is ever accepted — never a URL. Accepting an
   // arbitrary redirect target from a query string here would be an open
   // redirect the moment googleCallback trusted it back.
-  if (req.query?.intent === 'confirm-delete') {
-    res.cookie('oauth_intent', 'confirm-delete', STATE_COOKIE_OPTS);
+  const intent = ['confirm-delete', 'confirm-email', 'confirm-mfa'].includes(req.query?.intent) ? req.query.intent : null;
+  if (intent) {
+    const session = await readAccountSession(req.cookies?.token).catch(() => null);
+    if (!session) return res.redirect(`${CLIENT_URL}/login`);
+    res.cookie('oauth_intent', intent, STATE_COOKIE_OPTS);
+    res.cookie('oauth_account', session.userId, STATE_COOKIE_OPTS);
+  } else {
+    res.clearCookie('oauth_intent', STATE_COOKIE_OPTS);
+    res.clearCookie('oauth_account', STATE_COOKIE_OPTS);
   }
 
   // Waitlist referral code (Prompt 89) — validated to the exact 8-character
@@ -435,6 +471,7 @@ export function googleRedirect(req, res) {
     access_type: 'offline',
     scope:       ['openid', 'email', 'profile'],
     state,
+    ...(intent ? { prompt: 'select_account' } : {}),
   });
   return res.redirect(url);
 }
@@ -452,8 +489,14 @@ export async function googleCallback(req, res) {
   // Read and clear unconditionally — whatever happens next, this single-use
   // cookie doesn't survive the round trip either way.
   const confirmDelete = req.cookies?.oauth_intent === 'confirm-delete';
+  const confirmEmail = req.cookies?.oauth_intent === 'confirm-email';
+  const confirmMfa = req.cookies?.oauth_intent === 'confirm-mfa';
+  const expectedAccount = req.cookies?.oauth_account;
+  res.clearCookie('oauth_account', { ...STATE_COOKIE_OPTS, maxAge: 0 });
   res.clearCookie('oauth_intent', { ...STATE_COOKIE_OPTS, maxAge: 0 });
-  const postLoginUrl = confirmDelete ? `${CLIENT_URL}/settings?confirmDelete=1` : `${CLIENT_URL}/home`;
+  const postLoginUrl = confirmDelete ? `${CLIENT_URL}/settings?confirmDelete=1`
+    : confirmEmail ? `${CLIENT_URL}/settings/security?view=email`
+      : confirmMfa ? `${CLIENT_URL}/settings/security?view=mfa` : `${CLIENT_URL}/home`;
 
   const oauthRef = req.cookies?.oauth_ref;
   res.clearCookie('oauth_ref', { ...STATE_COOKIE_OPTS, maxAge: 0 });
@@ -490,17 +533,26 @@ export async function googleCallback(req, res) {
       [googleId],
     );
 
+    if (confirmDelete || confirmEmail || confirmMfa) {
+      const currentSession = await readAccountSession(req.cookies?.token).catch(() => null);
+      if (!expectedAccount || currentSession?.userId !== expectedAccount || identityRows[0]?.user_id !== expectedAccount) {
+        return res.redirect(`${CLIENT_URL}/login?error=oauth_account_mismatch`);
+      }
+    }
     if (identityRows.length > 0 && identityRows[0].account_status === 'suspended') {
       return res.redirect(`${CLIENT_URL}/login?error=account_suspended`);
     }
 
     if (identityRows.length > 0) {
       const { user_id, token_version } = identityRows[0];
+      const destination = confirmDelete ? 'delete' : confirmEmail ? 'email' : confirmMfa ? 'mfa' : 'home';
+      if (await requireMfaChallenge(res, user_id, token_version, 'google', destination)) {
+        return res.redirect(`${CLIENT_URL}/login?mfa=1`);
+      }
       await _cancelPendingDeletionIfAny(user_id);
       query('UPDATE users SET last_login = NOW() WHERE user_id = $1', [user_id]).catch(() => {});
       recordSignIn(user_id, 'google');
-      const jwtToken = signToken(user_id, token_version);
-      res.cookie('token', jwtToken, COOKIE_OPTS);
+      await startSession(req, res, user_id, token_version, 'login_google');
       return res.redirect(postLoginUrl);
     }
 
@@ -510,117 +562,89 @@ export async function googleCallback(req, res) {
       [email],
     );
 
-    if (userRows.length > 0 && userRows[0].account_status === 'suspended') {
-      return res.redirect(`${CLIENT_URL}/login?error=account_suspended`);
-    }
-
+    if (userRows.length || confirmDelete) return res.redirect(`${CLIENT_URL}/login?error=oauth_failed`);
     let userId;
     let tokenVersion;
+    // 3. No existing account — create one (no password, email pre-verified).
+    // Consent is recorded here because the "Sign up with Google" button on the
+    // signup page is gated behind the Terms checkbox (client-side). The consent
+    // timestamp and policy version are stored so the record exists server-side.
+    let toWaitlist = (await isWaitlistOn()) && !siteAdminEmails().includes(email);
 
-    if (userRows.length > 0) {
-      // Link Google identity to the existing account.
-      userId       = userRows[0].user_id;
-      tokenVersion = userRows[0].token_version;
-      await _cancelPendingDeletionIfAny(userId);
-      await query(
-        `INSERT INTO auth_identities (user_id, provider, provider_user_id, email)
-         VALUES ($1, 'google', $2, $3)
-         ON CONFLICT (provider, provider_user_id) DO NOTHING`,
-        [userId, googleId, email],
-      );
-      // Google verified the email — mark it verified in our DB too.
-      await query(
-        'UPDATE users SET email_verified = TRUE, last_login = NOW() WHERE user_id = $1',
-        [userId],
-      );
-    } else {
-      // 3. No existing account — create one (no password, email pre-verified).
-      // Consent is recorded here because the "Sign up with Google" button on the
-      // signup page is gated behind the Terms checkbox (client-side). The consent
-      // timestamp and policy version are stored so the record exists server-side.
-      let toWaitlist = (await isWaitlistOn()) && !siteAdminEmails().includes(email);
+    const inviteHive = oauthHi ? await resolveHiveInviteCode(oauthHi) : null;
 
-      const inviteHive = oauthHi ? await resolveHiveInviteCode(oauthHi) : null;
+    const client = await getClient();
+    let skippedLine = false;
+    try {
+      await client.query('BEGIN');
 
-      const client = await getClient();
-      let skippedLine = false;
-      try {
-        await client.query('BEGIN');
-
-        if (inviteHive && toWaitlist) {
-          const spot = await trySkipSpot(client, inviteHive.hive_id);
-          if (spot) { toWaitlist = false; skippedLine = true; }
-        }
-
-        const { rows: [newUser] } = await client.query(
-          `INSERT INTO users (email, password_hash, email_verified, terms_accepted_at, terms_policy_version, access_status)
-           VALUES ($1, NULL, TRUE, NOW(), $2, $3)
-           RETURNING user_id, token_version`,
-          [email, POLICY_VERSION, toWaitlist ? 'waiting' : 'active'],
-        );
-        userId       = newUser.user_id;
-        tokenVersion = newUser.token_version;
-
-        await client.query(
-          `INSERT INTO auth_identities (user_id, provider, provider_user_id, email)
-           VALUES ($1, 'google', $2, $3)`,
-          [userId, googleId, email],
-        );
-
-        // Pre-fill profile with name from Google.
-        if (name) {
-          await client.query(
-            'INSERT INTO profiles (user_id, full_name) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-            [userId, name],
-          );
-        }
-
-        if (toWaitlist) {
-          await createEntry(client, userId, { refCode: oauthRef });
-        } else if (skippedLine) {
-          await createEntry(client, userId, { refCode: oauthRef });
-          await letIn(client, [userId], { reason: 'hive_invite', batchId: null, requireVerifiedEmail: false });
-          await client.query(`UPDATE site_waitlist SET youre_in_seen_at = NOW() WHERE user_id = $1`, [userId]);
-        } else if (oauthRef) {
-          await recordReferral(client, userId, oauthRef);
-        }
-        // Google emails are verified at creation, so a credited friend
-        // counts immediately regardless of waitlist status — no separate
-        // verify-email step for them. Safe unconditionally: a no-op when
-        // there's nothing to credit.
-        await creditReferral(client, userId);
-
-        if (inviteHive) {
-          await client.query(
-            `INSERT INTO hive_invite_joins (hive_id, user_id, skipped_line) VALUES ($1, $2, $3)
-             ON CONFLICT (hive_id, user_id) DO UPDATE SET skipped_line = EXCLUDED.skipped_line`,
-            [inviteHive.hive_id, userId, skippedLine],
-          );
-          await client.query(
-            `INSERT INTO pending_hive_invites (user_id, hive_id) VALUES ($1, $2)
-             ON CONFLICT (user_id) DO UPDATE SET hive_id = EXCLUDED.hive_id, created_at = NOW()`,
-            [userId, inviteHive.hive_id],
-          );
-        }
-
-        await client.query('COMMIT');
-      } catch (txErr) {
-        await client.query('ROLLBACK');
-        throw txErr;
-      } finally {
-        client.release();
+      if (inviteHive && toWaitlist) {
+        const spot = await trySkipSpot(client, inviteHive.hive_id);
+        if (spot) { toWaitlist = false; skippedLine = true; }
       }
 
-      recordSignIn(userId, 'google');
-      const jwtToken = signToken(userId, tokenVersion);
-      res.cookie('token', jwtToken, COOKIE_OPTS);
-      return res.redirect(toWaitlist ? `${CLIENT_URL}/waitlist` : postLoginUrl);
+      const { rows: [newUser] } = await client.query(
+        `INSERT INTO users (email, password_hash, email_verified, terms_accepted_at, terms_policy_version, access_status)
+         VALUES ($1, NULL, TRUE, NOW(), $2, $3)
+         RETURNING user_id, token_version`,
+        [email, POLICY_VERSION, toWaitlist ? 'waiting' : 'active'],
+      );
+      userId       = newUser.user_id;
+      tokenVersion = newUser.token_version;
+
+      await client.query(
+        `INSERT INTO auth_identities (user_id, provider, provider_user_id, email)
+         VALUES ($1, 'google', $2, $3)`,
+        [userId, googleId, email],
+      );
+
+      // Pre-fill profile with name from Google.
+      if (name) {
+        await client.query(
+          'INSERT INTO profiles (user_id, full_name) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+          [userId, name],
+        );
+      }
+
+      if (toWaitlist) {
+        await createEntry(client, userId, { refCode: oauthRef });
+      } else if (skippedLine) {
+        await createEntry(client, userId, { refCode: oauthRef });
+        await letIn(client, [userId], { reason: 'hive_invite', batchId: null, requireVerifiedEmail: false });
+        await client.query(`UPDATE site_waitlist SET youre_in_seen_at = NOW() WHERE user_id = $1`, [userId]);
+      } else if (oauthRef) {
+        await recordReferral(client, userId, oauthRef);
+      }
+      // Google emails are verified at creation, so a credited friend
+      // counts immediately regardless of waitlist status — no separate
+      // verify-email step for them. Safe unconditionally: a no-op when
+      // there's nothing to credit.
+      await creditReferral(client, userId);
+
+      if (inviteHive) {
+        await client.query(
+          `INSERT INTO hive_invite_joins (hive_id, user_id, skipped_line) VALUES ($1, $2, $3)
+           ON CONFLICT (hive_id, user_id) DO UPDATE SET skipped_line = EXCLUDED.skipped_line`,
+          [inviteHive.hive_id, userId, skippedLine],
+        );
+        await client.query(
+          `INSERT INTO pending_hive_invites (user_id, hive_id) VALUES ($1, $2)
+           ON CONFLICT (user_id) DO UPDATE SET hive_id = EXCLUDED.hive_id, created_at = NOW()`,
+          [userId, inviteHive.hive_id],
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (txErr) {
+      await client.query('ROLLBACK');
+      throw txErr;
+    } finally {
+      client.release();
     }
 
     recordSignIn(userId, 'google');
-    const jwtToken = signToken(userId, tokenVersion);
-    res.cookie('token', jwtToken, COOKIE_OPTS);
-    return res.redirect(postLoginUrl);
+    await startSession(req, res, userId, tokenVersion, 'login_google');
+    return res.redirect(toWaitlist ? `${CLIENT_URL}/waitlist` : postLoginUrl);
 
   } catch (err) {
     console.error('[auth/googleCallback]', err);
@@ -653,7 +677,9 @@ export async function resendVerification(req, res) {
 export async function verifyEmail(req, res) {
   try {
     const { token: rawToken } = req.body ?? {};
-    if (!rawToken) return res.status(400).json({ error: 'Token is required.' });
+    if (typeof rawToken !== 'string' || !/^[a-f0-9]{64}$/.test(rawToken)) {
+      return res.status(400).json({ error: 'This verification link is invalid or has expired.' });
+    }
 
     const tokenHash = hashToken(rawToken);
     const { rows } = await query(
@@ -672,7 +698,14 @@ export async function verifyEmail(req, res) {
     const client = await getClient();
     try {
       await client.query('BEGIN');
-      await client.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [tokenId]);
+      await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE', [userId]);
+      const consumed = await client.query(
+        'UPDATE auth_tokens SET used_at = NOW() WHERE id = $1 AND used_at IS NULL AND expires_at > NOW()', [tokenId],
+      );
+      if (!consumed.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'This verification link is invalid or has expired.' });
+      }
       await client.query('UPDATE users SET email_verified = TRUE WHERE user_id = $1', [userId]);
       // Credit whoever referred this user (now that their email is verified),
       // and separately re-check this user's OWN tier in case they already
@@ -705,32 +738,28 @@ export async function forgotPassword(req, res) {
   // regardless of whether the email is registered or not.
   res.json(RESPONSE);
 
-  if (!email || !isValidEmail(email)) return;
+  if (typeof email !== 'string' || !isValidEmail(email)) return;
 
   // Token work happens asynchronously after the response is already sent.
   try {
-    const { rows } = await query(
-      'SELECT user_id FROM users WHERE email = $1',
-      [email.toLowerCase()],
-    );
-    if (rows.length > 0) {
-      const userId    = rows[0].user_id;
-      const rawToken  = generateToken();
-      const tokenHash = hashToken(rawToken);
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-
-      await query('DELETE FROM auth_tokens WHERE user_id = $1 AND type = $2', [userId, 'password_reset']);
-      await query(
-        `INSERT INTO auth_tokens (user_id, type, token_hash, expires_at)
-         VALUES ($1, 'password_reset', $2, $3)`,
-        [userId, tokenHash, expiresAt],
+    const rawToken = generateToken();
+    const emailAddress = email.trim().toLowerCase();
+    const sent = await accountTransaction(async client => {
+      const { rows: [user] } = await client.query(
+        "SELECT user_id FROM users WHERE email = $1 AND password_hash IS NOT NULL AND account_status IN ('active', 'pending_deletion') FOR UPDATE",
+        [emailAddress],
       );
-
-      sendPasswordResetEmail(email.toLowerCase(), rawToken)
-        .catch(e => console.error('[auth/forgotPassword] email failed:', e.message));
-    }
+      if (!user) return false;
+      await client.query("DELETE FROM auth_tokens WHERE user_id = $1 AND type = 'password_reset'", [user.user_id]);
+      await client.query(
+        `INSERT INTO auth_tokens (user_id, type, token_hash, expires_at)
+         VALUES ($1, 'password_reset', $2, NOW() + interval '1 hour')`, [user.user_id, hashToken(rawToken)],
+      );
+      return true;
+    });
+    if (sent) await sendPasswordResetEmail(emailAddress, rawToken);
   } catch (err) {
-    console.error('[auth/forgotPassword]', err);
+    console.error('[auth/forgotPassword] request failed', err.code ?? err.name);
   }
 }
 
@@ -738,7 +767,7 @@ export async function resetPassword(req, res) {
   try {
     const { token: rawToken, password } = req.body ?? {};
 
-    if (!rawToken || !password || password.length < 8) {
+    if (typeof rawToken !== 'string' || !/^[a-f0-9]{64}$/.test(rawToken) || typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
       return res.status(400).json({ error: 'Token and a password of at least 8 characters are required.' });
     }
 
@@ -759,17 +788,19 @@ export async function resetPassword(req, res) {
     const { id: tokenId, user_id: userId, email } = rows[0];
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    // Mark token used + update password + invalidate all sessions via token_version bump.
-    await Promise.all([
-      query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [tokenId]),
-      query(
-        'UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE user_id = $2',
-        [passwordHash, userId],
-      ),
-    ]);
-
-    // Clear cache immediately and disconnect all open sockets for this user.
-    invalidateTokenVersion(userId);
+    const changed = await accountTransaction(async client => {
+      const { rowCount } = await client.query("SELECT user_id FROM users WHERE user_id = $1 AND password_hash IS NOT NULL AND account_status IN ('active', 'pending_deletion') FOR UPDATE", [userId]);
+      if (!rowCount) return false;
+      const consumed = await client.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1 AND used_at IS NULL AND expires_at > NOW()', [tokenId]);
+      if (!consumed.rowCount) return false;
+      await client.query('UPDATE users SET password_hash = $1, token_version = token_version + 1 WHERE user_id = $2', [passwordHash, userId]);
+      await client.query("DELETE FROM auth_tokens WHERE user_id = $1 AND type = 'password_reset'", [userId]);
+      await client.query('DELETE FROM account_sessions WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM pending_account_emails WHERE user_id = $1', [userId]);
+      await securityEvent(client, userId, 'password_reset', accountDevice(req));
+      return true;
+    });
+    if (!changed) return res.status(400).json({ error: 'This reset link is invalid or has expired.' });
     disconnectUserSockets(userId);
 
     // Notify the account owner that their password changed (non-blocking).
@@ -786,16 +817,10 @@ export async function resetPassword(req, res) {
 // ── Account deletion ──────────────────────────────────────────────────────────
 
 const ACCOUNT_PURGE_GRACE_DAYS = 30;
-const REAUTH_WINDOW_MS = 10 * 60 * 1000;
-
-function _isLoginFresh(lastLogin) {
-  return Boolean(lastLogin) && (Date.now() - new Date(lastLogin).getTime()) < REAUTH_WINDOW_MS;
-}
-
 // Hives this user owns with no other active member — these get soft-deleted
 // alongside the account, the same way leaveHive archives a sole owner's Hive.
-async function _soloOwnedHives(userId) {
-  const { rows } = await query(
+async function _soloOwnedHives(userId, db = { query }) {
+  const { rows } = await db.query(
     `SELECT h.hive_id, h.hive_name
        FROM hive_members hm
        JOIN hives h ON h.hive_id = hm.hive_id AND h.hive_status = 'active'
@@ -814,8 +839,8 @@ async function _soloOwnedHives(userId) {
 // to silently empty-out a community of other people as a side effect of one
 // person leaving. They must transfer ownership or delete the Hive themselves
 // (deleteHive) first.
-async function _ownershipBlockers(userId) {
-  const { rows } = await query(
+async function _ownershipBlockers(userId, db = { query }) {
+  const { rows } = await db.query(
     `SELECT h.hive_id, h.hive_name,
             COUNT(*) FILTER (WHERE hm2.user_id != $1)::int AS other_members
        FROM hive_members hm
@@ -833,7 +858,7 @@ export async function getDeletionCheck(req, res) {
   try {
     const userId = req.userId;
     const { rows: [user] } = await query(
-      `SELECT password_hash, last_login FROM users WHERE user_id = $1`,
+      `SELECT password_hash FROM users WHERE user_id = $1`,
       [userId],
     );
     if (!user) return res.status(404).json({ error: 'User not found.' });
@@ -843,7 +868,7 @@ export async function getDeletionCheck(req, res) {
       _soloOwnedHives(userId),
     ]);
 
-    const reauthRequired = _isLoginFresh(user.last_login) ? null : (user.password_hash ? 'password' : 'google');
+    const reauthRequired = recentlyAuthenticated(req.accountSession) ? null : (user.password_hash ? 'password' : 'google');
 
     const paidBlockers = await financialBlockers(userId);
     const { rows: recurring } = await query(`SELECT 1 FROM billing_subscriptions WHERE user_id=$1 AND status NOT IN ('canceled','expired','incomplete_expired','refunded') AND NOT cancel_at_period_end`, [userId]);
@@ -857,10 +882,11 @@ export async function getDeletionCheck(req, res) {
 export async function deleteAccount(req, res) {
   try {
     const userId = req.userId;
-    const { password } = req.body ?? {};
+    const { password, confirm } = req.body ?? {};
+    if (confirm !== true) return res.status(400).json({ error: 'Confirm that you want to delete your account.' });
 
     const { rows: [user] } = await query(
-      `SELECT email, password_hash, last_login, account_status FROM users WHERE user_id = $1`,
+      `SELECT email, password_hash, account_status FROM users WHERE user_id = $1`,
       [userId],
     );
     if (!user) return res.status(404).json({ error: 'User not found.' });
@@ -868,7 +894,7 @@ export async function deleteAccount(req, res) {
       return res.status(400).json({ error: 'Your account is already scheduled for deletion.' });
     }
 
-    if (!_isLoginFresh(user.last_login)) {
+    if (!recentlyAuthenticated(req.accountSession)) {
       if (user.password_hash) {
         if (!password) {
           return res.status(403).json({ error: 'Confirm your password to continue.', reauth: 'password' });
@@ -889,14 +915,31 @@ export async function deleteAccount(req, res) {
       });
     }
 
-    const soloHives = await _soloOwnedHives(userId);
+    let soloHives;
     const scheduledFor = new Date(Date.now() + ACCOUNT_PURGE_GRACE_DAYS * 24 * 60 * 60 * 1000);
 
     const client = await getClient();
     try {
       await client.query('BEGIN');
-      await client.query('SELECT user_id FROM users WHERE user_id=$1 FOR UPDATE', [userId]);
+      const locked = await client.query("SELECT user_id FROM users WHERE user_id=$1 AND token_version=$2 AND account_status='active' FOR UPDATE", [userId, req.accountSession.tokenVersion]);
+      if (!locked.rowCount) throw Object.assign(new Error('Please sign in again.'), { status: 401 });
+      if (req.accountSession.sid) {
+        const session = await client.query('SELECT session_id FROM account_sessions WHERE user_id=$1 AND session_id=$2 AND expires_at > NOW() FOR UPDATE', [userId, req.accountSession.sid]);
+        if (!session.rowCount) throw Object.assign(new Error('Please sign in again.'), { status: 401 });
+      }
+      await client.query(`SELECT h.hive_id FROM hives h JOIN hive_members hm USING (hive_id)
+       WHERE hm.user_id = $1 AND hm.role = 'owner' AND hm.membership_status = 'active' AND h.hive_status = 'active'
+       ORDER BY h.hive_id FOR UPDATE OF h`, [userId]);
+      if ((await _ownershipBlockers(userId, client)).length) {
+        throw Object.assign(new Error('Transfer ownership or delete your shared Hives before deleting your account.'), { status: 409 });
+      }
+      soloHives = await _soloOwnedHives(userId, client);
       await assertNoFinancialBlockers(userId, client);
+      const recurring = await client.query(`SELECT 1 FROM billing_subscriptions WHERE user_id=$1
+        AND status NOT IN ('canceled','expired','incomplete_expired','refunded') AND NOT cancel_at_period_end`, [userId]);
+      if (recurring.rowCount) {
+        throw Object.assign(new Error('Cancel your subscriptions in Billing & Subscriptions before deleting your account.'), { status: 409 });
+      }
       for (const h of soloHives) {
         await client.query(
           `UPDATE hives
@@ -914,6 +957,9 @@ export async function deleteAccount(req, res) {
           WHERE user_id = $1`,
         [userId],
       );
+      await client.query('DELETE FROM account_sessions WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM pending_account_emails WHERE user_id = $1', [userId]);
+      await securityEvent(client, userId, 'account_deletion_requested', accountDevice(req));
       await client.query('COMMIT');
     } catch (txErr) {
       await client.query('ROLLBACK');
@@ -922,7 +968,6 @@ export async function deleteAccount(req, res) {
       client.release();
     }
 
-    invalidateTokenVersion(userId);
     disconnectUserSockets(userId);
     res.clearCookie('token', COOKIE_OPTS);
 

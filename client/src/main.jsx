@@ -20,6 +20,7 @@ function stripQuery(url) {
   try {
     const u = new URL(url);
     u.search = '';
+    u.hash = '';
     return u.toString();
   } catch {
     return url;
@@ -31,6 +32,14 @@ function beforeSend(event, hint) {
   if (NOISE_PATTERNS.some(p => p.test(message))) return null;
 
   if (event.request?.url) event.request.url = stripQuery(event.request.url);
+  for (const breadcrumb of event.breadcrumbs ?? []) {
+    for (const key of ['from', 'to', 'url']) {
+      if (typeof breadcrumb.data?.[key] === 'string') {
+        const value = breadcrumb.data[key];
+        if (value.includes('#verify-email-change=')) breadcrumb.data[key] = value.split('#')[0];
+      }
+    }
+  }
   if (event.exception?.values) {
     for (const v of event.exception.values) {
       if (v.stacktrace?.frames) {

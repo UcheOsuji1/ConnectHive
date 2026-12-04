@@ -1,7 +1,6 @@
 import { query } from '../db/index.js';
 import { CONTENT_TABLE, hiveNameFor } from './reportsController.js';
 import { createNotification } from './notificationsController.js';
-import { invalidateTokenVersion } from '../middleware/auth.js';
 import { disconnectUserSockets } from '../realtime/socket.js';
 import { REASON_LABELS } from '../lib/email.js';
 import { listMetros } from '../lib/metros.js';
@@ -20,7 +19,6 @@ async function suspendUser(userId, note) {
       WHERE user_id = $1`,
     [userId, note ?? null],
   );
-  invalidateTokenVersion(userId);
   disconnectUserSockets(userId);
 }
 

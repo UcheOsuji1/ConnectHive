@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 export default function RequireAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();
+  const inSettings = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
 
   if (loading) {
     return (
@@ -43,13 +44,13 @@ export default function RequireAuth() {
   // route sends it back to /waitlist. Checked before youreInPending: a
   // waiting account is never also youreInPending.
   if (user.accessStatus === 'waiting' &&
-      !['/waitlist', '/settings', '/confirm-details'].includes(location.pathname)) {
+      !inSettings && !['/waitlist', '/confirm-details'].includes(location.pathname)) {
     return <Navigate to="/waitlist" replace />;
   }
 
   // Let in but hasn't seen the "You're in" screen yet — route there first,
   // same way requireConsent routes to /confirm-details above.
-  if (user.youreInPending && !['/youre-in', '/settings'].includes(location.pathname)) {
+  if (user.youreInPending && !inSettings && location.pathname !== '/youre-in') {
     return <Navigate to="/youre-in" replace />;
   }
 
@@ -59,7 +60,7 @@ export default function RequireAuth() {
   // the code itself, so a user who navigates away to browse first isn't
   // trapped into bouncing back here on every render.
   if (user.pendingHiveInvite && user.hasProfile &&
-      !['/profile-setup', '/settings'].includes(location.pathname) &&
+      !inSettings && location.pathname !== '/profile-setup' &&
       !location.pathname.startsWith('/i/')) {
     let alreadyRedirected = false;
     try { alreadyRedirected = sessionStorage.getItem('th_hi_redirected') === user.pendingHiveInvite.code; } catch { /* ignore */ }

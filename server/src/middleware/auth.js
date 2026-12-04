@@ -1,30 +1,9 @@
 import {ensureDatabaseNamespace} from '../lib/billingRuntime.js';
-import jwt   from 'jsonwebtoken';
+import { readAccountSession } from '../lib/accountSessions.js';
 import * as Sentry from '@sentry/node';
 import { query } from '../db/index.js';
 import { touchLastActive, touchActiveDay } from '../lib/activity.js';
 import { expireEntitlements } from '../lib/billingStore.js';
-
-// Cache DB token_version lookups to avoid a per-request query.
-// Exported so socket.js can reuse the same cache at connect time.
-const versionCache  = new Map(); // userId → { version, expiresAt }
-const CACHE_TTL_MS  = 30_000;
-
-export async function dbTokenVersion(userId) {
-  const cached = versionCache.get(userId);
-  if (cached && cached.expiresAt > Date.now()) return cached.version;
-
-  const { rows } = await query('SELECT token_version FROM users WHERE user_id = $1', [userId]);
-  const version = rows[0]?.token_version ?? 0;
-  versionCache.set(userId, { version, expiresAt: Date.now() + CACHE_TTL_MS });
-  return version;
-}
-
-// Call this wherever token_version is incremented so the cache doesn't serve
-// stale data for up to 30 seconds after a logout or password reset.
-export function invalidateTokenVersion(userId) {
-  versionCache.delete(userId);
-}
 
 export async function requireAuth(req, res, next) {
   const token = req.cookies?.token;
@@ -32,16 +11,15 @@ export async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Not authenticated' });
   }
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = payload.userId;
-    Sentry.setUser({ id: payload.userId }); // id only — never email or name
-
-    // Verify the token's version matches the DB (detects post-logout sessions).
-    if (payload.tokenVersion !== undefined) {
-      const dbVersion = await dbTokenVersion(payload.userId);
-      if (payload.tokenVersion !== dbVersion) {
-        return res.status(401).json({ error: 'Session expired — please log in again' });
-      }
+    const session = req.accountSession ?? await readAccountSession(token);
+    if (!session) return res.status(401).json({ error: 'Session expired. Please log in again.' });
+    req.accountSession = session;
+    req.userId = session.userId;
+    Sentry.setUser({ id: session.userId });
+    if (session.sid && Date.now() - new Date(session.last_active).getTime() > 5 * 60 * 1000) {
+      void query(`UPDATE account_sessions SET last_active = NOW()
+        WHERE session_id = $1 AND last_active < NOW() - interval '5 minutes'`, [session.sid])
+        .catch(() => console.error('[auth] session activity update failed'));
     }
 
     if(process.env.BILLING_ENABLED==='live'){try{await ensureDatabaseNamespace();}catch{return res.status(503).json({error:'Billing environment verification is pending.'});}}

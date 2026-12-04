@@ -36,6 +36,7 @@ async function request(path, { body, method = 'GET', headers = {} } = {}) {
   // comes back 403 'waitlisted'. One place to catch it, same as 428 above.
   if (res.status === 403 && data?.code === 'waitlisted' &&
       !['/waitlist', '/settings'].includes(window.location.pathname) &&
+      !window.location.pathname.startsWith('/settings/') &&
       !window.location.pathname.startsWith('/i/')) {
     window.location.href = '/waitlist';
   }

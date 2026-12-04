@@ -5,7 +5,7 @@ import { parseCookie } from 'cookie';
 import { query } from '../db/index.js';
 import { requireMembership } from '../lib/hiveMembership.js';
 import { requireChannelAccess } from '../lib/hiveChannels.js';
-import { dbTokenVersion } from '../middleware/auth.js';
+import { readAccountSession } from '../lib/accountSessions.js';
 import { touchLastActive, touchActiveDay } from '../lib/activity.js';
 import { relayTyping } from '../controllers/dmController.js';
 
@@ -68,6 +68,10 @@ export function disconnectUserSockets(userId) {
   io.in(`user:${userId}`).disconnectSockets(true);
 }
 
+export function disconnectAccountSession(sessionId) {
+  io?.in(`session:${sessionId}`).disconnectSockets(true);
+}
+
 // Kick a user from a hive room without disconnecting their socket.
 // Called by hivesController after setting membership_status = 'removed'.
 export async function evictUserFromHive(hiveId, userId) {
@@ -116,14 +120,9 @@ export function initSocket(httpServer, allowedOrigins) {
   io.use(async (socket, next) => {
     try {
       const cookies = parseCookie(socket.handshake.headers.cookie ?? '');
-      const payload = jwt.verify(cookies.token, process.env.JWT_SECRET);
-
-      if (payload.tokenVersion !== undefined) {
-        const dbVersion = await dbTokenVersion(payload.userId);
-        if (payload.tokenVersion !== dbVersion) {
-          return next(new Error('Unauthorized'));
-        }
-      }
+      const payload = await readAccountSession(cookies.token);
+      if (!payload) return next(new Error('Unauthorized'));
+      socket.data.sessionId = payload.sid;
 
       // Waitlist gate (Prompt 89) — a waiting user has nothing to connect a
       // socket for (chat, presence, notifications all live behind a Hive).
@@ -147,8 +146,20 @@ export function initSocket(httpServer, allowedOrigins) {
   io.on('connection', (socket) => {
     const userId = socket.data.userId;
 
+    const token = parseCookie(socket.handshake.headers.cookie ?? '').token;
+    const revalidate = async () => Boolean(await readAccountSession(token).catch(() => null));
+    socket.use(async (_packet, next) => {
+      if (await revalidate()) return next();
+      socket.disconnect(true);
+    });
+    const timer = setInterval(async () => {
+      if (!(await revalidate())) socket.disconnect(true);
+    }, 15_000);
+    socket.once('disconnect', () => clearInterval(timer));
+
     // Personal room — used for targeted events (access revocation, DMs, etc.)
     socket.join(`user:${userId}`);
+    if (socket.data.sessionId) socket.join(`session:${socket.data.sessionId}`);
     touchLastActive(userId);
     touchActiveDay(userId);
 

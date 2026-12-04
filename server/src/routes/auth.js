@@ -3,6 +3,7 @@ import rateLimit     from 'express-rate-limit';
 import {
   register,
   login,
+  completeMfaLogin,
   logout,
   getMe,
   googleRedirect,
@@ -13,6 +14,7 @@ import {
   resetPassword,
   submitConsent,
 } from '../controllers/authController.js';
+import { requireTrustedOrigin } from '../middleware/accountOrigin.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -30,9 +32,27 @@ const registerLimiter = rateLimit({
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,  // 15 minutes
   max: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many login attempts — try again in 15 minutes.' },
+});
+
+const mfaLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many verification attempts. Try again in 15 minutes.' },
+});
+
+const resendVerificationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 4,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many verification emails. Try again in 15 minutes.' },
 });
 
 const forgotLimiter = rateLimit({
@@ -55,6 +75,7 @@ const resetLimiter = rateLimit({
 
 router.post('/register', registerLimiter, register);
 router.post('/login',    loginLimiter,    login);
+router.post('/mfa', requireTrustedOrigin, mfaLimiter, completeMfaLogin);
 router.post('/logout',                   logout);
 router.get('/me',        requireAuth,     getMe);
 
@@ -64,7 +85,7 @@ router.get('/google/callback', googleCallback);
 
 // Email verification
 router.post('/verify-email',          verifyEmail);
-router.post('/resend-verification',   requireAuth, resendVerification);
+router.post('/resend-verification',   requireAuth, resendVerificationLimiter, resendVerification);
 
 // Password reset
 router.post('/forgot-password', forgotLimiter, forgotPassword);
