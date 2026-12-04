@@ -27,10 +27,14 @@ export function getIO() {
   return io;
 }
 
-export function publishHiveChatBackground(hiveId, background) {
+export function publishHiveChatBackground(hiveId, background, appearance) {
   io?.to(`hive:${hiveId}`).emit('hive_chat_background_updated', {
-    hive_id: hiveId, chat_background: background,
+    hive_id: hiveId, chat_background: background, chat_appearance: appearance,
   });
+}
+
+export function publishHiveChatWallpaper(hiveId) {
+  io?.to(`hive:${hiveId}`).emit('hive_chat_wallpaper_updated', { hive_id: hiveId });
 }
 
 // Build the presence payload for a hive, omitting invisible members.

@@ -14,7 +14,7 @@ import {
   hiveHasCollabData,
 } from '../lib/compatibility.js';
 import { createNotification } from './notificationsController.js';
-import { evictUserFromHive, publishHiveChatBackground } from '../realtime/socket.js';
+import { evictUserFromHive, publishHiveChatBackground, publishHiveChatWallpaper } from '../realtime/socket.js';
 import { getCategoryConfig, getProjectRooms } from '../lib/categoryConfig.js';
 import { PLAN_END } from './eventsController.js';
 import { getAttendanceRate } from './checkinsController.js';
@@ -1393,7 +1393,7 @@ export const updateHive = async (req, res) => {
       'description', 'pinned_goal', 'ground_rules', 'icebreaker',
       'cadence', 'location', 'location_type', 'max_members',
       'join_policy', 'discoverable', 'tagline', 'purpose', 'founder_note',
-      'metro_key', 'chat_background',
+      'metro_key', 'chat_background', 'chat_appearance',
     ];
     const updates = {};
     if (req.body.join_policy && req.body.join_policy !== 'open' && (await query('SELECT 1 FROM hive_monetization WHERE hive_id=$1', [hiveId])).rows.length) {
@@ -1517,6 +1517,22 @@ export const updateHive = async (req, res) => {
     if ('chat_background' in updates && !['classic', 'gold-glow', 'noir'].includes(updates.chat_background)) {
       return res.status(400).json({ error: 'Choose an available chat background.' });
     }
+    const removeWallpaper = req.body.remove_chat_wallpaper === true &&
+      'chat_background' in updates && 'chat_appearance' in updates;
+    if ('chat_appearance' in updates) {
+      const settings = updates.chat_appearance;
+      const keys = ['accent', 'opacity', 'blur', 'position', 'scale', 'banner', 'pattern'];
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings) ||
+          Object.keys(settings).some(key => !keys.includes(key)) ||
+          (settings.accent !== undefined && (typeof settings.accent !== 'string' || !/^#[a-f0-9]{6}$/i.test(settings.accent))) ||
+          (settings.position !== undefined && !['top', 'center', 'bottom'].includes(settings.position)) ||
+          (settings.banner !== undefined && (typeof settings.banner !== 'string' || settings.banner.length > 140)) ||
+          (settings.pattern !== undefined && !['none', 'honeycomb'].includes(settings.pattern)) ||
+          [['opacity', 0, 100], ['blur', 0, 16], ['scale', 100, 200]].some(([key, min, max]) =>
+            settings[key] !== undefined && (!Number.isInteger(settings[key]) || settings[key] < min || settings[key] > max))
+      ) return res.status(400).json({ error: 'Invalid chat appearance settings.' });
+      updates.chat_appearance = JSON.stringify(settings);
+    }
     if (policyChange) updates.gender_policy = policyChange;
     const keys = Object.keys(updates);
     const vals = Object.values(updates);
@@ -1530,6 +1546,9 @@ export const updateHive = async (req, res) => {
         `UPDATE hives SET ${setClauses}, updated_at = NOW() WHERE hive_id = $${keys.length + 1}`,
         [...vals, hiveId],
       );
+      if (removeWallpaper) {
+        await client.query('DELETE FROM hive_chat_wallpapers WHERE hive_id = $1', [hiveId]);
+      }
       if (policyChange && policyChange !== 'open') {
         // The reject path's own status; the notice below says why instead.
         ({ rows: closed } = await client.query(
@@ -1566,9 +1585,10 @@ export const updateHive = async (req, res) => {
       [hiveId],
     );
 
-    if ('chat_background' in updates) {
-      publishHiveChatBackground(hiveId, updated.chat_background);
+    if ('chat_background' in updates || 'chat_appearance' in updates) {
+      publishHiveChatBackground(hiveId, updated.chat_background, updated.chat_appearance);
     }
+    if (removeWallpaper) publishHiveChatWallpaper(hiveId);
     res.json({ hive: updated, closed_requests: closed.length });
   } catch (err) {
     console.error('[hives/updateHive]', err);

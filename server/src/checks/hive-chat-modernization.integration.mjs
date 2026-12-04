@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
+import sharp from 'sharp';
 import { createRequire } from 'node:module';
 
 if (process.env.P71B_ISOLATED !== '1') throw new Error('Run with the isolated PostgreSQL preload.');
@@ -97,6 +98,61 @@ try {
       socket.once(event, value => { clearTimeout(timer); resolve(value); });
     });
   }
+  const appearance = { accent: '#235b64', opacity: 40, blur: 3, position: 'top', scale: 160, pattern: 'honeycomb', banner: 'Welcome!' };
+  assert.equal((await call('member', '', { chat_appearance: appearance }, 'PATCH')).status, 403);
+  for (const invalid of [{ opacity: 101 }, { blur: -1 }, { accent: ['#235b64'] }, { wallpaper: 'external' }]) {
+    assert.equal((await call('owner', '', { chat_appearance: invalid }, 'PATCH')).status, 400);
+  }
+  const appearanceEvent = receive(member, 'hive_chat_background_updated');
+  assert.equal((await call('admin', '', { chat_appearance: appearance }, 'PATCH')).status, 200);
+  assert.deepEqual((await appearanceEvent).chat_appearance, appearance);
+  assert.deepEqual((await call('member', '')).data.hive.chat_appearance, appearance);
+  const { rows: [secondHive] } = await pool.query(
+    "INSERT INTO hives (creator_user_id, hive_name, hive_code) VALUES ($1, 'Other Fixture', 'FIXTURE2') RETURNING hive_id, chat_appearance",
+    [people.outsider.user_id],
+  );
+  await pool.query("INSERT INTO hive_members (hive_id, user_id, role, onboarding_status) VALUES ($1, $2, 'owner', 'completed')",
+    [secondHive.hive_id, people.outsider.user_id]);
+  assert.deepEqual(secondHive.chat_appearance, {});
+  assert.equal((await call('owner', '', { chat_appearance: {} }, 'PATCH')).status, 200);
+  assert.deepEqual((await call('member', '')).data.hive.chat_appearance, {});
+  console.log('PASS appearance controls are validated, persisted, scoped per Hive and broadcast to members');
+
+  function wallpaperRequest(role, method = 'GET', body, type = 'image/png', hiveId = id) {
+    return fetch(base + '/api/hives/' + hiveId + '/chat-wallpaper', {
+      method, headers: { cookie: cookie(role), 'content-type': type }, body,
+    });
+  }
+  const makeImage = background => sharp({ create: { width: 8, height: 8, channels: 3, background } }).png().toBuffer();
+  const png = await makeImage('#3a6171');
+  assert.equal((await wallpaperRequest('member', 'PUT', png)).status, 403);
+  assert.equal((await wallpaperRequest('owner', 'PUT', png, 'image/svg+xml')).status, 415);
+  assert.equal((await wallpaperRequest('owner', 'PUT', png, 'image/jpeg')).status, 415);
+  assert.equal((await wallpaperRequest('owner', 'PUT', Buffer.from('invalid PNG'))).status, 400);
+  assert.equal((await wallpaperRequest('owner', 'PUT', Buffer.alloc(2 * 1024 * 1024 + 1))).status, 413);
+  const wallpaperUpdated = receive(member, 'hive_chat_wallpaper_updated');
+  assert.equal((await wallpaperRequest('owner', 'PUT', png)).status, 204);
+  assert.equal((await wallpaperUpdated).hive_id, id);
+  const wallpaperResponse = await wallpaperRequest('member');
+  assert.equal(wallpaperResponse.status, 200);
+  assert.equal(wallpaperResponse.headers.get('cache-control'), 'private, no-store');
+  assert.equal(wallpaperResponse.headers.get('content-type'), 'image/webp');
+  const firstWallpaper = Buffer.from(await wallpaperResponse.arrayBuffer());
+  assert.equal((await sharp(firstWallpaper).metadata()).format, 'webp');
+  assert.equal((await wallpaperRequest('outsider')).status, 403);
+  assert.equal((await wallpaperRequest('owner', 'GET', undefined, undefined, secondHive.hive_id)).status, 403);
+  assert.equal((await wallpaperRequest('outsider', 'GET', undefined, undefined, secondHive.hive_id)).status, 204);
+  assert.equal((await wallpaperRequest('admin', 'PUT', await makeImage('#b36758'))).status, 204);
+  assert.notDeepEqual(Buffer.from(await (await wallpaperRequest('member')).arrayBuffer()), firstWallpaper);
+  assert.equal((await wallpaperRequest('member', 'DELETE')).status, 403);
+  assert.equal((await wallpaperRequest('admin', 'DELETE')).status, 204);
+  assert.equal((await wallpaperRequest('member')).status, 204);
+  assert.equal((await wallpaperRequest('owner', 'PUT', png)).status, 204);
+  assert.equal((await call('owner', '', {
+    chat_background: 'classic', chat_appearance: {}, remove_chat_wallpaper: true,
+  }, 'PATCH')).status, 200);
+  assert.equal((await wallpaperRequest('member')).status, 204);
+  console.log('PASS wallpaper decode, size and type limits, private delivery, replacement, removal and Hive isolation');
   const typing = receive(admin, 'typing_update');
   owner.emit('typing_start', room);
   assert.equal((await typing).channel_id, pair.channel_id);

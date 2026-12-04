@@ -110,6 +110,11 @@ CREATE TABLE IF NOT EXISTS hives (
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS cadence TEXT;
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS chat_background TEXT NOT NULL DEFAULT 'classic'
   CHECK (chat_background IN ('classic', 'gold-glow', 'noir'));
+ALTER TABLE hives ADD COLUMN IF NOT EXISTS chat_appearance JSONB NOT NULL DEFAULT '{}'::jsonb;
+CREATE TABLE IF NOT EXISTS hive_chat_wallpapers (
+  hive_id UUID PRIMARY KEY REFERENCES hives(hive_id) ON DELETE CASCADE,
+  image BYTEA NOT NULL CHECK (octet_length(image) BETWEEN 1 AND 2097152)
+);
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS hive_values JSONB NOT NULL DEFAULT '[]';
 
 -- Idempotent: Hive deletion lifecycle ('active'/'archived' -> 'deleted').

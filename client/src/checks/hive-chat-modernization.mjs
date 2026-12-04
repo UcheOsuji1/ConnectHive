@@ -16,10 +16,20 @@ try {
   ]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: mode, reducedMotion: 'reduce' });
     let saved = false;
+    let wallpaper = true;
+    const wallpaperFixture = Buffer.from('UklGRi4AAABXRUJQVlA4ICIAAABwAQCdASoIAAgAAUAmJYgCdAFAAAD+5fo/mb8KPk54oAAA', 'base64');
     await context.route('**/socket.io/**', route => route.abort());
     await context.route('**/api/**', async route => {
       const url = new URL(route.request().url());
       const path = url.pathname;
+      if (path.endsWith('/chat-wallpaper')) {
+        const method = route.request().method();
+        if (method === 'PUT') wallpaper = true;
+        if (method === 'DELETE') wallpaper = false;
+        return route.fulfill(method === 'GET' && wallpaper
+          ? { body: wallpaperFixture, contentType: 'image/webp' }
+          : { status: 204 });
+      }
       let data;
       if (path === '/api/auth/me') data = { user: { userId: 'viewer', fullName: 'Sam Rivera', emailVerified: true, hasProfile: true, hasActiveHive: true } };
       if (path === '/api/hives/sample') data = { hive: {
@@ -74,6 +84,12 @@ try {
         await page.reload();
         await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-background', 'classic');
         await page.getByRole('checkbox', { name: 'Use the classic background' }).uncheck();
+        await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-wallpaper', 'visible');
+        await page.getByRole('checkbox', { name: 'Hide uploaded wallpapers' }).check();
+        await expect(page.locator('.hc-root')).not.toHaveAttribute('data-chat-wallpaper', 'visible');
+        await page.reload();
+        await expect(page.getByRole('checkbox', { name: 'Hide uploaded wallpapers' })).toBeChecked();
+        await page.getByRole('checkbox', { name: 'Hide uploaded wallpapers' }).uncheck();
         await page.getByLabel('Message text').selectOption('large');
         await page.getByLabel('Message spacing').selectOption('roomy');
         await page.reload();
@@ -134,6 +150,29 @@ try {
           await page.goto(base + '/hive/sample/' + view);
           await expect(page.getByRole('heading', { name: new RegExp('^' + view + '$', 'i') })).toBeVisible();
           await page.screenshot({ path: join(out, prefix + '-' + view + '.png') });
+          if (!before && view === 'appearance') {
+            const preview = page.getByRole('region', { name: 'Chat appearance preview' });
+            await page.getByLabel('Preview theme').selectOption('dark');
+            await page.getByLabel('Pattern', { exact: true }).selectOption('honeycomb');
+            await page.getByLabel('Chat welcome banner').fill('Welcome, neighbors');
+            await expect(preview).toHaveAttribute('data-chat-wallpaper', 'visible');
+            await expect(preview).toHaveAttribute('data-preview-theme', 'dark');
+            await expect(preview).toHaveAttribute('data-chat-pattern', 'honeycomb');
+            await expect(preview).toContainText('Welcome, neighbors');
+            await page.screenshot({ path: join(out, prefix + '-appearance-editor.png') });
+            await page.getByRole('button', { name: 'Reset chat appearance' }).click();
+            await expect(page.getByLabel('Chat background')).toHaveValue('classic');
+            await page.getByRole('button', { name: 'Cancel edits' }).click();
+            await expect(page.getByLabel('Chat background')).toHaveValue('gold-glow');
+            await page.getByRole('button', { name: 'Remove wallpaper' }).click();
+            await expect(preview).not.toHaveAttribute('data-chat-wallpaper', 'visible');
+            await page.getByLabel('Chat wallpaper').setInputFiles({
+              name: 'wallpaper.webp', mimeType: 'image/webp', buffer: wallpaperFixture,
+            });
+            await expect(preview).toHaveAttribute('data-chat-wallpaper', 'visible');
+            await page.getByRole('button', { name: 'Save wallpaper' }).click();
+            await expect(page.getByRole('button', { name: 'Remove wallpaper' })).toBeEnabled();
+          }
         }
         if (!before && process.env.HIVE_THEME_MATRIX === '1') {
           const views = ['', 'chat/general-id', 'events', 'members', 'media', 'tools', 'about',

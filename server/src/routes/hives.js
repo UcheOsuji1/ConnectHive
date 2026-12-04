@@ -1,7 +1,10 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/index.js';
 import { isUuid } from '../lib/isUuid.js';
+import {
+  getChatWallpaper, removeChatWallpaper, requireWallpaperEditor, saveChatWallpaper,
+} from '../controllers/hiveChatWallpaperController.js';
 import { getInviteLink, updateInviteLink, resetInviteLink } from '../controllers/hiveInvitesController.js';
 import {
   getHive,
@@ -172,6 +175,16 @@ const messageSearchLimiter = rateLimit({
   message: { error: 'Too many message searches. Try again in a minute.' },
 });
 
+const wallpaperEditLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 10,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many wallpaper changes. Try again in a minute.' },
+});
+const wallpaperBody = raw({ type: 'image/*', limit: '2mb', inflate: false });
+
 // Keyed on the authenticated user, not IP — requireAuth runs first on both
 // routes these guard, so req.userId is always set by the time they run.
 const hiveCreationLimiter = rateLimit({
@@ -266,6 +279,13 @@ for (const param of [
 router.get('/:id',             requireAuth, getHive);
 router.put('/:id',             requireAuth, updateHive);
 router.patch('/:id',           requireAuth, updateHive);
+router.get('/:id/chat-wallpaper', requireAuth, getChatWallpaper);
+router.put('/:id/chat-wallpaper', requireAuth, requireWallpaperEditor, wallpaperEditLimiter,
+  (req, res, next) => wallpaperBody(req, res, error => {
+    if (error?.status === 413) return res.status(413).json({ error: 'Chat wallpapers must be 2 MiB or smaller.' });
+    return next(error);
+  }), saveChatWallpaper);
+router.delete('/:id/chat-wallpaper', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, removeChatWallpaper);
 router.delete('/:id',          requireAuth, deleteHive);
 router.post('/:id/restore',    requireAuth, restoreHive);
 

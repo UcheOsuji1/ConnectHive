@@ -856,8 +856,8 @@ export default function HiveDashboardLayout() {
   // the room, so other members never see you blink offline mid-navigation.
   useEffect(() => {
     if (!hiveId || !hive?.my_role) return;
-    const onBackgroundUpdate = ({ hive_id, chat_background }) => {
-      if (hive_id === hiveId) setHive(previous => previous?.hive_id === hiveId ? { ...previous, chat_background } : previous);
+    const onBackgroundUpdate = ({ hive_id, chat_background, chat_appearance }) => {
+      if (hive_id === hiveId) setHive(previous => previous?.hive_id === hiveId ? { ...previous, chat_background, chat_appearance } : previous);
     };
     socket.on('hive_chat_background_updated', onBackgroundUpdate);
     joinHive(hiveId);

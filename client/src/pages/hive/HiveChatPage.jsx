@@ -1,3 +1,5 @@
+import { chatAppearanceAttributes } from '../../components/chat/chatAppearance.js';
+import { useChatWallpaper } from '../../components/chat/useChatWallpaper.js';
 import ChatThreadPanel from '../../components/chat/ChatThreadPanel.jsx';
 import ChatSearchPanel from '../../components/chat/ChatSearchPanel.jsx';
 import { roomDisplayName } from '../../lib/roomDisplayName.js';
@@ -860,6 +862,8 @@ function ContextRail({
         </select></label>
         <label><input type="checkbox" checked={reading.motion === 'reduce'}
           onChange={event => onReadingChange('motion', event.target.checked ? 'reduce' : 'system')} /> Reduce chat motion</label>
+        <label><input type="checkbox" checked={reading.hideWallpaper}
+          onChange={event => onReadingChange('hideWallpaper', event.target.checked)} /> Hide uploaded wallpapers</label>
       </fieldset>
 
       {/* ── Upcoming Plan ── */}
@@ -1043,9 +1047,9 @@ export default function HiveChatPage() {
       const stored = JSON.parse(localStorage.getItem(readingKey) ?? '{}');
       return { size: stored?.size === 'large' ? 'large' : 'standard',
         spacing: stored?.spacing === 'roomy' ? 'roomy' : 'standard',
-        motion: stored?.motion === 'reduce' ? 'reduce' : 'system' };
+        motion: stored?.motion === 'reduce' ? 'reduce' : 'system', hideWallpaper: stored?.hideWallpaper === true };
     } catch {
-      return { size: 'standard', spacing: 'standard', motion: 'system' };
+      return { size: 'standard', spacing: 'standard', motion: 'system', hideWallpaper: false };
     }
   });
   function changeReading(key, value) {
@@ -2227,8 +2231,17 @@ export default function HiveChatPage() {
   const anyReady      = stagedFiles.some(f => f.status === 'done');
   const canSend       = (draftText.trim() || anyReady) && draftText.length <= 2000 && !uploading;
 
+  const appearance = hive?.chat_appearance ?? {};
+  const showSharedBackground = !hideBackground && !activeChannel?.background_preset;
+  const { wallpaper } = useChatWallpaper(hiveId, Boolean(hive?.my_role) && showSharedBackground && !reading.hideWallpaper);
+  const appearanceAttributes = chatAppearanceAttributes(
+    showSharedBackground ? appearance : {},
+    hideBackground ? 'classic' : activeChannel?.background_preset ?? hive?.chat_background ?? 'classic',
+    wallpaper,
+  );
+
   return (
-    <div className="hc-root" data-chat-background={hideBackground ? 'classic' : activeChannel?.background_preset ?? hive?.chat_background ?? 'classic'}
+    <div className="hc-root" {...appearanceAttributes}
       data-chat-size={reading.size} data-chat-spacing={reading.spacing} data-chat-motion={reading.motion}>
       {planOpen && (
         <CreatePlanModal
@@ -2425,8 +2438,9 @@ export default function HiveChatPage() {
           </div>
         )}
 
+        {appearance.banner && <div className="hc-appearance-banner">{appearance.banner}</div>}
         {/* Messages + pill wrapper */}
-        <div className="hc-messages-wrap">
+        <div className="hc-messages-wrap hc-appearance-surface">
           <div
             className="hc-messages"
             ref={scrollAreaRef}

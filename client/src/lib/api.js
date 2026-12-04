@@ -6,16 +6,19 @@
  */
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
-async function request(path, { body, method = 'GET', headers = {} } = {}) {
+async function request(path, { body, method = 'GET', headers = {}, binary = false, signal } = {}) {
+  const isFile = body instanceof Blob;
   const res = await fetch(`${BASE}${path}`, {
     method,
+    signal,
     credentials: 'include',          // always send / receive the auth cookie
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': isFile ? body.type : 'application/json',
       ...headers,
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: isFile ? body : body !== undefined ? JSON.stringify(body) : undefined,
   });
+  if (res.ok && binary) return res.status === 204 ? null : res.blob();
 
   // Parse JSON regardless of status so we can surface server error messages
   let data;
@@ -57,4 +60,5 @@ export const api = {
   put:    (path, body) => request(path, { method: 'PUT',    body }),
   patch:  (path, body) => request(path, { method: 'PATCH',  body }),
   delete: (path, body) => request(path, { method: 'DELETE', body }),
+  getImage: (path, signal) => request(path, { binary: true, signal }),
 };
