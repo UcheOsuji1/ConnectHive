@@ -471,8 +471,8 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   color: var(--text-muted); margin-top: 4px;
 }
 .nav-user-menu-plan-pill {
-  font-weight: 700; border: 1px solid var(--beige); border-radius: 999px;
-  padding: 1px 9px; color: var(--text-main);
+  font-weight: 700; border: 1px solid var(--th-border); border-radius: 999px;
+  padding: 1px 9px; color: var(--th-text);
 }
 
 /* Prompt 92 — "Get Plus" nav pill (Free users) */
