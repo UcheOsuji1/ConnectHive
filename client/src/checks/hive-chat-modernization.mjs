@@ -15,32 +15,52 @@ try {
     ['dark', 850, 'admin'], ['dark', 390, 'member'], ['light', 390, null],
   ]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: mode, reducedMotion: 'reduce' });
+    let saved = false;
     await context.route('**/socket.io/**', route => route.abort());
     await context.route('**/api/**', async route => {
-      const path = new URL(route.request().url()).pathname;
-      let data = {};
+      const url = new URL(route.request().url());
+      const path = url.pathname;
+      let data;
       if (path === '/api/auth/me') data = { user: { userId: 'viewer', fullName: 'Sam Rivera', emailVerified: true, hasProfile: true, hasActiveHive: true } };
       if (path === '/api/hives/sample') data = { hive: {
         hive_id: 'sample', hive_name: 'Sunday Workshop', category_name: 'Social Groups', category_slug: 'social',
         my_role: role, role, member_count: 2, max_members: 10, welcome_seen_at: '2026-12-01', onboarding_status: 'completed',
         chat_background: 'gold-glow',
       } };
+      if (path === '/api/hives/sample/home') data = { recentMessages: [], activity: [], recentPhotos: [], stats: {} };
+      if (path.endsWith('/plans')) data = { plans: [], summary: {} };
+      if (path.endsWith('/plan-suggestions')) data = { suggestions: [] };
       if (path.endsWith('/channels')) data = { channels: [
         { channel_id: 'general-id', name: 'general', channel_type: 'text', kind: 'room', is_default: true },
-        { channel_id: 'announcements-id', name: 'Announcements', channel_type: 'announcement', kind: 'room' },
+        { channel_id: 'announcements-id', name: 'Announcements', channel_type: 'announcement', kind: 'room',
+          room_section: 'Updates', icon: '📌', background_preset: 'noir' },
       ] };
       if (path.endsWith('/members')) data = { members: [
         { user_id: 'viewer', full_name: 'Sam Rivera', role: role ?? 'member' },
         { user_id: 'other', full_name: 'Jordan Chen', role: 'member' },
       ] };
-      if (path.endsWith('/tools')) data = { tools: [{ key: 'find_time', enabled: true }, { key: 'goals', enabled: true }] };
+      if (path.endsWith('/tools')) data = { tools: [{ key: 'find_time', name: 'Find a time', enabled: true }, { key: 'goals', name: 'Goals', enabled: true }] };
       if (path.endsWith('/messages')) data = { messages: [{
         message_id: 'message-fixture', sender_user_id: 'other', message_text: 'See everyone Sunday! #workshop',
         sender: { user_id: 'other', full_name: 'Jordan Chen' }, sent_at: '2026-12-01T18:00:00Z',
       }], has_more: false };
-      await route.fulfill({ json: data });
+      if (path.endsWith('/bookmark')) {
+        saved = route.request().method() === 'PUT';
+        data = { saved };
+      }
+      if (path.endsWith('/messages/search')) data = {
+        results: url.searchParams.get('saved') === 'true' && !saved ? [] : [{
+          message_id: 'message-fixture', channel_id: 'general-id',
+          room_name: 'General', full_name: 'Jordan Chen', sent_at: '2026-12-01T18:00:00Z',
+          snippet: 'See everyone Sunday! #workshop',
+        }],
+      };
+      await route.fulfill(data === undefined ? { status: 404, json: { error: 'Unavailable in this fixture.' } } : { json: data });
     });
     const page = await context.newPage();
+    if (process.env.HIVE_THEME_MATRIX === '1') page.on('console', entry => {
+      if (entry.type() === 'error' && !entry.text().startsWith('Failed to load resource')) console.error(page.url(), entry.text().slice(0, 400));
+    });
     const prefix = [before ? 'before' : 'after', mode, width, role ?? 'outsider'].join('-');
     await page.goto(base + '/hive/sample/chat/general-id');
     if (role) {
@@ -54,9 +74,33 @@ try {
         await page.reload();
         await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-background', 'classic');
         await page.getByRole('checkbox', { name: 'Use the classic background' }).uncheck();
+        await page.getByLabel('Message text').selectOption('large');
+        await page.getByLabel('Message spacing').selectOption('roomy');
+        await page.reload();
+        await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-size', 'large');
+        await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-spacing', 'roomy');
         await page.getByRole('searchbox', { name: 'Filter members' }).fill('Jordan');
         await expect(page.getByRole('link', { name: /Jordan Chen/ })).toBeVisible();
         await page.getByRole('searchbox', { name: 'Filter members' }).clear();
+        await page.getByText('See everyone Sunday! #workshop').hover();
+        await page.getByRole('button', { name: 'Save message', exact: true }).click();
+        await page.getByRole('button', { name: 'Find messages' }).click();
+        await page.getByRole('searchbox', { name: 'Search message text' }).fill('workshop');
+        await page.getByRole('button', { name: 'Find messages', exact: true }).last().click();
+        await expect(page.getByRole('link', { name: /See everyone Sunday/ })).toBeVisible();
+        await page.getByRole('button', { name: 'Saved messages' }).click();
+        const source = page.getByRole('link', { name: /See everyone Sunday/ });
+        await expect(source).toBeVisible();
+        await page.screenshot({ path: join(out, prefix + '-saved-messages.png') });
+        await source.click();
+        await expect(page).toHaveURL(/message=message-fixture$/);
+        await expect(page.locator('#hive-message-message-fixture')).toBeFocused();
+        await page.getByRole('link', { name: 'Return to latest messages' }).click();
+        await page.getByText('See everyone Sunday! #workshop').hover();
+        await page.getByRole('button', { name: 'View thread' }).click();
+        const thread = page.getByRole('region', { name: 'Message thread' });
+        await expect(thread.getByText('Thread', { exact: true })).toBeVisible();
+        await thread.getByRole('button', { name: 'Close' }).click();
         await page.getByText('See everyone Sunday! #workshop').hover();
         await page.getByRole('button', { name: 'Draft a plan' }).click();
         await expect(page.locator('.plans-form textarea').first()).toHaveValue('See everyone Sunday! #workshop');
@@ -66,10 +110,17 @@ try {
         await expect(page).toHaveURL(/\/hive\/sample\/tools\/goals$/);
         await page.goBack();
         await expect(composer).toBeVisible();
+        await composer.fill('A draft for General');
+        await page.getByRole('button', { name: 'Announcements', exact: true }).click();
+        await expect(composer).toHaveValue('');
+        await page.getByRole('button', { name: 'General', exact: true }).click();
+        await expect(composer).toHaveValue('A draft for General');
+        await composer.clear();
       }
       if (!before && role === 'member') {
         await page.goto(base + '/hive/sample/chat/announcements-id');
         await expect(page.getByText('Only Hive owners and admins can post in Announcements.')).toBeVisible();
+        await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-background', 'noir');
         await expect(composer).toHaveCount(0);
         await page.goto(base + '/hive/sample/chat/general-id');
         await expect(composer).toBeVisible();
@@ -83,6 +134,19 @@ try {
           await page.goto(base + '/hive/sample/' + view);
           await expect(page.getByRole('heading', { name: new RegExp('^' + view + '$', 'i') })).toBeVisible();
           await page.screenshot({ path: join(out, prefix + '-' + view + '.png') });
+        }
+        if (!before && process.env.HIVE_THEME_MATRIX === '1') {
+          const views = ['', 'chat/general-id', 'events', 'members', 'media', 'tools', 'about',
+            'overview', 'requests', 'members-roles', 'rooms', 'reports', 'manage-tools', 'appearance',
+            'onboarding', 'analytics', 'settings', 'billing'];
+          for (const view of views) {
+            await page.goto(base + '/hive/sample' + (view ? '/' + view : ''));
+            const workspace = page.locator('.hdl-wrapper');
+            await expect(workspace).toContainText('Sunday Workshop');
+            await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+            await page.screenshot({ path: join(out, prefix + '-matrix-' + (view.replace('/', '-') || 'home') + '.png') });
+          }
         }
       }
     } else {

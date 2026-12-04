@@ -10,6 +10,7 @@ import { PLAN_SELECT, shapePlan } from './eventsController.js';
 import { shapePolls } from './pollsController.js';
 import { shapeSuggestions } from './planSuggestionsController.js';
 import { shapeTimePolls } from './findTimeController.js';
+import { isUuid } from '../lib/isUuid.js';
 
 // ── Rate limiting (8 messages per 10 s per user, in-memory) ──────────────────
 const _rateMap = new Map();
@@ -354,13 +355,29 @@ export const listMessages = async (req, res) => {
     const before    = req.query.before ? new Date(req.query.before).toISOString() : new Date().toISOString();
     const limit     = Math.min(Math.max(parseInt(req.query.limit ?? '50', 10), 1), 100);
     const { channel_id: channelId } = await _resolveChannel(hiveId, req.query.channel_id, req.userId);
+    const target = req.query.around;
+    const thread = req.query.thread;
+    if (thread !== undefined && (!isUuid(thread) || target !== undefined)) {
+      return res.status(400).json({ error: 'Invalid thread link.' });
+    }
+    if (thread && !(await query(
+      'SELECT 1 FROM messages WHERE hive_id = $1 AND channel_id = $2 AND message_id = $3',
+      [hiveId, channelId, thread],
+    )).rowCount) return res.status(404).json({ error: 'Thread not found in this room.' });
+    if (target !== undefined && !isUuid(target)) return res.status(400).json({ error: 'Invalid message link.' });
+    const anchor = target && (await query(
+      'SELECT sent_at::text AS sent_at FROM messages WHERE hive_id = $1 AND channel_id = $2 AND message_id = $3',
+      [hiveId, channelId, target],
+    )).rows[0];
+    if (target && !anchor) return res.status(404).json({ error: 'Message not found in this room.' });
 
     const msgs = await _runEnriched(
       `WHERE m.hive_id    = $1
          AND m.channel_id = $2
-         AND m.sent_at < $3
-       ORDER BY m.sent_at DESC LIMIT $4`,
-      [hiveId, channelId, before, limit + 1],
+         AND ${anchor ? '(m.sent_at, m.message_id) <= ($3, $5::uuid)' : 'm.sent_at < $3'}
+         ${thread ? 'AND m.reply_to_message_id = $5::uuid' : ''}
+       ORDER BY m.sent_at DESC, m.message_id DESC LIMIT $4`,
+      [hiveId, channelId, anchor?.sent_at ?? before, limit + 1, ...(target || thread ? [target ?? thread] : [])],
       req.userId,
     );
 
@@ -372,6 +389,82 @@ export const listMessages = async (req, res) => {
     res.status(500).json({ error: 'Failed to load messages.' });
   }
 };
+
+const visibleSearchMessages = `m.hive_id = $1 AND m.deleted_at IS NULL AND m.hidden_at IS NULL
+  AND c.archived_at IS NULL
+  AND (c.kind = 'room' OR (c.kind = 'pair' AND EXISTS (
+    SELECT 1 FROM hive_channel_members cm WHERE cm.channel_id = c.channel_id AND cm.user_id = $2
+  )))
+  AND NOT EXISTS (
+    SELECT 1 FROM user_blocks b WHERE
+      (b.blocker_id = $2 AND b.blocked_id = m.sender_user_id)
+      OR (b.blocked_id = $2 AND b.blocker_id = m.sender_user_id)
+  )`;
+
+export async function searchMessages(req, res) {
+  try {
+    const hiveId = req.params.id;
+    await requireMembership(hiveId, req.userId);
+    const channelId = req.query.room ?? null;
+    if (channelId !== null) {
+      if (!isUuid(channelId)) return res.status(400).json({ error: 'Invalid room.' });
+      await _resolveChannel(hiveId, channelId, req.userId);
+    }
+    const saved = req.query.saved === 'true';
+    const term = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (term.length > 120 || (!saved && term.length < 2)) {
+      return res.status(400).json({ error: 'Enter 2 to 120 characters.' });
+    }
+    const { rows } = await query(
+      `SELECT m.message_id, m.channel_id, m.sent_at, p.full_name,
+         CASE WHEN c.kind = 'pair' THEN 'Private chat'
+           WHEN c.is_default AND lower(c.name) = 'general' THEN 'General' ELSE c.name END AS room_name,
+         substring(m.message_text FROM greatest(1, strpos(lower(m.message_text), lower($4)) - 45) FOR 240) AS snippet
+       FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
+       LEFT JOIN profiles p ON p.user_id = m.sender_user_id
+       WHERE ${visibleSearchMessages} AND ($3::uuid IS NULL OR c.channel_id = $3)
+         AND ($4 = '' OR strpos(lower(m.message_text), lower($4)) > 0)
+         AND (NOT $5::boolean OR EXISTS (
+           SELECT 1 FROM hive_message_bookmarks b WHERE b.user_id = $2 AND b.message_id = m.message_id
+         ))
+       ORDER BY m.sent_at DESC, m.message_id DESC LIMIT 31`,
+      [hiveId, req.userId, channelId, term, saved],
+    );
+    res.json({ results: rows.slice(0, 30), truncated: rows.length > 30 });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error('[messages/search]', error.code ?? error.name);
+    res.status(500).json({ error: 'Could not search messages.' });
+  }
+}
+
+export async function updateMessageBookmark(req, res) {
+  try {
+    const hiveId = req.params.id;
+    const messageId = req.params.messageId;
+    await requireMembership(hiveId, req.userId);
+    if (!isUuid(messageId)) return res.status(400).json({ error: 'Invalid message.' });
+    if (req.method === 'DELETE') {
+      await query(`DELETE FROM hive_message_bookmarks b USING messages m
+        WHERE b.message_id = m.message_id AND m.hive_id = $1 AND b.user_id = $2 AND b.message_id = $3`,
+      [hiveId, req.userId, messageId]);
+      return res.json({ saved: false });
+    }
+    const { rowCount } = await query(
+      `INSERT INTO hive_message_bookmarks (user_id, message_id)
+       SELECT $2, m.message_id FROM messages m
+       JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
+       WHERE ${visibleSearchMessages} AND m.message_id = $3
+       ON CONFLICT (user_id, message_id) DO UPDATE SET message_id = EXCLUDED.message_id`,
+      [hiveId, req.userId, messageId],
+    );
+    if (!rowCount) return res.status(404).json({ error: 'Message not found.' });
+    res.json({ saved: true });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    res.status(500).json({ error: 'Could not update your saved message.' });
+  }
+}
 
 export const createMessage = async (req, res) => {
   try {

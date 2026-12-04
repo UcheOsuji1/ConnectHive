@@ -101,10 +101,58 @@ try {
   owner.emit('typing_start', room);
   assert.equal((await typing).channel_id, pair.channel_id);
   const incoming = receive(admin, 'receive_message');
-  assert.equal((await call('owner', '/messages', { channel_id: pair.channel_id, message_text: 'Private fixture' })).status, 201);
+  const privateMessage = await call('owner', '/messages', { channel_id: pair.channel_id, message_text: 'Private fixture' });
+  assert.equal(privateMessage.status, 201);
   assert.equal((await incoming).message_text, 'Private fixture');
   assert.equal(leaked, false);
   console.log('PASS realtime pair-room typing and messages are delivered only to permitted sockets');
+
+  const publicMessage = read.data.messages[0].message_id;
+  assert.equal((await call('member', '/messages/search?q=Private')).data.results.length, 0);
+  assert.equal((await call('admin', '/messages/search?q=Private')).data.results.length, 1);
+  assert.equal((await call('member', '/messages/search?q=Private&room=' + pair.channel_id)).status, 404);
+  assert.equal((await call('member', '/messages/search?q=announcement')).data.results.length, 2);
+  assert.equal((await call('outsider', '/messages/search?q=announcement')).status, 403);
+  const savedPath = '/messages/' + publicMessage + '/bookmark';
+  assert.equal((await call('member', savedPath, {}, 'PUT')).status, 200);
+  assert.equal((await call('member', savedPath, {}, 'PUT')).status, 200);
+  assert.equal((await call('member', '/messages/search?saved=true')).data.results.length, 1);
+  assert.equal((await call('admin', '/messages/search?saved=true')).data.results.length, 0);
+  assert.equal((await call('member', '/messages/' + privateMessage.data.message_id + '/bookmark', {}, 'PUT')).status, 404);
+  assert.equal((await call('member', '/messages?channel_id=' + announcements.channel_id + '&around=' + publicMessage)).data.messages.at(-1).message_id, publicMessage);
+  const reply = await call('admin', '/messages', {
+    channel_id: announcements.channel_id, reply_to_message_id: publicMessage, message_text: 'Thread reply fixture',
+  });
+  assert.equal(reply.status, 201);
+  assert.equal((await call('member', '/messages?channel_id=' + announcements.channel_id + '&thread=' + publicMessage)).data.messages[0].message_id, reply.data.message_id);
+  assert.equal((await call('member', '/messages?channel_id=' + announcements.channel_id + '&thread=' + privateMessage.data.message_id)).status, 404);
+  assert.equal((await call('member', savedPath, undefined, 'DELETE')).status, 200);
+  assert.equal((await call('member', '/messages/search?saved=true')).data.results.length, 0);
+  console.log('PASS search and message links enforce room access, and bookmarks are private and idempotent');
+
+  const roomPath = '/channels/' + announcements.channel_id;
+  assert.equal((await call('member', roomPath, { room_section: 'Updates' }, 'PATCH')).status, 403);
+  assert.equal((await call('owner', '/channels/' + pair.channel_id, { room_section: 'Private' }, 'PATCH')).status, 404);
+  assert.equal((await call('owner', roomPath, { background_preset: 'arbitrary' }, 'PATCH')).status, 400);
+  assert.equal((await call('owner', roomPath, { room_section: 'Updates', background_preset: 'noir', icon: '📌' }, 'PATCH')).status, 200);
+  const listed = (await call('member', '/channels')).data.channels.find(room => room.channel_id === announcements.channel_id);
+  assert.deepEqual([listed.room_section, listed.background_preset], ['Updates', 'noir']);
+  assert.ok(!(await call('owner', '/channels/reorder', { order: [pair.channel_id, announcements.channel_id] })).data.channels.some(room => room.channel_id === pair.channel_id));
+  console.log('PASS room organization and appearance preserve administrator and pair access boundaries');
+
+  const draft = { title: 'Conversation Plan fixture', planType: 'meeting',
+    startsAt: new Date(Date.now() + 86400_000).toISOString(), visibility: 'hive',
+    sourceMessageId: publicMessage };
+  assert.equal((await call('member', '/plans', draft)).status, 403);
+  assert.equal((await call('owner', '/plans', { ...draft, sourceMessageId: privateMessage.data.message_id })).status, 404);
+  const created = await call('owner', '/plans', draft);
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const detail = '/plans/' + created.data.plan.post_id;
+  assert.equal((await call('member', detail)).data.plan.chat_source.message_id, publicMessage);
+  assert.equal((await call('outsider', detail)).status, 403);
+  await pool.query("UPDATE messages SET hidden_at = NOW() WHERE message_id = $1", [publicMessage]);
+  assert.equal((await call('member', detail)).data.plan.chat_source, null);
+  console.log('PASS conversation-to-Plan persists an authorized source and hides it after moderation');
 } finally {
   clients.forEach(client => client.disconnect());
   await io.close();

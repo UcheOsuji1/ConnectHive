@@ -46,7 +46,7 @@ const REQUIRED = {
   hive_members: ['welcome_seen_at', 'onboarding_status', 'onboarding_screen', 'collab_role_id'],
   compatibility_scores: ['factors', 'scorer_version'],
   join_requests: ['role_id', 'portfolio_url'],
-  hive_posts: ['visibility', 'event_end_at', 'plan_type', 'cancelled_at', 'series_id', 'series_index',
+  hive_posts: ['visibility', 'event_end_at', 'plan_type', 'cancelled_at', 'series_id', 'series_index', 'chat_source_message_id',
                'hidden_at', 'hidden_reason'],
   event_rsvps: ['updated_at'],
   messages: ['channel_id', 'edited_at', 'deleted_at', 'pinned_at', 'pinned_by',
@@ -61,13 +61,14 @@ const REQUIRED = {
                            'source_idea_id', 'source_trip_item_id'],
   hive_time_polls: ['pending_suggestion_id'],
   hive_notification_prefs: ['costs', 'matches', 'opportunities', 'tasks', 'posts'],
-  hive_channels: ['kind', 'created_for'],
+  hive_channels: ['kind', 'created_for', 'room_section', 'background_preset'],
   notifications: ['group_key', 'group_count', 'updated_at'],
   // New tables (Prompt 69/70) — an empty column list still catches the
   // "table absent" case via the same loop below, so these aren't skipped
   // just because schema.sql creates them with CREATE TABLE rather than ALTER.
   reports: [],
   user_blocks: [],
+  hive_message_bookmarks: [],
   email_outbox: [],
   newsletter_sends: [],
   metros: [],

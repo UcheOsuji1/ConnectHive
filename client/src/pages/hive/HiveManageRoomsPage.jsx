@@ -20,6 +20,9 @@ export default function HiveManageRoomsPage() {
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editSection, setEditSection] = useState('');
+  const [editBackground, setEditBackground] = useState('');
+  const [editIcon, setEditIcon] = useState('');
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const dragIdx = useRef(null);
@@ -84,7 +87,7 @@ export default function HiveManageRoomsPage() {
       await api.post(`/api/hives/${hiveId}/channels`, { name, description: newDesc.trim() || null });
       setNewName(''); setNewDesc('');
       load();
-      flash(`#${name} created.`);
+      flash(`${name} created.`);
     } catch (e) {
       setCreateError(e?.data?.error ?? 'Could not create the room.');
     } finally {
@@ -96,11 +99,17 @@ export default function HiveManageRoomsPage() {
     setEditingId(r.channel_id);
     setEditName(r.name);
     setEditDesc(r.description ?? '');
+    setEditSection(r.room_section ?? '');
+    setEditBackground(r.background_preset ?? '');
+    setEditIcon(r.icon ?? '');
   }
 
   async function saveEdit(channelId) {
     try {
-      await api.patch(`/api/hives/${hiveId}/channels/${channelId}`, { name: editName.trim(), description: editDesc.trim() || null });
+      await api.patch(`/api/hives/${hiveId}/channels/${channelId}`, {
+        name: editName.trim(), description: editDesc.trim() || null, room_section: editSection.trim() || null,
+        background_preset: editBackground || null, icon: editIcon.trim() || null,
+      });
       setEditingId(null);
       load();
       flash('Room updated.');
@@ -113,7 +122,7 @@ export default function HiveManageRoomsPage() {
     try {
       await api.delete(`/api/hives/${hiveId}/channels/${r.channel_id}`);
       load();
-      flash(`#${r.name} archived.`);
+      flash(`${roomDisplayName(r)} archived.`);
     } catch (e) {
       flash(e?.data?.error ?? 'Could not archive that room.');
     }
@@ -123,7 +132,7 @@ export default function HiveManageRoomsPage() {
     try {
       await api.post(`/api/hives/${hiveId}/channels/${r.channel_id}/restore`, {});
       load();
-      flash(`#${r.name} restored.`);
+      flash(`${roomDisplayName(r)} restored.`);
     } catch (e) {
       flash(e?.data?.error ?? 'Could not restore that room.');
     }
@@ -203,9 +212,9 @@ export default function HiveManageRoomsPage() {
               <span className="hmr-drag" aria-hidden="true">⠿</span>
               <div className="hmr-move-btns">
                 <button type="button" className="hmr-move-btn" disabled={idx === 0}
-                        aria-label={`Move #${r.name} up`} onClick={() => move(idx, -1)}>↑</button>
+                        aria-label={`Move ${roomDisplayName(r)} up`} onClick={() => move(idx, -1)}>↑</button>
                 <button type="button" className="hmr-move-btn" disabled={idx === live.length - 1}
-                        aria-label={`Move #${r.name} down`} onClick={() => move(idx, 1)}>↓</button>
+                        aria-label={`Move ${roomDisplayName(r)} down`} onClick={() => move(idx, 1)}>↓</button>
               </div>
 
               {editingId === r.channel_id ? (
@@ -213,7 +222,15 @@ export default function HiveManageRoomsPage() {
                   <input className="hw-settings-input" value={editName} onChange={e => setEditName(e.target.value)}
                          maxLength={32} aria-label="Room name" />
                   <input className="hw-settings-input" value={editDesc} onChange={e => setEditDesc(e.target.value)}
-                         placeholder="Description (optional)" aria-label="Room description" />
+                         placeholder="Description (optional)" aria-label="Room description" maxLength={500} />
+                  <input className="hw-settings-input" value={editSection} onChange={e => setEditSection(e.target.value)}
+                         placeholder="Section (optional)" aria-label="Room section" maxLength={36} />
+                  <input className="hw-settings-input" value={editIcon} onChange={e => setEditIcon(e.target.value)}
+                         placeholder="Icon or emoji (optional)" aria-label="Room icon" maxLength={16} />
+                  <select className="hw-settings-input" value={editBackground} onChange={e => setEditBackground(e.target.value)} aria-label="Room background">
+                    <option value="">Inherit Hive background</option>
+                    <option value="classic">Classic</option><option value="gold-glow">Gold glow</option><option value="noir">Noir</option>
+                  </select>
                   <div className="hmr-edit-actions">
                     <button type="button" className="hw-leave-cancel-btn" onClick={() => setEditingId(null)}>Cancel</button>
                     <button type="button" className="hw-settings-save-btn" onClick={() => saveEdit(r.channel_id)}>Save</button>

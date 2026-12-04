@@ -572,6 +572,23 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS
   channel_id UUID REFERENCES hive_channels(channel_id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS idx_messages_channel ON messages(channel_id);
 
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS room_section TEXT
+  CHECK (length(room_section) <= 36);
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS background_preset TEXT
+  CHECK (background_preset IN ('classic', 'gold-glow', 'noir'));
+
+CREATE TABLE IF NOT EXISTS hive_message_bookmarks (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  message_id UUID NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS idx_hive_message_bookmarks_message ON hive_message_bookmarks(message_id);
+
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS chat_source_message_id UUID
+  REFERENCES messages(message_id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_hive_posts_chat_source ON hive_posts(chat_source_message_id)
+  WHERE chat_source_message_id IS NOT NULL;
+
 -- Backfill of existing messages moved to
 -- migrations/004_backfill_message_channel_id.sql (writes data — runs once).
 

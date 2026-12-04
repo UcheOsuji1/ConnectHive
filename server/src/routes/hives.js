@@ -42,6 +42,8 @@ import {
 } from '../controllers/hivesController.js';
 import {
   listMessages,
+  searchMessages,
+  updateMessageBookmark,
   createMessage,
   updateMessage,
   deleteMessage,
@@ -159,6 +161,15 @@ const quickFindLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many searches — slow down and try again shortly.' },
+});
+
+const messageSearchLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 30,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many message searches. Try again in a minute.' },
 });
 
 // Keyed on the authenticated user, not IP — requireAuth runs first on both
@@ -280,6 +291,9 @@ router.post('/:id/invite-link/reset',    requireAuth, resetInviteLink);
 router.get('/:id/messages/unread-count',             requireAuth, getUnreadCount);
 router.post('/:id/messages/upload-signature',        requireAuth, getChatUploadSignature);
 router.get('/:id/messages',                          requireAuth, listMessages);
+router.get('/:id/messages/search',                   requireAuth, messageSearchLimiter, searchMessages);
+router.put('/:id/messages/:messageId/bookmark',       requireAuth, updateMessageBookmark);
+router.delete('/:id/messages/:messageId/bookmark',    requireAuth, updateMessageBookmark);
 router.post('/:id/messages',                         requireAuth, createMessage);
 router.patch('/:id/messages/:messageId',             requireAuth, updateMessage);
 router.delete('/:id/messages/:messageId',            requireAuth, deleteMessage);

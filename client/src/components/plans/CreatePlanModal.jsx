@@ -40,7 +40,7 @@ function monthlyPreview(startDate, count) {
 export default function CreatePlanModal({
   hiveId, prefill, onClose, onCreated, preferredTypes = [],
   mode = 'create', planRules = null, channelId = null,
-  sourceIdeaId = null, sourceTripItemId = null,
+  sourceIdeaId = null, sourceTripItemId = null, sourceMessageId = null,
 }) {
   // Category-aware ordering (spec §11) — the category's preferred types
   // first, in the order it lists them, then everything else in its usual
@@ -158,7 +158,7 @@ export default function CreatePlanModal({
       mediaUrl,
       visibility,
       repeat: repeatRule === 'never' ? null : { rule: repeatRule, count: Number(repeatCount) },
-      sourceIdeaId, sourceTripItemId,
+      sourceIdeaId, sourceTripItemId, sourceMessageId,
     };
     try {
       if (willSuggest) {

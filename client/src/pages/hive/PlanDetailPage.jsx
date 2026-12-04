@@ -121,6 +121,8 @@ export default function PlanDetailPage() {
           {plan.body && <p className="pd-hero-desc">{plan.body}</p>}
 
           <div className="pd-hero-actions">
+            {plan.chat_source && <Link className="pd-going-all-btn"
+              to={`/hive/${hiveId}/chat/${plan.chat_source.channel_id}?message=${plan.chat_source.message_id}`}>View original message</Link>}
             {!plan.cancelled_at && <RsvpMenu value={plan.viewer_rsvp} onChange={onRsvp} />}
             {plan.series && !plan.cancelled_at && (
               <button type="button" className="pd-going-all-btn" onClick={goingToAll}>Going to all</button>

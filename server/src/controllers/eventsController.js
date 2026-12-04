@@ -4,6 +4,7 @@ import { suggestEvents } from '../lib/suggestEvents.js';
 import { getMembership } from '../lib/hiveMembership.js';
 import { getIO } from '../realtime/socket.js';
 import { createNotification } from './notificationsController.js';
+import { isUuid } from '../lib/isUuid.js';
 
 export const PLAN_TYPES = [
   'networking', 'hangout', 'food_drinks', 'outdoors',
@@ -208,7 +209,7 @@ export const toggleRsvp = async (req, res) => {
 // GET /plans and the 201 response of POST /plans so the client can drop a newly
 // created plan straight into the list.
 export const PLAN_SELECT = `
-  SELECT p.post_id, p.hive_id, p.headline, p.body, p.media_url,
+  SELECT p.post_id, p.hive_id, p.headline, p.body, p.media_url, p.chat_source_message_id,
          p.event_at, p.event_end_at, p.cancelled_at,
          p.series_id, p.series_index, ser.rule AS series_rule, ser.count AS series_count,
          COALESCE(p.plan_type, 'other') AS plan_type,
@@ -635,6 +636,21 @@ export async function insertPlanSeries(client, hiveId, authorUserId, baseFields,
 }
 
 // ── createPlan — POST /api/hives/:id/plans ────────────────────────────────────
+async function findPlanChatSource(db, hiveId, messageId, userId) {
+  if (!messageId) return null;
+  const { rows: [message] } = await db.query(
+    `SELECT m.message_id, m.channel_id
+       FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
+      WHERE m.hive_id = $1 AND m.message_id = $2 AND c.kind = 'room' AND c.archived_at IS NULL
+        AND m.deleted_at IS NULL AND m.hidden_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM user_blocks b
+          WHERE (b.blocker_id = $3 AND b.blocked_id = m.sender_user_id)
+             OR (b.blocked_id = $3 AND b.blocker_id = m.sender_user_id))`,
+    [hiveId, messageId, userId],
+  );
+  return message ?? null;
+}
+
 export const createPlan = async (req, res) => {
   try {
     const hiveId = req.params.id;
@@ -656,6 +672,8 @@ export const createPlan = async (req, res) => {
     // silently creating an unlinked plan.
     const sourceIdeaId = req.body?.sourceIdeaId || null;
     const sourceTripItemId = req.body?.sourceTripItemId || null;
+    const sourceMessageId = req.body?.sourceMessageId ?? null;
+    if (sourceMessageId !== null && !isUuid(sourceMessageId)) return res.status(400).json({ error: 'Invalid source message.' });
     let sourceIdea = null;
     if (sourceIdeaId) {
       const { rows: [idea] } = await query(`SELECT idea_id FROM hive_ideas WHERE idea_id = $1 AND hive_id = $2 AND done_at IS NULL AND archived_at IS NULL`, [sourceIdeaId, hiveId]);
@@ -676,6 +694,10 @@ export const createPlan = async (req, res) => {
     let postId, seriesPostIds = null;
     try {
       await client.query('BEGIN');
+      if (sourceMessageId && !(await findPlanChatSource(client, hiveId, sourceMessageId, req.userId))) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Source message is unavailable.' });
+      }
       if (repeat) {
         const result = await insertPlanSeries(client, hiveId, req.userId, fields, repeat.rule, repeat.count);
         seriesPostIds = result.postIds;
@@ -685,6 +707,10 @@ export const createPlan = async (req, res) => {
       }
       if (sourceIdea) {
         await client.query(`UPDATE hive_ideas SET plan_post_id = $1, done_at = NOW() WHERE idea_id = $2`, [postId, sourceIdea.idea_id]);
+      }
+      if (sourceMessageId) {
+        await client.query('UPDATE hive_posts SET chat_source_message_id = $1 WHERE post_id = ANY($2::uuid[])',
+          [sourceMessageId, seriesPostIds ?? [postId]]);
       }
       if (sourceTripItemId) {
         await client.query(`UPDATE hive_trip_items SET plan_post_id = $1, updated_at = NOW() WHERE item_id = $2`, [postId, sourceTripItemId]);
@@ -767,7 +793,8 @@ export const getPlanDetail = async (req, res) => {
       return res.status(404).json({ error: 'Plan not found.' });
     }
 
-    res.json({ plan: shapePlan(row) });
+    const chatSource = await findPlanChatSource(db, hiveId, row.chat_source_message_id, req.userId);
+    res.json({ plan: { ...shapePlan(row), chat_source: chatSource } });
   } catch (err) {
     console.error('[events/getPlanDetail]', err);
     res.status(500).json({ error: 'Failed to load this plan.' });

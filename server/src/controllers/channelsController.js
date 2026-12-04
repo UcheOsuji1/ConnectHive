@@ -1,3 +1,4 @@
+import { isUuid } from '../lib/isUuid.js';
 import { query } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
 import { getCategoryConfig, getProjectRooms } from '../lib/categoryConfig.js';
@@ -22,7 +23,7 @@ export const listChannels = async (req, res) => {
     const includeArchived = req.query.includeArchived === 'true';
 
     const { rows } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon,
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset,
               archived_at
        FROM   hive_channels
        WHERE  hive_id = $1 AND kind = 'room'
@@ -61,7 +62,7 @@ export const createChannel = async (req, res) => {
     const { rows: [{ maxPos }] } = await query(
       `SELECT COALESCE(MAX(position), -1) AS "maxPos"
        FROM   hive_channels
-       WHERE  hive_id = $1 AND archived_at IS NULL`,
+       WHERE  hive_id = $1 AND archived_at IS NULL AND kind = 'room'`,
       [hiveId],
     );
 
@@ -92,29 +93,48 @@ export const updateChannel = async (req, res) => {
 
     const { rows: [existing] } = await query(
       `SELECT channel_id, is_default, archived_at
-       FROM   hive_channels WHERE channel_id = $1 AND hive_id = $2`,
+       FROM   hive_channels WHERE channel_id = $1 AND hive_id = $2 AND kind = 'room'`,
       [channelId, hiveId],
     );
     if (!existing || existing.archived_at) {
       return res.status(404).json({ error: 'Room not found.' });
     }
 
-    const { name, description, icon } = req.body ?? {};
-    const trimmedName = (name ?? '').trim();
-    if (trimmedName.length > 32) {
+    const body = req.body ?? {};
+    const { name, description, icon, room_section: section, background_preset: background } = body;
+    if (name !== undefined && (typeof name !== 'string' || name.trim().length > 32)) {
       return res.status(400).json({ error: 'Room name must be 32 characters or fewer.' });
+    }
+    if (section != null && (typeof section !== 'string' || section.trim().length > 36)) {
+      return res.status(400).json({ error: 'Room sections must be 36 characters or fewer.' });
+    }
+    if (background != null && !['classic', 'gold-glow', 'noir'].includes(background)) {
+      return res.status(400).json({ error: 'Choose an available room background.' });
+    }
+    if (icon != null && (typeof icon !== 'string' || [...icon].length > 8)) {
+      return res.status(400).json({ error: 'Choose a short room icon.' });
+    }
+    if (description != null && (typeof description !== 'string' || description.length > 500)) {
+      return res.status(400).json({ error: 'Room description must be 500 characters or fewer.' });
     }
 
     const { rows: [updated] } = await query(
       `UPDATE hive_channels
-       SET name        = COALESCE(NULLIF($1, ''), name),
-           description = $2,
-           icon        = $3,
-           updated_at  = NOW()
-       WHERE channel_id = $4
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon`,
-      [trimmedName || null, description ?? null, icon ?? null, channelId],
+       SET name = COALESCE(NULLIF($1, ''), name),
+           description = CASE WHEN $3 THEN $2 ELSE description END,
+           icon = CASE WHEN $5 THEN $4 ELSE icon END,
+           room_section = CASE WHEN $7 THEN $6 ELSE room_section END,
+           background_preset = CASE WHEN $9 THEN $8 ELSE background_preset END,
+           updated_at = NOW()
+       WHERE channel_id = $10 AND hive_id = $11 AND kind = 'room' AND archived_at IS NULL
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset`,
+      [
+        name?.trim() || null, description ?? null, Object.hasOwn(body, 'description'),
+        icon || null, Object.hasOwn(body, 'icon'), section?.trim() || null, Object.hasOwn(body, 'room_section'),
+        background ?? null, Object.hasOwn(body, 'background_preset'), channelId, hiveId,
+      ],
     );
+    if (!updated) return res.status(404).json({ error: 'Room not found.' });
     res.json(updated);
   } catch (err) {
     if (err.code === '23505') {
@@ -136,7 +156,7 @@ export const archiveChannel = async (req, res) => {
 
     const { rows: [existing] } = await query(
       `SELECT channel_id, is_default, archived_at
-       FROM   hive_channels WHERE channel_id = $1 AND hive_id = $2`,
+       FROM   hive_channels WHERE channel_id = $1 AND hive_id = $2 AND kind = 'room'`,
       [channelId, hiveId],
     );
     if (!existing || existing.archived_at) {
@@ -167,7 +187,7 @@ export const restoreChannel = async (req, res) => {
     }
 
     const { rows: [existing] } = await query(
-      `SELECT channel_id, archived_at FROM hive_channels WHERE channel_id = $1 AND hive_id = $2`,
+      `SELECT channel_id, archived_at FROM hive_channels WHERE channel_id = $1 AND hive_id = $2 AND kind = 'room'`,
       [channelId, hiveId],
     );
     if (!existing || !existing.archived_at) {
@@ -184,7 +204,7 @@ export const restoreChannel = async (req, res) => {
       `UPDATE hive_channels
        SET archived_at = NULL, position = $1, updated_at = NOW()
        WHERE channel_id = $2
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon`,
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset`,
       [Number(maxPos) + 1, channelId],
     );
     res.json(restored);
@@ -208,20 +228,20 @@ export const reorderChannels = async (req, res) => {
     }
 
     const { order } = req.body ?? {};
-    if (!Array.isArray(order)) return res.status(400).json({ error: 'order must be an array of room IDs.' });
+    if (!Array.isArray(order) || order.length > 500 || !order.every(isUuid) || new Set(order).size !== order.length) return res.status(400).json({ error: 'order must be an array of room IDs.' });
 
     for (let i = 0; i < order.length; i++) {
       await query(
         `UPDATE hive_channels SET position = $1, updated_at = NOW()
-         WHERE channel_id = $2 AND hive_id = $3 AND archived_at IS NULL`,
+         WHERE channel_id = $2 AND hive_id = $3 AND archived_at IS NULL AND kind = 'room'`,
         [i, order[i], hiveId],
       );
     }
 
     const { rows } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset
        FROM   hive_channels
-       WHERE  hive_id = $1 AND archived_at IS NULL
+       WHERE  hive_id = $1 AND archived_at IS NULL AND kind = 'room'
        ORDER  BY position ASC, created_at ASC`,
       [hiveId],
     );
@@ -322,7 +342,7 @@ export const addSuggestedRooms = async (req, res) => {
     }
 
     const { rows: channels } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset
        FROM   hive_channels
        WHERE  hive_id = $1 AND kind = 'room' AND archived_at IS NULL
        ORDER  BY position ASC, created_at ASC`,
