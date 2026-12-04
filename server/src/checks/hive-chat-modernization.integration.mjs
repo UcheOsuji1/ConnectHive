@@ -163,6 +163,31 @@ try {
   assert.equal(leaked, false);
   console.log('PASS realtime pair-room typing and messages are delivered only to permitted sockets');
 
+  const livePath = channel => '/channels/' + channel.channel_id + '/live-dev-token';
+  process.env.HIVE_LIVE_DEV = '0';
+  assert.equal((await call('owner', livePath(pair), {})).status, 404);
+  process.env.HIVE_LIVE_DEV = '1';
+  process.env.LIVEKIT_URL = 'ws://127.0.0.1:7880';
+  process.env.LIVEKIT_API_KEY = 'fixture-key';
+  process.env.LIVEKIT_API_SECRET = randomBytes(32).toString('hex');
+  assert.equal((await call('outsider', livePath(announcements), {})).status, 403);
+  assert.equal((await call('member', livePath(pair), {})).status, 404);
+  const listener = await call('member', livePath(announcements), {});
+  assert.equal(listener.status, 200);
+  const listenerClaims = jwt.verify(listener.data.token, process.env.LIVEKIT_API_SECRET, {
+    algorithms: ['HS256'], issuer: 'fixture-key', subject: people.member.user_id,
+  });
+  assert.equal(listenerClaims.video.canPublish, false);
+  assert.equal(listenerClaims.video.canPublishData, false);
+  assert.equal(listenerClaims.video.room, 'hive-' + id + '-' + announcements.channel_id);
+  const caller = await call('admin', livePath(pair), {});
+  assert.equal(caller.status, 200);
+  const callerClaims = jwt.verify(caller.data.token, process.env.LIVEKIT_API_SECRET, { algorithms: ['HS256'] });
+  assert.equal(callerClaims.video.canPublish, true);
+  assert.equal(callerClaims.exp - callerClaims.iat, 60);
+  process.env.HIVE_LIVE_DEV = '0';
+  console.log('PASS local media tokens use membership, private-room and posting rules with short room grants');
+
   const publicMessage = read.data.messages[0].message_id;
   assert.equal((await call('member', '/messages/search?q=Private')).data.results.length, 0);
   assert.equal((await call('admin', '/messages/search?q=Private')).data.results.length, 1);

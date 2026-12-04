@@ -2,6 +2,7 @@ import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/index.js';
 import { isUuid } from '../lib/isUuid.js';
+import { createHiveLiveDevToken } from '../controllers/hiveLiveDevController.js';
 import {
   getChatWallpaper, removeChatWallpaper, requireWallpaperEditor, saveChatWallpaper,
 } from '../controllers/hiveChatWallpaperController.js';
@@ -175,6 +176,14 @@ const messageSearchLimiter = rateLimit({
   message: { error: 'Too many message searches. Try again in a minute.' },
 });
 
+const hiveLiveDevLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 const wallpaperEditLimiter = rateLimit({
   windowMs: 60_000,
   max: 10,
@@ -310,6 +319,7 @@ router.put('/:id/invite-link',           requireAuth, updateInviteLink);
 router.post('/:id/invite-link/reset',    requireAuth, resetInviteLink);
 router.get('/:id/messages/unread-count',             requireAuth, getUnreadCount);
 router.post('/:id/messages/upload-signature',        requireAuth, getChatUploadSignature);
+router.post('/:id/channels/:channelId/live-dev-token', requireAuth, hiveLiveDevLimiter, createHiveLiveDevToken);
 router.get('/:id/messages',                          requireAuth, listMessages);
 router.get('/:id/messages/search',                   requireAuth, messageSearchLimiter, searchMessages);
 router.put('/:id/messages/:messageId/bookmark',       requireAuth, updateMessageBookmark);
