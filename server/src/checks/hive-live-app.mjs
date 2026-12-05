@@ -49,6 +49,28 @@ export async function verifyHiveLiveApp({ appBase, apiBase, hiveId, channelId, u
         document.querySelector('.hl-panel audio')?.readyState >= 2);
     }
     const [owner, admin] = pages;
+    await owner.panel.getByRole('button', { name: 'Media devices' }).click();
+    const microphone = owner.panel.getByRole('combobox', { name: 'Microphone' });
+    await expect(microphone).toBeEnabled();
+    await microphone.selectOption({ index: 1 });
+    const camera = owner.panel.getByRole('combobox', { name: 'Camera' });
+    await expect(camera).toBeEnabled();
+    await camera.selectOption({ index: 1 });
+    await owner.panel.screenshot({ path: join(tmpdir(), 'truehive-increment5b-devices.png') });
+    await owner.page.emulateMedia({ colorScheme: 'light' });
+    await expect(owner.page.locator('html')).toHaveAttribute('data-theme', 'light');
+    for (const width of [850, 390]) {
+      await owner.page.setViewportSize({ width, height: 900 });
+      await expect(owner.panel.getByRole('status')).toContainText('2 participants');
+      const bounds = await owner.panel.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+      await owner.panel.screenshot({ path: join(tmpdir(), 'truehive-increment5b-devices-' + width + '.png') });
+    }
+    await owner.page.setViewportSize({ width: 1440, height: 900 });
+    await owner.page.emulateMedia({ colorScheme: 'dark' });
+    await owner.panel.getByRole('button', { name: 'Media devices' }).click();
+    await owner.panel.getByRole('button', { name: 'Speaker layout' }).click();
+    await expect(owner.panel.getByRole('button', { name: 'Speaker layout' })).toHaveAttribute('aria-pressed', 'true');
     await owner.panel.getByRole('button', { name: 'Mute microphone' }).click();
     await expect(owner.panel.getByRole('button', { name: 'Turn on microphone' })).toBeVisible();
     await owner.panel.getByRole('button', { name: 'Turn off camera' }).click();

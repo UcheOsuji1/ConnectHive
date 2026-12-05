@@ -292,11 +292,43 @@ try {
       appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: id, channelId: general.channel_id,
       users: ['owner', 'admin'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
       async evict() {
+        const { execFile } = await import('node:child_process');
+        const { setTimeout: wait } = await import('node:timers/promises');
+        const { fileURLToPath } = await import('node:url');
+        const { promisify } = await import('node:util');
         const channel = { hiveId: id, channelId: general.channel_id };
         assert.equal((await admin.timeout(2000).emitWithAck('join_channel', channel)).ok, true);
         const revoked = receive(admin, 'hive_access_revoked');
-        assert.equal((await call('owner', '/members/' + people.admin.user_id, undefined, 'DELETE')).status, 200);
-        assert.equal((await revoked).hive_id, id);
+        process.env.LIVEKIT_API_SECRET = 'fixture-invalid-secret';
+        try {
+          assert.equal((await call('owner', '/members/' + people.admin.user_id, undefined, 'DELETE')).status, 200);
+          assert.equal((await revoked).hive_id, id);
+          let attempts = 0;
+          for (let i = 0; i < 40 && attempts === 0; i++) {
+            const { rows } = await pool.query(
+              'SELECT attempts FROM hive_live_revocations WHERE hive_id = $1 AND user_id = $2',
+              [id, people.admin.user_id],
+            );
+            attempts = rows[0]?.attempts ?? 0;
+            if (attempts === 0) await wait(100);
+          }
+          assert.equal(attempts, 1);
+        } finally {
+          process.env.LIVEKIT_API_SECRET = 'secret';
+        }
+        await wait(2100);
+        await promisify(execFile)(process.execPath, ['--input-type=module', '-e', `
+          import assert from 'node:assert/strict';
+          import { runHiveLiveRevocationJob } from './lib/hiveLiveRevocation.js';
+          import { pool } from './db/index.js';
+          try { assert.equal(await runHiveLiveRevocationJob(...process.argv.slice(1)), true); }
+          finally { await pool.end(); }
+        `, id, people.admin.user_id], {
+          cwd: fileURLToPath(new URL('../', import.meta.url)),
+          env: { ...process.env, PGOPTIONS: pool.options.options },
+          timeout: 10_000,
+        });
+        console.log('PASS failed media removal persists and a fresh worker process retries it');
         assert.equal((await admin.timeout(2000).emitWithAck('join_channel', channel)).ok, undefined);
       },
       async verifyDenied() { return (await call('admin', livePath(general), {})).status; },
