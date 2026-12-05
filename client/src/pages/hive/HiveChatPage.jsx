@@ -1350,17 +1350,36 @@ export default function HiveChatPage() {
   useEffect(() => {
     setChannelsLoading(true);
     let active = true;
-    const loadRooms = () => api.get(`/api/hives/${hiveId}/channels`)
-      .then(data => { if (active) setChannels(data.channels ?? []); })
-      .catch(() => {})
-      .finally(() => { if (active) setChannelsLoading(false); });
+    let requestVersion = 0;
+    const loadRooms = () => {
+      const version = ++requestVersion;
+      return api.get(`/api/hives/${hiveId}/channels`)
+        .then(data => { if (active && version === requestVersion) setChannels(data.channels ?? []); })
+        .catch(() => {})
+        .finally(() => { if (active && version === requestVersion) setChannelsLoading(false); });
+    };
     const onPolicyChanged = ({ hive_id }) => { if (hive_id === hiveId) loadRooms(); };
+    const onAccessRevoked = ({ hive_id, channel_id }) => {
+      if (hive_id !== hiveId) return;
+      requestVersion++;
+      setChannels(rooms => rooms.filter(room => room.channel_id !== channel_id));
+      if (activeChannelIdRef.current === channel_id) {
+        setMessages([]);
+        setThread(null);
+        setSearchOpen(false);
+        setActiveChannelId(null);
+      }
+    };
     socket.on('room_posting_policy_updated', onPolicyChanged);
+    socket.on('room_access_changed', onPolicyChanged);
+    socket.on('room_access_revoked', onAccessRevoked);
     socket.on('connect', loadRooms);
     loadRooms();
     return () => {
       active = false;
       socket.off('room_posting_policy_updated', onPolicyChanged);
+      socket.off('room_access_changed', onPolicyChanged);
+      socket.off('room_access_revoked', onAccessRevoked);
       socket.off('connect', loadRooms);
     };
   }, [hiveId]);
@@ -2623,12 +2642,12 @@ export default function HiveChatPage() {
                   <div className="hc-plus-scrim" onClick={() => setPlusOpen(false)} />
                   <div className="hc-plus-menu" role="menu" aria-label="Add to this message">
                     <button type="button" role="menuitem" className="hc-plus-item"
-                            disabled={activeChannel?.attachments_disabled}
+                            disabled={activeChannel?.attachments_disabled || (activeChannel?.access_mode && activeChannel.access_mode !== 'all')}
                             onClick={() => { setPlusOpen(false); imageInputRef.current?.click(); }}>
                       🖼 Photo or video
                     </button>
                     <button type="button" role="menuitem" className="hc-plus-item"
-                            disabled={activeChannel?.attachments_disabled}
+                            disabled={activeChannel?.attachments_disabled || (activeChannel?.access_mode && activeChannel.access_mode !== 'all')}
                             onClick={() => { setPlusOpen(false); fileInputRef.current?.click(); }}>
                       📎 File
                     </button>

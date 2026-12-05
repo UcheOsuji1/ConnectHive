@@ -766,8 +766,15 @@ export default function HiveDashboardLayout() {
   useEffect(() => {
     setLiveCall(null);
     const revoke = ({ hive_id }) => { if (hive_id === hiveId) setLiveCall(null); };
+    const revokeRoom = ({ hive_id, channel_id }) => {
+      if (hive_id === hiveId) setLiveCall(current => current?.channelId === channel_id ? null : current);
+    };
     socket.on('hive_access_revoked', revoke);
-    return () => socket.off('hive_access_revoked', revoke);
+    socket.on('room_access_revoked', revokeRoom);
+    return () => {
+      socket.off('hive_access_revoked', revoke);
+      socket.off('room_access_revoked', revokeRoom);
+    };
   }, [hiveId]);
 
   const bannerInputRef = useRef(null);

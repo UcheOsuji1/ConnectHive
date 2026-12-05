@@ -1,5 +1,20 @@
 /* ── Manage Hive > Rooms (hmr-) ──────────────────────────────────────────── */
-.hmr-wrap { max-width: 700px; display: flex; flex-direction: column; gap: 18px; }
+.hmr-wrap {
+  max-width: 700px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: var(--th-text);
+  --hw-border: var(--th-border);
+  --hw-charcoal: var(--th-text);
+  --hw-text-primary: var(--th-text);
+  --hw-text-secondary: var(--th-muted);
+  --hw-text-muted: var(--th-muted);
+  --hw-taupe: var(--th-muted);
+  --hw-ivory-50: var(--th-input-bg);
+  --hw-ivory-100: var(--th-raised);
+  --hw-sand-200: var(--th-border);
+}
 
 .hmr-suggest-card {
   display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
@@ -8,7 +23,7 @@
 }
 
 .hmr-list {
-  background: #fff; border: 1px solid var(--hw-border); border-radius: 10px; overflow: visible;
+  background: var(--th-card); border: 1px solid var(--hw-border); border-radius: 10px; overflow: visible;
 }
 .hmr-row {
   display: flex; align-items: center; gap: 10px;
@@ -23,7 +38,7 @@
 .hmr-move-btns { display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; }
 .hmr-move-btn {
   width: 20px; height: 16px; display: flex; align-items: center; justify-content: center;
-  border: 1px solid var(--hw-border); background: #fff; color: var(--hw-text-secondary);
+  border: 1px solid var(--hw-border); background: var(--th-raised); color: var(--hw-text-secondary);
   font-size: 0.68rem; cursor: pointer; border-radius: 3px; padding: 0; font-family: inherit;
 }
 .hmr-move-btn:disabled { opacity: 0.35; cursor: default; }
@@ -42,10 +57,10 @@
 .hmr-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
 .hmr-edit-form { flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.hmr-edit-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.hmr-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .hmr-create-form {
-  background: #fff; border: 1px solid var(--hw-border); border-radius: 10px;
+  background: var(--th-card); border: 1px solid var(--hw-border); border-radius: 10px;
   padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
 }
 .hmr-create-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -57,3 +72,18 @@
   .hmr-row { flex-wrap: wrap; }
   .hmr-create-row { flex-direction: column; align-items: stretch; }
 }
+
+.hmr-access {
+  min-width: 0;
+  width: 100%;
+  margin: 8px 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--th-border);
+  border-radius: 8px;
+  background: var(--th-card);
+  color: var(--th-text);
+}
+.hmr-access label { display: block; }
+.hmr-access-options { max-height: 11rem; overflow: auto; padding-block: 6px; }
+.hmr-access input { accent-color: var(--th-gold); }
+.hmr-access :focus-visible { outline: 2px solid var(--th-gold); }

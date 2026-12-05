@@ -57,6 +57,7 @@ try {
         { user_id: 'other', full_name: 'Jordan Chen', role: 'member' },
       ] };
       if (path.endsWith('/tools')) data = { tools: [{ key: 'find_time', name: 'Find a time', enabled: true }, { key: 'goals', name: 'Goals', enabled: true }] };
+      if (path.endsWith('/collab')) data = { roles: [{ role_id: 'coordinator', title: 'Coordinator' }] };
       if (path.endsWith('/messages')) data = { messages: [{
         message_id: 'message-fixture', sender_user_id: 'other', message_text: 'See everyone Sunday! #workshop',
         sender: { user_id: 'other', full_name: 'Jordan Chen' }, sent_at: '2026-12-01T18:00:00Z',
@@ -168,6 +169,20 @@ try {
             expect((await savedPolicy).postDataJSON()).toMatchObject({
               staff_posts_only: true, attachments_disabled: true,
             });
+            const newAccess = page.getByLabel('New room access');
+            await newAccess.selectOption('members');
+            await page.getByRole('checkbox', { name: 'Jordan Chen' }).check();
+            await newAccess.selectOption('roles');
+            await page.getByRole('checkbox', { name: 'Coordinator' }).check();
+            const editor = page.getByRole('group', { name: 'Room visibility' }).last();
+            await expect(editor).toHaveCSS('background-color', mode === 'dark' ? 'rgb(28, 26, 24)' : 'rgb(255, 255, 255)');
+            for (const editorWidth of [1440, 850, 390]) {
+              await page.setViewportSize({ width: editorWidth, height: 900 });
+              await expect(newAccess).toHaveValue('roles');
+              expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+              await editor.screenshot({ path: join(out, prefix + '-room-access-' + editorWidth + '.png') });
+            }
+            await page.setViewportSize({ width, height: 900 });
           }
           if (!before && view === 'appearance') {
             const preview = page.getByRole('region', { name: 'Chat appearance preview' });
