@@ -29,3 +29,17 @@
 .hl-grid .hl-speaking { border-color: var(--th-highlight); }
 .hl-grid video { width: 100%; display: block; }
 .hl-camera-off { display: grid; place-items: center; min-height: 75px; background: var(--th-bg); }
+
+.hl-speaker-layout article:first-child { grid-column: 1 / -1; }
+.hl-camera-off span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  background: var(--th-raised);
+  color: var(--th-text);
+}
+.hl-devices { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-block-start: 8px; border: 1px solid var(--th-border); }
+.hl-devices label { display: grid; min-width: 0; gap: 4px; }
+.hl-devices select { max-width: 220px; color: var(--th-text); background: var(--th-input-bg); border: 1px solid var(--th-border); }

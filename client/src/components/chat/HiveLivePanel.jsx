@@ -20,6 +20,11 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
   const [error, setError] = useState('');
   const [canPublish, setCanPublish] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [showDevices, setShowDevices] = useState(false);
+  const [devices, setDevices] = useState([]);
+  const [elapsed, setElapsed] = useState(0);
+  const [speakerLayout, setSpeakerLayout] = useState(false);
+  const startedAt = useRef(null);
   const [, update] = useState(0);
 
   useEffect(() => {
@@ -55,9 +60,37 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
     };
   }, [call.channelId, hiveId, room]);
 
+  const connected = status === 'connected';
+  useEffect(() => {
+    if (!connected) return;
+    startedAt.current ??= Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [connected]);
+
+  useEffect(() => {
+    if (!connected || !showDevices || !navigator.mediaDevices?.enumerateDevices) return;
+    let active = true;
+    const refresh = () => navigator.mediaDevices.enumerateDevices()
+      .then(entries => { if (active) setDevices(entries.filter(entry => entry.deviceId)); })
+      .catch(() => { if (active) setDevices([]); });
+    void refresh();
+    navigator.mediaDevices.addEventListener('devicechange', refresh);
+    room.on(RoomEvent.LocalTrackPublished, refresh);
+    return () => {
+      active = false;
+      navigator.mediaDevices.removeEventListener('devicechange', refresh);
+      room.off(RoomEvent.LocalTrackPublished, refresh);
+    };
+  }, [connected, showDevices, room]);
+
   const local = room.localParticipant;
   const participants = [local, ...room.remoteParticipants.values()];
-  const connected = status === 'connected';
+  const speaker = room.activeSpeakers[0];
+  const orderedParticipants = speakerLayout && speaker
+    ? [speaker, ...participants.filter(person => person.identity !== speaker.identity)]
+    : participants;
+  const duration = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
   async function changeMedia(action) {
     setError('');
     try {
@@ -72,6 +105,7 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
     <header>
       <strong>{call.name}</strong>
       <span role="status">{status} · {connected ? participants.length : 0} participants</span>
+      {connected && <span aria-label="Call duration">{duration}</span>}
       <button type="button" onClick={() => setMinimized(value => !value)}>{minimized ? 'Expand call' : 'Minimize call'}</button>
     </header>
     {error && <p role="alert">{error}</p>}
@@ -80,14 +114,16 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
       const audio = person.getTrackPublication(Track.Source.Microphone)?.track;
       return audio ? <Media key={person.identity} audio track={audio} /> : null;
     })}
-    {connected && !minimized && <div className="hl-grid">
-      {participants.map(person => {
+    {connected && !minimized && <div className={speakerLayout ? 'hl-grid hl-speaker-layout' : 'hl-grid'}>
+      {orderedParticipants.map(person => {
         const camera = person.getTrackPublication(Track.Source.Camera);
         const screen = person.getTrackPublication(Track.Source.ScreenShare);
         const name = person === local ? 'You' : person.name || call.members[person.identity] || 'Hive member';
         return <article key={person.identity} className={person.isSpeaking ? 'hl-speaking' : ''}>
           {screen?.track && !screen.isMuted && <div><Media track={screen.track} muted={person === local} /><span>{name} is sharing</span></div>}
-          {camera?.track && !camera.isMuted ? <Media track={camera.track} muted={person === local} /> : <div className="hl-camera-off">Camera off</div>}
+          {camera?.track && !camera.isMuted ? <Media track={camera.track} muted={person === local} /> : (
+            <div className="hl-camera-off"><span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>Camera off</div>
+          )}
           <span>{name} · {person.isMicrophoneEnabled ? 'Mic on' : 'Muted'}{person.isSpeaking ? ' · Speaking' : ''}</span>
         </article>;
       })}
@@ -104,9 +140,34 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
           onClick={() => changeMedia(() => local.setScreenShareEnabled(!local.isScreenShareEnabled))}>
           {local.isScreenShareEnabled ? 'Stop sharing' : 'Share screen'}
         </button>}
+      </>}
+      {connected && <>
         <button type="button" onClick={() => changeMedia(() => room.startAudio())}>Enable call audio</button>
+        {!minimized && <button type="button" aria-pressed={speakerLayout}
+          onClick={() => setSpeakerLayout(value => !value)}>Speaker layout</button>}
+        <button type="button" aria-expanded={showDevices}
+          onClick={() => setShowDevices(value => !value)}>Media devices</button>
       </>}
       <button type="button" onClick={onLeave}>Leave call</button>
     </div>
+    {connected && showDevices && <fieldset className="hl-devices">
+      <legend>Media devices</legend>
+      {[
+        ['audioinput', 'Microphone', canPublish],
+        ['videoinput', 'Camera', canPublish],
+        ['audiooutput', 'Speaker', typeof HTMLMediaElement.prototype.setSinkId === 'function'],
+      ].filter(([, , supported]) => supported).map(([kind, label]) => {
+        const options = devices.filter(device => device.kind === kind);
+        return <label key={kind}>{label}
+          <select disabled={!options.length} value={room.getActiveDevice(kind) ?? ''}
+            onChange={event => changeMedia(() => room.switchActiveDevice(kind, event.target.value))}>
+            <option value="" disabled>{options.length ? 'System default' : 'No devices available'}</option>
+            {options.map((device, index) => (
+              <option key={device.deviceId} value={device.deviceId}>{device.label || label + ' ' + (index + 1)}</option>
+            ))}
+          </select>
+        </label>;
+      })}
+    </fieldset>}
   </section>;
 }
