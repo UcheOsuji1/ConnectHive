@@ -71,6 +71,7 @@ const REQUIRED = {
   hive_message_bookmarks: [],
   hive_chat_wallpapers: ['image'],
   hive_live_revocations: [],
+  dm_call_invitations: [],
   email_outbox: [],
   newsletter_sends: [],
   metros: [],

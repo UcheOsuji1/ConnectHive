@@ -2419,3 +2419,23 @@ $room_attachment$;
 DROP TRIGGER IF EXISTS guard_restricted_room_attachment ON message_attachments;
 CREATE TRIGGER guard_restricted_room_attachment
   BEFORE INSERT OR UPDATE ON message_attachments FOR EACH ROW EXECUTE FUNCTION guard_restricted_room_attachment();
+
+CREATE TABLE IF NOT EXISTS dm_call_invitations (
+  call_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES dm_conversations(conversation_id) ON DELETE CASCADE,
+  hive_id UUID NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  caller_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  recipient_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  media_kind TEXT NOT NULL CHECK (media_kind IN ('voice', 'video')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined','canceled','missed','ended')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '35 seconds'),
+  accepted_at TIMESTAMPTZ,
+  ended_at TIMESTAMPTZ,
+  CHECK (caller_id <> recipient_id)
+);
+CREATE INDEX IF NOT EXISTS idx_dm_calls_recipient ON dm_call_invitations(recipient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dm_calls_caller ON dm_call_invitations(caller_id, created_at DESC);
+
+ALTER TABLE dm_call_invitations ADD COLUMN IF NOT EXISTS group_channel_id UUID
+  REFERENCES hive_channels(channel_id) ON DELETE CASCADE;

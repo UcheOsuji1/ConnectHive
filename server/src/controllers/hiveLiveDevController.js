@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { query } from '../db/index.js';
 import { canPostInChannel, requireChannelAccess } from '../lib/hiveChannels.js';
 import { requireCanPost, requireMembership } from '../lib/hiveMembership.js';
 import { isPairChannelBlocked } from '../lib/blocks.js';
@@ -21,6 +22,14 @@ export async function createHiveLiveDevToken(req, res, next) {
     if (channel.archived_at || (channel.kind === 'pair' && await isPairChannelBlocked(channelId))) {
       return res.status(404).json({ error: 'Room not found.' });
     }
+    const { rowCount: directBusy } = await query(
+      `SELECT 1 FROM dm_call_invitations
+        WHERE group_channel_id IS NULL AND $1 IN (caller_id, recipient_id)
+          AND ((status = 'pending' AND expires_at > NOW())
+            OR (status = 'accepted' AND accepted_at > NOW() - INTERVAL '2 hours'))
+        LIMIT 1`, [req.userId],
+    );
+    if (directBusy) return res.status(409).json({ error: 'Leave or resolve the direct call first.' });
     const canPublish = canPostInChannel(channel, member.role);
     if (canPublish) await requireCanPost(hiveId, req.userId);
     const room = 'hive-' + hiveId + '-' + channelId;

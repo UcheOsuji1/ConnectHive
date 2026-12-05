@@ -20,6 +20,7 @@ import {
 import { requireAuth } from '../middleware/auth.js';
 import { LIMITS } from '../lib/limits.js';
 import { isUuid } from '../lib/isUuid.js';
+import { listDirectCalls, startDirectCall, changeDirectCall, directCallToken } from '../controllers/directCallsController.js';
 
 const router = Router();
 
@@ -44,6 +45,14 @@ const sendLimiter = rateLimit({
 
 router.use(requireAuth);
 
+const callLimiter = rateLimit({
+  windowMs: 60_000, limit: 8, keyGenerator: req => req.userId, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many call invitations. Try again in a minute.' },
+});
+router.get('/calls', listDirectCalls);
+router.post('/conversations/:id/calls', callLimiter, startDirectCall);
+router.patch('/calls/:id', changeDirectCall);
+router.post('/calls/:id/token', directCallToken);
 router.get('/unread-count',                 getUnreadCount);
 router.get('/recipients',                   getRecipients);
 router.get('/upload-signature',             getUploadSignature);
