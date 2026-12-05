@@ -14,7 +14,7 @@ import { reportProblem } from './reportProblem.js';
 // forbidden, same as a disabled tool.
 export async function loadChannel(hiveId, channelId) {
   const { rows: [ch] } = await query(
-    `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at
+    `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at, staff_posts_only, attachments_disabled
        FROM hive_channels WHERE channel_id = $1 AND hive_id = $2`,
     [channelId, hiveId],
   );
@@ -40,7 +40,7 @@ export async function requireChannelAccess(hiveId, channelId, userId) {
 
 export function canPostInChannel(channel, role) {
   return Boolean(channel && !channel.archived_at &&
-    (channel.channel_type !== 'announcement' || ['owner', 'admin'].includes(role)));
+    ((channel.channel_type !== 'announcement' && !channel.staff_posts_only) || ['owner', 'admin'].includes(role)));
 }
 
 // Creates a pair channel + its membership rows inside the caller's own

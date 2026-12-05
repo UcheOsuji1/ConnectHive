@@ -599,6 +599,8 @@ CREATE INDEX IF NOT EXISTS idx_hive_posts_chat_source ON hive_posts(chat_source_
 
 -- Soft-delete support for channels (idempotent)
 ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS staff_posts_only BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS attachments_disabled BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- ─── Data repair: demote stale elevated roles on non-active rows ──────────────
 -- Moved to migrations/005_repair_stale_member_roles.sql. A repair that runs on

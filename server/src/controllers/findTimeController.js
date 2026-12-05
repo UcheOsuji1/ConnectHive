@@ -168,7 +168,7 @@ export const createTimePoll = async (req, res) => {
     const chCheck = await requireChannelAccess(hiveId, channelId, req.userId).catch(() => null);
     if (!chCheck || chCheck.archived_at) return res.status(400).json({ error: 'That room does not belong to this Hive.' });
     if (!canPostInChannel(chCheck, member.role)) {
-      return res.status(403).json({ error: 'Only Hive owners and admins can post in Announcements.' });
+      return res.status(403).json({ error: 'You cannot post in this room.' });
     }
 
     const client = await getClient();

@@ -23,6 +23,8 @@ export default function HiveManageRoomsPage() {
   const [editSection, setEditSection] = useState('');
   const [editBackground, setEditBackground] = useState('');
   const [editIcon, setEditIcon] = useState('');
+  const [staffPostsOnly, setStaffPostsOnly] = useState(false);
+  const [attachmentsDisabled, setAttachmentsDisabled] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const dragIdx = useRef(null);
@@ -102,6 +104,8 @@ export default function HiveManageRoomsPage() {
     setEditSection(r.room_section ?? '');
     setEditBackground(r.background_preset ?? '');
     setEditIcon(r.icon ?? '');
+    setStaffPostsOnly(r.staff_posts_only === true);
+    setAttachmentsDisabled(r.attachments_disabled === true);
   }
 
   async function saveEdit(channelId) {
@@ -109,6 +113,7 @@ export default function HiveManageRoomsPage() {
       await api.patch(`/api/hives/${hiveId}/channels/${channelId}`, {
         name: editName.trim(), description: editDesc.trim() || null, room_section: editSection.trim() || null,
         background_preset: editBackground || null, icon: editIcon.trim() || null,
+        staff_posts_only: staffPostsOnly, attachments_disabled: attachmentsDisabled,
       });
       setEditingId(null);
       load();
@@ -233,6 +238,13 @@ export default function HiveManageRoomsPage() {
                   </select>
                   <div className="hmr-edit-actions">
                     <button type="button" className="hw-leave-cancel-btn" onClick={() => setEditingId(null)}>Cancel</button>
+                    <label><input type="checkbox" checked={r.channel_type === 'announcement' || staffPostsOnly}
+                      disabled={r.channel_type === 'announcement'} onChange={event => setStaffPostsOnly(event.target.checked)} />
+                      Only owners and admins can post
+                    </label>
+                    <label><input type="checkbox" checked={attachmentsDisabled}
+                      onChange={event => setAttachmentsDisabled(event.target.checked)} /> Turn off attachments
+                    </label>
                     <button type="button" className="hw-settings-save-btn" onClick={() => saveEdit(r.channel_id)}>Save</button>
                   </div>
                 </div>

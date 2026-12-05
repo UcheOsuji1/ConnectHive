@@ -33,6 +33,13 @@ export function publishHiveChatBackground(hiveId, background, appearance) {
   });
 }
 
+export function publishRoomPostingPolicy(hiveId, channel) {
+  io?.to(`hive:${hiveId}`).emit('room_posting_policy_updated', {
+    hive_id: hiveId, channel_id: channel.channel_id,
+    staff_posts_only: channel.staff_posts_only, attachments_disabled: channel.attachments_disabled,
+  });
+}
+
 export function publishHiveChatWallpaper(hiveId) {
   io?.to(`hive:${hiveId}`).emit('hive_chat_wallpaper_updated', { hive_id: hiveId });
 }

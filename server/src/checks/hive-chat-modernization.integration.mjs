@@ -221,6 +221,38 @@ try {
   assert.ok(!(await call('owner', '/channels/reorder', { order: [pair.channel_id, announcements.channel_id] })).data.channels.some(room => room.channel_id === pair.channel_id));
   console.log('PASS room organization and appearance preserve administrator and pair access boundaries');
 
+  const { rows: [general] } = await pool.query(
+    "INSERT INTO hive_channels (hive_id, name, is_default) VALUES ($1, 'general', TRUE) RETURNING channel_id", [id],
+  );
+  const generalPath = '/channels/' + general.channel_id;
+  const existingMessage = await call('member', '/messages', { message_text: 'Before posting policy' });
+  assert.equal(existingMessage.status, 201);
+  assert.equal((await call('member', generalPath, { staff_posts_only: true }, 'PATCH')).status, 403);
+  assert.equal((await call('owner', generalPath, { staff_posts_only: 'true' }, 'PATCH')).status, 400);
+  const updatedPolicy = receive(member, 'room_posting_policy_updated');
+  assert.equal((await call('admin', generalPath, {
+    staff_posts_only: true, attachments_disabled: true,
+  }, 'PATCH')).status, 200);
+  assert.deepEqual(await updatedPolicy, {
+    hive_id: id, channel_id: general.channel_id, staff_posts_only: true, attachments_disabled: true,
+  });
+  assert.equal((await call('member', '/messages', { message_text: 'Read-only room' })).status, 403);
+  assert.equal((await call('member', '/messages/' + existingMessage.data.message_id, { message_text: 'Edited' }, 'PATCH')).status, 403);
+  assert.equal((await call('member', '/polls', { channelId: general.channel_id, question: 'Where?', options: ['A', 'B'] })).status, 403);
+  assert.equal((await call('member', '/messages?channel_id=' + general.channel_id)).status, 200);
+  assert.equal((await call('owner', '/messages/upload-signature', { channel_id: general.channel_id })).status, 403);
+  assert.equal((await call('member', '/messages/upload-signature', { channel_id: pair.channel_id })).status, 404);
+  const uploadCloud = process.env.CLOUDINARY_CLOUD_NAME;
+  process.env.CLOUDINARY_CLOUD_NAME = 'fixture-cloud';
+  assert.equal((await call('owner', '/messages', { attachments: [{
+    resource_type: 'image', url: 'https://res.cloudinary.com/fixture-cloud/image/upload/fixture.png',
+  }] })).status, 403);
+  if (uploadCloud === undefined) delete process.env.CLOUDINARY_CLOUD_NAME;
+  else process.env.CLOUDINARY_CLOUD_NAME = uploadCloud;
+  assert.equal((await call('owner', generalPath, { staff_posts_only: false }, 'PATCH')).status, 200);
+  assert.equal((await call('member', '/messages', { message_text: 'Posting reopened' })).status, 201);
+  console.log('PASS room posting and attachment policies update live and apply to default room sends, edits, polls and uploads');
+
   const draft = { title: 'Conversation Plan fixture', planType: 'meeting',
     startsAt: new Date(Date.now() + 86400_000).toISOString(), visibility: 'hive',
     sourceMessageId: publicMessage };

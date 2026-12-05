@@ -1,3 +1,4 @@
+import { publishRoomPostingPolicy } from '../realtime/socket.js';
 import { isUuid } from '../lib/isUuid.js';
 import { query } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
@@ -23,7 +24,7 @@ export const listChannels = async (req, res) => {
     const includeArchived = req.query.includeArchived === 'true';
 
     const { rows } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset,
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled,
               archived_at
        FROM   hive_channels
        WHERE  hive_id = $1 AND kind = 'room'
@@ -102,6 +103,11 @@ export const updateChannel = async (req, res) => {
 
     const body = req.body ?? {};
     const { name, description, icon, room_section: section, background_preset: background } = body;
+    for (const key of ['staff_posts_only', 'attachments_disabled']) {
+      if (Object.hasOwn(body, key) && typeof body[key] !== 'boolean') {
+        return res.status(400).json({ error: 'Room permissions must be true or false.' });
+      }
+    }
     if (name !== undefined && (typeof name !== 'string' || name.trim().length > 32)) {
       return res.status(400).json({ error: 'Room name must be 32 characters or fewer.' });
     }
@@ -125,16 +131,22 @@ export const updateChannel = async (req, res) => {
            icon = CASE WHEN $5 THEN $4 ELSE icon END,
            room_section = CASE WHEN $7 THEN $6 ELSE room_section END,
            background_preset = CASE WHEN $9 THEN $8 ELSE background_preset END,
+           staff_posts_only = COALESCE($12, staff_posts_only),
+           attachments_disabled = COALESCE($13, attachments_disabled),
            updated_at = NOW()
        WHERE channel_id = $10 AND hive_id = $11 AND kind = 'room' AND archived_at IS NULL
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset`,
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled`,
       [
         name?.trim() || null, description ?? null, Object.hasOwn(body, 'description'),
         icon || null, Object.hasOwn(body, 'icon'), section?.trim() || null, Object.hasOwn(body, 'room_section'),
         background ?? null, Object.hasOwn(body, 'background_preset'), channelId, hiveId,
+        body.staff_posts_only ?? null, body.attachments_disabled ?? null,
       ],
     );
     if (!updated) return res.status(404).json({ error: 'Room not found.' });
+    if (Object.hasOwn(body, 'staff_posts_only') || Object.hasOwn(body, 'attachments_disabled')) {
+      publishRoomPostingPolicy(hiveId, updated);
+    }
     res.json(updated);
   } catch (err) {
     if (err.code === '23505') {
@@ -204,7 +216,7 @@ export const restoreChannel = async (req, res) => {
       `UPDATE hive_channels
        SET archived_at = NULL, position = $1, updated_at = NOW()
        WHERE channel_id = $2
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset`,
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled`,
       [Number(maxPos) + 1, channelId],
     );
     res.json(restored);
@@ -239,7 +251,7 @@ export const reorderChannels = async (req, res) => {
     }
 
     const { rows } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled
        FROM   hive_channels
        WHERE  hive_id = $1 AND archived_at IS NULL AND kind = 'room'
        ORDER  BY position ASC, created_at ASC`,
@@ -342,7 +354,7 @@ export const addSuggestedRooms = async (req, res) => {
     }
 
     const { rows: channels } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled
        FROM   hive_channels
        WHERE  hive_id = $1 AND kind = 'room' AND archived_at IS NULL
        ORDER  BY position ASC, created_at ASC`,

@@ -16,6 +16,7 @@ try {
   ]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: mode, reducedMotion: 'reduce' });
     let saved = false;
+    let roomPostingPolicy = {};
     let wallpaper = true;
     const wallpaperFixture = Buffer.from('UklGRi4AAABXRUJQVlA4ICIAAABwAQCdASoIAAgAAUAmJYgCdAFAAAD+5fo/mb8KPk54oAAA', 'base64');
     await context.route('**/socket.io/**', route => route.abort());
@@ -23,6 +24,10 @@ try {
       const url = new URL(route.request().url());
       const path = url.pathname;
       const isOtherHive = path.startsWith('/api/hives/other-sample');
+      if (path.endsWith('/channels/general-id') && route.request().method() === 'PATCH') {
+        roomPostingPolicy = route.request().postDataJSON();
+        return route.fulfill({ json: { channel_id: 'general-id', ...roomPostingPolicy } });
+      }
       if (path.endsWith('/chat-wallpaper')) {
         const method = route.request().method();
         if (method === 'PUT') wallpaper = true;
@@ -43,7 +48,7 @@ try {
       if (path.endsWith('/plans')) data = { plans: [], summary: {} };
       if (path.endsWith('/plan-suggestions')) data = { suggestions: [] };
       if (path.endsWith('/channels')) data = { channels: [
-        { channel_id: 'general-id', name: 'general', channel_type: 'text', kind: 'room', is_default: true },
+        { channel_id: 'general-id', name: 'general', channel_type: 'text', kind: 'room', is_default: true, ...roomPostingPolicy },
         { channel_id: 'announcements-id', name: 'Announcements', channel_type: 'announcement', kind: 'room',
           room_section: 'Updates', icon: '📌', background_preset: 'noir' },
       ] };
@@ -152,6 +157,18 @@ try {
           await page.goto(base + '/hive/sample/' + view);
           await expect(page.getByRole('heading', { name: new RegExp('^' + view + '$', 'i') })).toBeVisible();
           await page.screenshot({ path: join(out, prefix + '-' + view + '.png') });
+          if (!before && view === 'rooms') {
+            await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+            await page.getByRole('checkbox', { name: 'Only owners and admins can post' }).check();
+            await page.getByRole('checkbox', { name: 'Turn off attachments' }).check();
+            await page.screenshot({ path: join(out, prefix + '-room-posting-policy.png') });
+            const savedPolicy = page.waitForRequest(request =>
+              request.method() === 'PATCH' && request.url().endsWith('/channels/general-id'));
+            await page.getByRole('button', { name: 'Save', exact: true }).click();
+            expect((await savedPolicy).postDataJSON()).toMatchObject({
+              staff_posts_only: true, attachments_disabled: true,
+            });
+          }
           if (!before && view === 'appearance') {
             const preview = page.getByRole('region', { name: 'Chat appearance preview' });
             const editor = page.locator('.hc-appearance-layout');

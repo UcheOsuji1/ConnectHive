@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { query } from '../db/index.js';
-import { getMembership, requireMembership } from '../lib/hiveMembership.js';
+import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
 import { getDefaultChannelId, requireChannelAccess, canPostInChannel, loadChannel, isPairMember } from '../lib/hiveChannels.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
 import { isPairChannelBlocked } from '../lib/blocks.js';
@@ -247,7 +247,7 @@ async function _resolveChannel(hiveId, requestedId, userId) {
     return ch;
   }
   const channel_id = await getDefaultChannelId(hiveId);
-  return { channel_id, kind: 'room' };
+  return requireChannelAccess(hiveId, channel_id, userId);
 }
 
 // ── Chat activity fan-out (Prompt 70 Part B #3) ───────────────────────────────
@@ -520,7 +520,10 @@ export const createMessage = async (req, res) => {
 
     const channel = await _resolveChannel(hiveId, reqChannelId, req.userId);
     if (!canPostInChannel(channel, membership.role)) {
-      return res.status(403).json({ error: 'Only Hive owners and admins can post in Announcements.' });
+      return res.status(403).json({ error: 'You cannot post in this room.' });
+    }
+    if (channel.attachments_disabled && attachments.length) {
+      return res.status(403).json({ error: 'Attachments are turned off in this room.' });
     }
     const { channel_id: channelId, kind: channelKind } = channel;
     // An ended mentorship's chat stays readable to both members but takes no
@@ -686,6 +689,13 @@ export const updateMessage = async (req, res) => {
       return res.status(403).json({ error: 'You can only edit your own messages.' });
     }
 
+    const membership = await requireMembership(existing.hive_id, req.userId);
+    if (existing.channel_id) {
+      const channel = await requireChannelAccess(existing.hive_id, existing.channel_id, req.userId);
+      if (!canPostInChannel(channel, membership.role)) {
+        return res.status(403).json({ error: 'You cannot edit messages in this room.' });
+      }
+    }
     await query(
       `UPDATE messages SET message_text = $1, edited_at = NOW() WHERE message_id = $2`,
       [text, messageId],
@@ -862,7 +872,16 @@ export const getUnreadCount = async (req, res) => {
 // Open to any active member (not owner/admin-only like the banner endpoint).
 export const getChatUploadSignature = async (req, res) => {
   try {
-    await requireMembership(req.params.id, req.userId);
+    const hiveId = req.params.id;
+    const membership = await requireCanPost(hiveId, req.userId);
+    const channelId = req.body?.channel_id;
+    if (channelId != null && !isUuid(channelId)) return res.status(400).json({ error: 'Invalid room.' });
+    const channel = await _resolveChannel(hiveId, channelId, req.userId);
+    if (!canPostInChannel(channel, membership.role) || channel.attachments_disabled ||
+        (channel.kind === 'pair' && (await isEndedMentorshipChannel(channel.channel_id) ||
+          await isPairChannelBlocked(channel.channel_id)))) {
+      return res.status(403).json({ error: 'You cannot upload attachments in this room.' });
+    }
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey    = process.env.CLOUDINARY_API_KEY;

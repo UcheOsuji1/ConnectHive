@@ -1349,10 +1349,20 @@ export default function HiveChatPage() {
   // ── Load channels once per hive ───────────────────────────────────────────
   useEffect(() => {
     setChannelsLoading(true);
-    api.get(`/api/hives/${hiveId}/channels`)
-      .then(data => setChannels(data.channels ?? []))
+    let active = true;
+    const loadRooms = () => api.get(`/api/hives/${hiveId}/channels`)
+      .then(data => { if (active) setChannels(data.channels ?? []); })
       .catch(() => {})
-      .finally(() => setChannelsLoading(false));
+      .finally(() => { if (active) setChannelsLoading(false); });
+    const onPolicyChanged = ({ hive_id }) => { if (hive_id === hiveId) loadRooms(); };
+    socket.on('room_posting_policy_updated', onPolicyChanged);
+    socket.on('connect', loadRooms);
+    loadRooms();
+    return () => {
+      active = false;
+      socket.off('room_posting_policy_updated', onPolicyChanged);
+      socket.off('connect', loadRooms);
+    };
   }, [hiveId]);
 
   const loadChats = useCallback(() => {
@@ -1916,7 +1926,7 @@ export default function HiveChatPage() {
       // through to the 404 handler and every chat upload failed with
       // "Not found" before Cloudinary was ever reached. The Hive banner and
       // plan-cover uploads already POST their signature requests.
-      const sig  = await api.post(`/api/hives/${hiveId}/messages/upload-signature`, {});
+      const sig  = await api.post(`/api/hives/${hiveId}/messages/upload-signature`, { channel_id: activeChannelId });
       const form = new FormData();
       form.append('file',      entry.file);
       form.append('api_key',   sig.api_key);
@@ -2193,7 +2203,8 @@ export default function HiveChatPage() {
   }
 
   const activeChannel = channels.find(c => c.channel_id === activeChannelId);
-  const announcementReadOnly = !isOwner && activeChannel?.channel_type === 'announcement';
+  const announcementReadOnly = !isOwner &&
+    (activeChannel?.channel_type === 'announcement' || activeChannel?.staff_posts_only === true);
   const activeChat = chats.find(c => c.channel_id === activeChannelId);
   const isPairActive = !activeChannel && !!activeChat;
   // A ride chat (Prompt 66) can have a driver + several confirmed riders —
@@ -2542,7 +2553,9 @@ export default function HiveChatPage() {
 
         {/* Composer */}
         {announcementReadOnly ? (
-          <div className="hc-composer-gate">Only Hive owners and admins can post in Announcements.</div>
+          <div className="hc-composer-gate">{activeChannel.channel_type === 'announcement'
+            ? 'Only Hive owners and admins can post in Announcements.'
+            : 'Only Hive owners and admins can post in this room.'}</div>
         ) : !canPost ? (
           <div className="hc-composer-gate">
             Complete onboarding to join the conversation.{' '}
@@ -2603,10 +2616,12 @@ export default function HiveChatPage() {
                   <div className="hc-plus-scrim" onClick={() => setPlusOpen(false)} />
                   <div className="hc-plus-menu" role="menu" aria-label="Add to this message">
                     <button type="button" role="menuitem" className="hc-plus-item"
+                            disabled={activeChannel?.attachments_disabled}
                             onClick={() => { setPlusOpen(false); imageInputRef.current?.click(); }}>
                       🖼 Photo or video
                     </button>
                     <button type="button" role="menuitem" className="hc-plus-item"
+                            disabled={activeChannel?.attachments_disabled}
                             onClick={() => { setPlusOpen(false); fileInputRef.current?.click(); }}>
                       📎 File
                     </button>

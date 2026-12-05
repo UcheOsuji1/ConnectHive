@@ -61,7 +61,7 @@ const REQUIRED = {
                            'source_idea_id', 'source_trip_item_id'],
   hive_time_polls: ['pending_suggestion_id'],
   hive_notification_prefs: ['costs', 'matches', 'opportunities', 'tasks', 'posts'],
-  hive_channels: ['kind', 'created_for', 'room_section', 'background_preset'],
+  hive_channels: ['kind', 'created_for', 'room_section', 'background_preset', 'staff_posts_only', 'attachments_disabled'],
   notifications: ['group_key', 'group_count', 'updated_at'],
   // New tables (Prompt 69/70) — an empty column list still catches the
   // "table absent" case via the same loop below, so these aren't skipped
