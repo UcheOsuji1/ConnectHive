@@ -194,3 +194,29 @@ Room work spans `channelsController.js`, `hiveChannels.js`, `messagesController.
 - `git diff --cached --check` passed. No remote update, deployment, paid provisioning, production database operation, or billing change occurred.
 
 No external credential was needed for this development work. The master specification file remains untracked as it was before this increment.
+
+## Increment 5 checkpoint
+
+Increment scope was room authorization, revocation and app calling. Existing Hive membership, pair-room authorization, Room posting policy, authenticated token issuance, and disposable PostgreSQL and LiveKit were reused.
+
+| Requirement | Current result |
+|---|---|
+| Generalized room authorization | **Partial.** Existing Hive-wide, pair, read-only and Announcement checks remain. Role-selected and member-selected rooms, managed voice/video room types, configurable initiating/publishing/screen/host rights and consistent secondary-resource authorization are still missing. No new private-room type was enabled. |
+| Active-session revocation | **Partial.** The existing Hive eviction path now removes the affected identity from active local LiveKit rooms in that Hive, using up to three attempts. The browser panel also listens for the existing Hive access-revoked event. New token requests recheck active membership. Role changes, individual room changes, persistent retry across restarts, a replay test for an outstanding token and broader moderation are open. Previously minted credentials expire after 60 seconds, and removal alone is not proof that an unused grant cannot be replayed. |
+| Calling in Chat | **Implemented in development for the tested path.** Owners/admins see Join live room from ordinary Hive conversations with the frontend development flag enabled. The panel uses the existing authenticated room grant, real subscriber audio and video, visible connection and participant state, microphone and camera toggles, and local leave. Capture starts after explicit controls. The dashboard hosts the call above route outlets so Plans navigation keeps the connection. |
+| Screen sharing and call UI | **Implemented but not fully verified.** The panel wires browser screen capture and subscriber presentation tracks, and supports minimizing and expanding. The synthetic Chromium test verified starting, receiving and stopping a fixture tab share. Physical media, reconnect, mobile layouts and other dashboard destinations were not exercised in this increment. Invitations, missed calls, host end/remove buttons, device selectors, duration, speaker-focused layout and drop-in voice rooms remain missing. |
+| Production | **Disabled.** The panel is built only into Vite development and the token service requires explicit nonproduction loopback configuration. No migration, billing, paid infrastructure or deployment took place. |
+
+Client files are `HiveDashboardLayout.jsx`, `HiveChatPage.jsx`, `HiveLivePanel.jsx` and `hive-live.css`. The server change uses `hiveLiveDevController.js`, `hiveLiveRevocation.js` and the existing `socket.js` eviction path. Client and server SDKs are locked to the previously tested versions. There are no schema changes. The check is `server/src/checks/hive-live-app.mjs`, invoked by the existing native integration suite.
+
+For local testing, use the previous loopback LiveKit setup and enable `VITE_HIVE_LIVE_DEV=1` on the client and `HIVE_LIVE_DEV=1` on the nonproduction API with `LIVEKIT_URL=ws://127.0.0.1:7880` and matching server-only `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Run the existing isolated PostgreSQL integration command with `HIVE_LIVE_APP_BASE` set to the local Vite URL. The browser test supplies fixture account bootstrap data and forwards Hive calls with real signed fixture cookies to the local API. Browser Socket.IO is stubbed out for that test, with independent real Socket.IO coverage in the same integration process. No physical camera or microphone was used.
+
+A future production deployment requires an authorized SFU service topology, trusted WSS signaling, routable UDP and TCP media, TURN fallback and server-only credentials. The current code intentionally rejects production media configuration. A rollout also needs generalized room visibility, reliable role/room revocation, stale credential protection, moderator controls, notifications and the remaining browser acceptance checks.
+
+Increment 5 implementation is in `2b0ca8a`. Browser acceptance coverage for the development flow is in `d7a1d8c`.
+
+- The disposable PostgreSQL suite passed all ten application integration groups with real Socket.IO. With `HIVE_LIVE_APP_BASE` and `HIVE_LIVE_TEST_SCREEN=1`, two isolated Chromium clients opened Chat, used real API-issued credentials, joined through the panel, received remote video and audio, toggled camera and microphone, and started and stopped sharing a designated synthetic tab. The owner minimized the call, navigated to Plans, expanded the panel and stayed connected. An actual Hive member removal disconnected the admin from LiveKit, revoked their Socket.IO access and denied a fresh join credential. The owner then left via the panel.
+- Five existing Chromium Chat fixture scenarios passed. The production build passed with the existing large-chunk warning.
+- The synthetic browser screenshot is in `%TEMP%/truehive-increment5-live.png`. No invitation, physical-device, geographic network, mobile screen sharing or old-token replay result is claimed.
+
+The full acceptance answer is no. The development room-join flow supports real media, tab sharing, tested Plans navigation and leave. The full workflow still requires in-app invitations, complete room and role authorization, additional revocation cases, durable cleanup and production readiness. No external credential or service purchase was needed for the completed tests.
