@@ -282,6 +282,26 @@ try {
   await pool.query("UPDATE messages SET hidden_at = NOW() WHERE message_id = $1", [publicMessage]);
   assert.equal((await call('member', detail)).data.plan.chat_source, null);
   console.log('PASS conversation-to-Plan persists an authorized source and hides it after moderation');
+  if (process.env.HIVE_LIVE_APP_BASE) {
+    const { verifyHiveLiveApp } = await import('./hive-live-app.mjs');
+    process.env.HIVE_LIVE_DEV = '1';
+    process.env.LIVEKIT_URL = 'ws://127.0.0.1:7880';
+    process.env.LIVEKIT_API_KEY = 'devkey';
+    process.env.LIVEKIT_API_SECRET = 'secret';
+    await verifyHiveLiveApp({
+      appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: id, channelId: general.channel_id,
+      users: ['owner', 'admin'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
+      async evict() {
+        const channel = { hiveId: id, channelId: general.channel_id };
+        assert.equal((await admin.timeout(2000).emitWithAck('join_channel', channel)).ok, true);
+        const revoked = receive(admin, 'hive_access_revoked');
+        assert.equal((await call('owner', '/members/' + people.admin.user_id, undefined, 'DELETE')).status, 200);
+        assert.equal((await revoked).hive_id, id);
+        assert.equal((await admin.timeout(2000).emitWithAck('join_channel', channel)).ok, undefined);
+      },
+      async verifyDenied() { return (await call('admin', livePath(general), {})).status; },
+    });
+  }
 } finally {
   clients.forEach(client => client.disconnect());
   await io.close();
