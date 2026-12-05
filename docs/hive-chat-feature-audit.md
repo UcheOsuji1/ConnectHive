@@ -167,3 +167,30 @@ For staging product integration, hold the active media session above routed Hive
 | `git diff --cached --check` | Passed for implementation and visual commits. |
 
 Appearance's legacy light card styles were corrected using shared theme tokens in `4335fd1`. The editor preview text now uses the selected preview theme's text token in `825ec6a`. Eight fixture screenshots are in `%TEMP%/truehive-chat-increment3-screenshots.zip`, with two before captures and six new editor views across both themes and three widths. The master prompt remains user-owned and untracked. No deployment, remote update, live billing operation, or service purchase occurred.
+
+## Increment 4 checkpoint
+
+Local branch `feature/hive-dashboard-chat-modernization`. Room posting and attachment policies are in `4052600`. Authenticated LiveKit transport coverage is in `29d38a2`. The prior checkpoints remain the baseline for requirements carried forward.
+
+| Master requirements | Status after Increment 4 |
+|---|---|
+| 0–2, audit, theme and Rooms experience | **Partial.** Reused the existing Rooms editor and Chat controls. Verified the editor in both themes and reran Chromium Chat fixtures. Fully populated dashboards, complete overlay and accessibility coverage, and live presence remain open. |
+| 3.1 and 3.3, room policy | **Partially implemented.** Owners and admins can limit posting to staff and disable new attachments in ordinary rooms. Existing room reads and pair membership are preserved. Direct sends, sends that implicitly select General, edits, poll creation and attachment signing/publishing are gated. Find a time and Plan suggestion cards use the same posting helper. Role/member-based room visibility, delegated management, RTC capability grants, revocation across connected sessions and privacy across all secondary delivery paths are open. |
+| 3.2, messaging | **Partial, prior functionality retained.** PostgreSQL tests cover existing search, bookmarks, threads and Plan links. Rich previews, formatting, scheduling, private reminders, GIFs and recorded voice messages remain missing. Recorded audio needs private, authorized asset delivery and content validation independently of LiveKit. |
+| 3.4 and 6, Tools and community | **Partial, prior functionality retained.** Existing cards and canonical Tool services remain. More resource cards, expanded Icebreakers, Memories, Challenges and administrative activity history are open. |
+| 4, customization | **Partial, prior functionality verified in regression.** Existing wallpaper, presets, preview and opt-out remain. Custom emoji/sticker catalogs and full per-room appearance overrides are missing. Animated backgrounds are deferred. |
+| 5, Hive Live | **Partially verified.** Two Chromium clients used grants issued by the authenticated TrueHive API to exchange synthetic audio/video on local LiveKit. A server SDK request actually removed the publisher and the subscriber observed departure. The test helper calls LiveKit directly for removal. App call UI, invitations, signaling lifecycle, persistent controls, screen sharing, devices, reconnection, application-triggered moderation and membership-driven revocation remain missing. |
+| 7, Plus and billing | **Retained.** No Stripe, paid-Hive policy or entitlement changes. |
+| 8–9, quality and rollout | **Partial.** Native API, PostgreSQL, Socket.IO, LiveKit, Chromium fixtures and build checks passed. Full real-account workflows, physical devices, complete accessibility and comprehensive ACL revocation tests remain open. |
+
+The additive schema adds default-false `hive_channels.staff_posts_only` and `attachments_disabled`. Apply the existing migration runner on backed-up staging before the server startup schema check. Old rows retain existing policy. Retaining the columns preserves policy data on rollback, but an older app build would stop enforcing the new rules. Clear affected room policy only as an intentional staging rollback decision. Existing Cloudinary delivery URLs and already-issued signatures are outside this policy. No private-room expansion relies on them.
+
+Room work spans `channelsController.js`, `hiveChannels.js`, `messagesController.js`, the existing poll/Find a time/Plan suggestion controllers, `socket.js`, the schema and guard, `HiveManageRoomsPage.jsx` and `HiveChatPage.jsx`. Integration checks are in `hive-chat-modernization.integration.mjs`, `hive-live-loopback.mjs` and the Chromium fixture check.
+
+- `npm run build --prefix client` passed with the existing chunk size warning.
+- The disposable PostgreSQL and real Socket.IO integration suite passed ten application test groups. It covered staff-only and attachment restrictions, invalid and unauthorized edits, live policy notifications, current pair protections, appearance and wallpaper regression, and Plan links.
+- The optional integrated RTC scenario passed using the prior loopback setup with `HIVE_RTC_SMOKE_SDK_DIR` set for the database test. Actual audio/video packet reception and server-side removal were observed. This is development transport coverage, separate from the unimplemented in-app workflow. Production still requires the TLS, UDP/TCP, TURN and capacity configuration documented above, plus application authorization and active revocation. Existing production issuance remains disabled.
+- Five Chromium fixtures passed. The Rooms editor sent both policy fields as expected. Two synthetic screenshots are in `%TEMP%/truehive-chat-increment4-screenshots.zip`.
+- `git diff --cached --check` passed. No remote update, deployment, paid provisioning, production database operation, or billing change occurred.
+
+No external credential was needed for this development work. The master specification file remains untracked as it was before this increment.
