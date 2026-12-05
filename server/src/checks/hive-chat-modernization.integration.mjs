@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import sharp from 'sharp';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 if (process.env.P71B_ISOLATED !== '1') throw new Error('Run with the isolated PostgreSQL preload.');
 process.env.JWT_SECRET = randomBytes(32).toString('hex');
@@ -185,6 +186,21 @@ try {
   const callerClaims = jwt.verify(caller.data.token, process.env.LIVEKIT_API_SECRET, { algorithms: ['HS256'] });
   assert.equal(callerClaims.video.canPublish, true);
   assert.equal(callerClaims.exp - callerClaims.iat, 60);
+  if (process.env.HIVE_RTC_SMOKE_SDK_DIR) {
+    const { verifyLoopbackMedia } = await import('./hive-live-loopback.mjs');
+    const sdkRequire = createRequire(join(process.env.HIVE_RTC_SMOKE_SDK_DIR, 'package.json'));
+    const { RoomServiceClient } = sdkRequire('livekit-server-sdk');
+    process.env.LIVEKIT_API_KEY = 'devkey';
+    process.env.LIVEKIT_API_SECRET = 'secret';
+    const publisher = await call('admin', livePath(announcements), {});
+    const viewer = await call('member', livePath(announcements), {});
+    assert.equal(publisher.status, 200);
+    assert.equal(viewer.status, 200);
+    const service = new RoomServiceClient('http://127.0.0.1:7880', 'devkey', 'secret');
+    await verifyLoopbackMedia([publisher.data, viewer.data], () =>
+      service.removeParticipant(listenerClaims.video.room, people.admin.user_id));
+    console.log('PASS authenticated TrueHive grants connect to LiveKit and the server removes a connected publisher');
+  }
   process.env.HIVE_LIVE_DEV = '0';
   console.log('PASS local media tokens use membership, private-room and posting rules with short room grants');
 
