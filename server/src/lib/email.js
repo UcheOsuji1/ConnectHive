@@ -13,7 +13,14 @@ const CLIENT_URL = process.env.CLIENT_URL;
 // server at module load. Callers already treat send failures as non-fatal.
 let _resend = null;
 let _warnedNoKey = false;
+let transportOverride;
+
+export function setEmailTransport(transport) {
+  transportOverride = transport;
+}
+
 function _getResend() {
+  if (transportOverride) return transportOverride;
   if (_resend) return _resend;
   if (!process.env.RESEND_API_KEY) {
     if (!_warnedNoKey) {

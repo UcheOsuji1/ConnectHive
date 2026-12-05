@@ -6,12 +6,14 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import { createDevEmail } from './mobile-dev-email.mjs';
 
 process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex');
 process.env.MOBILE_AUTH_ENABLED = 'true';
 process.env.NODE_ENV = 'test';
 process.env.GOOGLE_CLIENT_ID = 'synthetic-stage-a.apps.googleusercontent.com';
 const users = new Map(), sessions = new Map();
+const verificationTokens = new Map();
 let queries = 0, tail = Promise.resolve();
 const policy = 'v2-2026-10';
 const copy = value => value ? structuredClone(value) : undefined;
@@ -50,6 +52,18 @@ async function query(sql, params = []) {
     users.get(a).token_version++;
   } else if (s.startsWith('UPDATE users SET date_of_birth')) {
     Object.assign(users.get(a),{date_of_birth:b,terms_policy_version:c});
+  } else if (s.startsWith('DELETE FROM auth_tokens') && b === 'email_verification') {
+    for (const [hash, token] of verificationTokens) {
+      if (token.user_id === a) verificationTokens.delete(hash);
+    }
+  } else if (s.startsWith('INSERT INTO auth_tokens') && s.includes("'email_verification'")) {
+    verificationTokens.set(b, { id: b, user_id: a, expires_at: c, used_at: null });
+  } else if (s.startsWith('SELECT id, user_id, used_at, expires_at FROM auth_tokens')) {
+    if (verificationTokens.has(a)) rows = [copy(verificationTokens.get(a))];
+  } else if (s.startsWith('UPDATE auth_tokens SET used_at')) {
+    verificationTokens.get(a).used_at = new Date();
+  } else if (s.startsWith('UPDATE users SET email_verified')) {
+    users.get(a).email_verified = true;
   } else if (s.startsWith('UPDATE users SET last_login') || s.includes('auth_tokens') || s.includes('FROM profiles') || s.includes('FROM hive_members') || s.includes('FROM auth_identities')) {
     // Deliberately no network email, profile or membership fixtures in this suite.
   } else { throw new Error('Unexpected fixture query'); }
@@ -65,10 +79,19 @@ await mock.module(new URL('../db/index.js',import.meta.url).href,{ namedExports:
   }, release:()=>unlock?.() };
 } }});
 const noop=async()=>{};
-await mock.module(new URL('../lib/email.js',import.meta.url).href,{ namedExports:{ sendVerificationEmail:noop,sendPasswordResetEmail:noop,sendPasswordChangedEmail:noop,sendAccountDeletionEmail:noop }});
 await mock.module(new URL('../realtime/socket.js',import.meta.url).href,{ namedExports:{ disconnectUserSockets:()=>{} }});
 await mock.module(new URL('../lib/billingStore.js',import.meta.url).href,{ namedExports:{ financialBlockers:async()=>[],assertNoFinancialBlockers:noop,expireEntitlements:noop }});
 await mock.module(new URL('../lib/activity.js',import.meta.url).href,{ namedExports:{ touchLastActive:()=>{} }});
+const sentMail = [];
+const devEmail = createDevEmail({
+  MOBILE_DEV_EMAIL_RECIPIENT: 'new@example.invalid',
+  MOBILE_DEV_EMAIL_CLIENT_URL: 'https://stage-a.ngrok-free.dev',
+  EMAIL_FROM: 'dev@example.invalid',
+  RESEND_API_KEY: 'mock-key',
+}, () => ({ emails: { send: async (message) => { sentMail.push(message); return { data: { id: 'mock' } }; } } }));
+process.env.CLIENT_URL = devEmail.origin;
+const { setEmailTransport } = await import('../lib/email.js');
+setEmailTransport(devEmail.transport);
 const { default:routes }=await import('../routes/auth.js');
 const { requireAuth }=await import('../middleware/auth.js');
 const { requireConsent }=await import('../middleware/consent.js');
@@ -109,6 +132,15 @@ test('Stage A isolated contracts',async t=>{
   await t.test('shared signup enforces age, password and terms; no mobile cookie',async()=>{
     for(const body of [{email:'new@example.invalid',password:'short',acceptedTerms:true,dateOfBirth:'1990-01-01'},{email:'new@example.invalid',password,acceptedTerms:false,dateOfBirth:'1990-01-01'},{email:'new@example.invalid',password,acceptedTerms:true,dateOfBirth:'2020-01-01'}]) assert.equal((await http('/api/auth/mobile/register',body)).status,400);
     const r=await http('/api/auth/mobile/register',{email:'new@example.invalid',password,acceptedTerms:true,dateOfBirth:'1990-01-01'});assert.equal(r.status,201);assert.equal(r.cookie,null);assert.ok(r.body.accessToken);assert.equal([...users.values()].find(u=>u.email==='new@example.invalid').email_verified,false);
+    assert.equal(sentMail.length, 1);
+    const headers = { Authorization: `Bearer ${r.body.accessToken}` };
+    assert.equal((await http('/api/auth/resend-verification', {}, headers)).status, 200);
+    assert.equal(sentMail.length, 2);
+    const links = sentMail.map(({ text }) => new URL(text.match(/https:\/\/\S+\/verify-email\?token=[a-f0-9]+/)[0]));
+    assert.ok(links.every((link) => link.origin === devEmail.origin));
+    assert.equal((await http('/api/auth/verify-email', { token: links[0].searchParams.get('token') })).status, 400);
+    assert.equal((await http('/api/auth/verify-email', { token: links[1].searchParams.get('token') })).status, 200);
+    assert.equal((await http('/api/auth/me', undefined, headers)).body.user.emailVerified, true);
   });
   await t.test('mobile tokens are five minutes, hash-only storage, and domain separated',async()=>{
     const r=await http('/api/auth/mobile/login',{email:fixture.email,password});assert.equal(r.status,200);assert.equal(r.cookie,null);assert.equal(r.body.expiresIn,300);

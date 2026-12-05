@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import { createDevEmail } from './mobile-dev-email.mjs';
 
 if (process.env.NODE_ENV === 'production') throw new Error('Development server refuses production mode');
 const config=dotenv.parse(fs.readFileSync(process.env.MOBILE_AUTH_DEV_ENV_FILE ?? 'C:/Users/osuji/ConnectHive1/server/.env'));
@@ -18,15 +19,10 @@ process.env.NODE_ENV='development';process.env.MOBILE_AUTH_ENABLED='true';proces
 process.env.CLIENT_URL='http://localhost:5173';
 process.env.RESEND_API_KEY='';
 if(process.env.MOBILE_DEV_SEND_EMAIL==='1') {
-  if(!config.RESEND_API_KEY) throw new Error('Development email configuration missing');
-  process.env.RESEND_API_KEY=config.RESEND_API_KEY;
-  if(config.EMAIL_FROM) process.env.EMAIL_FROM=config.EMAIL_FROM;
-  // Use the separately supplied HTTPS browser URL when testing email links on a phone.
-  if(process.env.MOBILE_DEV_EMAIL_CLIENT_URL) {
-    const client=new URL(process.env.MOBILE_DEV_EMAIL_CLIENT_URL);
-    if(client.protocol!=='https:') throw new Error('Email links require an HTTPS browser frontend URL');
-    process.env.CLIENT_URL=client.origin;
-  }
+  const { origin, transport } = createDevEmail(config);
+  process.env.CLIENT_URL = origin;
+  const { setEmailTransport } = await import('../lib/email.js');
+  setEmailTransport(transport);
 }
 const {pool}=await import('../db/index.js');
 const {default:authRoutes}=await import('../routes/auth.js');
