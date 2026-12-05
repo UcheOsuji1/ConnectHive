@@ -30,7 +30,7 @@ export async function createHiveLiveDevToken(req, res, next) {
     const token = jwt.sign({ video }, LIVEKIT_API_SECRET, {
       algorithm: 'HS256', issuer: LIVEKIT_API_KEY, subject: req.userId, expiresIn: 60,
     });
-    return res.set('Cache-Control', 'no-store').json({ url: LIVEKIT_URL, token });
+    return res.set('Cache-Control', 'no-store').json({ url: LIVEKIT_URL, token, canPublish });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message });
     return next(error);

@@ -1,0 +1,31 @@
+.hl-panel {
+  position: fixed;
+  z-index: 30;
+  inset-inline-end: 16px;
+  bottom: 16px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 70dvh;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--th-border);
+  border-radius: 12px;
+  color: var(--th-text);
+  background: var(--th-card);
+  box-shadow: var(--th-shadow);
+}
+.hl-panel header, .hl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hl-panel header span { flex: 1; }
+.hl-panel button, .hl-join-button {
+  padding: 6px 9px;
+  border: 1px solid var(--th-border);
+  border-radius: 6px;
+  color: var(--th-text);
+  background: var(--th-raised);
+  cursor: pointer;
+}
+.hl-panel button:focus-visible, .hl-join-button:focus-visible { outline: 2px solid var(--th-gold); }
+.hl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; margin: 8px 0; }
+.hl-grid article { border: 2px solid var(--th-border); border-radius: 7px; padding: 6px; overflow: hidden; }
+.hl-grid .hl-speaking { border-color: var(--th-highlight); }
+.hl-grid video { width: 100%; display: block; }
+.hl-camera-off { display: grid; place-items: center; min-height: 75px; background: var(--th-bg); }

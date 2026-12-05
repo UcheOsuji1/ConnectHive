@@ -1031,7 +1031,7 @@ function PinsModal({ hiveId, channelId, channelName, onClose }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function HiveChatPage() {
-  const { hive, hiveId, isOwner, canPost, setChatUnread, catConfig, hiveTools } = useOutletContext();
+  const { hive, hiveId, isOwner, canPost, setChatUnread, catConfig, hiveTools, joinLiveRoom } = useOutletContext();
   const toolShortcuts = (hiveTools ?? []).filter(tool => tool.enabled && Object.hasOwn(CHAT_TOOL_NAMES, tool.key));
   const findTimeOn = (hiveTools ?? []).some(t => t.key === 'find_time' && t.enabled);
   const { channelId: routeChannelId } = useParams();
@@ -2401,6 +2401,13 @@ export default function HiveChatPage() {
               <p className="hc-header-desc">{activeChannel.description}</p>
             )}
           </div>
+
+          {joinLiveRoom && activeChannel && (
+            <button type="button" className="hc-header-members" onClick={() => joinLiveRoom({
+              channelId: activeChannel.channel_id, name: roomDisplayName(activeChannel),
+              members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
+            })}>Join live room</button>
+          )}
 
           <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
             onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>

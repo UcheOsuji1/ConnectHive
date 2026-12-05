@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { GenderBadge, NotForYouButton } from './GenderPolicyBits.jsx';
 import {
   Outlet, useParams, useNavigate, useLocation, Link, NavLink,
@@ -739,6 +739,9 @@ function loadCategoryConfig() {
 }
 
 // ── Main layout ───────────────────────────────────────────────────────────────
+const HiveLivePanel = import.meta.env.DEV && import.meta.env.VITE_HIVE_LIVE_DEV === '1'
+  ? lazy(() => import('./chat/HiveLivePanel.jsx')) : null;
+
 export default function HiveDashboardLayout() {
   const { id } = useParams();
   const hiveId = id?.toLowerCase();
@@ -758,6 +761,14 @@ export default function HiveDashboardLayout() {
   const [uploading,         setUploading]         = useState(null); // 'banner' | 'logo' | null
   const [uploadError,       setUploadError]       = useState(null);
   const [chatUnread,        setChatUnread]        = useState(0);
+
+  const [liveCall, setLiveCall] = useState(null);
+  useEffect(() => {
+    setLiveCall(null);
+    const revoke = ({ hive_id }) => { if (hive_id === hiveId) setLiveCall(null); };
+    socket.on('hive_access_revoked', revoke);
+    return () => socket.off('hive_access_revoked', revoke);
+  }, [hiveId]);
 
   const bannerInputRef = useRef(null);
   const logoInputRef   = useRef(null);
@@ -933,7 +944,9 @@ export default function HiveDashboardLayout() {
   const catConfig = categoryConfig[hive.category_name] ?? null;
   const hiveToolsOn = (hiveTools ?? []).some(t => t.enabled && (t.scope === 'hive' || t.scope === 'both'));
 
+  const liveEnabled = Boolean(HiveLivePanel && isOwner);
   const outletCtx = {
+    joinLiveRoom: liveEnabled && !liveCall ? call => setLiveCall({ ...call, hiveId }) : null,
     hive,
     hiveId,
     isOwner,
@@ -962,6 +975,12 @@ export default function HiveDashboardLayout() {
   return (
     <>
       <Navbar />
+
+      {liveEnabled && liveCall?.hiveId === hiveId && (
+        <Suspense fallback={<p role="status">Loading Hive Live…</p>}>
+          <HiveLivePanel hiveId={hiveId} call={liveCall} onLeave={() => setLiveCall(null)} />
+        </Suspense>
+      )}
 
       {showWelcome && (
         <MemberOnboardingSequence

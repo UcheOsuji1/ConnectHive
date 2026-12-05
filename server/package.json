@@ -31,6 +31,7 @@
     "express-rate-limit": "^8.7.0",
     "google-auth-library": "^11.0.2",
     "jsonwebtoken": "^9.0.2",
+    "livekit-server-sdk": "2.20.1",
     "pg": "^8.12.0",
     "qrcode": "1.5.4",
     "resend": "^6.26.0",

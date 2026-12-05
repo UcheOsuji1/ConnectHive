@@ -8,6 +8,7 @@ import { requireChannelAccess } from '../lib/hiveChannels.js';
 import { readAccountSession } from '../lib/accountSessions.js';
 import { touchLastActive, touchActiveDay } from '../lib/activity.js';
 import { relayTyping } from '../controllers/dmController.js';
+import { disconnectHiveLiveParticipant } from '../lib/hiveLiveRevocation.js';
 
 const DM_TYPING_INTERVAL_MS = 2000;
 
@@ -92,7 +93,8 @@ export function disconnectAccountSession(sessionId) {
 // Kick a user from a hive room without disconnecting their socket.
 // Called by hivesController after setting membership_status = 'removed'.
 export async function evictUserFromHive(hiveId, userId) {
-  if (!io) return;
+  const mediaRemoval = disconnectHiveLiveParticipant(hiveId, userId);
+  if (!io) return mediaRemoval;
   const room = `hive:${hiveId}`;
 
   // Leave the hive room
@@ -119,6 +121,7 @@ export async function evictUserFromHive(hiveId, userId) {
 
   // Tell the evicted user their access is gone
   io.to(`user:${userId}`).emit('hive_access_revoked', { hive_id: hiveId });
+  await mediaRemoval;
 }
 
 export function initSocket(httpServer, allowedOrigins) {
