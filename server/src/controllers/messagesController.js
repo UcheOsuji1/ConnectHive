@@ -1,10 +1,10 @@
 import crypto from 'crypto';
 import { query } from '../db/index.js';
 import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
-import { getDefaultChannelId, requireChannelAccess, canPostInChannel, loadChannel, isPairMember } from '../lib/hiveChannels.js';
+import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
 import { isPairChannelBlocked } from '../lib/blocks.js';
-import { getIO } from '../realtime/socket.js';
+import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
 import { createNotification, DEFAULTS as NOTIF_DEFAULTS } from './notificationsController.js';
 import { PLAN_SELECT, shapePlan } from './eventsController.js';
 import { shapePolls } from './pollsController.js';
@@ -392,9 +392,7 @@ export const listMessages = async (req, res) => {
 
 const visibleSearchMessages = `m.hive_id = $1 AND m.deleted_at IS NULL AND m.hidden_at IS NULL
   AND c.archived_at IS NULL
-  AND (c.kind = 'room' OR (c.kind = 'pair' AND EXISTS (
-    SELECT 1 FROM hive_channel_members cm WHERE cm.channel_id = c.channel_id AND cm.user_id = $2
-  )))
+  AND hive_room_can_access(c.channel_id, $2)
   AND NOT EXISTS (
     SELECT 1 FROM user_blocks b WHERE
       (b.blocker_id = $2 AND b.blocked_id = m.sender_user_id)
@@ -522,7 +520,7 @@ export const createMessage = async (req, res) => {
     if (!canPostInChannel(channel, membership.role)) {
       return res.status(403).json({ error: 'You cannot post in this room.' });
     }
-    if (channel.attachments_disabled && attachments.length) {
+    if ((channel.attachments_disabled || (channel.kind === 'room' && channel.access_mode !== 'all')) && attachments.length) {
       return res.status(403).json({ error: 'Attachments are turned off in this room.' });
     }
     const { channel_id: channelId, kind: channelKind } = channel;
@@ -620,21 +618,23 @@ export const createMessage = async (req, res) => {
       }
     }
 
+    const { rows: [currentRoom] } = await query('SELECT access_mode FROM hive_channels WHERE channel_id = $1', [channelId]);
+    const hiveWide = channelKind === 'room' && currentRoom?.access_mode === 'all';
     const [enriched] = await _runEnriched(`WHERE m.message_id = $1`, [ins.message_id], req.userId);
     const msg = nonce ? { ...enriched, client_nonce: nonce } : enriched;
     try {
       const io = getIO();
-      io.to(`hive:${hiveId}:ch:${channelId}`).emit('receive_message', depersonalise(msg));
+      await emitAuthorizedChannelEvent(hiveId, channelId, 'receive_message', depersonalise(msg));
       // A pair chat's existence (even just its id, with no content) is never
       // broadcast outside the channel room itself — only the two members,
       // who are already in that room, see activity on it.
-      if (channelKind !== 'pair') {
+      if (hiveWide) {
         io.to(`hive:${hiveId}`).emit('channel_activity', { hive_id: hiveId, channel_id: channelId });
       }
     } catch { /* no socket in tests */ }
 
     // One notification per mentioned member, never to yourself.
-    if (mentioned.length) {
+    if (mentioned.length && (channelKind === 'pair' || hiveWide)) {
       const { rows: [ch] } = await query(
         `SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]);
       const who = msg.sender?.full_name ?? 'Someone';
@@ -656,7 +656,7 @@ export const createMessage = async (req, res) => {
 
     // After the response — a busy Hive's send latency never waits on this.
     const mentionedIds = new Set(mentioned.map(r => r.user_id));
-    setImmediate(() => {
+    if (channelKind === 'pair' || hiveWide) setImmediate(() => {
       notifyChatActivity({
         hiveId, channelId, channelKind,
         senderId: req.userId,
@@ -706,7 +706,8 @@ export const updateMessage = async (req, res) => {
       const room = existing.channel_id
         ? `hive:${existing.hive_id}:ch:${existing.channel_id}`
         : `hive:${existing.hive_id}`;
-      getIO().to(room).emit('message_updated', msg);
+      if (existing.channel_id) await emitAuthorizedChannelEvent(existing.hive_id, existing.channel_id, 'message_updated', msg);
+      else getIO().to(room).emit('message_updated', msg);
     } catch {}
     res.json(msg);
   } catch (err) {
@@ -725,6 +726,8 @@ export const deleteMessage = async (req, res) => {
       [messageId],
     );
     if (!existing) return res.status(404).json({ error: 'Message not found.' });
+    await requireMembership(existing.hive_id, req.userId);
+    if (existing.channel_id) await requireChannelAccess(existing.hive_id, existing.channel_id, req.userId);
     if (existing.deleted_at) return res.json({ ok: true }); // already deleted — idempotent
 
     const isSender = existing.sender_user_id === req.userId;
@@ -733,14 +736,7 @@ export const deleteMessage = async (req, res) => {
       if (!membership || !['owner', 'admin'].includes(membership.role)) {
         return res.status(403).json({ error: 'Not authorized to delete this message.' });
       }
-      // A pair chat has no moderator outside its own members (Prompt 65
-      // Part 0 #2) — owner/admin status on the Hive isn't enough there.
-      if (existing.channel_id) {
-        const ch = await loadChannel(existing.hive_id, existing.channel_id);
-        if (ch?.kind === 'pair' && !(await isPairMember(existing.channel_id, req.userId))) {
-          return res.status(403).json({ error: 'Only this pair chat’s own members can delete messages in it.' });
-        }
-      }
+
     }
 
     await query(`UPDATE messages SET deleted_at = NOW() WHERE message_id = $1`, [messageId]);
@@ -749,11 +745,13 @@ export const deleteMessage = async (req, res) => {
       const room = existing.channel_id
         ? `hive:${existing.hive_id}:ch:${existing.channel_id}`
         : `hive:${existing.hive_id}`;
-      getIO().to(room).emit('message_deleted', {
+      const deletion = {
         message_id: messageId,
         hive_id:    existing.hive_id,
         channel_id: existing.channel_id ?? null,
-      });
+      };
+      if (existing.channel_id) await emitAuthorizedChannelEvent(existing.hive_id, existing.channel_id, 'message_deleted', deletion);
+      else getIO().to(room).emit('message_deleted', deletion);
     } catch {}
 
     res.json({ ok: true });
@@ -818,12 +816,14 @@ export const toggleReaction = async (req, res) => {
       const room = msg.channel_id
         ? `hive:${msg.hive_id}:ch:${msg.channel_id}`
         : `hive:${msg.hive_id}`;
-      getIO().to(room).emit('reaction_updated', {
+      const update = {
         message_id: messageId,
         hive_id:    msg.hive_id,
         channel_id: msg.channel_id ?? null,
         reactions,
-      });
+      };
+      if (msg.channel_id) await emitAuthorizedChannelEvent(msg.hive_id, msg.channel_id, 'reaction_updated', update);
+      else getIO().to(room).emit('reaction_updated', update);
     } catch {}
 
     res.json({ message_id: messageId, reactions });
@@ -850,9 +850,7 @@ export const getUnreadCount = async (req, res) => {
        WHERE m.hive_id          = $1
          AND m.sender_user_id  != $2
          AND m.deleted_at       IS NULL
-         AND (c.kind IS NULL OR c.kind != 'pair' OR EXISTS (
-               SELECT 1 FROM hive_channel_members hcm
-                WHERE hcm.channel_id = m.channel_id AND hcm.user_id = $2))
+         AND (m.channel_id IS NULL OR hive_room_can_access(m.channel_id, $2))
          AND m.sent_at > COALESCE(
            (SELECT last_seen_at FROM hive_last_seen WHERE user_id = $2 AND hive_id = $1),
            '1970-01-01'::timestamptz
@@ -878,6 +876,7 @@ export const getChatUploadSignature = async (req, res) => {
     if (channelId != null && !isUuid(channelId)) return res.status(400).json({ error: 'Invalid room.' });
     const channel = await _resolveChannel(hiveId, channelId, req.userId);
     if (!canPostInChannel(channel, membership.role) || channel.attachments_disabled ||
+        (channel.kind === 'room' && channel.access_mode !== 'all') ||
         (channel.kind === 'pair' && (await isEndedMentorshipChannel(channel.channel_id) ||
           await isPairChannelBlocked(channel.channel_id)))) {
       return res.status(403).json({ error: 'You cannot upload attachments in this room.' });

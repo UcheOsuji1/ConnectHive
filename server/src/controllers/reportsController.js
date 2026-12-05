@@ -6,7 +6,7 @@ import { blockAndDisconnect } from '../lib/connections.js';
 import { getEnrichedMessage } from './messagesController.js';
 import { removeMemberCore } from './hivesController.js';
 import { createNotification } from './notificationsController.js';
-import { getIO } from '../realtime/socket.js';
+import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
 import { sendReportAlert, REASON_LABELS } from '../lib/email.js';
 import { siteAdminEmails } from '../lib/siteAdmin.js';
 
@@ -200,7 +200,8 @@ async function maybeAutoHide(targetType, targetId, reporterCount) {
       );
       const msg = await getEnrichedMessage(targetId, null);
       const room = m.channel_id ? `hive:${m.hive_id}:ch:${m.channel_id}` : `hive:${m.hive_id}`;
-      getIO().to(room).emit('message_updated', msg);
+      if (m.channel_id) await emitAuthorizedChannelEvent(m.hive_id, m.channel_id, 'message_updated', msg);
+      else getIO().to(room).emit('message_updated', msg);
     } catch { /* no socket in tests, or send failed — hide already committed */ }
   }
   return true;

@@ -212,6 +212,7 @@ CREATE TABLE IF NOT EXISTS hive_live_revocations (
   attempts INT NOT NULL DEFAULT 0,
   PRIMARY KEY (hive_id, user_id)
 );
+ALTER TABLE hive_live_revocations ADD COLUMN IF NOT EXISTS check_rooms BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_hive_live_revocations_due ON hive_live_revocations(next_attempt_at);
 
 -- ─── Hive Followers (follow without joining) ─────────────────────────────────
@@ -2349,3 +2350,72 @@ CREATE TABLE IF NOT EXISTS account_mfa_challenges (
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS account_mfa_challenges_user_idx ON account_mfa_challenges(user_id);
+
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS access_mode TEXT NOT NULL DEFAULT 'all'
+  CHECK (access_mode IN ('all','members','roles','staff'));
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS access_member_ids UUID[] NOT NULL DEFAULT '{}';
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS access_role_ids UUID[] NOT NULL DEFAULT '{}';
+
+CREATE OR REPLACE FUNCTION hive_room_can_access(room_id UUID, viewer_id UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql STABLE AS $room_policy$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM hive_channels c
+    JOIN hives h ON h.hive_id = c.hive_id AND h.hive_status <> 'deleted'
+    JOIN hive_members hm ON hm.hive_id = c.hive_id AND hm.user_id = viewer_id
+    WHERE c.channel_id = room_id AND hm.membership_status = 'active'
+      AND (hm.role = 'owner'
+        OR NOT EXISTS (SELECT 1 FROM hive_monetization x WHERE x.hive_id = c.hive_id)
+        OR EXISTS (SELECT 1 FROM billing_subscriptions b WHERE b.hive_id = c.hive_id AND b.user_id = viewer_id
+          AND b.access_until > NOW() AND NOT b.access_revoked))
+      AND CASE WHEN c.kind = 'pair' THEN EXISTS (
+        SELECT 1 FROM hive_channel_members p WHERE p.channel_id = c.channel_id AND p.user_id = viewer_id
+      ) WHEN c.kind = 'room' THEN CASE c.access_mode
+        WHEN 'all' THEN TRUE
+        WHEN 'staff' THEN hm.role IN ('owner', 'admin')
+        WHEN 'members' THEN hm.role IN ('owner', 'admin') OR viewer_id = ANY(c.access_member_ids)
+        WHEN 'roles' THEN hm.role IN ('owner', 'admin') OR EXISTS (
+          SELECT 1 FROM hive_roles hr WHERE hr.role_id = hm.collab_role_id
+            AND hr.hive_id = c.hive_id AND hr.role_id = ANY(c.access_role_ids)
+        )
+        ELSE FALSE END
+      ELSE FALSE END
+  );
+END;
+$room_policy$;
+
+-- Serialize writes with visibility changes so previously public content
+-- cannot race an empty-room conversion.
+CREATE OR REPLACE FUNCTION guard_restricted_room_message()
+RETURNS trigger LANGUAGE plpgsql AS $room_write$
+DECLARE
+  target_mode TEXT;
+BEGIN
+  IF NEW.channel_id IS NULL THEN RETURN NEW; END IF;
+  SELECT access_mode INTO target_mode FROM hive_channels
+    WHERE channel_id = NEW.channel_id AND hive_id = NEW.hive_id FOR SHARE;
+  IF target_mode <> 'all' AND NOT hive_room_can_access(NEW.channel_id, NEW.sender_user_id) THEN
+    RAISE EXCEPTION 'Room access is required' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$room_write$;
+DROP TRIGGER IF EXISTS guard_restricted_room_message ON messages;
+CREATE TRIGGER guard_restricted_room_message
+  BEFORE INSERT ON messages FOR EACH ROW EXECUTE FUNCTION guard_restricted_room_message();
+
+CREATE OR REPLACE FUNCTION guard_restricted_room_attachment()
+RETURNS trigger LANGUAGE plpgsql AS $room_attachment$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id
+      WHERE m.message_id = NEW.message_id AND c.kind = 'room' AND c.access_mode <> 'all'
+  ) THEN
+    RAISE EXCEPTION 'Restricted rooms require private attachment storage' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$room_attachment$;
+DROP TRIGGER IF EXISTS guard_restricted_room_attachment ON message_attachments;
+CREATE TRIGGER guard_restricted_room_attachment
+  BEFORE INSERT OR UPDATE ON message_attachments FOR EACH ROW EXECUTE FUNCTION guard_restricted_room_attachment();

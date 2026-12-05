@@ -34,6 +34,45 @@ export function publishHiveChatBackground(hiveId, background, appearance) {
   });
 }
 
+export async function emitAuthorizedChannelEvent(hiveId, channelId, event, payload, excludedSocketId = null) {
+  if (!io) return;
+  const room = `hive:${hiveId}:ch:${channelId}`;
+  const sockets = await io.in(room).fetchSockets();
+  if (!sockets.length) return;
+  const candidates = [...new Set(sockets.map(socket => socket.data.userId).filter(Boolean))];
+  const { rows } = await query(
+    `SELECT viewer_id FROM unnest($2::uuid[]) AS viewer_id WHERE hive_room_can_access($1, viewer_id)`,
+    [channelId, candidates],
+  );
+  const allowed = new Set(rows.map(row => row.viewer_id));
+  for (const socket of sockets) {
+    if (socket.id !== excludedSocketId && allowed.has(socket.data.userId)) socket.emit(event, payload);
+  }
+}
+
+export async function reconcileRoomAccess(hiveId, channelId = null, userId = null) {
+  if (!io) return;
+  const prefix = `hive:${hiveId}:ch:`;
+  const audience = userId ? [`user:${userId}`] : [`hive:${hiveId}`];
+  if (!userId && channelId) audience.push(prefix + channelId);
+  const sockets = await io.in(audience).fetchSockets();
+  await Promise.all(sockets.map(async socket => {
+    const viewer = socket.data.userId;
+    const joined = [...socket.rooms].filter(room => room.startsWith(prefix) &&
+      (!channelId || room === prefix + channelId));
+    for (const room of joined) {
+      const roomId = room.slice(prefix.length);
+      const { rows: [access] } = await query('SELECT hive_room_can_access($1, $2) AS allowed', [roomId, viewer]);
+      if (!access?.allowed) {
+        await socket.leave(room);
+        socket.emit('room_access_revoked', { hive_id: hiveId, channel_id: roomId });
+        void runHiveLiveRevocationJob(hiveId, viewer).catch(() => {});
+      }
+    }
+    socket.emit('room_access_changed', { hive_id: hiveId });
+  }));
+}
+
 export function publishRoomPostingPolicy(hiveId, channel) {
   io?.to(`hive:${hiveId}`).emit('room_posting_policy_updated', {
     hive_id: hiveId, channel_id: channel.channel_id,
@@ -346,9 +385,10 @@ export function initSocket(httpServer, allowedOrigins) {
       if (!hiveId || !channelId) return;
       const room = `hive:${hiveId}:ch:${channelId}`;
       if (!socket.rooms.has(room)) return;
-      socket.to(room).emit('typing_update', {
-        hive_id: hiveId, channel_id: channelId, user_id: userId, full_name: socket.data.fullName, typing,
-      });
+      void requireChannelAccess(hiveId, channelId, userId)
+        .then(() => emitAuthorizedChannelEvent(hiveId, channelId, 'typing_update', {
+          hive_id: hiveId, channel_id: channelId, user_id: userId, full_name: socket.data.fullName, typing,
+        }, socket.id)).catch(() => {});
     }
     socket.on('typing_start', payload => relayRoomTyping(payload ?? {}, true));
     socket.on('typing_stop', payload => relayRoomTyping(payload ?? {}, false));

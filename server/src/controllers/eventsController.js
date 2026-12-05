@@ -641,7 +641,7 @@ async function findPlanChatSource(db, hiveId, messageId, userId) {
   const { rows: [message] } = await db.query(
     `SELECT m.message_id, m.channel_id
        FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
-      WHERE m.hive_id = $1 AND m.message_id = $2 AND c.kind = 'room' AND c.archived_at IS NULL
+      WHERE m.hive_id = $1 AND m.message_id = $2 AND c.kind = 'room' AND c.access_mode = 'all' AND c.archived_at IS NULL
         AND m.deleted_at IS NULL AND m.hidden_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM user_blocks b
           WHERE (b.blocker_id = $3 AND b.blocked_id = m.sender_user_id)

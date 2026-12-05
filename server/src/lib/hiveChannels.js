@@ -14,7 +14,7 @@ import { reportProblem } from './reportProblem.js';
 // forbidden, same as a disabled tool.
 export async function loadChannel(hiveId, channelId) {
   const { rows: [ch] } = await query(
-    `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at, staff_posts_only, attachments_disabled
+    `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at, staff_posts_only, attachments_disabled, access_mode
        FROM hive_channels WHERE channel_id = $1 AND hive_id = $2`,
     [channelId, hiveId],
   );
@@ -30,11 +30,14 @@ export async function isPairMember(channelId, userId) {
 }
 
 export async function requireChannelAccess(hiveId, channelId, userId) {
-  const ch = await loadChannel(hiveId, channelId);
+  const { rows: [ch] } = await query(
+    `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at, staff_posts_only,
+            attachments_disabled, access_mode
+       FROM hive_channels
+      WHERE channel_id = $1 AND hive_id = $2 AND hive_room_can_access(channel_id, $3)`,
+    [channelId, hiveId, userId],
+  );
   if (!ch) { const err = new Error('Room not found.'); err.status = 404; throw err; }
-  if (ch.kind === 'pair' && !(await isPairMember(channelId, userId))) {
-    const err = new Error('Room not found.'); err.status = 404; throw err;
-  }
   return ch;
 }
 

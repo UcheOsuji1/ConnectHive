@@ -167,6 +167,9 @@ export const createTimePoll = async (req, res) => {
     const channelId = bodyChannelId || await getDefaultChannelId(hiveId);
     const chCheck = await requireChannelAccess(hiveId, channelId, req.userId).catch(() => null);
     if (!chCheck || chCheck.archived_at) return res.status(400).json({ error: 'That room does not belong to this Hive.' });
+    if (chCheck.kind === 'room' && chCheck.access_mode !== 'all') {
+      return res.status(403).json({ error: 'This resource can only be posted to a Hive-wide room.' });
+    }
     if (!canPostInChannel(chCheck, member.role)) {
       return res.status(403).json({ error: 'You cannot post in this room.' });
     }

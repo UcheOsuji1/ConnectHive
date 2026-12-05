@@ -1,8 +1,9 @@
-import { publishRoomPostingPolicy } from '../realtime/socket.js';
+import { publishRoomPostingPolicy, reconcileRoomAccess } from '../realtime/socket.js';
 import { isUuid } from '../lib/isUuid.js';
-import { query } from '../db/index.js';
+import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
 import { getCategoryConfig, getProjectRooms } from '../lib/categoryConfig.js';
+import { enqueueRoomAccessRevocations } from '../lib/hiveLiveRevocation.js';
 import { PROJECT_TYPES } from '../lib/collabVocabulary.js';
 
 // First selected project type's starter rooms + its label — label is null
@@ -14,10 +15,32 @@ function projectRoomsAndLabel(projectTypes) {
   return { rooms: getProjectRooms(projectTypes), label };
 }
 
+async function readRoomAccess(client, hiveId, body) {
+  const { access_mode: mode, access_member_ids: members = [], access_role_ids: roles = [] } = body;
+  if (!['all', 'members', 'roles', 'staff'].includes(mode) ||
+      [members, roles].some(ids => !Array.isArray(ids) || ids.length > 200 || !ids.every(isUuid))) {
+    throw Object.assign(new Error('Choose a valid room access mode and audience.'), { status: 400 });
+  }
+  const memberIds = mode === 'members' ? [...new Set(members.map(id => id.toLowerCase()))] : [];
+  const roleIds = mode === 'roles' ? [...new Set(roles.map(id => id.toLowerCase()))] : [];
+  const { rows: [valid] } = await client.query(
+    `SELECT
+       (SELECT COUNT(*)::int FROM hive_members WHERE hive_id = $1 AND membership_status = 'active'
+          AND user_id = ANY($2::uuid[])) AS members,
+       (SELECT COUNT(*)::int FROM hive_roles WHERE hive_id = $1 AND role_id = ANY($3::uuid[])) AS roles`,
+    [hiveId, memberIds, roleIds],
+  );
+  if (valid.members !== memberIds.length || valid.roles !== roleIds.length ||
+      (mode === 'members' && !memberIds.length) || (mode === 'roles' && !roleIds.length)) {
+    throw Object.assign(new Error('Select active members or roles from this Hive.'), { status: 400 });
+  }
+  return [mode, memberIds, roleIds];
+}
+
 export const listChannels = async (req, res) => {
   try {
     const hiveId = req.params.id;
-    await requireMembership(hiveId, req.userId);
+    const membership = await requireMembership(hiveId, req.userId);
 
     // The Manage Hive > Rooms table needs archived rooms too, to offer
     // restore — everywhere else (the chat rail) only ever wants live ones.
@@ -25,12 +48,13 @@ export const listChannels = async (req, res) => {
 
     const { rows } = await query(
       `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled,
-              archived_at
+              archived_at, access_mode
+              ${['owner', 'admin'].includes(membership.role) ? ', access_member_ids, access_role_ids' : ''}
        FROM   hive_channels
-       WHERE  hive_id = $1 AND kind = 'room'
+       WHERE  hive_id = $1 AND kind = 'room' AND hive_room_can_access(channel_id, $2)
          ${includeArchived ? '' : 'AND archived_at IS NULL'}
        ORDER  BY (archived_at IS NOT NULL) ASC, position ASC, created_at ASC`,
-      [hiveId],
+      [hiveId, req.userId],
     );
     res.json({ channels: rows });
   } catch (err) {
@@ -67,11 +91,15 @@ export const createChannel = async (req, res) => {
       [hiveId],
     );
 
+    const [mode, memberIds, roleIds] = await readRoomAccess({ query }, hiveId, {
+      access_mode: 'all', ...req.body,
+    });
     const { rows: [ch] } = await query(
-      `INSERT INTO hive_channels (hive_id, name, description, channel_type, is_default, position)
-       VALUES ($1, $2, $3, $4, FALSE, $5)
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position`,
-      [hiveId, trimmedName, description ?? null, channel_type, Number(maxPos) + 1],
+      `INSERT INTO hive_channels (hive_id, name, description, channel_type, is_default, position,
+                                  access_mode, access_member_ids, access_role_ids)
+       VALUES ($1, $2, $3, $4, FALSE, $5, $6, $7, $8)
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, access_mode`,
+      [hiveId, trimmedName, description ?? null, channel_type, Number(maxPos) + 1, mode, memberIds, roleIds],
     );
     res.status(201).json(ch);
   } catch (err) {
@@ -124,7 +152,20 @@ export const updateChannel = async (req, res) => {
       return res.status(400).json({ error: 'Room description must be 500 characters or fewer.' });
     }
 
-    const { rows: [updated] } = await query(
+    const policyChange = Object.hasOwn(body, 'access_mode');
+    const client = await getClient();
+    let updated;
+    try {
+      await client.query('BEGIN');
+      if (policyChange) await client.query(
+        'SELECT channel_id FROM hive_channels WHERE channel_id = $1 AND hive_id = $2 FOR UPDATE',
+        [channelId, hiveId],
+      );
+      const access = policyChange ? await readRoomAccess(client, hiveId, body) : [null, [], []];
+      if (existing.is_default && policyChange && access[0] !== 'all') {
+        throw Object.assign(new Error('General must remain available to the Hive.'), { status: 400 });
+      }
+      ({ rows: [updated] } = await client.query(
       `UPDATE hive_channels
        SET name = COALESCE(NULLIF($1, ''), name),
            description = CASE WHEN $3 THEN $2 ELSE description END,
@@ -133,18 +174,34 @@ export const updateChannel = async (req, res) => {
            background_preset = CASE WHEN $9 THEN $8 ELSE background_preset END,
            staff_posts_only = COALESCE($12, staff_posts_only),
            attachments_disabled = COALESCE($13, attachments_disabled),
+           access_mode = COALESCE($14, access_mode),
+           access_member_ids = CASE WHEN $14::text IS NULL THEN access_member_ids ELSE $15::uuid[] END,
+           access_role_ids = CASE WHEN $14::text IS NULL THEN access_role_ids ELSE $16::uuid[] END,
            updated_at = NOW()
        WHERE channel_id = $10 AND hive_id = $11 AND kind = 'room' AND archived_at IS NULL
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled`,
+         AND ($14::text IS NULL OR $14 = 'all' OR access_mode <> 'all' OR NOT EXISTS (
+           SELECT 1 FROM messages WHERE channel_id = $10
+         ))
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled, access_mode, access_member_ids, access_role_ids`,
       [
         name?.trim() || null, description ?? null, Object.hasOwn(body, 'description'),
         icon || null, Object.hasOwn(body, 'icon'), section?.trim() || null, Object.hasOwn(body, 'room_section'),
         background ?? null, Object.hasOwn(body, 'background_preset'), channelId, hiveId,
-        body.staff_posts_only ?? null, body.attachments_disabled ?? null,
+        body.staff_posts_only ?? null, body.attachments_disabled ?? null, ...access,
       ],
-    );
-    if (!updated) return res.status(404).json({ error: 'Room not found.' });
-    if (Object.hasOwn(body, 'staff_posts_only') || Object.hasOwn(body, 'attachments_disabled')) {
+      ));
+      if (!updated) throw Object.assign(new Error('A room with public message history cannot be made restricted.'), { status: 409 });
+      if (policyChange) await enqueueRoomAccessRevocations(client, hiveId, channelId);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    if (policyChange) await reconcileRoomAccess(hiveId, channelId).catch(error =>
+      console.error('[channels/access-reconcile]', error.code ?? error.name));
+    if (updated.access_mode === 'all' && (Object.hasOwn(body, 'staff_posts_only') || Object.hasOwn(body, 'attachments_disabled'))) {
       publishRoomPostingPolicy(hiveId, updated);
     }
     res.json(updated);
@@ -216,7 +273,7 @@ export const restoreChannel = async (req, res) => {
       `UPDATE hive_channels
        SET archived_at = NULL, position = $1, updated_at = NOW()
        WHERE channel_id = $2
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled`,
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled, access_mode, access_member_ids, access_role_ids`,
       [Number(maxPos) + 1, channelId],
     );
     res.json(restored);
@@ -251,7 +308,7 @@ export const reorderChannels = async (req, res) => {
     }
 
     const { rows } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled, access_mode, access_member_ids, access_role_ids
        FROM   hive_channels
        WHERE  hive_id = $1 AND archived_at IS NULL AND kind = 'room'
        ORDER  BY position ASC, created_at ASC`,
@@ -354,7 +411,7 @@ export const addSuggestedRooms = async (req, res) => {
     }
 
     const { rows: channels } = await query(
-      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled
+      `SELECT channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled, access_mode, access_member_ids, access_role_ids
        FROM   hive_channels
        WHERE  hive_id = $1 AND kind = 'room' AND archived_at IS NULL
        ORDER  BY position ASC, created_at ASC`,

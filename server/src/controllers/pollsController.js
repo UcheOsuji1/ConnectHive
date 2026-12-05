@@ -1,7 +1,7 @@
 import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
 import { requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
-import { getIO } from '../realtime/socket.js';
+import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
 import { getEnrichedMessage, depersonalise } from './messagesController.js';
 
 const MIN_OPTIONS = 2;
@@ -12,7 +12,7 @@ const MAX_OPTIONS = 6;
 export async function loadPoll(pollId) {
   const { rows: [p] } = await query(
     `SELECT hp.poll_id, hp.hive_id, hp.channel_id, hp.created_by, hp.question,
-            hp.allows_multiple, hp.closes_at, hp.created_at, c.kind AS channel_kind
+            hp.allows_multiple, hp.closes_at, hp.created_at, c.kind AS channel_kind, c.access_mode
        FROM hive_polls hp
        LEFT JOIN hive_channels c ON c.channel_id = hp.channel_id
       WHERE hp.poll_id = $1`,
@@ -82,9 +82,11 @@ async function pollCounts(pollId) {
 // poll's go only to its own channel room — the two (or three) members are
 // already in it, and nobody outside should learn a pair chat has an active
 // poll, let alone see it update live.
-function broadcastPoll(hiveId, poll, payload) {
-  const room = poll.channel_kind === 'pair' ? `hive:${hiveId}:ch:${poll.channel_id}` : `hive:${hiveId}`;
-  getIO()?.to(room).emit('poll_updated', { hive_id: hiveId, poll_id: poll.poll_id, ...payload });
+async function broadcastPoll(hiveId, poll, payload) {
+  const room = (poll.channel_kind === 'pair' || poll.access_mode !== 'all') ? `hive:${hiveId}:ch:${poll.channel_id}` : `hive:${hiveId}`;
+  const update = { hive_id: hiveId, poll_id: poll.poll_id, ...payload };
+  if (poll.channel_id && room.includes(':ch:')) await emitAuthorizedChannelEvent(hiveId, poll.channel_id, 'poll_updated', update);
+  else getIO()?.to(room).emit('poll_updated', update);
 }
 
 // ── POST /api/hives/:id/polls ────────────────────────────────────────────────
@@ -161,8 +163,8 @@ export const createPoll = async (req, res) => {
     const msg = await getEnrichedMessage(messageId, req.userId);
     try {
       const io = getIO();
-      io?.to(`hive:${hiveId}:ch:${channelId}`).emit('receive_message', depersonalise(msg));
-      if (ch.kind !== 'pair') {
+      await emitAuthorizedChannelEvent(hiveId, channelId, 'receive_message', depersonalise(msg));
+      if (ch.kind !== 'pair' && ch.access_mode === 'all') {
         io?.to(`hive:${hiveId}`).emit('channel_activity', { hive_id: hiveId, channel_id: channelId });
       }
     } catch { /* no socket in tests */ }
@@ -187,6 +189,7 @@ export const votePoll = async (req, res) => {
     if (!poll || poll.hive_id !== hiveId) {
       return res.status(404).json({ error: 'Poll not found.' });
     }
+    if (poll.channel_id) await requireChannelAccess(hiveId, poll.channel_id, req.userId);
     if (poll.closes_at && new Date(poll.closes_at) <= new Date()) {
       return res.status(400).json({ error: 'This poll has closed.' });
     }
@@ -230,7 +233,7 @@ export const votePoll = async (req, res) => {
     }
 
     const counts = await pollCounts(poll.poll_id);
-    broadcastPoll(hiveId, poll, counts);
+    await broadcastPoll(hiveId, poll, counts).catch(() => {});
     const shaped = await shapePolls([poll.poll_id], req.userId);
     res.json({ poll: shaped[poll.poll_id] });
   } catch (err) {
@@ -247,6 +250,7 @@ export const clearVote = async (req, res) => {
     await requireMembership(hiveId, req.userId);
     const poll = await loadPoll(req.params.pollId);
     if (!poll || poll.hive_id !== hiveId) return res.status(404).json({ error: 'Poll not found.' });
+    if (poll.channel_id) await requireChannelAccess(hiveId, poll.channel_id, req.userId);
     if (poll.closes_at && new Date(poll.closes_at) <= new Date()) {
       return res.status(400).json({ error: 'This poll has closed.' });
     }
@@ -255,7 +259,7 @@ export const clearVote = async (req, res) => {
       [poll.poll_id, req.userId]);
 
     const counts = await pollCounts(poll.poll_id);
-    broadcastPoll(hiveId, poll, counts);
+    await broadcastPoll(hiveId, poll, counts).catch(() => {});
     const shaped = await shapePolls([poll.poll_id], req.userId);
     res.json({ poll: shaped[poll.poll_id] });
   } catch (err) {
@@ -273,6 +277,7 @@ export const listVoters = async (req, res) => {
     await requireMembership(hiveId, req.userId);
     const poll = await loadPoll(req.params.pollId);
     if (!poll || poll.hive_id !== hiveId) return res.status(404).json({ error: 'Poll not found.' });
+    if (poll.channel_id) await requireChannelAccess(hiveId, poll.channel_id, req.userId);
 
     const { rows } = await query(
       `SELECT v.option_id, v.user_id, v.voted_at, pr.full_name, pr.profile_photo_url

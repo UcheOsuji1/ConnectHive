@@ -14,8 +14,8 @@ import {
   hiveHasCollabData,
 } from '../lib/compatibility.js';
 import { createNotification } from './notificationsController.js';
-import { evictUserFromHive, publishHiveChatBackground, publishHiveChatWallpaper } from '../realtime/socket.js';
-import { enqueueHiveLiveRevocation, hiveLiveRevocationEnabled } from '../lib/hiveLiveRevocation.js';
+import { evictUserFromHive, reconcileRoomAccess, publishHiveChatBackground, publishHiveChatWallpaper } from '../realtime/socket.js';
+import { enqueueHiveLiveRevocation, enqueueRoomAccessRevocations, hiveLiveRevocationEnabled } from '../lib/hiveLiveRevocation.js';
 import { getCategoryConfig, getProjectRooms } from '../lib/categoryConfig.js';
 import { PLAN_END } from './eventsController.js';
 import { getAttendanceRate } from './checkinsController.js';
@@ -2503,7 +2503,7 @@ export const getHiveOverview = async (req, res) => {
       `SELECT COUNT(*)::int AS n FROM messages m
         LEFT JOIN hive_channels c ON c.channel_id = m.channel_id
         WHERE m.hive_id = $1 AND m.sent_at >= NOW() - INTERVAL '7 days' AND m.deleted_at IS NULL
-          AND (c.kind IS NULL OR c.kind != 'pair')`,
+          AND (c.kind IS NULL OR (c.kind = 'room' AND c.access_mode = 'all'))`,
       [hiveId],
     );
     const { rows: [planRow] } = await query(
@@ -2626,7 +2626,7 @@ export const getHiveAnalytics = async (req, res) => {
            LEFT JOIN messages m ON date_trunc('week', m.sent_at) = w.week_start
                                AND m.hive_id = $1 AND m.deleted_at IS NULL
            LEFT JOIN hive_channels c ON c.channel_id = m.channel_id
-          WHERE c.channel_id IS NULL OR c.kind != 'pair'
+          WHERE c.channel_id IS NULL OR (c.kind = 'room' AND c.access_mode = 'all')
           GROUP BY w.week_start
           ORDER BY w.week_start`,
         [hiveId],
@@ -2653,7 +2653,7 @@ export const getHiveAnalytics = async (req, res) => {
            LEFT JOIN messages m ON m.channel_id = c.channel_id
                                AND m.sent_at >= NOW() - ($2 || ' days')::interval
                                AND m.deleted_at IS NULL
-          WHERE c.hive_id = $1 AND c.archived_at IS NULL AND c.kind != 'pair'
+          WHERE c.hive_id = $1 AND c.archived_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all')
           GROUP BY c.channel_id, c.name
           ORDER BY message_count DESC, c.position ASC
           LIMIT 5`,
@@ -2728,11 +2728,26 @@ export const updateMemberRole = async (req, res) => {
       return res.status(403).json({ error: 'Admins can only modify members.' });
     }
 
-    await query(
-      `UPDATE hive_members SET role = $1
-       WHERE hive_id = $2 AND user_id = $3 AND membership_status = 'active'`,
-      [newRole, hiveId, targetId],
-    );
+    if (newRole === 'admin' && callerRow.role !== 'owner') {
+      return res.status(403).json({ error: 'Only the Hive owner can appoint administrators.' });
+    }
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE hive_members SET role = $1
+         WHERE hive_id = $2 AND user_id = $3 AND membership_status = 'active'`,
+        [newRole, hiveId, targetId],
+      );
+      await enqueueRoomAccessRevocations(client, hiveId, null, targetId);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    await reconcileRoomAccess(hiveId, null, targetId);
     res.json({ updated: true, user_id: targetId, role: newRole });
   } catch (err) {
     console.error('[hives/updateMemberRole]', err);
@@ -2774,7 +2789,7 @@ export async function removeMemberCore(hiveId, callerId, targetId) {
      INSERT INTO hive_live_revocations (hive_id, user_id)
      SELECT hive_id, user_id FROM removed WHERE $3
      ON CONFLICT (hive_id, user_id) DO UPDATE SET
-       next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0`,
+       next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0, check_rooms = FALSE`,
     [hiveId, targetId, hiveLiveRevocationEnabled()],
   );
 
@@ -3501,6 +3516,7 @@ export const updateHiveCollab = async (req, res) => {
         [...vals, hiveId],
       );
 
+      await enqueueRoomAccessRevocations(client, hiveId);
       await client.query('COMMIT');
     } catch (txErr) {
       await client.query('ROLLBACK');
@@ -3509,6 +3525,7 @@ export const updateHiveCollab = async (req, res) => {
       client.release();
     }
 
+    await reconcileRoomAccess(hiveId).catch(error => console.error('[hives/room-reconcile]', error.code ?? error.name));
     return getHiveCollab(req, res);
   } catch (err) {
     console.error('[hives/updateHiveCollab]', err);
@@ -3566,7 +3583,9 @@ export const updateMemberCollabRole = async (req, res) => {
         `UPDATE hive_members SET collab_role_id = $1 WHERE hive_id = $2 AND user_id = $3`,
         [assignedRoleId, hiveId, targetUserId],
       );
+      await enqueueRoomAccessRevocations(client, hiveId, null, targetUserId);
       await client.query('COMMIT');
+      await reconcileRoomAccess(hiveId, null, targetUserId);
       res.json({ role_id: assignedRoleId });
     } catch (txErr) {
       await client.query('ROLLBACK');

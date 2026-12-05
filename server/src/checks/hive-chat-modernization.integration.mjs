@@ -282,6 +282,134 @@ try {
   await pool.query("UPDATE messages SET hidden_at = NOW() WHERE message_id = $1", [publicMessage]);
   assert.equal((await call('member', detail)).data.plan.chat_source, null);
   console.log('PASS conversation-to-Plan persists an authorized source and hides it after moderation');
+  const { rows: [unselected] } = await pool.query(
+    "INSERT INTO users (email) VALUES ('unselected@example.invalid') RETURNING user_id, token_version",
+  );
+  people.unselected = unselected;
+  await pool.query("INSERT INTO hive_members (hive_id,user_id,role,onboarding_status) VALUES ($1,$2,'member','completed')",
+    [id, unselected.user_id]);
+  const createRestricted = (name, access) => call('admin', '/channels', { name, ...access });
+  const selected = { access_mode: 'members', access_member_ids: [people.member.user_id] };
+  assert.equal((await call('owner', '/channels/' + general.channel_id, selected, 'PATCH')).status, 400);
+  assert.equal((await call('owner', roomPath, selected, 'PATCH')).status, 409);
+  const { rows: [separatePair] } = await pool.query(
+    "INSERT INTO hive_channels (hive_id,name,kind,created_for) VALUES ($1,'separate-pair','pair','coffee_chat') RETURNING channel_id",
+    [id],
+  );
+  await pool.query('INSERT INTO hive_channel_members (channel_id,user_id) VALUES ($1,$2),($1,$3)',
+    [separatePair.channel_id, people.member.user_id, unselected.user_id]);
+  assert.equal((await call('owner', '/messages?channel_id=' + separatePair.channel_id)).status, 404);
+  assert.equal((await call('admin', '/messages?channel_id=' + separatePair.channel_id)).status, 404);
+  assert.equal((await call('member', '/messages?channel_id=' + separatePair.channel_id)).status, 200);
+  assert.equal((await call('member', '/channels', { name: 'Denied', ...selected })).status, 403);
+  assert.equal((await createRestricted('Outside Hive', {
+    ...selected, access_member_ids: [people.outsider.user_id],
+  })).status, 400);
+  assert.equal((await call('admin', '/members/' + unselected.user_id + '/role', { role: 'admin' }, 'PATCH')).status, 403);
+  const restricted = await createRestricted('Selected Room', selected);
+  assert.equal(restricted.status, 201, JSON.stringify(restricted.data));
+  const roomId = restricted.data.channel_id;
+  const path = '/channels/' + roomId;
+  const inRestricted = role => call(role, '/messages?channel_id=' + roomId);
+  assert.equal((await inRestricted('member')).status, 200);
+  assert.equal((await inRestricted('unselected')).status, 404);
+  assert.equal((await inRestricted('outsider')).status, 403);
+  assert.ok(!(await call('unselected', '/channels')).data.channels.some(row => row.channel_id === roomId));
+  const posted = await call('member', '/messages', {
+    channel_id: roomId, message_text: 'Restricted fixture marker https://example.invalid/room-marker',
+  });
+  assert.equal(posted.status, 201);
+  const bookmarked = '/messages/' + posted.data.message_id + '/bookmark';
+  assert.equal((await call('member', bookmarked, {}, 'PUT')).status, 200);
+  assert.equal((await call('unselected', bookmarked, {}, 'PUT')).status, 404);
+  assert.equal((await call('unselected', '/messages/search?q=Restricted')).data.results.length, 0);
+  assert.equal((await call('unselected', '/messages?channel_id=' + roomId + '&thread=' + posted.data.message_id)).status, 404);
+  assert.equal((await call('unselected', path + '/rail')).status, 404);
+  assert.equal((await call('unselected', path + '/pins')).status, 404);
+  for (const surface of ['/home', '/media?kind=links', '/media?kind=photos']) {
+    const response = await call('unselected', surface);
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+    assert.ok(!JSON.stringify(response.data).includes(roomId));
+    assert.ok(!JSON.stringify(response.data).includes('room-marker'));
+  }
+  assert.equal((await call('member', '/messages/upload-signature', { channel_id: roomId })).status, 403);
+  const restrictedPoll = await call('member', '/polls', { channelId: roomId, question: 'Restricted poll?', options: ['One', 'Two'] });
+  assert.equal(restrictedPoll.status, 201);
+  assert.equal((await call('unselected', '/polls/' + restrictedPoll.data.poll.poll_id + '/voters')).status, 404);
+  const memberRoom = { hiveId: id, channelId: roomId };
+  const unselectedSocket = await openSocket('unselected');
+  assert.equal((await unselectedSocket.timeout(2000).emitWithAck('join_channel', memberRoom)).ok, undefined);
+  assert.equal((await member.timeout(2000).emitWithAck('join_channel', memberRoom)).ok, true);
+  const revokedRoom = receive(member, 'room_access_revoked');
+  assert.equal((await call('member', path, { access_mode: 'staff' }, 'PATCH')).status, 403);
+  assert.equal((await call('admin', path, { access_mode: 'staff' }, 'PATCH')).status, 200);
+  assert.equal((await revokedRoom).channel_id, roomId);
+  assert.equal((await inRestricted('member')).status, 404);
+  assert.equal((await call('member', '/messages/search?saved=true')).data.results.length, 0);
+  assert.equal((await member.timeout(2000).emitWithAck('join_channel', memberRoom)).ok, undefined);
+  assert.equal((await call('admin', path, selected, 'PATCH')).status, 200);
+  assert.equal((await inRestricted('member')).status, 200);
+  assert.equal((await member.timeout(2000).emitWithAck('join_channel', memberRoom)).ok, true);
+  assert.equal((await call('member', '/messages/search?saved=true')).data.results.length, 1);
+  console.log('PASS selected room policy protects direct reads, listings, search, bookmarks, threads, rails, polls and active sockets');
+
+  const { rows: [role] } = await pool.query(
+    "INSERT INTO hive_roles (hive_id,title,slots) VALUES ($1,'Coordinator',4) RETURNING role_id", [id],
+  );
+  const rolePath = '/members/' + people.member.user_id + '/collab-role';
+  assert.equal((await call('owner', rolePath, { role_id: role.role_id }, 'PATCH')).status, 200);
+  const roleRoom = await createRestricted('Role Room', { access_mode: 'roles', access_role_ids: [role.role_id] });
+  assert.equal(roleRoom.status, 201);
+  const roleRoomId = roleRoom.data.channel_id;
+  const roleChannel = { hiveId: id, channelId: roleRoomId };
+  assert.equal((await member.timeout(2000).emitWithAck('join_channel', roleChannel)).ok, true);
+  assert.equal((await call('unselected', '/messages?channel_id=' + roleRoomId)).status, 404);
+  const revokeRole = async () => {
+    const revoked = receive(member, 'room_access_revoked');
+    assert.equal((await call('owner', rolePath, { role_id: null }, 'PATCH')).status, 200);
+    assert.equal((await revoked).channel_id, roleRoomId);
+    assert.equal((await call('member', '/messages?channel_id=' + roleRoomId)).status, 404);
+    assert.equal((await member.timeout(2000).emitWithAck('join_channel', roleChannel)).ok, undefined);
+  };
+  await revokeRole();
+  assert.equal((await member.timeout(2000).emitWithAck('join_channel', memberRoom)).ok, true);
+  assert.equal((await call('owner', rolePath, { role_id: role.role_id }, 'PATCH')).status, 200);
+  assert.equal((await member.timeout(2000).emitWithAck('join_channel', roleChannel)).ok, true);
+  console.log('PASS role reassignment revokes only the affected room and restoration reauthorizes it');
+  if (process.env.HIVE_RTC_SMOKE_SDK_DIR) {
+    const { verifyLoopbackMedia } = await import('./hive-live-loopback.mjs');
+    process.env.HIVE_LIVE_DEV = '1';
+    process.env.LIVEKIT_URL = 'ws://127.0.0.1:7880';
+    process.env.LIVEKIT_API_KEY = 'devkey';
+    process.env.LIVEKIT_API_SECRET = 'secret';
+    const memberRtcPath = livePath({ channel_id: roomId });
+    const memberGrants = await Promise.all([call('member', memberRtcPath, {}), call('owner', memberRtcPath, {})]);
+    assert.ok(memberGrants.every(grant => grant.status === 200));
+    await verifyLoopbackMedia(memberGrants.map(grant => grant.data), async () => {
+      const revoked = receive(member, 'room_access_revoked');
+      assert.equal((await call('admin', path, { access_mode: 'staff' }, 'PATCH')).status, 200);
+      assert.equal((await revoked).channel_id, roomId);
+      assert.equal((await call('member', memberRtcPath, {})).status, 404);
+    });
+    assert.equal((await call('admin', path, selected, 'PATCH')).status, 200);
+    assert.equal((await call('member', memberRtcPath, {})).status, 200);
+    console.log('PASS active member-restricted media is removed on policy change and fresh grants work after restoration');
+    const rtcPath = livePath({ channel_id: roleRoomId });
+    assert.equal((await call('unselected', rtcPath, {})).status, 404);
+    const [publisher, subscriber] = await Promise.all([
+      call('member', rtcPath, {}), call('owner', rtcPath, {}),
+    ]);
+    assert.equal(publisher.status, 200);
+    assert.equal(subscriber.status, 200);
+    await verifyLoopbackMedia([publisher.data, subscriber.data], async () => {
+      await revokeRole();
+      assert.equal((await call('member', rtcPath, {})).status, 404);
+    });
+    assert.equal((await call('owner', rolePath, { role_id: role.role_id }, 'PATCH')).status, 200);
+    assert.equal((await call('member', rtcPath, {})).status, 200);
+    process.env.HIVE_LIVE_DEV = '0';
+    console.log('PASS active role-restricted media is removed on role loss and fresh credentials resume after restoration');
+  }
   if (process.env.HIVE_LIVE_APP_BASE) {
     const { verifyHiveLiveApp } = await import('./hive-live-app.mjs');
     process.env.HIVE_LIVE_DEV = '1';

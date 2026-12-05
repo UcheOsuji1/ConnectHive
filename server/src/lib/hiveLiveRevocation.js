@@ -19,8 +19,24 @@ export async function enqueueHiveLiveRevocation(client, hiveId, userId) {
     `INSERT INTO hive_live_revocations (hive_id, user_id)
      VALUES ($1, $2)
      ON CONFLICT (hive_id, user_id) DO UPDATE SET
-       next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0`,
+       next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0, check_rooms = FALSE`,
     [hiveId, userId],
+  );
+}
+
+export async function enqueueRoomAccessRevocations(client, hiveId, channelId = null, userId = null) {
+  if (!hiveLiveRevocationEnabled()) return;
+  await client.query(
+    `INSERT INTO hive_live_revocations (hive_id, user_id, check_rooms)
+     SELECT hm.hive_id, hm.user_id, TRUE FROM hive_members hm
+      WHERE hm.hive_id = $1 AND hm.membership_status = 'active'
+        AND ($3::uuid IS NULL OR hm.user_id = $3)
+        AND EXISTS (SELECT 1 FROM hive_channels c WHERE c.hive_id = hm.hive_id AND c.kind = 'room'
+          AND ($2::uuid IS NULL OR c.channel_id = $2) AND c.access_mode <> 'all'
+          AND NOT hive_room_can_access(c.channel_id, hm.user_id))
+     ON CONFLICT (hive_id, user_id) DO UPDATE SET
+       next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0, check_rooms = TRUE`,
+    [hiveId, channelId, userId],
   );
 }
 
@@ -48,11 +64,22 @@ export async function runHiveLiveRevocationJob(hiveId = null, userId = null) {
       return false;
     }
 
-    let complete = job.active_member;
+    let complete = job.active_member && !job.check_rooms;
     if (!complete) {
       try {
         const prefix = 'hive-' + job.hive_id + '-';
-        const rooms = (await service.listRooms()).filter(room => room.name.startsWith(prefix));
+        let rooms = (await service.listRooms()).filter(room => room.name.startsWith(prefix));
+        if (job.active_member) {
+          const { rows } = await client.query(
+            `SELECT channel_id FROM hive_channels
+              WHERE hive_id = $1 AND kind = 'room' AND NOT hive_room_can_access(channel_id, $2)
+                AND channel_id = ANY($3::uuid[])`,
+            [job.hive_id, job.user_id, rooms.map(room => room.name.slice(prefix.length))
+              .filter(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))],
+          );
+          const deniedRooms = new Set(rows.map(row => prefix + row.channel_id));
+          rooms = rooms.filter(room => deniedRooms.has(room.name));
+        }
         const removals = await Promise.allSettled(rooms.map(async room => {
           try {
             await service.removeParticipant(room.name, job.user_id);
