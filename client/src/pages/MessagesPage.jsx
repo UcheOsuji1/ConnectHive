@@ -7,6 +7,7 @@ import ReportModal from '../components/ReportModal.jsx';
 import { api } from '../lib/api.js';
 import { socket } from '../lib/socket.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useDirectCalls } from '../components/chat/DirectCallsProvider.jsx';
 import '../styles/messages.css';
 import '../styles/safety.css';
 
@@ -161,6 +162,7 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, seen }) {
 
 // ── Conversation pane ────────────────────────────────────────────────────────
 function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
+  const calling = useDirectCalls();
   const navigate = useNavigate();
   const [messages, setMessages] = useState([]);
   const [hasMore, setHasMore] = useState(false);
@@ -178,6 +180,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   const typingTimer = useRef(null);
   const lastTypingEmit = useRef(0);
   const convId = view.conversation_id;
+  const lastCall = calling?.callHistory(convId)[0];
   const otherId = view.other.user_id;
   const otherFirst = first(view.other.full_name);
 
@@ -369,8 +372,17 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
         <div className="dm-conv-who">
           <div className="dm-conv-name">{view.other.full_name}</div>
           <div className="dm-conv-ctx">{view.context}</div>
+          {lastCall && <div className="dm-conv-ctx">{lastCall.text}</div>}
         </div>
         <Link to={`/profile/${otherId}`} className="dm-pill-btn">View profile</Link>
+        {convId && view.status === 'active' && view.mode !== 'blocked' && calling?.canStart && <>
+          <button type="button" className="dm-pill-btn" onClick={() => calling.start(convId, 'voice')}>☎ Voice call</button>
+          <button type="button" className="dm-pill-btn" onClick={() => calling.start(convId, 'video')}>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="2" y="6" width="13" height="12" rx="2" /><path d="m15 10 7-4v12l-7-4" />
+            </svg> Video call
+          </button>
+        </>}
         {convId && (
           <div className="dm-menu-wrap">
             <button type="button" className="dm-icon-btn" aria-label="Conversation actions" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}>⋯</button>

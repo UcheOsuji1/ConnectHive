@@ -43,3 +43,7 @@
 .hl-devices { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-block-start: 8px; border: 1px solid var(--th-border); }
 .hl-devices label { display: grid; min-width: 0; gap: 4px; }
 .hl-devices select { max-width: 220px; color: var(--th-text); background: var(--th-input-bg); border: 1px solid var(--th-border); }
+
+.hl-invite-avatar { width: 36px; height: 36px; object-fit: cover; border-radius: 50%; }
+.hl-invitation { inset-inline-start: 16px; inset-inline-end: auto; width: min(360px, calc(100vw - 32px)); }
+.hl-invite-initial { display: inline-grid; place-items: center; background: var(--th-raised); }

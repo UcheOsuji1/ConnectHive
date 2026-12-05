@@ -84,10 +84,11 @@ import SafetyPage from './pages/marketing/SafetyPage';
 import PrivacyPage from './pages/marketing/PrivacyPage';
 import TermsPage from './pages/marketing/TermsPage';
 import ContactPage from './pages/marketing/ContactPage';
+import DirectCallsProvider from './components/chat/DirectCallsProvider.jsx';
 
 export default function App() {
   return (
-    <Routes>
+    <DirectCallsProvider><Routes>
       {/* Public routes */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/product" element={<ProductPage />} />
@@ -196,6 +197,6 @@ export default function App() {
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    </Routes></DirectCallsProvider>
   );
 }

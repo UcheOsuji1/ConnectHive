@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { useDirectCalls } from './chat/DirectCallsProvider.jsx';
 import { GenderBadge, NotForYouButton } from './GenderPolicyBits.jsx';
 import {
   Outlet, useParams, useNavigate, useLocation, Link, NavLink,
@@ -763,6 +764,12 @@ export default function HiveDashboardLayout() {
   const [chatUnread,        setChatUnread]        = useState(0);
 
   const [liveCall, setLiveCall] = useState(null);
+  const direct = useDirectCalls();
+  const setGroupActive = direct?.setGroupActive;
+  useEffect(() => {
+    setGroupActive?.(Boolean(liveCall));
+    return () => setGroupActive?.(false);
+  }, [liveCall, setGroupActive]);
   useEffect(() => {
     setLiveCall(null);
     const revoke = ({ hive_id }) => { if (hive_id === hiveId) setLiveCall(null); };
@@ -953,7 +960,7 @@ export default function HiveDashboardLayout() {
 
   const liveEnabled = Boolean(HiveLivePanel && isOwner);
   const outletCtx = {
-    joinLiveRoom: liveEnabled && !liveCall ? call => setLiveCall({ ...call, hiveId }) : null,
+    joinLiveRoom: liveEnabled && !liveCall && !direct?.directActive ? call => setLiveCall({ ...call, hiveId }) : null,
     hive,
     hiveId,
     isOwner,
@@ -985,7 +992,8 @@ export default function HiveDashboardLayout() {
 
       {liveEnabled && liveCall?.hiveId === hiveId && (
         <Suspense fallback={<p role="status">Loading Hive Live…</p>}>
-          <HiveLivePanel hiveId={hiveId} call={liveCall} onLeave={() => setLiveCall(null)} />
+          <HiveLivePanel hiveId={hiveId} call={liveCall} onLeave={() => setLiveCall(null)}
+            onGroupInvite={direct?.inviteToGroup} />
         </Suspense>
       )}
 

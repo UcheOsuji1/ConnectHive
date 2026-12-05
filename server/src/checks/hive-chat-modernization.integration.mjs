@@ -12,12 +12,14 @@ process.env.JWT_SECRET = randomBytes(32).toString('hex');
 process.env.BILLING_ENABLED = 'off';
 const { pool } = await import('../db/index.js');
 const { default: hives } = await import('../routes/hives.js');
+const { default: dm } = await import('../routes/dm.js');
 const { initSocket } = await import('../realtime/socket.js');
 const clientRequire = createRequire(new URL('../../../client/package.json', import.meta.url));
 const { io: connect } = clientRequire('socket.io-client');
 const app = express();
 app.use(express.json(), cookieParser());
 app.use('/api/hives', hives);
+app.use('/api/dm', dm);
 const server = app.listen(0, '127.0.0.1');
 await new Promise(resolve => server.once('listening', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
@@ -411,11 +413,63 @@ try {
     console.log('PASS active role-restricted media is removed on role loss and fresh credentials resume after restoration');
   }
   if (process.env.HIVE_LIVE_APP_BASE) {
-    const { verifyHiveLiveApp } = await import('./hive-live-app.mjs');
+    const { verifyDirectCallApp, verifyHiveLiveApp } = await import('./hive-live-app.mjs');
     process.env.HIVE_LIVE_DEV = '1';
     process.env.LIVEKIT_URL = 'ws://127.0.0.1:7880';
     process.env.LIVEKIT_API_KEY = 'devkey';
     process.env.LIVEKIT_API_SECRET = 'secret';
+    const { rows: [conversation] } = await pool.query(
+      `INSERT INTO dm_conversations (user_a,user_b)
+       VALUES (LEAST($1::uuid,$2::uuid), GREATEST($1::uuid,$2::uuid)) RETURNING conversation_id`,
+      [people.owner.user_id, people.member.user_id],
+    );
+    const conversationId = conversation.conversation_id;
+    await pool.query('INSERT INTO dm_members (conversation_id,user_id) VALUES ($1,$2),($1,$3)',
+      [conversationId, people.owner.user_id, people.member.user_id]);
+    await pool.query("UPDATE hive_members SET welcome_seen_at = NOW() WHERE hive_id = $1", [id]);
+    const dmCall = async (role, path, body, method = 'POST') => {
+      const response = await fetch(base + '/api/dm/' + path, {
+        method, headers: { cookie: cookie(role), 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      return { status: response.status, data: await response.json() };
+    };
+    const dial = 'conversations/' + conversationId + '/calls';
+    assert.equal((await dmCall('outsider', dial, { kind: 'video' })).status, 404);
+    await verifyDirectCallApp({
+      appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: id, conversationId, channelId: general.channel_id,
+      users: ['owner','member'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
+    });
+    const notification = receive(member, 'direct_call_changed');
+    const invitation = await dmCall('owner', dial, { kind: 'voice' });
+    assert.equal(invitation.status, 201);
+    await notification;
+    const invitationPath = 'calls/' + invitation.data.call.call_id;
+    assert.equal((await dmCall('owner', dial, { kind: 'voice' })).data.call.call_id, invitation.data.call.call_id);
+    assert.equal((await dmCall('outsider', invitationPath, { action: 'accept' }, 'PATCH')).status, 404);
+    assert.equal((await dmCall('member', invitationPath + '/token', {})).status, 404);
+    await pool.query("UPDATE dm_call_invitations SET expires_at = NOW() - INTERVAL '1 second' WHERE call_id = $1",
+      [invitation.data.call.call_id]);
+    assert.equal((await dmCall('member', invitationPath, { action: 'accept' }, 'PATCH')).status, 409);
+    assert.equal((await dmCall('member', 'calls', undefined, 'GET')).data.calls[0].status, 'missed');
+    const raceInvite = await dmCall('owner', dial, { kind: 'video' });
+    assert.equal(raceInvite.status, 201);
+    const racePath = 'calls/' + raceInvite.data.call.call_id;
+    await pool.query('INSERT INTO user_blocks (blocker_id,blocked_id) VALUES ($1,$2)', [people.member.user_id, people.owner.user_id]);
+    assert.equal((await dmCall('member', racePath, { action: 'accept' }, 'PATCH')).status, 404);
+    await pool.query('DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [people.member.user_id, people.owner.user_id]);
+    const outcomes = await Promise.all([
+      dmCall('member', racePath, { action: 'accept' }, 'PATCH'),
+      dmCall('member', racePath, { action: 'accept' }, 'PATCH'),
+      dmCall('owner', racePath, { action: 'cancel' }, 'PATCH'),
+    ]);
+    assert.deepEqual(outcomes.map(result => result.status).sort(), [200, 409, 409]);
+    if (outcomes.some(result => result.data.call?.status === 'accepted')) {
+      assert.equal((await dmCall('member', racePath, { action: 'end' }, 'PATCH')).status, 200);
+    }
+    await pool.query('INSERT INTO user_blocks (blocker_id,blocked_id) VALUES ($1,$2)', [people.member.user_id, people.owner.user_id]);
+    assert.equal((await dmCall('member', dial, { kind: 'voice' })).status, 404);
+    assert.equal((await dmCall('owner', dial, { kind: 'voice' })).status, 429);
+    console.log('PASS invitation socket event, duplicates, ownership, action races, token authorization, expiry, missed status, blocking and rate limits');
     await verifyHiveLiveApp({
       appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: id, channelId: general.channel_id,
       users: ['owner', 'admin'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),

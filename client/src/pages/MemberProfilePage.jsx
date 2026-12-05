@@ -1,3 +1,4 @@
+import { useDirectCalls } from '../components/chat/DirectCallsProvider.jsx';
 import { useState, useEffect, useRef } from 'react';
 import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -266,6 +267,7 @@ function ProfileMenu({ userId, name, connected, onBlocked, onConnectionRemoved }
 // answers 400 for yourself, so this has to be decided before any fetch —
 // which is why it's a wrapper and not an early return inside the page.
 export default function MemberProfilePage() {
+  const calling = useDirectCalls();
   const { id } = useParams();
   const { user, loading } = useAuth();
   if (loading) {
@@ -453,6 +455,10 @@ function MemberProfileView({ id }) {
                   {data.dm_mode && data.dm_mode !== 'blocked' && (
                     <Link to={`/messages?to=${id}`} className="mp-msg-btn">Message</Link>
                   )}
+                  {calling?.canStart && data.dm_mode !== 'blocked' && data.shares_active_hive && <>
+                    <button type="button" className="mp-msg-btn" onClick={() => calling.startForMember(id, 'voice')}>Voice call</button>
+                    <button type="button" className="mp-msg-btn" onClick={() => calling.startForMember(id, 'video')}>Video call</button>
+                  </>}
                   {sharedHives.length > 0 && (
                     <Link to={`/hive/${sharedHives[0].hive_id}`} className="mp-cta">
                       View shared Hive →

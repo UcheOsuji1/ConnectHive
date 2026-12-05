@@ -14,12 +14,14 @@ function Media({ track, audio = false, muted = false }) {
     : <video ref={element} autoPlay playsInline muted={muted} data-local={muted} />;
 }
 
-export default function HiveLivePanel({ hiveId, call, onLeave }) {
+export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) {
   const [room] = useState(() => new Room());
   const [status, setStatus] = useState('connecting');
   const [error, setError] = useState('');
   const [canPublish, setCanPublish] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [inviteChoices, setInviteChoices] = useState(null);
+  const [inviteChoice, setInviteChoice] = useState('');
   const [showDevices, setShowDevices] = useState(false);
   const [devices, setDevices] = useState([]);
   const [elapsed, setElapsed] = useState(0);
@@ -39,7 +41,8 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
     room.on(RoomEvent.ConnectionStateChanged, stateChanged);
     async function connect() {
       try {
-        const credentials = await api.post('/api/hives/' + hiveId + '/channels/' + call.channelId + '/live-dev-token', {});
+        const tokenPath = call.tokenPath ?? '/api/hives/' + hiveId + '/channels/' + call.channelId + '/live-dev-token';
+        const credentials = await api.post(tokenPath, {});
         if (!active) return;
         setCanPublish(credentials.canPublish === true);
         await room.connect(credentials.url, credentials.token);
@@ -58,7 +61,7 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
       room.off(RoomEvent.ConnectionStateChanged, stateChanged);
       void room.disconnect();
     };
-  }, [call.channelId, hiveId, room]);
+  }, [call.channelId, call.tokenPath, hiveId, room]);
 
   const connected = status === 'connected';
   useEffect(() => {
@@ -147,9 +150,29 @@ export default function HiveLivePanel({ hiveId, call, onLeave }) {
           onClick={() => setSpeakerLayout(value => !value)}>Speaker layout</button>}
         <button type="button" aria-expanded={showDevices}
           onClick={() => setShowDevices(value => !value)}>Media devices</button>
+        {!minimized && onGroupInvite && <button type="button" onClick={async () => {
+          if (inviteChoices) { setInviteChoices(null); return; }
+          setError('');
+          try {
+            const result = await api.get('/api/dm/conversations');
+            setInviteChoices(result.conversations.filter(item => item.status === 'active' &&
+              Object.hasOwn(call.members, item.other.user_id) && !room.remoteParticipants.has(item.other.user_id)));
+          } catch { setError('Could not load eligible conversations.'); }
+        }}>Invite to group call</button>}
       </>}
       <button type="button" onClick={onLeave}>Leave call</button>
     </div>
+    {connected && !minimized && onGroupInvite && inviteChoices && <div className="hl-actions">
+      <label>Member to invite <select value={inviteChoice} onChange={event => setInviteChoice(event.target.value)}>
+        <option value="">{inviteChoices.length ? 'Choose a member' : 'No existing eligible conversations'}</option>
+        {inviteChoices.map(item => <option key={item.conversation_id} value={item.conversation_id}>{item.other.full_name}</option>)}
+      </select></label>
+      <button type="button" disabled={!inviteChoice} onClick={() => {
+        onGroupInvite(inviteChoice, hiveId, call.channelId, local.isCameraEnabled ? 'video' : 'voice');
+        setInviteChoices(null);
+        setInviteChoice('');
+      }}>Send invitation</button>
+    </div>}
     {connected && showDevices && <fieldset className="hl-devices">
       <legend>Media devices</legend>
       {[
