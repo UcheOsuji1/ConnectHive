@@ -70,6 +70,7 @@ const REQUIRED = {
   user_blocks: [],
   hive_message_bookmarks: [],
   hive_chat_wallpapers: ['image'],
+  hive_live_revocations: [],
   email_outbox: [],
   newsletter_sends: [],
   metros: [],

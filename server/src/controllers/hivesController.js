@@ -15,6 +15,7 @@ import {
 } from '../lib/compatibility.js';
 import { createNotification } from './notificationsController.js';
 import { evictUserFromHive, publishHiveChatBackground, publishHiveChatWallpaper } from '../realtime/socket.js';
+import { enqueueHiveLiveRevocation, hiveLiveRevocationEnabled } from '../lib/hiveLiveRevocation.js';
 import { getCategoryConfig, getProjectRooms } from '../lib/categoryConfig.js';
 import { PLAN_END } from './eventsController.js';
 import { getAttendanceRate } from './checkinsController.js';
@@ -2765,9 +2766,16 @@ export async function removeMemberCore(hiveId, callerId, targetId) {
   }
 
   await query(
-    `UPDATE hive_members SET membership_status = 'removed', role = 'member'
-     WHERE hive_id = $1 AND user_id = $2 AND membership_status = 'active'`,
-    [hiveId, targetId],
+    `WITH removed AS (
+       UPDATE hive_members SET membership_status = 'removed', role = 'member'
+       WHERE hive_id = $1 AND user_id = $2 AND membership_status = 'active'
+       RETURNING hive_id, user_id
+     )
+     INSERT INTO hive_live_revocations (hive_id, user_id)
+     SELECT hive_id, user_id FROM removed WHERE $3
+     ON CONFLICT (hive_id, user_id) DO UPDATE SET
+       next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0`,
+    [hiveId, targetId, hiveLiveRevocationEnabled()],
   );
 
   // Kick the evicted user's socket from the hive room immediately
@@ -3014,6 +3022,7 @@ export const leaveHive = async (req, res) => {
       }
     }
 
+    await enqueueHiveLiveRevocation(client, hiveId, userId);
     await client.query('COMMIT');
     try { evictUserFromHive(hiveId, userId); } catch { /* socket not yet up in tests */ }
     res.json({ left: true, hive_id: hiveId });
@@ -3098,6 +3107,9 @@ export const deleteHive = async (req, res) => {
       [hiveId, req.userId],
     );
 
+    for (const member of [...members, { user_id: req.userId }]) {
+      await enqueueHiveLiveRevocation(client, hiveId, member.user_id);
+    }
     await client.query('COMMIT');
 
     for (const m of members) {

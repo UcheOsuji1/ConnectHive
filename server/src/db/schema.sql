@@ -204,6 +204,16 @@ CREATE TABLE IF NOT EXISTS hive_members (
 ALTER TABLE hive_members ADD COLUMN IF NOT EXISTS collab_role_id UUID REFERENCES hive_roles(role_id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_hive_members_collab_role ON hive_members(collab_role_id);
 
+CREATE TABLE IF NOT EXISTS hive_live_revocations (
+  hive_id UUID NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  guard_until TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '11 minutes'),
+  attempts INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (hive_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_hive_live_revocations_due ON hive_live_revocations(next_attempt_at);
+
 -- ─── Hive Followers (follow without joining) ─────────────────────────────────
 CREATE TABLE IF NOT EXISTS hive_followers (
   follower_id  UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
