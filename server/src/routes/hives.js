@@ -2,7 +2,7 @@ import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/index.js';
 import { isUuid } from '../lib/isUuid.js';
-import { createHiveLiveDevToken } from '../controllers/hiveLiveDevController.js';
+import { checkDedicatedLiveAccess, createHiveLiveDevToken, listDedicatedLiveActivity } from '../controllers/hiveLiveDevController.js';
 import {
   getChatWallpaper, removeChatWallpaper, requireWallpaperEditor, saveChatWallpaper,
 } from '../controllers/hiveChatWallpaperController.js';
@@ -319,6 +319,15 @@ router.put('/:id/invite-link',           requireAuth, updateInviteLink);
 router.post('/:id/invite-link/reset',    requireAuth, resetInviteLink);
 router.get('/:id/messages/unread-count',             requireAuth, getUnreadCount);
 router.post('/:id/messages/upload-signature',        requireAuth, getChatUploadSignature);
+const liveActivityLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 120,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+router.get('/:id/live-room-activity', requireAuth, liveActivityLimiter, listDedicatedLiveActivity);
+router.get('/:id/channels/:channelId/live-access', requireAuth, liveActivityLimiter, checkDedicatedLiveAccess);
 router.post('/:id/channels/:channelId/live-dev-token', requireAuth, hiveLiveDevLimiter, createHiveLiveDevToken);
 router.get('/:id/messages',                          requireAuth, listMessages);
 router.get('/:id/messages/search',                   requireAuth, messageSearchLimiter, searchMessages);

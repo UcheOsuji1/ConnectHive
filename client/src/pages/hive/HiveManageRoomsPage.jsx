@@ -1,3 +1,4 @@
+import { DEDICATED_ROOM_TYPES, isDedicatedRoom } from '../../lib/liveRoomTypes.js';
 import { roomDisplayName } from '../../lib/roomDisplayName.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
@@ -34,7 +35,7 @@ function RoomAccessFields({ access, onChange, audience, disabled = false, label 
 }
 
 export default function HiveManageRoomsPage() {
-  const { hiveId, isOwner } = useOutletContext();
+  const { hiveId, isOwner, liveEnabled } = useOutletContext();
 
   const [rooms, setRooms] = useState(null);
   const [error, setError] = useState(null);
@@ -43,6 +44,9 @@ export default function HiveManageRoomsPage() {
   const [addingSuggested, setAddingSuggested] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
+  const [newType, setNewType] = useState('text');
+  const [newIcon, setNewIcon] = useState('');
+  const [newSection, setNewSection] = useState('');
   const [newAccess, setNewAccess] = useState(DEFAULT_ACCESS);
   const [editAccess, setEditAccess] = useState(DEFAULT_ACCESS);
   const [audience, setAudience] = useState({ members: [], roles: [] });
@@ -127,8 +131,11 @@ export default function HiveManageRoomsPage() {
     setCreating(true);
     setCreateError(null);
     try {
-      await api.post(`/api/hives/${hiveId}/channels`, { name, description: newDesc.trim() || null, ...newAccess });
-      setNewName(''); setNewDesc(''); setNewAccess(DEFAULT_ACCESS);
+      await api.post(`/api/hives/${hiveId}/channels`, {
+        name, description: newDesc.trim() || null, channel_type: newType,
+        icon: newIcon.trim() || null, room_section: newSection.trim() || null, ...newAccess,
+      });
+      setNewName(''); setNewDesc(''); setNewType('text'); setNewIcon(''); setNewSection(''); setNewAccess(DEFAULT_ACCESS);
       load();
       flash(`${name} created.`);
     } catch (e) {
@@ -152,12 +159,13 @@ export default function HiveManageRoomsPage() {
     });
   }
 
-  async function saveEdit(channelId) {
+  async function saveEdit(room) {
     try {
-      await api.patch(`/api/hives/${hiveId}/channels/${channelId}`, {
+      await api.patch(`/api/hives/${hiveId}/channels/${room.channel_id}`, {
         name: editName.trim(), description: editDesc.trim() || null, room_section: editSection.trim() || null,
         background_preset: editBackground || null, icon: editIcon.trim() || null,
-        staff_posts_only: staffPostsOnly, attachments_disabled: attachmentsDisabled, ...editAccess,
+        ...(!isDedicatedRoom(room) && { staff_posts_only: staffPostsOnly, attachments_disabled: attachmentsDisabled }),
+        ...editAccess,
       });
       setEditingId(null);
       load();
@@ -271,7 +279,7 @@ export default function HiveManageRoomsPage() {
                   <input className="hw-settings-input" value={editName} onChange={e => setEditName(e.target.value)}
                          maxLength={32} aria-label="Room name" />
                   <input className="hw-settings-input" value={editDesc} onChange={e => setEditDesc(e.target.value)}
-                         placeholder="Description (optional)" aria-label="Room description" maxLength={500} />
+                         maxLength={500} placeholder="Description (optional)" aria-label="Room description" />
                   <input className="hw-settings-input" value={editSection} onChange={e => setEditSection(e.target.value)}
                          placeholder="Section (optional)" aria-label="Room section" maxLength={36} />
                   <input className="hw-settings-input" value={editIcon} onChange={e => setEditIcon(e.target.value)}
@@ -284,6 +292,7 @@ export default function HiveManageRoomsPage() {
                     disabled={r.is_default} label="Existing room access" />
                   <div className="hmr-edit-actions">
                     <button type="button" className="hw-leave-cancel-btn" onClick={() => setEditingId(null)}>Cancel</button>
+                    {!isDedicatedRoom(r) && <>
                     <label><input type="checkbox" checked={r.channel_type === 'announcement' || staffPostsOnly}
                       disabled={r.channel_type === 'announcement'} onChange={event => setStaffPostsOnly(event.target.checked)} />
                       Only owners and admins can post
@@ -291,14 +300,16 @@ export default function HiveManageRoomsPage() {
                     <label><input type="checkbox" checked={attachmentsDisabled}
                       onChange={event => setAttachmentsDisabled(event.target.checked)} /> Turn off attachments
                     </label>
-                    <button type="button" className="hw-settings-save-btn" onClick={() => saveEdit(r.channel_id)}>Save</button>
+                    </>}
+                    <button type="button" className="hw-settings-save-btn" onClick={() => saveEdit(r)}>Save</button>
                   </div>
                 </div>
               ) : (
                 <>
                   <div className="hmr-identity">
                     <span className="hmr-name">{roomDisplayName(r)}{r.is_default && <span className="hmr-default-tag">default</span>}</span>
-                    <small>{ACCESS_LABELS[r.access_mode ?? 'all']}</small>
+                    <small>{isDedicatedRoom(r) && DEDICATED_ROOM_TYPES.find(type => type.value === r.channel_type).label + ' / '}
+                      {ACCESS_LABELS[r.access_mode ?? 'all']}</small>
                     {r.description && <span className="hmr-desc">{r.description}</span>}
                   </div>
                   <div className="hmr-actions">
@@ -316,11 +327,24 @@ export default function HiveManageRoomsPage() {
 
       <form className="hmr-create-form" onSubmit={handleCreate}>
         <div className="hw-card-label">Create a room</div>
+        {liveEnabled && <label>Room type <select className="hw-settings-input" value={newType} onChange={e => setNewType(e.target.value)}>
+          <option value="text">Conversation</option>
+          {DEDICATED_ROOM_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select></label>}
+        {liveEnabled && isDedicatedRoom({ channel_type: newType }) && <div className="hmr-create-row">
+          <input className="hw-settings-input" value={newIcon} onChange={e => setNewIcon(e.target.value)}
+            maxLength={8} placeholder="Default media icon" aria-label="New room icon" />
+          <input className="hw-settings-input" value={newSection} onChange={e => setNewSection(e.target.value)}
+            maxLength={36} list="hmr-room-sections" placeholder="Live Rooms" aria-label="New room section" />
+          <datalist id="hmr-room-sections">
+            {[...new Set(live.map(room => room.room_section).filter(Boolean))].map(section => <option key={section} value={section} />)}
+          </datalist>
+        </div>}
         <div className="hmr-create-row">
           <input className="hw-settings-input" value={newName} onChange={e => setNewName(e.target.value)}
                  placeholder="room-name" maxLength={32} aria-label="New room name" />
           <input className="hw-settings-input" value={newDesc} onChange={e => setNewDesc(e.target.value)}
-                 placeholder="Description (optional)" aria-label="New room description" />
+                 placeholder="Description (optional)" maxLength={500} aria-label="New room description" />
           <button type="submit" className="hw-settings-save-btn" disabled={creating}>
             {creating ? 'Creating…' : 'Create'}
           </button>

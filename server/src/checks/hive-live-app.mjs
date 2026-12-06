@@ -210,3 +210,153 @@ export async function verifyDirectCallApp({ appBase, apiBase, hiveId, conversati
     console.log('PASS group invitation admits the member to the existing LiveKit conversation room');
   } finally { await browser.close(); }
 }
+
+export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users, verifyVoice, revokeVideo }) {
+  const browser = await chromium.launch({ args: [
+    '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+    '--auto-select-tab-capture-source-by-title=TrueHive Media Fixture',
+  ] });
+  const base = appBase + '/hive/' + hiveId;
+  const open = async user => {
+    const context = await fixtureContext(browser, apiBase, user);
+    await context.addInitScript(() => {
+      const media = navigator.mediaDevices;
+      const capture = media.getUserMedia.bind(media);
+      media.getUserMedia = constraints => capture(constraints.audio ? {
+        ...constraints,
+        audio: { ...constraints.audio, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      } : constraints);
+    });
+    return context.newPage();
+  };
+  const visiblePanel = page => page.getByRole('region', { name: 'Hive Live', exact: true });
+  const preview = page => page.getByRole('region', { name: 'Live room preview' });
+  const join = async page => {
+    await preview(page).getByRole('button', { name: 'Join conversation' }).click();
+    const panel = visiblePanel(page);
+    await expect(panel.getByRole('status')).toContainText(/^connected\b/);
+    return panel;
+  };
+  try {
+    const [owner, member] = await Promise.all(users.map(open));
+    await owner.goto(base + '/rooms');
+    await owner.getByLabel('Room type').selectOption('voice');
+    await owner.getByLabel('New room name').fill('Drop-in Voice');
+    await owner.getByLabel('New room description').fill('Open audio conversation');
+    await owner.getByLabel('New room icon').fill('🎙');
+    await owner.getByLabel('New room section').fill('Collaboration');
+    await owner.locator('.hmr-create-form').screenshot({ path: joinPath('rooms-management') });
+    await owner.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(owner.getByText('Drop-in Voice', { exact: true })).toBeVisible();
+    await owner.goto(base + '/chat');
+    await owner.getByRole('button', { name: /Drop-in Voice/ }).click();
+    await expect(preview(owner)).toContainText('Inactive · 0 connected');
+    await preview(owner).screenshot({ path: joinPath('voice-empty-preview') });
+    const voiceUrl = owner.url();
+    await verifyVoice(voiceUrl.split('/').at(-1));
+    await expect(owner.locator('.hl-panel')).toHaveCount(0);
+    const voiceOwner = await join(owner);
+    await expect(voiceOwner.getByRole('button', { name: 'Turn on camera' })).toHaveCount(0);
+    await expect(voiceOwner.getByRole('button', { name: 'Turn on microphone' })).toBeVisible();
+    await voiceOwner.getByRole('button', { name: 'Turn on microphone' }).press('Enter');
+
+    const duplicate = await open(users[0]);
+    await duplicate.goto(voiceUrl);
+    await preview(duplicate).getByRole('button', { name: 'Join conversation' }).click();
+    await expect(visiblePanel(duplicate).getByRole('alert')).toContainText('existing call');
+    await duplicate.context().close();
+
+    await member.goto(voiceUrl);
+    await expect(preview(member)).toContainText('Active · 1 connected');
+    await expect(preview(member).getByText(/Fixture Owner.*Mic on/)).toBeVisible();
+    await preview(member).screenshot({ path: joinPath('voice-active-preview') });
+    const voiceMember = await join(member);
+    await voiceMember.getByRole('button', { name: 'Turn on microphone' }).click();
+    await expect(voiceOwner.getByText(/Speaking/).first()).toBeVisible({ timeout: 15_000 });
+    for (const [page, panel] of [[owner, voiceOwner], [member, voiceMember]]) {
+      await expect(panel.getByRole('status')).toContainText('2 participants');
+      await page.waitForFunction(() => document.querySelector('.hl-panel audio')?.readyState >= 2);
+      await panel.getByRole('button', { name: 'Mute microphone' }).click();
+      await panel.getByRole('button', { name: 'Turn on microphone' }).click();
+    }
+    await voiceOwner.screenshot({ path: joinPath('voice-dark-desktop') });
+    await voiceOwner.getByRole('button', { name: 'Minimize call' }).click();
+    await owner.getByRole('link', { name: 'Plans', exact: true }).first().click();
+    await expect(owner).toHaveURL(/\/events$/);
+    await expect(voiceOwner.getByRole('status')).toContainText('2 participants');
+    await voiceOwner.getByRole('button', { name: 'Expand call' }).click();
+    await owner.getByRole('link', { name: 'Members', exact: true }).first().click();
+    await expect(owner).toHaveURL(/\/members$/);
+    await expect(voiceOwner.getByRole('status')).toContainText('2 participants');
+    await voiceOwner.getByRole('button', { name: 'Leave call' }).click();
+    await member.reload();
+    await expect(preview(member)).toContainText('Inactive · 0 connected');
+    const rejoined = await join(member);
+    await rejoined.getByRole('button', { name: 'Leave call' }).click();
+    await expect(preview(member)).toContainText('Inactive · 0 connected');
+    console.log('PASS dedicated Voice creation, audio, speaking, duplicate tabs, refresh, persistence and rejoin');
+
+    await owner.goto(base + '/chat');
+    await owner.getByRole('button', { name: 'Create a room' }).click();
+    await owner.getByLabel('Room name', { exact: true }).fill('drop-in-video');
+    await owner.getByRole('button', { name: 'Video Room', exact: true }).click();
+    await owner.getByRole('dialog', { name: 'Create Room' }).screenshot({ path: joinPath('create-video-room') });
+    await owner.getByRole('button', { name: 'Create Room', exact: true }).click();
+    await expect(preview(owner)).toContainText('Video Room');
+    const videoUrl = owner.url();
+    await preview(owner).getByRole('button', { name: 'Device preferences' }).click();
+    await expect(preview(owner).getByRole('combobox', { name: 'Camera' })).toBeVisible();
+    const videoOwner = await join(owner);
+    await owner.getByRole('button', { name: /Drop-in Voice/ }).click();
+    await expect(preview(owner)).toContainText('Leave or resolve your current call');
+    await expect(videoOwner.getByRole('status')).toContainText(/^connected\b/);
+    await owner.getByRole('button', { name: /drop-in-video/ }).click();
+    await preview(owner).getByRole('button', { name: 'Return to conversation' }).click();
+
+    await member.goto(videoUrl);
+    const videoMember = await join(member);
+    for (const panel of [videoOwner, videoMember]) {
+      await expect(panel.getByText('Camera off').first()).toBeVisible();
+      await panel.getByRole('button', { name: 'Turn on microphone' }).click();
+      await panel.getByRole('button', { name: 'Turn on camera' }).click();
+    }
+    for (const page of [owner, member]) await page.waitForFunction(() =>
+      document.querySelector('.hl-panel video[data-local="false"]')?.videoWidth > 0 &&
+      document.querySelector('.hl-panel audio')?.readyState >= 2);
+    await videoOwner.getByRole('button', { name: 'Media devices' }).click();
+    await videoOwner.getByRole('combobox', { name: 'Camera' }).selectOption({ index: 1 });
+    await videoOwner.getByRole('button', { name: 'Speaker layout' }).click();
+    await expect(videoOwner.getByRole('button', { name: 'Speaker layout' })).toHaveAttribute('aria-pressed', 'true');
+    if (process.env.HIVE_LIVE_TEST_SCREEN === '1') {
+      const source = await owner.context().newPage();
+      await source.setContent('<title>TrueHive Media Fixture</title><h1>Screen sharing fixture</h1>');
+      await owner.bringToFront();
+      await videoOwner.getByRole('button', { name: 'Share screen' }).click();
+      await expect(videoMember.getByText(/is sharing$/)).toBeVisible();
+      await videoOwner.getByRole('button', { name: 'Stop sharing' }).click();
+      await source.close();
+    }
+    await owner.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await expect(owner.locator('html')).toHaveAttribute('data-theme', 'light');
+    for (const width of [850, 390]) {
+      await owner.setViewportSize({ width, height: 900 });
+      await expect.poll(() => videoOwner.evaluate(panel => {
+        const bounds = panel.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= window.innerWidth;
+      })).toBe(true);
+      await videoOwner.screenshot({ path: joinPath('video-light-' + width) });
+    }
+    await revokeVideo(videoUrl.split('/').at(-1), async count => {
+      await expect(videoMember.getByRole('status')).toContainText('disconnected');
+      if (count) await expect(videoOwner.getByRole('status')).toContainText('1 participants');
+      else await expect(videoOwner.getByRole('status')).toContainText('disconnected');
+    });
+    console.log('PASS dedicated Video creation, media, screen sharing, devices, conflict handling and live revocation');
+  } finally {
+    await browser.close();
+  }
+}
+
+function joinPath(name) {
+  return join(tmpdir(), 'truehive-increment5e-' + name + '.png');
+}

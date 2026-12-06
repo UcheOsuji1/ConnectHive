@@ -1,4 +1,6 @@
 .hl-panel {
+  box-sizing: border-box;
+  min-width: 0;
   position: fixed;
   z-index: 30;
   inset-inline-end: 16px;
@@ -40,7 +42,7 @@
   background: var(--th-raised);
   color: var(--th-text);
 }
-.hl-devices { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-block-start: 8px; border: 1px solid var(--th-border); }
+.hl-devices { min-inline-size: 0; display: flex; flex-wrap: wrap; gap: 8px 12px; margin-block-start: 8px; border: 1px solid var(--th-border); }
 .hl-devices label { display: grid; min-width: 0; gap: 4px; }
 .hl-devices select { max-width: 220px; color: var(--th-text); background: var(--th-input-bg); border: 1px solid var(--th-border); }
 

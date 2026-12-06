@@ -766,10 +766,11 @@ export default function HiveDashboardLayout() {
   const [liveCall, setLiveCall] = useState(null);
   const direct = useDirectCalls();
   const setGroupActive = direct?.setGroupActive;
+  const groupActive = Boolean(liveCall);
   useEffect(() => {
-    setGroupActive?.(Boolean(liveCall));
+    setGroupActive?.(groupActive);
     return () => setGroupActive?.(false);
-  }, [liveCall, setGroupActive]);
+  }, [groupActive, setGroupActive]);
   useEffect(() => {
     setLiveCall(null);
     const revoke = ({ hive_id }) => { if (hive_id === hiveId) setLiveCall(null); };
@@ -958,9 +959,15 @@ export default function HiveDashboardLayout() {
   const catConfig = categoryConfig[hive.category_name] ?? null;
   const hiveToolsOn = (hiveTools ?? []).some(t => t.enabled && (t.scope === 'hive' || t.scope === 'both'));
 
-  const liveEnabled = Boolean(HiveLivePanel && isOwner);
+  const liveEnabled = Boolean(HiveLivePanel);
   const outletCtx = {
-    joinLiveRoom: liveEnabled && !liveCall && !direct?.directActive ? call => setLiveCall({ ...call, hiveId }) : null,
+    liveEnabled,
+    liveCall,
+    liveCallBusy: Boolean(liveCall || direct?.directActive),
+    joinLiveRoom: liveEnabled && !liveCall && !direct?.directActive ? call => {
+      if (call.kind || isOwner) setLiveCall({ ...call, hiveId });
+    } : null,
+    expandLiveRoom: () => setLiveCall(current => current && { ...current, expand: (current.expand ?? 0) + 1 }),
     hive,
     hiveId,
     isOwner,
@@ -992,8 +999,8 @@ export default function HiveDashboardLayout() {
 
       {liveEnabled && liveCall?.hiveId === hiveId && (
         <Suspense fallback={<p role="status">Loading Hive Live…</p>}>
-          <HiveLivePanel hiveId={hiveId} call={liveCall} onLeave={() => setLiveCall(null)}
-            onGroupInvite={direct?.inviteToGroup} />
+          <HiveLivePanel key={liveCall.channelId} hiveId={hiveId} call={liveCall} onLeave={() => setLiveCall(null)}
+            onGroupInvite={liveCall.kind ? null : direct?.inviteToGroup} />
         </Suspense>
       )}
 

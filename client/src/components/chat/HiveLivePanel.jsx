@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
+import { socket } from '../../lib/socket.js';
 import { api } from '../../lib/api.js';
 import './hive-live.css';
 
@@ -15,7 +16,11 @@ function Media({ track, audio = false, muted = false }) {
 }
 
 export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) {
-  const [room] = useState(() => new Room());
+  const [room] = useState(() => new Room({
+    audioCaptureDefaults: { deviceId: call.devicePreferences?.audioinput || undefined },
+    videoCaptureDefaults: { deviceId: call.devicePreferences?.videoinput || undefined },
+  }));
+  const voiceOnly = call.kind === 'voice';
   const [status, setStatus] = useState('connecting');
   const [error, setError] = useState('');
   const [canPublish, setCanPublish] = useState(false);
@@ -30,9 +35,33 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
   const [, update] = useState(0);
 
   useEffect(() => {
+    if (call.expand) setMinimized(false);
+  }, [call.expand]);
+
+  useEffect(() => {
     let active = true;
     const redraw = () => { if (active) update(version => version + 1); };
     const stateChanged = state => { if (active) setStatus(state); };
+    const checkAdmission = async () => {
+      if (!call.kind) return;
+      try {
+        await api.get('/api/hives/' + hiveId + '/channels/' + call.channelId + '/live-access');
+      } catch (failure) {
+        if (active && [401, 403, 404].includes(failure.status)) {
+          setError('You no longer have access to this room.');
+          await room.disconnect();
+        }
+      }
+    };
+    const checkChangedAccess = event => {
+      if (event.hive_id === hiveId) void checkAdmission();
+    };
+    if (call.kind) {
+      socket.on('room_access_changed', checkChangedAccess);
+      socket.on('connect', checkAdmission);
+    }
+    room.on(RoomEvent.Reconnecting, checkAdmission);
+    room.on(RoomEvent.Reconnected, checkAdmission);
     const events = [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected,
       RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted,
       RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished,
@@ -47,10 +76,10 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
         setCanPublish(credentials.canPublish === true);
         await room.connect(credentials.url, credentials.token);
         if (!active) await room.disconnect();
-      } catch {
+      } catch (failure) {
         if (active) {
           setStatus('disconnected');
-          setError('Could not connect to Hive Live. Check that the local media server is running.');
+          setError(failure?.data?.error || 'Could not connect to Hive Live. Check that the local media server is running.');
         }
       }
     }
@@ -59,9 +88,15 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
       active = false;
       for (const event of events) room.off(event, redraw);
       room.off(RoomEvent.ConnectionStateChanged, stateChanged);
+      if (call.kind) {
+        socket.off('room_access_changed', checkChangedAccess);
+        socket.off('connect', checkAdmission);
+      }
+      room.off(RoomEvent.Reconnecting, checkAdmission);
+      room.off(RoomEvent.Reconnected, checkAdmission);
       void room.disconnect();
     };
-  }, [call.channelId, call.tokenPath, hiveId, room]);
+  }, [call.channelId, call.kind, call.tokenPath, hiveId, room]);
 
   const connected = status === 'connected';
   useEffect(() => {
@@ -125,7 +160,7 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
         return <article key={person.identity} className={person.isSpeaking ? 'hl-speaking' : ''}>
           {screen?.track && !screen.isMuted && <div><Media track={screen.track} muted={person === local} /><span>{name} is sharing</span></div>}
           {camera?.track && !camera.isMuted ? <Media track={camera.track} muted={person === local} /> : (
-            <div className="hl-camera-off"><span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>Camera off</div>
+            <div className="hl-camera-off"><span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>{voiceOnly ? 'Voice participant' : 'Camera off'}</div>
           )}
           <span>{name} · {person.isMicrophoneEnabled ? 'Mic on' : 'Muted'}{person.isSpeaking ? ' · Speaking' : ''}</span>
         </article>;
@@ -136,10 +171,10 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
         <button type="button" onClick={() => changeMedia(() => local.setMicrophoneEnabled(!local.isMicrophoneEnabled))}>
           {local.isMicrophoneEnabled ? 'Mute microphone' : 'Turn on microphone'}
         </button>
-        <button type="button" onClick={() => changeMedia(() => local.setCameraEnabled(!local.isCameraEnabled))}>
+        {!voiceOnly && <button type="button" onClick={() => changeMedia(() => local.setCameraEnabled(!local.isCameraEnabled))}>
           {local.isCameraEnabled ? 'Turn off camera' : 'Turn on camera'}
-        </button>
-        {navigator.mediaDevices?.getDisplayMedia && <button type="button"
+        </button>}
+        {!voiceOnly && navigator.mediaDevices?.getDisplayMedia && <button type="button"
           onClick={() => changeMedia(() => local.setScreenShareEnabled(!local.isScreenShareEnabled))}>
           {local.isScreenShareEnabled ? 'Stop sharing' : 'Share screen'}
         </button>}
@@ -177,7 +212,7 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
       <legend>Media devices</legend>
       {[
         ['audioinput', 'Microphone', canPublish],
-        ['videoinput', 'Camera', canPublish],
+        ['videoinput', 'Camera', canPublish && !voiceOnly],
         ['audiooutput', 'Speaker', typeof HTMLMediaElement.prototype.setSinkId === 'function'],
       ].filter(([, , supported]) => supported).map(([kind, label]) => {
         const options = devices.filter(device => device.kind === kind);

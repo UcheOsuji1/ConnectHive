@@ -2,6 +2,8 @@ import { chatAppearanceAttributes } from '../../components/chat/chatAppearance.j
 import { useChatWallpaper } from '../../components/chat/useChatWallpaper.js';
 import ChatThreadPanel from '../../components/chat/ChatThreadPanel.jsx';
 import ChatSearchPanel from '../../components/chat/ChatSearchPanel.jsx';
+import { DEDICATED_ROOM_TYPES, isDedicatedRoom } from '../../lib/liveRoomTypes.js';
+import { LiveRoomPreview, LiveRoomIcon, useLiveRoomActivity } from '../../components/chat/LiveRoomPreview.jsx';
 import { roomDisplayName } from '../../lib/roomDisplayName.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useOutletContext, useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -201,23 +203,20 @@ function chatPreviewText(chat) {
   return chat.last_text.length > 48 ? `${chat.last_text.slice(0, 48)}…` : chat.last_text;
 }
 
-function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSelect, onAddRoom, canManage, open }) {
+function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChannels, onSelect, onAddRoom, canManage, open }) {
   const [filter, setFilter] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef(null);
 
   const q = filter.trim().toLowerCase();
   const match = room => !q || [room.name, room.description, room.room_section].some(value => value?.toLowerCase().includes(q));
-  const textChannels  = channels
-    .filter(c => ['text', 'announcement', 'resource', 'planning'].includes(c.channel_type))
-    .filter(match);
+  const matchingRooms = channels.filter(match);
   const sections = new Map();
-  for (const room of textChannels) {
-    const section = room.room_section || '';
+  for (const room of matchingRooms) {
+    const section = room.room_section || (isDedicatedRoom(room) ? 'Live Rooms' : '');
     if (!sections.has(section)) sections.set(section, []);
     sections.get(section).push(room);
   }
-  const voiceChannels = channels.filter(c => ['voice', 'video'].includes(c.channel_type)).filter(match);
 
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
 
@@ -264,7 +263,7 @@ function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSe
 
       <div className="hc-rail-section-label">Rooms</div>
 
-      {textChannels.length === 0 && q && (
+      {matchingRooms.length === 0 && q && (
         <div className="hc-rooms-none">No rooms match “{filter.trim()}”.</div>
       )}
 
@@ -279,8 +278,18 @@ function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSe
           onClick={() => onSelect(ch.channel_id)}
           aria-current={ch.channel_id === activeChannelId ? 'page' : undefined}
         >
+          {isDedicatedRoom(ch) && <LiveRoomIcon kind={ch.channel_type} />}
           {ch.icon && <span aria-hidden="true">{ch.icon}</span>}
-          <span className="hc-room-name">{roomDisplayName(ch)}</span>
+          {ch.access_mode && ch.access_mode !== 'all' && <LiveRoomIcon kind="locked" />}
+          <span className="hc-room-name">
+            {roomDisplayName(ch)}
+            {activity?.[ch.channel_id]?.length > 0 && <small className="hc-room-live-people">
+              {activity[ch.channel_id].slice(0, 2).map(person => person.full_name || 'Hive member').join(', ')}
+            </small>}
+          </span>
+          {activity?.[ch.channel_id]?.length > 0 && <small aria-label={activity[ch.channel_id].length + ' connected'}>
+            {activity[ch.channel_id].length} live
+          </small>}
           {unreadChannels.has(ch.channel_id) && (
             <span className="hc-room-unread" aria-label="Unread messages" />
           )}
@@ -290,18 +299,6 @@ function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSe
           <summary>{section}</summary>{roomButtons}
         </details> : <div key="">{roomButtons}</div>;
       })}
-
-      {voiceChannels.length > 0 && (
-        <>
-          <div className="hc-rail-section-label">Voice</div>
-          {voiceChannels.map(ch => (
-            <div key={ch.channel_id} className="hc-room-item hc-room-item--disabled">
-              🔊 <span className="hc-room-name">{roomDisplayName(ch)}</span>
-              <span className="hc-room-soon-pill">Soon</span>
-            </div>
-          ))}
-        </>
-      )}
 
       {chats.length > 0 && (
         <>
@@ -349,7 +346,7 @@ const CHANNEL_TYPES = [
   { value: 'planning',     label: 'Planning' },
 ];
 
-function CreateChannelModal({ hiveId, onClose, onCreated }) {
+function CreateChannelModal({ hiveId, liveEnabled, onClose, onCreated }) {
   const [name,     setName]     = useState('');
   const [type,     setType]     = useState('text');
   const [creating, setCreating] = useState(false);
@@ -399,7 +396,7 @@ function CreateChannelModal({ hiveId, onClose, onCreated }) {
           />
           <label className="hc-modal-label">Room type</label>
           <div className="hc-modal-types">
-            {CHANNEL_TYPES.map(t => (
+            {(liveEnabled ? [...CHANNEL_TYPES, ...DEDICATED_ROOM_TYPES] : CHANNEL_TYPES).map(t => (
               <button
                 key={t.value}
                 className={`hc-modal-type${type === t.value ? ' hc-modal-type--active' : ''}`}
@@ -1031,7 +1028,7 @@ function PinsModal({ hiveId, channelId, channelName, onClose }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function HiveChatPage() {
-  const { hive, hiveId, isOwner, canPost, setChatUnread, catConfig, hiveTools, joinLiveRoom } = useOutletContext();
+  const { hive, hiveId, isOwner, canPost, setChatUnread, catConfig, hiveTools, joinLiveRoom, liveEnabled, liveCall, liveCallBusy, expandLiveRoom } = useOutletContext();
   const toolShortcuts = (hiveTools ?? []).filter(tool => tool.enabled && Object.hasOwn(CHAT_TOOL_NAMES, tool.key));
   const findTimeOn = (hiveTools ?? []).some(t => t.key === 'find_time' && t.enabled);
   const { channelId: routeChannelId } = useParams();
@@ -1078,6 +1075,7 @@ export default function HiveChatPage() {
 
   // Channels
   const [channels,          setChannels]          = useState([]);
+  const liveRoomActivity = useLiveRoomActivity(hiveId, Boolean(liveEnabled && channels.some(isDedicatedRoom)));
   const [channelsLoading,   setChannelsLoading]   = useState(true);
   const [chats,             setChats]             = useState([]); // private pair chats (Prompt 64 Part 1)
   const [chatsLoading,      setChatsLoading]       = useState(true);
@@ -1101,6 +1099,8 @@ export default function HiveChatPage() {
   const [activeChannelId,   setActiveChannelId]   = useState(null);
   const [unreadChannels,    setUnreadChannels]     = useState(new Set());
   const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const activeChannel = channels.find(c => c.channel_id === activeChannelId);
+  const dedicatedRoom = isDedicatedRoom(activeChannel);
   const activeChannelIdRef  = useRef(null);
   const msgCacheRef         = useRef(new Map()); // channelId → { messages, hasMore }
 
@@ -1120,6 +1120,7 @@ export default function HiveChatPage() {
   // Pre-existing gap found live-testing Prompt 60: every setSocketError call
   // below referenced undeclared state, throwing on every hive-join ack.
   const [socketError,   setSocketError]   = useState(false);
+  const [unavailableRoomHive, setUnavailableRoomHive] = useState(null);
 
   // Attachments
   const [allStagedFiles, setAllStagedFiles] = useState([]);
@@ -1364,6 +1365,7 @@ export default function HiveChatPage() {
       requestVersion++;
       setChannels(rooms => rooms.filter(room => room.channel_id !== channel_id));
       if (activeChannelIdRef.current === channel_id) {
+        setUnavailableRoomHive(hiveId);
         setMessages([]);
         setThread(null);
         setSearchOpen(false);
@@ -1406,6 +1408,7 @@ export default function HiveChatPage() {
     const validChannel = channels.find(c => c.channel_id === routeChannelId)
       || chats.find(c => c.channel_id === routeChannelId);
     if (!validChannel) {
+      if (routeChannelId) setUnavailableRoomHive(hiveId);
       const defaultCh = channels.find(c => c.is_default) ?? channels[0];
       navigate(`/hive/${hiveId}/chat/${defaultCh.channel_id}`, { replace: true });
       return;
@@ -1415,7 +1418,7 @@ export default function HiveChatPage() {
 
   // ── Load messages when active channel changes ─────────────────────────────
   useEffect(() => {
-    if (!activeChannelId) return;
+    if (!activeChannelId || dedicatedRoom) return;
     setThread(null);
     setReplyTo(null);
     setMentionQuery(null);
@@ -1465,7 +1468,7 @@ export default function HiveChatPage() {
     loadChats(); // zeroes this chat's unread badge in the Chats section once opened
     setMetPromptDismissed(false);
     return () => { current = false; };
-  }, [activeChannelId, hiveId, messageTarget]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeChannelId, hiveId, messageTarget, dedicatedRoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Join/leave channel socket room on channel switch ──────────────────────
   useEffect(() => {
@@ -1774,7 +1777,7 @@ export default function HiveChatPage() {
 
   // ── Context rail data for the active room ──────────────────────────────────
   useEffect(() => {
-    if (!activeChannelId) { setRail({ nextPlan: null, recentMedia: [], pin: null, pinnedDocs: [], itinerary: null }); return; }
+    if (!activeChannelId || dedicatedRoom) { setRail({ nextPlan: null, recentMedia: [], pin: null, pinnedDocs: [], itinerary: null }); return; }
     let live = true;
     api.get(`/api/hives/${hiveId}/channels/${activeChannelId}/rail`)
       .then(d => { if (live) setRail({ nextPlan: d.nextPlan ?? null,
@@ -1782,7 +1785,7 @@ export default function HiveChatPage() {
                                        pinnedDocs: d.pinnedDocs ?? [], itinerary: d.itinerary ?? null }); })
       .catch(() => { if (live) setRail({ nextPlan: null, recentMedia: [], pin: null, pinnedDocs: [], itinerary: null }); });
     return () => { live = false; };
-  }, [hiveId, activeChannelId]);
+  }, [hiveId, activeChannelId, dedicatedRoom]);
 
   // ── Plan RSVP from a card in the stream ────────────────────────────────────
   // Only this reader's own viewer_rsvp is touched locally; the counts arrive
@@ -2211,6 +2214,7 @@ export default function HiveChatPage() {
 
   // ── Channel navigation ────────────────────────────────────────────────────
   function handleChannelSelect(channelId) {
+    setUnavailableRoomHive(null);
     if (channelId === activeChannelId) return;
     navigate(`/hive/${hiveId}/chat/${channelId}`);
   }
@@ -2221,7 +2225,6 @@ export default function HiveChatPage() {
     navigate(`/hive/${hiveId}/chat/${newChannel.channel_id}`);
   }
 
-  const activeChannel = channels.find(c => c.channel_id === activeChannelId);
   const announcementReadOnly = !isOwner &&
     (activeChannel?.channel_type === 'announcement' || activeChannel?.staff_posts_only === true);
   const activeChat = chats.find(c => c.channel_id === activeChannelId);
@@ -2372,6 +2375,7 @@ export default function HiveChatPage() {
       {showCreateChannel && (
         <CreateChannelModal
           hiveId={hiveId}
+          liveEnabled={liveEnabled}
           onClose={() => setShowCreateChannel(false)}
           onCreated={handleChannelCreated}
         />
@@ -2381,6 +2385,7 @@ export default function HiveChatPage() {
       {showRooms && <div className="hc-rooms-scrim" onClick={() => setShowRooms(false)} />}
       <RoomsRail
         channels={channels}
+        activity={liveRoomActivity.rooms}
         chats={chats}
         activeChannelId={activeChannelId}
         unreadChannels={unreadChannels}
@@ -2392,6 +2397,10 @@ export default function HiveChatPage() {
 
       {/* Center */}
       <div className="hc-center">
+        {unavailableRoomHive === hiveId && <div className="hc-socket-error" role="status">
+          This room is unavailable.
+          <button type="button" onClick={() => setUnavailableRoomHive(null)}>Dismiss</button>
+        </div>}
         {/* Header */}
         <div className="hc-header">
           <button
@@ -2421,17 +2430,17 @@ export default function HiveChatPage() {
             )}
           </div>
 
-          {joinLiveRoom && activeChannel && (
+          {joinLiveRoom && isOwner && activeChannel && !dedicatedRoom && (
             <button type="button" className="hc-header-members" onClick={() => joinLiveRoom({
               channelId: activeChannel.channel_id, name: roomDisplayName(activeChannel),
               members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
             })}>Join live room</button>
           )}
 
-          <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
-            onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>
+          {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
+            onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>}
 
-          {!isPairActive && (
+          {!isPairActive && !dedicatedRoom && (
             <button
               type="button"
               className="hc-header-members"
@@ -2444,6 +2453,14 @@ export default function HiveChatPage() {
           )}
         </div>
 
+        {dedicatedRoom ? <LiveRoomPreview key={activeChannelId} room={activeChannel}
+          availability={liveEnabled ? liveRoomActivity : null}
+          active={liveCall?.channelId === activeChannelId} busy={liveCallBusy}
+          onExpand={expandLiveRoom} onJoin={devicePreferences => joinLiveRoom?.({
+            channelId: activeChannelId, name: roomDisplayName(activeChannel), kind: activeChannel.channel_type,
+            members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
+            devicePreferences,
+          })} /> : <>
         {searchOpen && <ChatSearchPanel key={activeChannelId} hiveId={hiveId} roomId={activeChannelId}
           onClose={() => { setSearchOpen(false); searchTrigger.current?.focus(); }} />}
         {thread && <ChatThreadPanel hiveId={hiveId} roomId={activeChannelId} root={thread} blockedIds={blockedIds}
@@ -2763,6 +2780,7 @@ export default function HiveChatPage() {
             </div>
           </div>
         )}
+        </>}
       </div>
 
       {/* Context rail. On phones it's a bottom sheet over a non-sticky header
@@ -2770,8 +2788,8 @@ export default function HiveChatPage() {
           above it), so the "N members" toggle that opened it can end up
           covered by the sheet itself. The scrim is how it closes regardless —
           same pattern as the rooms drawer. */}
-      {showContext && !isPairActive && <div className="hc-context-scrim" onClick={() => setShowContext(false)} />}
-      {showContext && !isPairActive && (
+      {showContext && !isPairActive && !dedicatedRoom && <div className="hc-context-scrim" onClick={() => setShowContext(false)} />}
+      {showContext && !isPairActive && !dedicatedRoom && (
         <ContextRail
           members={members}
           presenceData={presenceData}

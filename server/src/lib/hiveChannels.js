@@ -34,7 +34,8 @@ export async function requireChannelAccess(hiveId, channelId, userId) {
     `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at, staff_posts_only,
             attachments_disabled, access_mode
        FROM hive_channels
-      WHERE channel_id = $1 AND hive_id = $2 AND hive_room_can_access(channel_id, $3)`,
+      WHERE channel_id = $1 AND hive_id = $2 AND hive_room_can_access(channel_id, $3)
+        AND NOT (channel_type IN ('voice', 'video') AND archived_at IS NOT NULL)`,
     [channelId, hiveId, userId],
   );
   if (!ch) { const err = new Error('Room not found.'); err.status = 404; throw err; }
@@ -42,7 +43,7 @@ export async function requireChannelAccess(hiveId, channelId, userId) {
 }
 
 export function canPostInChannel(channel, role) {
-  return Boolean(channel && !channel.archived_at &&
+  return Boolean(channel && !channel.archived_at && !['voice', 'video'].includes(channel.channel_type) &&
     ((channel.channel_type !== 'announcement' && !channel.staff_posts_only) || ['owner', 'admin'].includes(role)));
 }
 

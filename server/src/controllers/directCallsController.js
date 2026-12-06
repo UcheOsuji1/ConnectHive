@@ -18,7 +18,8 @@ async function groupAccess(call, verifyHost = false) {
     requireChannelAccess(call.hive_id, call.group_channel_id, call.caller_id),
     requireChannelAccess(call.hive_id, call.group_channel_id, call.recipient_id),
   ]);
-  if (channel.kind !== 'room' || channel.archived_at || recipientChannel.archived_at) deny(404, 'Call is unavailable.');
+  if (channel.kind !== 'room' || ['voice', 'video'].includes(channel.channel_type) ||
+      channel.archived_at || recipientChannel.archived_at) deny(404, 'Call is unavailable.');
   if (verifyHost) {
     const host = await mediaService().getParticipant(roomName(call), call.caller_id).catch(() => null);
     if (!host) deny(409, 'The inviter is no longer in the group call.');

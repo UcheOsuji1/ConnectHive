@@ -3,7 +3,7 @@ import { isUuid } from '../lib/isUuid.js';
 import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
 import { getCategoryConfig, getProjectRooms } from '../lib/categoryConfig.js';
-import { enqueueRoomAccessRevocations } from '../lib/hiveLiveRevocation.js';
+import { enqueueRoomAccessRevocations, hiveLiveRevocationEnabled } from '../lib/hiveLiveRevocation.js';
 import { PROJECT_TYPES } from '../lib/collabVocabulary.js';
 
 // First selected project type's starter rooms + its label — label is null
@@ -73,13 +73,23 @@ export const createChannel = async (req, res) => {
     }
 
     const { name, description, channel_type = 'text' } = req.body ?? {};
-    const trimmedName = (name ?? '').trim();
+    const trimmedName = typeof name === 'string' ? name.trim() : '';
     if (!trimmedName) return res.status(400).json({ error: 'Room name is required.' });
     if (trimmedName.length > 32) {
       return res.status(400).json({ error: 'Room name must be 32 characters or fewer.' });
     }
 
-    const VALID_TYPES = new Set(['text', 'announcement', 'resource', 'planning']);
+    const mediaRoom = ['voice', 'video'].includes(channel_type);
+    const { icon, room_section: section } = req.body ?? {};
+    const VALID_TYPES = new Set(['text', 'announcement', 'resource', 'planning', 'voice', 'video']);
+    if (mediaRoom && !hiveLiveRevocationEnabled()) {
+      return res.status(503).json({ error: 'Hive Live is unavailable.' });
+    }
+    if ((description != null && (typeof description !== 'string' || description.length > 500)) ||
+        (icon != null && (typeof icon !== 'string' || [...icon].length > 8)) ||
+        (section != null && (typeof section !== 'string' || section.trim().length > 36))) {
+      return res.status(400).json({ error: 'Choose a description, icon and section within their length limits.' });
+    }
     if (!VALID_TYPES.has(channel_type)) {
       return res.status(400).json({ error: 'Invalid room type.' });
     }
@@ -96,11 +106,13 @@ export const createChannel = async (req, res) => {
     });
     const { rows: [ch] } = await query(
       `INSERT INTO hive_channels (hive_id, name, description, channel_type, is_default, position,
-                                  access_mode, access_member_ids, access_role_ids)
-       VALUES ($1, $2, $3, $4, FALSE, $5, $6, $7, $8)
-       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, access_mode`,
-      [hiveId, trimmedName, description ?? null, channel_type, Number(maxPos) + 1, mode, memberIds, roleIds],
+                                  access_mode, access_member_ids, access_role_ids, icon, room_section)
+       VALUES ($1, $2, $3, $4, FALSE, $5, $6, $7, $8, $9, $10)
+       RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, access_mode, icon, room_section`,
+      [hiveId, trimmedName, description ?? null, channel_type, Number(maxPos) + 1, mode, memberIds, roleIds, icon || null, section?.trim() || null],
     );
+    if (mediaRoom) await reconcileRoomAccess(hiveId, ch.channel_id).catch(error =>
+      console.error('[channels/create-reconcile]', error.code ?? error.name));
     res.status(201).json(ch);
   } catch (err) {
     if (err.code === '23505') {
@@ -235,10 +247,25 @@ export const archiveChannel = async (req, res) => {
       return res.status(400).json({ error: 'The default room cannot be archived.' });
     }
 
-    await query(
-      `UPDATE hive_channels SET archived_at = NOW() WHERE channel_id = $1`,
-      [channelId],
-    );
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const { rows: [archived] } = await client.query(
+        `UPDATE hive_channels SET archived_at = NOW() WHERE channel_id = $1 RETURNING channel_type`,
+        [channelId],
+      );
+      if (['voice', 'video'].includes(archived?.channel_type)) {
+        await enqueueRoomAccessRevocations(client, hiveId, channelId);
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    await reconcileRoomAccess(hiveId, channelId).catch(error =>
+      console.error('[channels/archive-reconcile]', error.code ?? error.name));
     res.json({ ok: true });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -276,6 +303,10 @@ export const restoreChannel = async (req, res) => {
        RETURNING channel_id, hive_id, name, description, channel_type, is_default, position, icon, room_section, background_preset, staff_posts_only, attachments_disabled, access_mode, access_member_ids, access_role_ids`,
       [Number(maxPos) + 1, channelId],
     );
+    if (['voice', 'video'].includes(restored.channel_type)) {
+      await reconcileRoomAccess(hiveId, channelId).catch(error =>
+        console.error('[channels/restore-reconcile]', error.code ?? error.name));
+    }
     res.json(restored);
   } catch (err) {
     if (err.code === '23505') {

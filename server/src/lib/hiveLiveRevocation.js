@@ -7,7 +7,7 @@ export function hiveLiveRevocationEnabled() {
     LIVEKIT_URL === 'ws://127.0.0.1:7880' && Boolean(LIVEKIT_API_KEY && LIVEKIT_API_SECRET);
 }
 
-function mediaService() {
+export function mediaService() {
   if (!hiveLiveRevocationEnabled()) return null;
   const { LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = process.env;
   return new RoomServiceClient('http://127.0.0.1:7880', LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { requestTimeout: 3 });
@@ -32,8 +32,9 @@ export async function enqueueRoomAccessRevocations(client, hiveId, channelId = n
       WHERE hm.hive_id = $1 AND hm.membership_status = 'active'
         AND ($3::uuid IS NULL OR hm.user_id = $3)
         AND EXISTS (SELECT 1 FROM hive_channels c WHERE c.hive_id = hm.hive_id AND c.kind = 'room'
-          AND ($2::uuid IS NULL OR c.channel_id = $2) AND c.access_mode <> 'all'
-          AND NOT hive_room_can_access(c.channel_id, hm.user_id))
+          AND ($2::uuid IS NULL OR c.channel_id = $2)
+          AND ((c.channel_type IN ('voice', 'video') AND c.archived_at IS NOT NULL)
+            OR (c.access_mode <> 'all' AND NOT hive_room_can_access(c.channel_id, hm.user_id))))
      ON CONFLICT (hive_id, user_id) DO UPDATE SET
        next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0, check_rooms = TRUE`,
     [hiveId, channelId, userId],
@@ -72,7 +73,9 @@ export async function runHiveLiveRevocationJob(hiveId = null, userId = null) {
         if (job.active_member) {
           const { rows } = await client.query(
             `SELECT channel_id FROM hive_channels
-              WHERE hive_id = $1 AND kind = 'room' AND NOT hive_room_can_access(channel_id, $2)
+              WHERE hive_id = $1 AND kind = 'room'
+                AND (NOT hive_room_can_access(channel_id, $2)
+                  OR (channel_type IN ('voice', 'video') AND archived_at IS NOT NULL))
                 AND channel_id = ANY($3::uuid[])`,
             [job.hive_id, job.user_id, rooms.map(room => room.name.slice(prefix.length))
               .filter(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))],

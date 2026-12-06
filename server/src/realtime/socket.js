@@ -62,7 +62,11 @@ export async function reconcileRoomAccess(hiveId, channelId = null, userId = nul
       (!channelId || room === prefix + channelId));
     for (const room of joined) {
       const roomId = room.slice(prefix.length);
-      const { rows: [access] } = await query('SELECT hive_room_can_access($1, $2) AS allowed', [roomId, viewer]);
+      const { rows: [access] } = await query(
+        `SELECT hive_room_can_access(channel_id, $2)
+           AND NOT (channel_type IN ('voice', 'video') AND archived_at IS NOT NULL) AS allowed
+         FROM hive_channels WHERE channel_id = $1`, [roomId, viewer],
+      );
       if (!access?.allowed) {
         await socket.leave(room);
         socket.emit('room_access_revoked', { hive_id: hiveId, channel_id: roomId });
