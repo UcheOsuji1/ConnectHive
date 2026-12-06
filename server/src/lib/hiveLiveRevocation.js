@@ -1,4 +1,4 @@
-import { RoomServiceClient } from 'livekit-server-sdk';
+import { RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { getClient } from '../db/index.js';
 
 export function hiveLiveRevocationEnabled() {
@@ -33,7 +33,7 @@ export async function enqueueRoomAccessRevocations(client, hiveId, channelId = n
         AND ($3::uuid IS NULL OR hm.user_id = $3)
         AND EXISTS (SELECT 1 FROM hive_channels c WHERE c.hive_id = hm.hive_id AND c.kind = 'room'
           AND ($2::uuid IS NULL OR c.channel_id = $2)
-          AND ((c.channel_type IN ('voice', 'video') AND c.archived_at IS NOT NULL)
+          AND (c.archived_at IS NOT NULL
             OR (c.access_mode <> 'all' AND NOT hive_room_can_access(c.channel_id, hm.user_id))))
      ON CONFLICT (hive_id, user_id) DO UPDATE SET
        next_attempt_at = NOW(), guard_until = NOW() + INTERVAL '11 minutes', attempts = 0, check_rooms = TRUE`,
@@ -75,7 +75,7 @@ export async function runHiveLiveRevocationJob(hiveId = null, userId = null) {
             `SELECT channel_id FROM hive_channels
               WHERE hive_id = $1 AND kind = 'room'
                 AND (NOT hive_room_can_access(channel_id, $2)
-                  OR (channel_type IN ('voice', 'video') AND archived_at IS NOT NULL))
+                  OR archived_at IS NOT NULL)
                 AND channel_id = ANY($3::uuid[])`,
             [job.hive_id, job.user_id, rooms.map(room => room.name.slice(prefix.length))
               .filter(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))],
@@ -121,6 +121,138 @@ export async function runHiveLiveRevocationJob(hiveId = null, userId = null) {
   }
 }
 
+export async function runDirectCallCleanup(callId = null) {
+  const service = mediaService();
+  if (!service) return false;
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: [call] } = await client.query(
+      `SELECT call_id, hive_id, ended_at, cleanup_attempts FROM dm_call_invitations
+        WHERE cleanup_due_at <= NOW() AND status = 'ended' AND group_channel_id IS NULL
+          AND ($1::uuid IS NULL OR call_id = $1)
+        ORDER BY cleanup_due_at LIMIT 1 FOR UPDATE SKIP LOCKED`, [callId],
+    );
+    if (call) {
+      let failed = false;
+      try {
+        await service.deleteRoom('hive-' + call.hive_id + '-direct-' + call.call_id);
+      } catch (error) {
+        failed = error.code !== 'not_found';
+      }
+      if (failed) {
+        console.error('[hive-live] Direct-call cleanup failed', { callId: call.call_id, attempt: call.cleanup_attempts + 1 });
+      }
+      await client.query(
+        `UPDATE dm_call_invitations SET
+          cleanup_attempts = CASE WHEN $2 THEN cleanup_attempts + 1 ELSE 0 END,
+          cleanup_due_at = CASE
+            WHEN $2 THEN NOW() + LEAST(60, 2 * LEAST(cleanup_attempts + 1, 30)) * INTERVAL '1 second'
+            WHEN ended_at > NOW() - INTERVAL '11 minutes' THEN NOW() + INTERVAL '5 seconds'
+            ELSE NULL END
+          WHERE call_id = $1`, [call.call_id, failed],
+      );
+    }
+    await client.query('COMMIT');
+    return Boolean(call);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+const moderationSources = {
+  'restrict-microphone': ['microphone'],
+  'restrict-camera': ['camera'],
+  'restrict-screen': ['screen_share', 'screen_share_audio'],
+};
+
+const sourceCodes = {
+  microphone: TrackSource.MICROPHONE,
+  camera: TrackSource.CAMERA,
+  screen_share: TrackSource.SCREEN_SHARE,
+  screen_share_audio: TrackSource.SCREEN_SHARE_AUDIO,
+};
+
+export const livePublishSources = channelType => channelType === 'voice'
+  ? ['microphone'] : Object.keys(sourceCodes);
+
+export async function liveModerationPolicy(db, channelId, userId, channelType) {
+  const { rows } = await db.query(
+    `SELECT DISTINCT action FROM hive_live_moderation
+      WHERE channel_id = $1 AND target_id = $2 AND action <> 'mute'`, [channelId, userId],
+  );
+  const blocked = new Set(rows.flatMap(row => moderationSources[row.action] ?? []));
+  return {
+    removed: rows.some(row => row.action === 'remove'),
+    sources: livePublishSources(channelType).filter(source => !blocked.has(source)),
+  };
+}
+
+async function applyModeration(client, service, job) {
+  const room = 'hive-' + job.hive_id + '-' + job.channel_id;
+  if (job.action === 'remove') {
+    await service.removeParticipant(room, job.target_id);
+    return;
+  }
+  const person = await service.getParticipant(room, job.target_id);
+  if (job.action === 'mute') {
+    if (person.sid !== job.target_sid) return;
+    const microphone = person.tracks.find(track => track.source === TrackSource.MICROPHONE && !track.muted);
+    if (microphone) await service.mutePublishedTrack(room, job.target_id, microphone.sid, true);
+    return;
+  }
+  const policy = await liveModerationPolicy(client, job.channel_id, job.target_id, job.channel_type);
+  const sources = policy.sources.map(source => sourceCodes[source]);
+  const prior = person.permission;
+  if (!prior?.canPublish) return;
+  const permitted = prior.canPublishSources.length
+    ? sources.filter(source => prior.canPublishSources.includes(source)) : sources;
+  await service.updateParticipant(room, job.target_id, {
+    permission: { ...prior, canPublish: prior.canPublish && permitted.length > 0, canPublishSources: permitted },
+  });
+}
+
+export async function runLiveModerationJob(actionId = null) {
+  const service = mediaService();
+  if (!service) return false;
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: [job] } = await client.query(
+      `SELECT m.*, c.hive_id, c.channel_type FROM hive_live_moderation m JOIN hive_channels c USING (channel_id)
+        WHERE m.completed_at IS NULL AND m.next_attempt_at <= NOW()
+          AND ($1::uuid IS NULL OR m.action_id = $1)
+        ORDER BY m.next_attempt_at LIMIT 1 FOR UPDATE OF m SKIP LOCKED`, [actionId],
+    );
+    if (job) {
+      let failed = false;
+      try {
+        await applyModeration(client, service, job);
+      } catch (error) {
+        failed = error.code !== 'not_found';
+      }
+      if (failed) console.error('[hive-live] Moderation pending', { actionId: job.action_id, attempt: job.attempts + 1 });
+      await client.query(
+        `UPDATE hive_live_moderation SET attempts = attempts + 1,
+          completed_at = CASE WHEN $2 OR ($3 AND created_at > NOW() - INTERVAL '11 minutes') THEN NULL ELSE NOW() END,
+          next_attempt_at = NOW() + CASE WHEN $2
+            THEN LEAST(60, 2 * LEAST(attempts + 1, 30)) * INTERVAL '1 second' ELSE INTERVAL '5 seconds' END
+          WHERE action_id = $1`, [job.action_id, failed, job.action === 'remove'],
+      );
+    }
+    await client.query('COMMIT');
+    return Boolean(job);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export function startHiveLiveRevocationJob() {
   if (!mediaService()) return;
   let running = false;
@@ -128,7 +260,12 @@ export function startHiveLiveRevocationJob() {
     if (running) return;
     running = true;
     try {
-      for (let count = 0; count < 20 && await runHiveLiveRevocationJob(); count++) { /* drain due work */ }
+      for (let count = 0; count < 20; count++) {
+        const membership = await runHiveLiveRevocationJob();
+        const direct = await runDirectCallCleanup();
+        const moderator = await runLiveModerationJob();
+        if (!membership && !direct && !moderator) break;
+      }
     } catch {
       console.error('[hive-live] Could not process the durable revocation queue.');
     } finally {

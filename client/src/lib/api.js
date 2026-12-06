@@ -6,9 +6,11 @@
  */
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
+export const apiUrl = path => BASE + path;
+
 async function request(path, { body, method = 'GET', headers = {}, binary = false, signal } = {}) {
   const isFile = body instanceof Blob;
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(apiUrl(path), {
     method,
     signal,
     credentials: 'include',          // always send / receive the auth cookie

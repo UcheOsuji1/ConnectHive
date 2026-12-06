@@ -2439,3 +2439,110 @@ CREATE INDEX IF NOT EXISTS idx_dm_calls_caller ON dm_call_invitations(caller_id,
 
 ALTER TABLE dm_call_invitations ADD COLUMN IF NOT EXISTS group_channel_id UUID
   REFERENCES hive_channels(channel_id) ON DELETE CASCADE;
+
+ALTER TABLE dm_call_invitations
+  ADD COLUMN IF NOT EXISTS cleanup_due_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS cleanup_attempts INTEGER NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS idx_dm_call_cleanup_due ON dm_call_invitations(cleanup_due_at)
+  WHERE cleanup_due_at IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION enqueue_ended_direct_call_cleanup()
+RETURNS trigger LANGUAGE plpgsql AS $cleanup$
+BEGIN
+  IF OLD.status = 'accepted' AND NEW.status = 'ended' AND NEW.group_channel_id IS NULL THEN
+    NEW.cleanup_due_at := NOW();
+    NEW.cleanup_attempts := 0;
+  END IF;
+  RETURN NEW;
+END;
+$cleanup$;
+
+DROP TRIGGER IF EXISTS enqueue_ended_direct_call_cleanup ON dm_call_invitations;
+CREATE TRIGGER enqueue_ended_direct_call_cleanup
+  BEFORE UPDATE OF status ON dm_call_invitations FOR EACH ROW
+  EXECUTE FUNCTION enqueue_ended_direct_call_cleanup();
+
+CREATE TABLE IF NOT EXISTS hive_live_moderation (
+  action_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  actor_id UUID NOT NULL REFERENCES users(user_id),
+  target_id UUID NOT NULL REFERENCES users(user_id),
+  action TEXT NOT NULL CHECK (action IN ('mute', 'restrict-microphone', 'restrict-camera', 'restrict-screen', 'remove')),
+  target_sid TEXT,
+  reason TEXT CHECK (length(reason) <= 240),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at TIMESTAMPTZ,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  attempts INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_hive_live_moderation_target ON hive_live_moderation(channel_id, target_id);
+CREATE INDEX IF NOT EXISTS idx_hive_live_moderation_due ON hive_live_moderation(next_attempt_at)
+  WHERE completed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS hive_live_join_reservations (
+  user_id UUID PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  reservation_id UUID NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hive_private_images (
+  image_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  uploader_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  image BYTEA NOT NULL CHECK (octet_length(image) BETWEEN 1 AND 2097152),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_hive_private_images_uploader ON hive_private_images(uploader_id, channel_id, created_at);
+
+ALTER TABLE message_attachments ADD COLUMN IF NOT EXISTS private_image_id UUID
+  REFERENCES hive_private_images(image_id) ON DELETE CASCADE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attachment_private_image ON message_attachments(private_image_id)
+  WHERE private_image_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION guard_restricted_room_attachment()
+RETURNS trigger LANGUAGE plpgsql AS $room_attachment$
+DECLARE
+  room_mode TEXT;
+  room_kind TEXT;
+BEGIN
+  SELECT c.access_mode, c.kind INTO room_mode, room_kind
+    FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id
+    WHERE m.message_id = NEW.message_id FOR SHARE OF c;
+  IF NEW.private_image_id IS NOT NULL THEN
+    IF room_kind IS DISTINCT FROM 'room' OR room_mode = 'all' OR NOT EXISTS (
+      SELECT 1 FROM hive_private_images i JOIN messages m
+        ON m.channel_id = i.channel_id AND m.sender_user_id = i.uploader_id
+      WHERE i.image_id = NEW.private_image_id AND m.message_id = NEW.message_id AND m.deleted_at IS NULL
+        AND i.created_at > NOW() - INTERVAL '30 minutes'
+    ) THEN
+      RAISE EXCEPTION 'Private image does not belong to this message' USING ERRCODE = '42501';
+    END IF;
+  ELSIF room_kind = 'room' AND room_mode <> 'all' THEN
+    RAISE EXCEPTION 'Restricted rooms require private attachment storage' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$room_attachment$;
+
+CREATE OR REPLACE FUNCTION delete_message_private_images()
+RETURNS trigger LANGUAGE plpgsql AS $delete_private_images$
+BEGIN
+  IF TG_OP = 'DELETE' OR (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL) THEN
+    DELETE FROM hive_private_images WHERE image_id IN (
+      SELECT private_image_id FROM message_attachments WHERE message_id = OLD.message_id
+    );
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$delete_private_images$;
+
+DROP TRIGGER IF EXISTS delete_message_private_images ON messages;
+CREATE TRIGGER delete_message_private_images
+  BEFORE UPDATE OF deleted_at OR DELETE ON messages FOR EACH ROW
+  EXECUTE FUNCTION delete_message_private_images();

@@ -30,7 +30,7 @@ function RoomAccessFields({ access, onChange, audience, disabled = false, label 
         </label>)}
       </div>
     )}
-    {access.access_mode !== 'all' && <small>Owners and admins retain access. Attachments are unavailable in restricted rooms.</small>}
+    {access.access_mode !== 'all' && <small>Owners and admins retain access. Restricted conversation rooms accept private JPEG, PNG, and WebP images.</small>}
   </fieldset>;
 }
 
@@ -160,6 +160,8 @@ export default function HiveManageRoomsPage() {
   }
 
   async function saveEdit(room) {
+    if (room.access_mode === 'all' && editAccess.access_mode !== 'all' &&
+        !window.confirm('Only rooms without public message history can become restricted. Previous disclosures cannot be recalled. You can also create a new restricted room. Continue?')) return;
     try {
       await api.patch(`/api/hives/${hiveId}/channels/${room.channel_id}`, {
         name: editName.trim(), description: editDesc.trim() || null, room_section: editSection.trim() || null,

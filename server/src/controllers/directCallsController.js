@@ -1,17 +1,13 @@
 import jwt from 'jsonwebtoken';
-import { RoomServiceClient } from 'livekit-server-sdk';
 import { getClient, query } from '../db/index.js';
 import { getIO } from '../realtime/socket.js';
 import { isUuid } from '../lib/isUuid.js';
 import { canPostInChannel, requireChannelAccess } from '../lib/hiveChannels.js';
 import { requireCanPost, requireMembership } from '../lib/hiveMembership.js';
-import { hiveLiveRevocationEnabled } from '../lib/hiveLiveRevocation.js';
+import { hiveLiveRevocationEnabled, liveModerationPolicy, mediaService, runDirectCallCleanup } from '../lib/hiveLiveRevocation.js';
 
 const deny = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const roomName = call => 'hive-' + call.hive_id + '-' + (call.group_channel_id ?? ('direct-' + call.call_id));
-const mediaService = () => new RoomServiceClient('http://127.0.0.1:7880', process.env.LIVEKIT_API_KEY,
-  process.env.LIVEKIT_API_SECRET, { requestTimeout: 3 });
-
 async function groupAccess(call, verifyHost = false) {
   if (!call.group_channel_id) return null;
   const [channel, recipientChannel] = await Promise.all([
@@ -87,11 +83,12 @@ function notify(call) {
 }
 
 function disconnectCall(call) {
-  const service = mediaService();
-  const ending = call.group_channel_id
-    ? service.removeParticipant(roomName(call), call.recipient_id)
-    : service.deleteRoom(roomName(call));
-  void ending.catch(() => {});
+  if (call.group_channel_id) {
+    void mediaService().removeParticipant(roomName(call), call.recipient_id).catch(() => {});
+    return;
+  }
+  void runDirectCallCleanup(call.call_id).catch(() =>
+    console.error('[hive-live] Direct-call cleanup could not be started; the durable worker will retry.'));
 }
 
 function route(handler) {
@@ -244,10 +241,12 @@ export const directCallToken = route(async (req, res) => {
   const channel = await groupAccess(call);
   if (channel && call.recipient_id !== req.userId) deny(403, 'Use the existing group call.');
   const membership = await requireMembership(call.hive_id, req.userId);
-  const canPublish = !channel || canPostInChannel(channel, membership.role);
+  const policy = channel && await liveModerationPolicy({ query }, channel.channel_id, req.userId, channel.channel_type);
+  if (policy?.removed) deny(403, 'You were removed from this conversation.');
+  const canPublish = !channel || (policy.sources.length > 0 && canPostInChannel(channel, membership.role));
   if (channel && canPublish) await requireCanPost(call.hive_id, req.userId);
   const token = jwt.sign({ video: { roomJoin: true, room: roomName(call), canPublish,
-    canSubscribe: true, canPublishData: false } }, process.env.LIVEKIT_API_SECRET,
+    canSubscribe: true, canPublishData: false, ...(policy ? { canPublishSources: policy.sources } : {}) } }, process.env.LIVEKIT_API_SECRET,
   { algorithm: 'HS256', issuer: process.env.LIVEKIT_API_KEY, subject: req.userId, expiresIn: 60 });
   res.json({ url: process.env.LIVEKIT_URL, token, canPublish });
 });

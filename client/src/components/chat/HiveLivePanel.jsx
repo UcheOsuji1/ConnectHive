@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { socket } from '../../lib/socket.js';
-import { api } from '../../lib/api.js';
+import { api, apiUrl } from '../../lib/api.js';
+import ReportModal from '../ReportModal.jsx';
 import './hive-live.css';
 
 function Media({ track, audio = false, muted = false }) {
@@ -24,6 +25,9 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
   const [status, setStatus] = useState('connecting');
   const [error, setError] = useState('');
   const [canPublish, setCanPublish] = useState(false);
+  const [moderationRole, setModerationRole] = useState(null);
+  const [moderationMessage, setModerationMessage] = useState('');
+  const [reportTarget, setReportTarget] = useState(null);
   const [minimized, setMinimized] = useState(false);
   const [inviteChoices, setInviteChoices] = useState(null);
   const [inviteChoice, setInviteChoice] = useState('');
@@ -40,6 +44,29 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
 
   useEffect(() => {
     let active = true;
+    let reservationId;
+    function release() {
+      if (!reservationId) return;
+      const id = reservationId;
+      reservationId = null;
+      return api.post('/api/hives/' + hiveId + '/channels/' + call.channelId + '/live-release',
+        { reservationId: id }).catch(() => {});
+    }
+    function removed(event) {
+      if (event.hive_id !== hiveId || event.channel_id !== call.channelId) return;
+      setError('A room moderator removed you from this conversation.');
+      void room.disconnect().finally(release);
+    }
+    function releaseOnPageHide() {
+      if (!reservationId) return;
+      void fetch(apiUrl('/api/hives/' + hiveId + '/channels/' + call.channelId + '/live-release'), {
+        method: 'POST', credentials: 'include', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reservationId }),
+      }).catch(() => {});
+    }
+    if (call.kind) window.addEventListener('pagehide', releaseOnPageHide);
+    if (call.channelId) socket.on('live_room_removed', removed);
     const redraw = () => { if (active) update(version => version + 1); };
     const stateChanged = state => { if (active) setStatus(state); };
     const checkAdmission = async () => {
@@ -72,20 +99,28 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
       try {
         const tokenPath = call.tokenPath ?? '/api/hives/' + hiveId + '/channels/' + call.channelId + '/live-dev-token';
         const credentials = await api.post(tokenPath, {});
-        if (!active) return;
+        reservationId = credentials.reservationId;
+        if (!active) {
+          await release();
+          return;
+        }
+        setModerationRole(credentials.moderationRole ?? null);
         setCanPublish(credentials.canPublish === true);
         await room.connect(credentials.url, credentials.token);
         if (!active) await room.disconnect();
+        await release();
       } catch (failure) {
+        void release();
         if (active) {
           setStatus('disconnected');
           setError(failure?.data?.error || 'Could not connect to Hive Live. Check that the local media server is running.');
         }
       }
     }
-    connect();
+    const start = setTimeout(connect, 0);
     return () => {
       active = false;
+      clearTimeout(start);
       for (const event of events) room.off(event, redraw);
       room.off(RoomEvent.ConnectionStateChanged, stateChanged);
       if (call.kind) {
@@ -94,7 +129,9 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
       }
       room.off(RoomEvent.Reconnecting, checkAdmission);
       room.off(RoomEvent.Reconnected, checkAdmission);
-      void room.disconnect();
+      window.removeEventListener('pagehide', releaseOnPageHide);
+      socket.off('live_room_removed', removed);
+      void room.disconnect().finally(release);
     };
   }, [call.channelId, call.kind, call.tokenPath, hiveId, room]);
 
@@ -139,6 +176,20 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
     }
   }
 
+  async function moderate(person, action) {
+    if (action === 'remove' && !window.confirm('Remove this participant and block future joins to this room?')) return;
+    setError('');
+    setModerationMessage('');
+    try {
+      await api.post('/api/hives/' + hiveId + '/channels/' + call.channelId + '/live-moderation', {
+        targetId: person.identity, action,
+      });
+      setModerationMessage('Moderation action recorded.');
+    } catch (failure) {
+      setError(failure?.data?.error || 'Unable to apply the moderation action.');
+    }
+  }
+
   return <section className="hl-panel" aria-label="Hive Live">
     <header>
       <strong>{call.name}</strong>
@@ -147,6 +198,12 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
       <button type="button" onClick={() => setMinimized(value => !value)}>{minimized ? 'Expand call' : 'Minimize call'}</button>
     </header>
     {error && <p role="alert">{error}</p>}
+    {moderationMessage && <p aria-live="polite">{moderationMessage}</p>}
+    {reportTarget && <ReportModal targetType="user" targetId={reportTarget.id} personName={reportTarget.name}
+      onClose={() => setReportTarget(null)} onReported={() => {
+        setReportTarget(null);
+        setModerationMessage('Report submitted.');
+      }} />}
     {connected && participants.map(person => {
       if (person === local) return null;
       const audio = person.getTrackPublication(Track.Source.Microphone)?.track;
@@ -157,12 +214,28 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
         const camera = person.getTrackPublication(Track.Source.Camera);
         const screen = person.getTrackPublication(Track.Source.ScreenShare);
         const name = person === local ? 'You' : person.name || call.members[person.identity] || 'Hive member';
+        const targetRole = call.memberRoles?.[person.identity];
+        const canModerate = moderationRole && person !== local && targetRole !== 'owner' &&
+          (moderationRole === 'owner' || targetRole !== 'admin');
         return <article key={person.identity} className={person.isSpeaking ? 'hl-speaking' : ''}>
           {screen?.track && !screen.isMuted && <div><Media track={screen.track} muted={person === local} /><span>{name} is sharing</span></div>}
           {camera?.track && !camera.isMuted ? <Media track={camera.track} muted={person === local} /> : (
             <div className="hl-camera-off"><span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>{voiceOnly ? 'Voice participant' : 'Camera off'}</div>
           )}
           <span>{name} · {person.isMicrophoneEnabled ? 'Mic on' : 'Muted'}{person.isSpeaking ? ' · Speaking' : ''}</span>
+          {canModerate && <details>
+            <summary>Actions for {name}</summary>
+            <div className="hl-actions">
+              {person.isMicrophoneEnabled && <button type="button" onClick={() => moderate(person, 'mute')}>Mute participant</button>}
+              <button type="button" onClick={() => moderate(person, 'restrict-microphone')}>Restrict microphone</button>
+              {!voiceOnly && <>
+                <button type="button" onClick={() => moderate(person, 'restrict-camera')}>Restrict camera</button>
+                <button type="button" onClick={() => moderate(person, 'restrict-screen')}>Restrict screen sharing</button>
+              </>}
+              <button type="button" onClick={() => moderate(person, 'remove')}>Remove participant</button>
+              <button type="button" onClick={() => setReportTarget({ id: person.identity, name })}>Report participant</button>
+            </div>
+          </details>}
         </article>;
       })}
     </div>}

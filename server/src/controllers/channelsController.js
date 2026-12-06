@@ -177,6 +177,13 @@ export const updateChannel = async (req, res) => {
       if (existing.is_default && policyChange && access[0] !== 'all') {
         throw Object.assign(new Error('General must remain available to the Hive.'), { status: 400 });
       }
+      if (access[0] === 'all') {
+        const { rowCount } = await client.query(
+          `SELECT 1 FROM messages m JOIN message_attachments a USING (message_id)
+            WHERE m.channel_id = $1 AND a.private_image_id IS NOT NULL LIMIT 1`, [channelId],
+        );
+        if (rowCount) throw Object.assign(new Error('A room with private images cannot be opened to the whole Hive.'), { status: 409 });
+      }
       ({ rows: [updated] } = await client.query(
       `UPDATE hive_channels
        SET name = COALESCE(NULLIF($1, ''), name),
@@ -250,13 +257,8 @@ export const archiveChannel = async (req, res) => {
     const client = await getClient();
     try {
       await client.query('BEGIN');
-      const { rows: [archived] } = await client.query(
-        `UPDATE hive_channels SET archived_at = NOW() WHERE channel_id = $1 RETURNING channel_type`,
-        [channelId],
-      );
-      if (['voice', 'video'].includes(archived?.channel_type)) {
-        await enqueueRoomAccessRevocations(client, hiveId, channelId);
-      }
+      await client.query('UPDATE hive_channels SET archived_at = NOW() WHERE channel_id = $1', [channelId]);
+      await enqueueRoomAccessRevocations(client, hiveId, channelId);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');

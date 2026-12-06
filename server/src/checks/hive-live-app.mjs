@@ -17,8 +17,8 @@ async function fixtureContext(browser, apiBase, user) {
       userId: user.id, fullName: user.role, emailVerified: true, hasProfile: true, hasActiveHive: true,
     } } });
     const response = await fetch(apiBase + url.pathname + url.search, {
-      method: request.method(), headers: { cookie: user.cookie, 'content-type': 'application/json' },
-      body: request.postData() ?? undefined,
+      method: request.method(), headers: { cookie: user.cookie, 'content-type': request.headers()['content-type'] ?? 'application/json' },
+      body: request.postDataBuffer() ?? undefined,
     });
     if (response.status === 204) return route.fulfill({ status: 204 });
     return route.fulfill({
@@ -211,7 +211,7 @@ export async function verifyDirectCallApp({ appBase, apiBase, hiveId, conversati
   } finally { await browser.close(); }
 }
 
-export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users, verifyVoice, revokeVideo }) {
+export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users, verifyVoice, revokeVideo, verifyModeration, verifyRemoved, privateImageFixture }) {
   const browser = await chromium.launch({ args: [
     '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
     '--auto-select-tab-capture-source-by-title=TrueHive Media Fixture',
@@ -231,7 +231,7 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
   };
   const visiblePanel = page => page.getByRole('region', { name: 'Hive Live', exact: true });
   const preview = page => page.getByRole('region', { name: 'Live room preview' });
-  const join = async page => {
+  const joinConversation = async page => {
     await preview(page).getByRole('button', { name: 'Join conversation' }).click();
     const panel = visiblePanel(page);
     await expect(panel.getByRole('status')).toContainText(/^connected\b/);
@@ -239,6 +239,17 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
   };
   try {
     const [owner, member] = await Promise.all(users.map(open));
+    await owner.goto(base + '/chat/' + privateImageFixture.channelId);
+    await expect(owner.getByRole('heading', { name: 'Private Images' })).toBeVisible();
+    await owner.locator('input.hc-file-input[accept]').setInputFiles({
+      name: 'fixture.png', mimeType: 'image/png', buffer: privateImageFixture.bytes,
+    });
+    await owner.getByRole('button', { name: 'Send message' }).click({ timeout: 8000 });
+    const storedImage = owner.locator('.hc-att-img[src*="/private-images/"]').first();
+    await expect(storedImage).toBeVisible();
+    await expect.poll(() => storedImage.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    await owner.locator('.hc-center').screenshot({ path: join(tmpdir(), 'truehive-increment5f-private-image.png') });
+    console.log('PASS Chat attaches and renders an authenticated private image');
     await owner.goto(base + '/rooms');
     await owner.getByLabel('Room type').selectOption('voice');
     await owner.getByLabel('New room name').fill('Drop-in Voice');
@@ -255,7 +266,7 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     const voiceUrl = owner.url();
     await verifyVoice(voiceUrl.split('/').at(-1));
     await expect(owner.locator('.hl-panel')).toHaveCount(0);
-    const voiceOwner = await join(owner);
+    const voiceOwner = await joinConversation(owner);
     await expect(voiceOwner.getByRole('button', { name: 'Turn on camera' })).toHaveCount(0);
     await expect(voiceOwner.getByRole('button', { name: 'Turn on microphone' })).toBeVisible();
     await voiceOwner.getByRole('button', { name: 'Turn on microphone' }).press('Enter');
@@ -270,7 +281,7 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     await expect(preview(member)).toContainText('Active · 1 connected');
     await expect(preview(member).getByText(/Fixture Owner.*Mic on/)).toBeVisible();
     await preview(member).screenshot({ path: joinPath('voice-active-preview') });
-    const voiceMember = await join(member);
+    const voiceMember = await joinConversation(member);
     await voiceMember.getByRole('button', { name: 'Turn on microphone' }).click();
     await expect(voiceOwner.getByText(/Speaking/).first()).toBeVisible({ timeout: 15_000 });
     for (const [page, panel] of [[owner, voiceOwner], [member, voiceMember]]) {
@@ -291,7 +302,7 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     await voiceOwner.getByRole('button', { name: 'Leave call' }).click();
     await member.reload();
     await expect(preview(member)).toContainText('Inactive · 0 connected');
-    const rejoined = await join(member);
+    const rejoined = await joinConversation(member);
     await rejoined.getByRole('button', { name: 'Leave call' }).click();
     await expect(preview(member)).toContainText('Inactive · 0 connected');
     console.log('PASS dedicated Voice creation, audio, speaking, duplicate tabs, refresh, persistence and rejoin');
@@ -306,7 +317,7 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     const videoUrl = owner.url();
     await preview(owner).getByRole('button', { name: 'Device preferences' }).click();
     await expect(preview(owner).getByRole('combobox', { name: 'Camera' })).toBeVisible();
-    const videoOwner = await join(owner);
+    const videoOwner = await joinConversation(owner);
     await owner.getByRole('button', { name: /Drop-in Voice/ }).click();
     await expect(preview(owner)).toContainText('Leave or resolve your current call');
     await expect(videoOwner.getByRole('status')).toContainText(/^connected\b/);
@@ -314,7 +325,7 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     await preview(owner).getByRole('button', { name: 'Return to conversation' }).click();
 
     await member.goto(videoUrl);
-    const videoMember = await join(member);
+    const videoMember = await joinConversation(member);
     for (const panel of [videoOwner, videoMember]) {
       await expect(panel.getByText('Camera off').first()).toBeVisible();
       await panel.getByRole('button', { name: 'Turn on microphone' }).click();
@@ -346,6 +357,42 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
       })).toBe(true);
       await videoOwner.screenshot({ path: joinPath('video-light-' + width) });
     }
+    await owner.setViewportSize({ width: 1440, height: 900 });
+    await videoOwner.getByText('Actions for Fixture Member', { exact: true }).click();
+    await owner.emulateMedia({ colorScheme: 'dark' });
+    await expect(owner.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await videoOwner.screenshot({ path: join(tmpdir(), 'truehive-increment5f-moderation.png') });
+    await owner.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await expect(owner.locator('html')).toHaveAttribute('data-theme', 'light');
+    for (const width of [850, 390]) {
+      await owner.setViewportSize({ width, height: 900 });
+      await expect.poll(() => videoOwner.evaluate(panel => {
+        const bounds = panel.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= window.innerWidth;
+      })).toBe(true);
+      await videoOwner.screenshot({ path: join(tmpdir(), 'truehive-increment5f-moderation-' + width + '.png') });
+    }
+    await owner.setViewportSize({ width: 1440, height: 900 });
+    await videoOwner.getByRole('button', { name: 'Mute participant' }).click();
+    await expect(videoMember.getByRole('button', { name: 'Turn on microphone' })).toBeVisible();
+    for (const action of ['Restrict microphone', 'Restrict camera', 'Restrict screen sharing']) {
+      await videoOwner.getByRole('button', { name: action }).click();
+      await expect(videoOwner.getByText('Moderation action recorded.')).toBeVisible();
+    }
+    await verifyModeration(videoUrl.split('/').at(-1));
+    const guest = await open(users[2]);
+    await guest.goto(videoUrl);
+    const guestPanel = await joinConversation(guest);
+    await expect(videoOwner.getByRole('status')).toContainText('3 participants');
+    const guestActions = videoOwner.locator('details').filter({ hasText: 'Actions for Fixture Guest' });
+    await guestActions.locator('summary').click();
+    owner.once('dialog', dialog => dialog.accept());
+    await guestActions.getByRole('button', { name: 'Remove participant' }).click();
+    await expect(guestPanel.getByRole('status')).toContainText('disconnected');
+    await expect(videoOwner.getByRole('status')).toContainText('2 participants');
+    await verifyRemoved(videoUrl.split('/').at(-1));
+    await guest.context().close();
+    console.log('PASS host removal disconnects the targeted guest and denies a fresh grant without ending the call');
     await revokeVideo(videoUrl.split('/').at(-1), async count => {
       await expect(videoMember.getByRole('status')).toContainText('disconnected');
       if (count) await expect(videoOwner.getByRole('status')).toContainText('1 participants');

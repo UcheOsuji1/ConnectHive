@@ -14,7 +14,7 @@ import CreatePlanModal from '../../components/plans/CreatePlanModal.jsx';
 import CreateTimePollModal from '../../components/tools/CreateTimePollModal.jsx';
 import '../../styles/hive-find-time.css';
 import { PlanMessageCard, PollMessageCard, CreatePollModal, SuggestionMessageCard, TimePollMessageCard } from '../../components/chat/ChatCards.jsx';
-import { api } from '../../lib/api.js';
+import { api, apiUrl } from '../../lib/api.js';
 import { socket, joinHive, leaveHive, onHiveJoinAck } from '../../lib/socket.js';
 import BlockModal from '../../components/BlockModal.jsx';
 import ReportModal from '../../components/ReportModal.jsx';
@@ -123,6 +123,10 @@ function renderWithMentions(text, mentions, meId) {
 // for the rest — the concept's layout. Video and files keep their own cards.
 const IMG_VISIBLE = 3;
 
+function attachmentUrl(attachment) {
+  return attachment.url?.startsWith('/api/hives/') ? apiUrl(attachment.url) : attachment.url;
+}
+
 function AttachmentGrid({ attachments }) {
   if (!attachments?.length) return null;
   const images = attachments.filter(a => a.resource_type === 'image');
@@ -135,9 +139,9 @@ function AttachmentGrid({ attachments }) {
       {shown.length > 0 && (
         <div className="hc-att-row">
           {shown.map((att, i) => (
-            <a key={`img-${i}`} href={att.url} target="_blank" rel="noopener noreferrer"
+            <a key={`img-${i}`} href={attachmentUrl(att)} target="_blank" rel="noopener noreferrer"
                className="hc-att-img-wrap">
-              <img src={att.url} alt={att.file_name ?? 'Image'} className="hc-att-img" loading="lazy" />
+              <img src={attachmentUrl(att)} alt={att.file_name ?? 'Image'} className="hc-att-img" loading="lazy" />
               {i === shown.length - 1 && extra > 0 && (
                 <span className="hc-att-more">+{extra}</span>
               )}
@@ -158,12 +162,12 @@ function AttachmentRest({ attachments }) {
         if (att.resource_type === 'video') {
           return (
             <video key={i} className="hc-att-video" controls preload="metadata">
-              <source src={att.url} />
+              <source src={attachmentUrl(att)} />
             </video>
           );
         }
         return (
-          <a key={i} href={att.url} target="_blank" rel="noopener noreferrer" className="hc-att-file-card">
+          <a key={i} href={attachmentUrl(att)} target="_blank" rel="noopener noreferrer" className="hc-att-file-card">
             <span className="hc-att-file-icon">📎</span>
             <div className="hc-att-file-info">
               <span className="hc-att-file-name">{att.file_name ?? 'File'}</span>
@@ -1101,6 +1105,7 @@ export default function HiveChatPage() {
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const activeChannel = channels.find(c => c.channel_id === activeChannelId);
   const dedicatedRoom = isDedicatedRoom(activeChannel);
+  const privateAttachments = Boolean(activeChannel?.access_mode && activeChannel.access_mode !== 'all');
   const activeChannelIdRef  = useRef(null);
   const msgCacheRef         = useRef(new Map()); // channelId → { messages, hasMore }
 
@@ -1941,6 +1946,19 @@ export default function HiveChatPage() {
 
   async function _uploadFile(entry) {
     try {
+      if (privateAttachments) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(entry.file.type) || entry.file.size > 2 * 1024 * 1024) {
+          throw new Error('Restricted rooms accept JPEG, PNG, and WebP images up to 2 MB.');
+        }
+        const path = `/api/hives/${hiveId}/channels/${activeChannelId}/private-images`;
+        const image = await api.put(path, entry.file);
+        setAllStagedFiles(prev => prev.map(file => file.id === entry.id ? {
+          ...file, status: 'done', cloudinary: {
+            ...image, resource_type: 'image', url: entry.objectUrl, file_name: 'image.webp',
+          },
+        } : file));
+        return;
+      }
       if (entry.file.size > MAX_ATTACHMENT_BYTES) {
         throw new Error('File exceeds 25 MB limit.');
       }
@@ -2434,6 +2452,7 @@ export default function HiveChatPage() {
             <button type="button" className="hc-header-members" onClick={() => joinLiveRoom({
               channelId: activeChannel.channel_id, name: roomDisplayName(activeChannel),
               members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
+              memberRoles: Object.fromEntries(members.map(person => [person.user_id, person.role])),
             })}>Join live room</button>
           )}
 
@@ -2459,6 +2478,7 @@ export default function HiveChatPage() {
           onExpand={expandLiveRoom} onJoin={devicePreferences => joinLiveRoom?.({
             channelId: activeChannelId, name: roomDisplayName(activeChannel), kind: activeChannel.channel_type,
             members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
+              memberRoles: Object.fromEntries(members.map(person => [person.user_id, person.role])),
             devicePreferences,
           })} /> : <>
         {searchOpen && <ChatSearchPanel key={activeChannelId} hiveId={hiveId} roomId={activeChannelId}
@@ -2659,12 +2679,12 @@ export default function HiveChatPage() {
                   <div className="hc-plus-scrim" onClick={() => setPlusOpen(false)} />
                   <div className="hc-plus-menu" role="menu" aria-label="Add to this message">
                     <button type="button" role="menuitem" className="hc-plus-item"
-                            disabled={activeChannel?.attachments_disabled || (activeChannel?.access_mode && activeChannel.access_mode !== 'all')}
+                            disabled={activeChannel?.attachments_disabled}
                             onClick={() => { setPlusOpen(false); imageInputRef.current?.click(); }}>
                       🖼 Photo or video
                     </button>
                     <button type="button" role="menuitem" className="hc-plus-item"
-                            disabled={activeChannel?.attachments_disabled || (activeChannel?.access_mode && activeChannel.access_mode !== 'all')}
+                            disabled={activeChannel?.attachments_disabled}
                             onClick={() => { setPlusOpen(false); fileInputRef.current?.click(); }}>
                       📎 File
                     </button>
@@ -2707,7 +2727,7 @@ export default function HiveChatPage() {
                 ref={imageInputRef}
                 type="file"
                 multiple
-                accept="image/*,video/*"
+                accept={privateAttachments ? "image/png,image/jpeg,image/webp" : "image/*,video/*"}
                 className="hc-file-input"
                 onChange={handleFileSelect}
                 aria-hidden="true"
@@ -2732,7 +2752,7 @@ export default function HiveChatPage() {
                   type="button"
                   className="hc-tool-btn"
                   onClick={() => imageInputRef.current?.click()}
-                  disabled={stagedFiles.length >= MAX_ATTACHMENTS}
+                  disabled={activeChannel?.attachments_disabled || stagedFiles.length >= MAX_ATTACHMENTS}
                   aria-label="Add a photo or video"
                   title="Photo or video"
                 >
@@ -2746,9 +2766,9 @@ export default function HiveChatPage() {
                   type="button"
                   className="hc-tool-btn"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={stagedFiles.length >= MAX_ATTACHMENTS}
+                  disabled={activeChannel?.attachments_disabled || stagedFiles.length >= MAX_ATTACHMENTS}
                   aria-label="Attach a file"
-                  title="Attach file (max 6, 25 MB each)"
+                  title={privateAttachments ? "Attach a private image (up to 2 MB)" : "Attach file (max 6, 25 MB each)"}
                 >
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

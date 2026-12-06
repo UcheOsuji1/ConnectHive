@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { query } from '../db/index.js';
+import { getClient, query } from '../db/index.js';
 import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
 import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
@@ -506,10 +506,17 @@ export const createMessage = async (req, res) => {
       return res.status(400).json({ error: `At most ${MAX_ATTACHMENTS} attachments per message.` });
     }
 
-    // Validate every attachment before touching the DB
-    for (const att of attachments) {
-      const err = _validateAttachment(att);
-      if (err) return res.status(400).json({ error: err });
+    const privateImages = attachments.filter(att => att?.private_image_id != null);
+    if (privateImages.length && (privateImages.length !== attachments.length ||
+        !privateImages.every(att => isUuid(att.private_image_id)) ||
+        new Set(privateImages.map(att => att.private_image_id.toLowerCase())).size !== privateImages.length)) {
+      return res.status(400).json({ error: 'Choose valid private images.' });
+    }
+    if (!privateImages.length) {
+      for (const att of attachments) {
+        const err = att ? _validateAttachment(att) : 'Invalid attachment.';
+        if (err) return res.status(400).json({ error: err });
+      }
     }
 
     if (!_checkRate(req.userId)) {
@@ -520,8 +527,9 @@ export const createMessage = async (req, res) => {
     if (!canPostInChannel(channel, membership.role)) {
       return res.status(403).json({ error: 'You cannot post in this room.' });
     }
-    if ((channel.attachments_disabled || (channel.kind === 'room' && channel.access_mode !== 'all')) && attachments.length) {
-      return res.status(403).json({ error: 'Attachments are turned off in this room.' });
+    const restricted = channel.kind === 'room' && channel.access_mode !== 'all';
+    if (attachments.length && (channel.attachments_disabled || restricted !== Boolean(privateImages.length))) {
+      return res.status(403).json({ error: restricted ? 'This room requires private image uploads.' : 'Attachments are turned off in this room.' });
     }
     const { channel_id: channelId, kind: channelKind } = channel;
     // An ended mentorship's chat stays readable to both members but takes no
@@ -546,16 +554,55 @@ export const createMessage = async (req, res) => {
       }
     }
 
-    const { rows: [ins] } = await query(
+    const insertMessage = db => db.query(
       `INSERT INTO messages (hive_id, sender_user_id, message_text, reply_to_message_id,
                              channel_id, plan_post_id)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING message_id`,
       [hiveId, req.userId, text, reply_to_message_id ?? null, channelId, planId],
     );
+    let ins;
+    if (privateImages.length) {
+      const client = await getClient();
+      try {
+        await client.query('BEGIN');
+        const { rows: [current] } = await client.query(
+          `SELECT c.* FROM hive_channels c WHERE c.channel_id = $1
+             AND c.access_mode <> 'all' AND hive_room_can_access(c.channel_id, $2) FOR SHARE`,
+          [channelId, req.userId],
+        );
+        if (!current || current.attachments_disabled || !canPostInChannel(current, membership.role)) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({ error: 'You cannot attach images in this room.' });
+        }
+        ({ rows: [ins] } = await insertMessage(client));
+        const { rowCount } = await client.query(
+          `INSERT INTO message_attachments (message_id, url, resource_type, file_name, mime_type, bytes, position, private_image_id)
+           SELECT $1, '/api/hives/' || $2 || '/channels/' || i.channel_id || '/private-images/' || i.image_id,
+             'image', 'image.webp', 'image/webp', octet_length(i.image), input.position - 1, i.image_id
+           FROM unnest($5::uuid[]) WITH ORDINALITY AS input(image_id, position)
+           JOIN hive_private_images i USING (image_id)
+           WHERE i.channel_id = $3 AND i.uploader_id = $4 AND i.created_at > NOW() - INTERVAL '30 minutes'
+           ON CONFLICT (private_image_id) WHERE private_image_id IS NOT NULL DO NOTHING`,
+          [ins.message_id, hiveId, channelId, req.userId, privateImages.map(image => image.private_image_id)],
+        );
+        if (rowCount !== privateImages.length) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'A private image is no longer available. Upload it again.' });
+        }
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    } else {
+      ({ rows: [ins] } = await insertMessage({ query }));
+    }
 
     // Insert all attachments in a single multi-row INSERT so a partial set can never persist
-    if (attachments.length > 0) {
+    if (attachments.length > 0 && !privateImages.length) {
       const placeholders = [];
       const values       = [];
       let   p            = 1;
