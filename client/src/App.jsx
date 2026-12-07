@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import PaidHivePage from './pages/PaidHivePage.jsx';
 import HiveBillingPage from './pages/hive/HiveBillingPage.jsx';
 import AdminMonetizationPage from './pages/AdminMonetizationPage.jsx';
@@ -47,20 +48,7 @@ import HiveManageCollabPage from './pages/hive/HiveManageCollabPage';
 import HiveManageReportsPage from './pages/hive/HiveManageReportsPage';
 import HiveManageAppearancePage from './pages/hive/HiveManageAppearancePage';
 import HiveManageToolsPage from './pages/hive/HiveManageToolsPage';
-import HiveAnalyticsPage from './pages/hive/HiveAnalyticsPage';
 import HiveToolsHubPage from './pages/hive/HiveToolsHubPage';
-import HiveFindTimePage from './pages/hive/HiveFindTimePage';
-import HiveSplitCostsPage from './pages/hive/HiveSplitCostsPage';
-import HiveSignupsPage from './pages/hive/HiveSignupsPage';
-import HiveDocsPage from './pages/hive/HiveDocsPage';
-import HiveGoalsPage from './pages/hive/HiveGoalsPage';
-import HiveCoffeeChatsPage from './pages/hive/HiveCoffeeChatsPage';
-import HiveMentorshipPage from './pages/hive/HiveMentorshipPage';
-import HiveOpportunitiesPage from './pages/hive/HiveOpportunitiesPage';
-import HiveTasksPage from './pages/hive/HiveTasksPage';
-import HiveItineraryPage from './pages/hive/HiveItineraryPage';
-import HiveRidesPage from './pages/hive/HiveRidesPage';
-import HiveIdeasPage from './pages/hive/HiveIdeasPage';
 import PlanDetailPage from './pages/hive/PlanDetailPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
@@ -85,6 +73,20 @@ import PrivacyPage from './pages/marketing/PrivacyPage';
 import TermsPage from './pages/marketing/TermsPage';
 import ContactPage from './pages/marketing/ContactPage';
 import DirectCallsProvider from './components/chat/DirectCallsProvider.jsx';
+
+const HiveFindTimePage = lazy(() => import('./pages/hive/HiveFindTimePage.jsx'));
+const HiveSplitCostsPage = lazy(() => import('./pages/hive/HiveSplitCostsPage.jsx'));
+const HiveSignupsPage = lazy(() => import('./pages/hive/HiveSignupsPage.jsx'));
+const HiveDocsPage = lazy(() => import('./pages/hive/HiveDocsPage.jsx'));
+const HiveGoalsPage = lazy(() => import('./pages/hive/HiveGoalsPage.jsx'));
+const HiveCoffeeChatsPage = lazy(() => import('./pages/hive/HiveCoffeeChatsPage.jsx'));
+const HiveMentorshipPage = lazy(() => import('./pages/hive/HiveMentorshipPage.jsx'));
+const HiveOpportunitiesPage = lazy(() => import('./pages/hive/HiveOpportunitiesPage.jsx'));
+const HiveTasksPage = lazy(() => import('./pages/hive/HiveTasksPage.jsx'));
+const HiveItineraryPage = lazy(() => import('./pages/hive/HiveItineraryPage.jsx'));
+const HiveRidesPage = lazy(() => import('./pages/hive/HiveRidesPage.jsx'));
+const HiveIdeasPage = lazy(() => import('./pages/hive/HiveIdeasPage.jsx'));
+const HiveAnalyticsPage = lazy(() => import('./pages/hive/HiveAnalyticsPage.jsx'));
 
 export default function App() {
   return (
@@ -149,23 +151,23 @@ export default function App() {
           <Route path="events" element={<HivePlansPage />} />
           <Route path="events/:postId" element={<PlanDetailPage />} />
           <Route path="tools" element={<HiveToolsHubPage />} />
-          <Route path="tools/find_time" element={<HiveFindTimePage />} />
-          <Route path="tools/find_time/:pollId" element={<HiveFindTimePage />} />
-          <Route path="tools/split_costs" element={<HiveSplitCostsPage />} />
-          <Route path="tools/split_costs/:groupId" element={<HiveSplitCostsPage />} />
-          <Route path="tools/signups" element={<HiveSignupsPage />} />
-          <Route path="tools/signups/:listId" element={<HiveSignupsPage />} />
-          <Route path="tools/docs" element={<HiveDocsPage />} />
-          <Route path="tools/docs/:docId" element={<HiveDocsPage />} />
-          <Route path="tools/goals" element={<HiveGoalsPage />} />
-          <Route path="tools/coffee_chats" element={<HiveCoffeeChatsPage />} />
-          <Route path="tools/mentorship" element={<HiveMentorshipPage />} />
-          <Route path="tools/opportunities" element={<HiveOpportunitiesPage />} />
-          <Route path="tools/tasks" element={<HiveTasksPage />} />
-          <Route path="tools/itinerary" element={<HiveItineraryPage />} />
-          <Route path="tools/itinerary/:tripId" element={<HiveItineraryPage />} />
-          <Route path="tools/rides" element={<HiveRidesPage />} />
-          <Route path="tools/ideas" element={<HiveIdeasPage />} />
+          <Route path="tools/find_time" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveFindTimePage /></Suspense>} />
+          <Route path="tools/find_time/:pollId" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveFindTimePage /></Suspense>} />
+          <Route path="tools/split_costs" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveSplitCostsPage /></Suspense>} />
+          <Route path="tools/split_costs/:groupId" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveSplitCostsPage /></Suspense>} />
+          <Route path="tools/signups" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveSignupsPage /></Suspense>} />
+          <Route path="tools/signups/:listId" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveSignupsPage /></Suspense>} />
+          <Route path="tools/docs" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveDocsPage /></Suspense>} />
+          <Route path="tools/docs/:docId" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveDocsPage /></Suspense>} />
+          <Route path="tools/goals" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveGoalsPage /></Suspense>} />
+          <Route path="tools/coffee_chats" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveCoffeeChatsPage /></Suspense>} />
+          <Route path="tools/mentorship" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveMentorshipPage /></Suspense>} />
+          <Route path="tools/opportunities" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveOpportunitiesPage /></Suspense>} />
+          <Route path="tools/tasks" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveTasksPage /></Suspense>} />
+          <Route path="tools/itinerary" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveItineraryPage /></Suspense>} />
+          <Route path="tools/itinerary/:tripId" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveItineraryPage /></Suspense>} />
+          <Route path="tools/rides" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveRidesPage /></Suspense>} />
+          <Route path="tools/ideas" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveIdeasPage /></Suspense>} />
           <Route path="overview" element={<HiveManageOverviewPage />} />
           <Route path="members-roles" element={<HiveManageMembersPage />} />
           <Route path="project-roles" element={<HiveManageCollabPage />} />
@@ -173,7 +175,7 @@ export default function App() {
           <Route path="reports" element={<HiveManageReportsPage />} />
           <Route path="manage-tools" element={<HiveManageToolsPage />} />
           <Route path="appearance" element={<HiveManageAppearancePage />} />
-          <Route path="analytics" element={<HiveAnalyticsPage />} />
+          <Route path="analytics" element={<Suspense fallback={<p role="status">Loading Hive tool...</p>}><HiveAnalyticsPage /></Suspense>} />
           <Route path="roles" element={<HiveSoonPage feature="Roles & Permissions" />} />
           <Route path="integrations" element={<HiveSoonPage feature="Integrations" />} />
           <Route path="billing" element={<HiveBillingPage />} />
