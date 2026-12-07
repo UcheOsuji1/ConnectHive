@@ -13,8 +13,37 @@ import { geocode, reverseGeocode } from '../services/geocode.js';
 import { validateUrl } from '../lib/validateUrl.js';
 import { normalizeDeepDive } from '../lib/collabVocabulary.js';
 import { hasPlus } from '../lib/billingStore.js';
+import { destroyByUrl } from '../lib/cloudinaryDestroy.js';
 
 const LINK_LABELS = ['LinkedIn', 'Portfolio', 'GitHub', 'Website', 'Other'];
+
+// ── Profile photo / cover photo / quote (Prompt 103) ────────────────────────
+
+// Exported for the 2b validator unit tests. null clears the field; a string
+// must be our own Cloudinary upload, in this exact user's profiles/ folder —
+// never another user's folder, never a foreign host. Anything else is a 400.
+export function validateProfileImageUrl(value, userId) {
+  if (value === null || value === '') return { value: null };
+  if (typeof value !== 'string') return { error: 'Invalid image URL.' };
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const prefix = `https://res.cloudinary.com/${cloudName}/image/upload/`;
+  if (!cloudName || !value.startsWith(prefix) || !value.includes(`/profiles/${userId}/`)) {
+    return { error: 'Invalid image URL.' };
+  }
+  return { value };
+}
+
+// Exported for the 2b validator unit tests. Trims, collapses 3+ newlines to
+// 2, then caps at 4 lines and 140 characters. Empty after trimming is a
+// removal (null), not an error.
+export function validateProfileQuote(raw) {
+  if (raw == null) return { value: null };
+  const trimmed = String(raw).trim().replace(/\n{3,}/g, '\n\n');
+  if (!trimmed) return { value: null };
+  if (trimmed.split('\n').length > 4) return { error: 'Quote must be 4 lines or fewer.' };
+  if (trimmed.length > 140) return { error: 'Quote must be 140 characters or fewer.' };
+  return { value: trimmed };
+}
 
 export const getProfile = async (req, res) => {
   try {
@@ -186,6 +215,7 @@ export const updateCollabProfile = async (req, res) => {
 export const setupProfile = async (req, res) => {
   try {
     const userId = req.userId;
+    const body = req.body ?? {};
 
     const {
       full_name,
@@ -193,7 +223,6 @@ export const setupProfile = async (req, res) => {
       location,
       school_company,
       bio,
-      profile_photo_url,
       interests,
       skills,
       goals,
@@ -202,7 +231,18 @@ export const setupProfile = async (req, res) => {
       connection_preference,
       connection_purposes,
       social_preferences,
-    } = req.body ?? {};
+    } = body;
+
+    // Omitted entirely -> keep the current photo (the full editor used to
+    // always send null here, wiping any photo saved from /profile). An
+    // explicit null still removes it; a string is validated like 2b's.
+    const photoProvided = 'profile_photo_url' in body;
+    let photoValue = null;
+    if (photoProvided) {
+      const { value, error } = validateProfileImageUrl(body.profile_photo_url, userId);
+      if (error) return res.status(400).json({ error });
+      photoValue = value;
+    }
 
     if (age != null && age !== '') {
       const parsedAge = parseInt(age, 10);
@@ -254,7 +294,7 @@ export const setupProfile = async (req, res) => {
          location              = EXCLUDED.location,
          school_company        = EXCLUDED.school_company,
          bio                   = EXCLUDED.bio,
-         profile_photo_url     = EXCLUDED.profile_photo_url,
+         profile_photo_url     = CASE WHEN $18 THEN EXCLUDED.profile_photo_url ELSE profiles.profile_photo_url END,
          interests             = EXCLUDED.interests,
          skills                = EXCLUDED.skills,
          goals                 = EXCLUDED.goals,
@@ -274,7 +314,7 @@ export const setupProfile = async (req, res) => {
         newLocation,
         school_company   || null,
         bio              || null,
-        profile_photo_url || null,
+        photoValue,
         JSON.stringify(interests          ?? []),
         JSON.stringify(skills             ?? []),
         JSON.stringify(goals              ?? []),
@@ -285,6 +325,7 @@ export const setupProfile = async (req, res) => {
         JSON.stringify(social_preferences  ?? {}),
         latitude,
         longitude,
+        photoProvided,
       ],
     );
 
@@ -576,6 +617,8 @@ export const getMemberProfile = async (req, res) => {
         school_company: target.school_company,
         bio: target.bio,
         profile_photo_url: target.profile_photo_url,
+        cover_photo_url: target.cover_photo_url,
+        profile_quote: target.profile_quote,
         interests: target.interests,
         skills: target.skills,
         goals: target.goals,
@@ -722,6 +765,96 @@ export const getPersonalUploadSignature = async (req, res) => {
   } catch (err) {
     console.error('[users/getPersonalUploadSignature]', err);
     res.status(500).json({ error: 'Failed to prepare the upload.' });
+  }
+};
+
+// GET /api/users/me/profile-upload-signature — profile/cover photo (Prompt 103).
+// Same signing as getPersonalUploadSignature, into profiles/{userId}; the
+// appearance save endpoint only accepts a URL from that folder.
+export const getProfileUploadSignature = async (req, res) => {
+  try {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey    = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!cloudName || !apiKey || !apiSecret) {
+      return res.status(503).json({ error: 'Photo uploads are not configured yet.' });
+    }
+    const allowed_formats = 'jpeg,jpg,png,webp';
+    const folder    = `profiles/${req.userId}`;
+    const timestamp = Math.round(Date.now() / 1000);
+    const signature = crypto.createHash('sha1')
+      .update(`allowed_formats=${allowed_formats}&folder=${folder}&timestamp=${timestamp}${apiSecret}`)
+      .digest('hex');
+    res.json({ signature, timestamp, api_key: apiKey, cloud_name: cloudName, folder, allowed_formats });
+  } catch (err) {
+    console.error('[users/getProfileUploadSignature]', err);
+    res.status(500).json({ error: 'Failed to prepare the upload.' });
+  }
+};
+
+// PATCH /api/users/profile/appearance — photo, cover and quote (Prompt 103).
+// Every field is optional; only the ones present in the body change.
+export const updateProfileAppearance = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const body = req.body ?? {};
+    const sets = [];
+    const vals = [];
+    let i = 1;
+    let nextPhoto, nextCover;
+
+    if ('profile_photo_url' in body) {
+      const { value, error } = validateProfileImageUrl(body.profile_photo_url, userId);
+      if (error) return res.status(400).json({ error });
+      nextPhoto = value;
+      sets.push(`profile_photo_url = $${i++}`); vals.push(value);
+    }
+    if ('cover_photo_url' in body) {
+      const { value, error } = validateProfileImageUrl(body.cover_photo_url, userId);
+      if (error) return res.status(400).json({ error });
+      nextCover = value;
+      sets.push(`cover_photo_url = $${i++}`); vals.push(value);
+    }
+    if ('profile_quote' in body) {
+      const { value, error } = validateProfileQuote(body.profile_quote);
+      if (error) return res.status(400).json({ error });
+      sets.push(`profile_quote = $${i++}`); vals.push(value);
+    }
+
+    if (!sets.length) {
+      const { rows: [current] } = await query(
+        'SELECT profile_photo_url, cover_photo_url, profile_quote FROM profiles WHERE user_id = $1', [userId],
+      );
+      if (!current) return res.status(404).json({ error: 'Profile not found.' });
+      return res.json(current);
+    }
+
+    const { rows: [old] } = await query(
+      'SELECT profile_photo_url, cover_photo_url FROM profiles WHERE user_id = $1', [userId],
+    );
+
+    sets.push('updated_at = NOW()');
+    vals.push(userId);
+    const { rows: [updated] } = await query(
+      `UPDATE profiles SET ${sets.join(', ')} WHERE user_id = $${i}
+       RETURNING profile_photo_url, cover_photo_url, profile_quote`,
+      vals,
+    );
+    if (!updated) return res.status(404).json({ error: 'Profile not found.' });
+    res.json(updated);
+
+    // Best-effort cleanup of a replaced/removed image — never blocks the
+    // response, never surfaces a failure to the client.
+    const ownFolder = url => typeof url === 'string' && url.includes(`/profiles/${userId}/`);
+    if (nextPhoto !== undefined && old?.profile_photo_url && old.profile_photo_url !== nextPhoto && ownFolder(old.profile_photo_url)) {
+      destroyByUrl(old.profile_photo_url).then(r => { if (!r.ok && !r.skipped) console.error('[users/updateProfileAppearance] photo cleanup failed', r.error); }).catch(() => {});
+    }
+    if (nextCover !== undefined && old?.cover_photo_url && old.cover_photo_url !== nextCover && ownFolder(old.cover_photo_url)) {
+      destroyByUrl(old.cover_photo_url).then(r => { if (!r.ok && !r.skipped) console.error('[users/updateProfileAppearance] cover cleanup failed', r.error); }).catch(() => {});
+    }
+  } catch (err) {
+    console.error('[users/updateProfileAppearance]', err);
+    if (!res.headersSent) res.status(500).json({ error: 'Failed to save.' });
   }
 };
 

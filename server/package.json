@@ -17,7 +17,8 @@
     "check:collab-match": "node src/checks/collabMatching.check.mjs",
     "check:collab-match-integration": "node src/checks/prompt81-collab-match.integration.mjs",
     "check:open-roles": "node src/checks/prompt82-open-roles.integration.mjs",
-    "check:gender": "node src/checks/genderPolicy.check.mjs"
+    "check:gender": "node src/checks/genderPolicy.check.mjs",
+    "check:profile-appearance": "node --experimental-test-module-mocks src/checks/profileAppearance.check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.117.1",

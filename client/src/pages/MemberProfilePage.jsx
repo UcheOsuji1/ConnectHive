@@ -395,12 +395,21 @@ function MemberProfileView({ id }) {
           {/* ── Identity ─────────────────────────────────────────────── */}
           <div className="pf-card prof-hero">
             <div className="prof-cover">
-              <HoneycombBg className="prof-cover-hc" id="mp-cover" />
+              {p.cover_photo_url ? (
+                <>
+                  <img src={p.cover_photo_url} alt="" className="prof-cover-img" />
+                  <div className="prof-cover-scrim" aria-hidden="true" />
+                </>
+              ) : (
+                <HoneycombBg className="prof-cover-hc" id="mp-cover" />
+              )}
             </div>
             <div className="prof-avatar-wrap">
               <Avatar name={p.full_name} src={p.profile_photo_url} size={130} className="prof-avatar" />
             </div>
             <div className="prof-hero-body">
+            <div className="prof-hero-inner">
+            <div className="prof-hero-main">
               <ProfileMenu
                 userId={id}
                 name={firstName}
@@ -464,6 +473,14 @@ function MemberProfileView({ id }) {
                 && (data.public_hives ?? []).some(h => h.viewer_status === 'none') && (
                 <p className="mp-connect-hint">Join one of {firstName}’s Hives to connect.</p>
               )}
+            </div>
+            {p.profile_quote && (
+              <aside className="prof-quote" aria-label="Personal quote">
+                <p className="prof-quote-text">&ldquo;{p.profile_quote}&rdquo;</p>
+                <div className="prof-quote-rule" aria-hidden="true" />
+              </aside>
+            )}
+            </div>
             </div>
           </div>
 

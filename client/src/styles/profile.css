@@ -100,6 +100,60 @@
 }
 .prof-edit-btn:hover { filter: brightness(.88); }
 
+/* Cover photo (Prompt 103) — replaces the honeycomb gradient when set */
+.prof-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.prof-cover-scrim {
+  position: absolute;
+  inset: 0;
+  /* Darkens both ends — the Edit Profile pill (top-right) and the cover
+     controls + hint text (bottom-left) sit over a user photo of any
+     brightness, not just the fixed-dark honeycomb gradient. */
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .45) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, .5) 100%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Cover edit pills — bottom-left, same pill look as Cancel. Offset past the
+   floating avatar (left:24px, 130px wide), which overlaps this same corner. */
+.prof-cover-edit-wrap {
+  position: absolute;
+  left: 174px;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: calc(100% - 190px);
+}
+.prof-cover-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prof-cover-hint {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11.5px;
+  color: #f3ecdd;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
+  margin: 0;
+}
+.prof-pill-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: prof-spin .7s linear infinite;
+}
+@keyframes prof-spin { to { transform: rotate(360deg); } }
+
 /* Curved SVG divider at bottom of cover */
 .prof-curve {
   position: absolute;
@@ -124,6 +178,54 @@
   background: linear-gradient(135deg, #e8c84a 0%, #c49a28 55%, #8a6510 100%);
   box-shadow: 0 0 0 4px var(--th-card);
   flex-shrink: 0;
+}
+
+/* Avatar edit overlay (Prompt 103) */
+.prof-avatar-overlay {
+  position: absolute;
+  inset: 3px;
+  z-index: 5;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  background: rgba(0, 0, 0, .45);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s;
+}
+.prof-avatar-overlay:hover:not(:disabled),
+.prof-avatar-overlay:focus-visible {
+  background: rgba(0, 0, 0, .6);
+}
+.prof-avatar-overlay:disabled { cursor: default; }
+.prof-avatar-overlay .prof-pill-spinner { width: 18px; height: 18px; border-width: 2.5px; }
+
+.prof-photo-remove-wrap {
+  position: absolute;
+  left: 24px;
+  top: 250px; /* just under the avatar */
+  z-index: 4;
+  width: 130px;
+  text-align: center;
+}
+.prof-photo-remove {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--th-gold);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.prof-photo-remove:hover:not(:disabled) { color: var(--th-gold-fill); }
+.prof-photo-remove:disabled { opacity: .6; cursor: default; }
+.prof-edit-save-error--photo {
+  text-align: center;
+  margin-top: 4px;
 }
 
 /* Hero card body */
@@ -154,12 +256,65 @@
   font-style: italic;
   color: var(--th-text);
   line-height: 1.55;
+  white-space: pre-line;
 }
 .prof-quote-rule {
   width: 36px;
   height: 2px;
   background: var(--th-gold-fill);
   margin: 10px 0 0 auto;
+}
+
+/* Quote — edit mode (Prompt 103) */
+.prof-quote-input {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.05rem;
+  font-style: italic;
+  color: var(--th-text);
+  line-height: 1.55;
+  text-align: right;
+  min-height: 90px;
+}
+.prof-quote-counter {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px;
+  color: var(--th-muted);
+  margin-top: 6px;
+}
+.prof-quote-counter--over { color: var(--th-danger); font-weight: 600; }
+.prof-quote-remove {
+  display: block;
+  margin: 6px 0 0 auto;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--th-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.prof-quote-remove:hover { color: var(--th-danger); }
+
+/* Quote — empty state, own profile only */
+.prof-quote-add {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--th-border);
+  border-radius: 10px;
+  background: none;
+  color: var(--th-muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color .15s, color .15s;
+}
+.prof-quote-add:hover {
+  border-color: var(--th-gold);
+  color: var(--th-gold);
 }
 
 /* Name, location, badges */
@@ -1114,6 +1269,8 @@
   .prof-hero-body { padding: 68px 14px 20px 14px; }
   .prof-cover { height: 156px; }
   .prof-avatar-wrap { top: 96px; width: 110px; height: 110px; }
+  .prof-photo-remove-wrap { left: 14px; top: 196px; width: 110px; }
+  .prof-cover-edit-wrap { left: 144px; bottom: 10px; max-width: calc(100% - 154px); }
 
   .pf-section-head { padding: 18px 16px 12px; }
   .ic-strip { padding: 0 12px 12px; }
