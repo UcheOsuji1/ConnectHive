@@ -1,3 +1,5 @@
+import { groupMediaRoom } from '../lib/hiveLiveGroups.js';
+import { reserveLiveJoin } from '../lib/hiveLiveAdmission.js';
 import jwt from 'jsonwebtoken';
 import { getClient, query } from '../db/index.js';
 import { getIO } from '../realtime/socket.js';
@@ -7,9 +9,17 @@ import { requireCanPost, requireMembership } from '../lib/hiveMembership.js';
 import { hiveLiveRevocationEnabled, liveModerationPolicy, mediaService, runDirectCallCleanup } from '../lib/hiveLiveRevocation.js';
 
 const deny = (status, message) => { throw Object.assign(new Error(message), { status }); };
-const roomName = call => 'hive-' + call.hive_id + '-' + (call.group_channel_id ?? ('direct-' + call.call_id));
+const roomName = call => call.group_session_id ? groupMediaRoom(call.hive_id, call.group_channel_id, call.group_session_id)
+  : 'hive-' + call.hive_id + '-' + (call.group_channel_id ?? ('direct-' + call.call_id));
 async function groupAccess(call, verifyHost = false) {
   if (!call.group_channel_id) return null;
+  if (call.group_session_id) {
+    const { rowCount } = await query(
+      'SELECT 1 FROM hive_live_group_sessions WHERE session_id = $1 AND ended_at IS NULL',
+      [call.group_session_id],
+    );
+    if (!rowCount) deny(404, 'This hosted call has ended.');
+  }
   const [channel, recipientChannel] = await Promise.all([
     requireChannelAccess(call.hive_id, call.group_channel_id, call.caller_id),
     requireChannelAccess(call.hive_id, call.group_channel_id, call.recipient_id),
@@ -149,8 +159,15 @@ export const startDirectCall = route(async (req, res) => {
     await client.query('SELECT user_id FROM users WHERE user_id = ANY($1) ORDER BY user_id FOR UPDATE',
       [[req.userId, pair.recipient_id]]);
     await eligible(client, req.params.id, req.userId, pair.hive_id);
+    let hostedGroup;
+    if (groupChannelId) {
+      ({ rows: [hostedGroup] } = await client.query(
+        'SELECT session_id FROM hive_live_group_sessions WHERE channel_id = $1 AND ended_at IS NULL FOR SHARE', [groupChannelId],
+      ));
+    }
     await groupAccess({
-      hive_id: pair.hive_id, group_channel_id: groupChannelId, caller_id: req.userId, recipient_id: pair.recipient_id,
+      hive_id: pair.hive_id, group_channel_id: groupChannelId, group_session_id: hostedGroup?.session_id,
+      caller_id: req.userId, recipient_id: pair.recipient_id,
     }, true);
     await requireUsersOutsideGroupCalls(groupChannelId ? [pair.recipient_id] : [req.userId, pair.recipient_id]);
     const { rowCount: muted } = await client.query(
@@ -166,15 +183,15 @@ export const startDirectCall = route(async (req, res) => {
       [[req.userId, pair.recipient_id]],
     );
     if (active) {
-      if (active.status !== 'pending' || active.caller_id !== req.userId || active.conversation_id !== req.params.id || active.group_channel_id !== groupChannelId) {
+      if (active.status !== 'pending' || active.caller_id !== req.userId || active.conversation_id !== req.params.id || active.group_channel_id !== groupChannelId || active.group_session_id !== (hostedGroup?.session_id ?? null)) {
         deny(409, 'One of you is already in a call or awaiting an invitation.');
       }
       call = active;
     } else {
       ({ rows: [call] } = await client.query(
-        `INSERT INTO dm_call_invitations (conversation_id,hive_id,caller_id,recipient_id,media_kind,group_channel_id)
-         VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-        [req.params.id, pair.hive_id, req.userId, pair.recipient_id, kind, groupChannelId],
+        `INSERT INTO dm_call_invitations (conversation_id,hive_id,caller_id,recipient_id,media_kind,group_channel_id,group_session_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+        [req.params.id, pair.hive_id, req.userId, pair.recipient_id, kind, groupChannelId, hostedGroup?.session_id ?? null],
       ));
     }
     await client.query('COMMIT');
@@ -241,12 +258,35 @@ export const directCallToken = route(async (req, res) => {
   const channel = await groupAccess(call);
   if (channel && call.recipient_id !== req.userId) deny(403, 'Use the existing group call.');
   const membership = await requireMembership(call.hive_id, req.userId);
-  const policy = channel && await liveModerationPolicy({ query }, channel.channel_id, req.userId, channel.channel_type);
+  const policy = channel && await liveModerationPolicy({ query }, channel.channel_id, req.userId, channel.channel_type, call.group_session_id);
   if (policy?.removed) deny(403, 'You were removed from this conversation.');
   const canPublish = !channel || (policy.sources.length > 0 && canPostInChannel(channel, membership.role));
   if (channel && canPublish) await requireCanPost(call.hive_id, req.userId);
+  const reservationId = await reserveLiveJoin(req.userId, { callId: call.call_id }, async () => {
+    const { rowCount } = await query("SELECT 1 FROM dm_call_invitations WHERE call_id = $1 AND status = 'accepted'", [call.call_id]);
+    if (!rowCount) deny(404, 'Call is unavailable.');
+    await eligible({ query }, call.conversation_id, call.caller_id, call.hive_id);
+    await groupAccess(call);
+  });
+  const { rows: [group] } = call.group_session_id ? await query(
+    'SELECT host_id FROM hive_live_group_sessions WHERE session_id = $1 AND ended_at IS NULL', [call.group_session_id],
+  ) : { rows: [] };
+  if (call.group_session_id && !group) {
+    await query('DELETE FROM hive_live_join_reservations WHERE user_id = $1 AND reservation_id = $2',
+      [req.userId, reservationId]);
+    deny(404, 'This hosted call has ended.');
+  }
+  const sources = policy?.sources ?? (call.media_kind === 'voice' ? ['microphone'] : undefined);
   const token = jwt.sign({ video: { roomJoin: true, room: roomName(call), canPublish,
-    canSubscribe: true, canPublishData: false, ...(policy ? { canPublishSources: policy.sources } : {}) } }, process.env.LIVEKIT_API_SECRET,
+    canSubscribe: true, canPublishData: false, ...(sources ? { canPublishSources: sources } : {}) } }, process.env.LIVEKIT_API_SECRET,
   { algorithm: 'HS256', issuer: process.env.LIVEKIT_API_KEY, subject: req.userId, expiresIn: 60 });
-  res.json({ url: process.env.LIVEKIT_URL, token, canPublish });
+  res.json({ url: process.env.LIVEKIT_URL, token, canPublish, reservationId, releasePath: '/api/dm/calls/' + call.call_id + '/release',
+    hostedGroup: group ? { id: call.group_session_id, hostId: group.host_id, channelId: call.group_channel_id } : null });
+});
+
+export const releaseDirectCallJoin = route(async (req, res) => {
+  if (!isUuid(req.params.id) || !isUuid(req.body?.reservationId)) deny(400, 'Invalid reservation.');
+  await query('DELETE FROM hive_live_join_reservations WHERE user_id = $1 AND call_id = $2 AND reservation_id = $3',
+    [req.userId, req.params.id, req.body.reservationId]);
+  res.status(204).end();
 });

@@ -1082,6 +1082,11 @@
   display: block;
   background: #000;
 }
+.hc-att-audio {
+  display: block;
+  width: min(280px, 65vw);
+  height: 44px;
+}
 .hc-att-file-card {
   display: flex;
   align-items: center;

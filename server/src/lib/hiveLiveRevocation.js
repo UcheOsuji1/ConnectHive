@@ -1,3 +1,6 @@
+import { groupMediaRoom, runHostedGroupMaintenance } from './hiveLiveGroups.js';
+import { canPostInChannel } from './hiveChannels.js';
+import { requireCanPost, requireMembership } from './hiveMembership.js';
 import { RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { getClient } from '../db/index.js';
 
@@ -77,11 +80,11 @@ export async function runHiveLiveRevocationJob(hiveId = null, userId = null) {
                 AND (NOT hive_room_can_access(channel_id, $2)
                   OR archived_at IS NOT NULL)
                 AND channel_id = ANY($3::uuid[])`,
-            [job.hive_id, job.user_id, rooms.map(room => room.name.slice(prefix.length))
+            [job.hive_id, job.user_id, rooms.map(room => room.name.slice(prefix.length).split('-group-')[0])
               .filter(id => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))],
           );
           const deniedRooms = new Set(rows.map(row => prefix + row.channel_id));
-          rooms = rooms.filter(room => deniedRooms.has(room.name));
+          rooms = rooms.filter(room => deniedRooms.has(room.name.split('-group-')[0]));
         }
         const removals = await Promise.allSettled(rooms.map(async room => {
           try {
@@ -179,10 +182,13 @@ const sourceCodes = {
 export const livePublishSources = channelType => channelType === 'voice'
   ? ['microphone'] : Object.keys(sourceCodes);
 
-export async function liveModerationPolicy(db, channelId, userId, channelType) {
+export async function liveModerationPolicy(db, channelId, userId, channelType, groupId = null) {
   const { rows } = await db.query(
-    `SELECT DISTINCT action FROM hive_live_moderation
-      WHERE channel_id = $1 AND target_id = $2 AND action <> 'mute'`, [channelId, userId],
+    `SELECT DISTINCT ON (regexp_replace(action, '^(restrict|restore)-', '')) action
+      FROM hive_live_moderation
+      WHERE channel_id = $1 AND target_id = $2 AND action <> 'mute'
+        AND (group_session_id IS NULL OR group_session_id = $3)
+      ORDER BY regexp_replace(action, '^(restrict|restore)-', ''), created_at DESC, action_id DESC`, [channelId, userId, groupId],
   );
   const blocked = new Set(rows.flatMap(row => moderationSources[row.action] ?? []));
   return {
@@ -192,7 +198,8 @@ export async function liveModerationPolicy(db, channelId, userId, channelType) {
 }
 
 async function applyModeration(client, service, job) {
-  const room = 'hive-' + job.hive_id + '-' + job.channel_id;
+  const room = job.group_session_id ? groupMediaRoom(job.hive_id, job.channel_id, job.group_session_id)
+    : 'hive-' + job.hive_id + '-' + job.channel_id;
   if (job.action === 'remove') {
     await service.removeParticipant(room, job.target_id);
     return;
@@ -204,14 +211,25 @@ async function applyModeration(client, service, job) {
     if (microphone) await service.mutePublishedTrack(room, job.target_id, microphone.sid, true);
     return;
   }
-  const policy = await liveModerationPolicy(client, job.channel_id, job.target_id, job.channel_type);
-  const sources = policy.sources.map(source => sourceCodes[source]);
-  const prior = person.permission;
-  if (!prior?.canPublish) return;
-  const permitted = prior.canPublishSources.length
-    ? sources.filter(source => prior.canPublishSources.includes(source)) : sources;
+  const policy = await liveModerationPolicy(client, job.channel_id, job.target_id, job.channel_type, job.group_session_id);
+  if (policy.removed || person.sid !== job.target_sid || !person.permission) return;
+  const { rows: [channel] } = await client.query(
+    `SELECT * FROM hive_channels WHERE channel_id = $1 AND archived_at IS NULL
+       AND hive_room_can_access(channel_id, $2)`, [job.channel_id, job.target_id],
+  );
+  if (!channel) return;
+  const member = await requireMembership(job.hive_id, job.target_id);
+  const mayPublish = ['voice', 'video'].includes(channel.channel_type) || canPostInChannel(channel, member.role);
+  if (mayPublish) {
+    try { await requireCanPost(job.hive_id, job.target_id); }
+    catch (error) {
+      if (error.status === 403 || error.status === 404) return;
+      throw error;
+    }
+  }
+  const sources = mayPublish ? policy.sources.map(source => sourceCodes[source]) : [];
   await service.updateParticipant(room, job.target_id, {
-    permission: { ...prior, canPublish: prior.canPublish && permitted.length > 0, canPublishSources: permitted },
+    permission: { ...person.permission, canPublish: sources.length > 0, canPublishSources: sources },
   });
 }
 
@@ -228,6 +246,7 @@ export async function runLiveModerationJob(actionId = null) {
         ORDER BY m.next_attempt_at LIMIT 1 FOR UPDATE OF m SKIP LOCKED`, [actionId],
     );
     if (job) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [job.channel_id, job.target_id]);
       let failed = false;
       try {
         await applyModeration(client, service, job);
@@ -264,7 +283,8 @@ export function startHiveLiveRevocationJob() {
         const membership = await runHiveLiveRevocationJob();
         const direct = await runDirectCallCleanup();
         const moderator = await runLiveModerationJob();
-        if (!membership && !direct && !moderator) break;
+        const group = await runHostedGroupMaintenance(mediaService());
+        if (!membership && !direct && !moderator && !group) break;
       }
     } catch {
       console.error('[hive-live] Could not process the durable revocation queue.');

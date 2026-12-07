@@ -3,7 +3,7 @@ import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/index.js';
 import { isUuid } from '../lib/isUuid.js';
-import { checkDedicatedLiveAccess, createHiveLiveDevToken, listDedicatedLiveActivity, moderateLiveParticipant, releaseDedicatedLiveJoin } from '../controllers/hiveLiveDevController.js';
+import { checkDedicatedLiveAccess, createHiveLiveDevToken, getHostedGroup, manageHostedGroup, listDedicatedLiveActivity, moderateLiveParticipant, releaseDedicatedLiveJoin } from '../controllers/hiveLiveDevController.js';
 import {
   getChatWallpaper, removeChatWallpaper, requireWallpaperEditor, saveChatWallpaper,
 } from '../controllers/hiveChatWallpaperController.js';
@@ -320,9 +320,14 @@ router.put('/:id/invite-link',           requireAuth, updateInviteLink);
 router.post('/:id/invite-link/reset',    requireAuth, resetInviteLink);
 router.get('/:id/messages/unread-count',             requireAuth, getUnreadCount);
 router.get('/:id/channels/:channelId/private-images/:imageId', requireAuth, getPrivateImage);
-router.put('/:id/channels/:channelId/private-images', requireAuth, requirePrivateImageUpload, wallpaperEditLimiter,
-  (req, res, next) => wallpaperBody(req, res, error => {
-    if (error?.status === 413) return res.status(413).json({ error: 'Private images must be 2 MB or smaller.' });
+const privateAttachmentLimiter = rateLimit({
+  windowMs: 60_000, max: 12, keyGenerator: req => req.userId,
+  standardHeaders: true, legacyHeaders: false,
+});
+const privateFileBody = raw({ type: () => true, limit: '2mb', inflate: false });
+router.put('/:id/channels/:channelId/private-images', requireAuth, requirePrivateImageUpload, privateAttachmentLimiter,
+  (req, res, next) => privateFileBody(req, res, error => {
+    if (error?.status === 413) return res.status(413).json({ error: 'Private attachments must be 2 MB or smaller.' });
     return next(error);
   }), uploadPrivateImage);
 router.post('/:id/messages/upload-signature',        requireAuth, getChatUploadSignature);
@@ -335,6 +340,8 @@ const liveActivityLimiter = rateLimit({
 });
 router.get('/:id/live-room-activity', requireAuth, liveActivityLimiter, listDedicatedLiveActivity);
 router.get('/:id/channels/:channelId/live-access', requireAuth, liveActivityLimiter, checkDedicatedLiveAccess);
+router.get('/:id/channels/:channelId/live-groups/:sessionId', requireAuth, liveActivityLimiter, getHostedGroup);
+router.patch('/:id/channels/:channelId/live-groups/:sessionId', requireAuth, hiveLiveDevLimiter, manageHostedGroup);
 router.post('/:id/channels/:channelId/live-release', requireAuth, liveActivityLimiter, releaseDedicatedLiveJoin);
 router.post('/:id/channels/:channelId/live-moderation', requireAuth, rateLimit({
   windowMs: 60_000,

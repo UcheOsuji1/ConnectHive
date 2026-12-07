@@ -20,7 +20,7 @@ import {
 import { requireAuth } from '../middleware/auth.js';
 import { LIMITS } from '../lib/limits.js';
 import { isUuid } from '../lib/isUuid.js';
-import { listDirectCalls, startDirectCall, changeDirectCall, directCallToken } from '../controllers/directCallsController.js';
+import { listDirectCalls, startDirectCall, changeDirectCall, directCallToken, releaseDirectCallJoin } from '../controllers/directCallsController.js';
 
 const router = Router();
 
@@ -53,6 +53,7 @@ router.get('/calls', listDirectCalls);
 router.post('/conversations/:id/calls', callLimiter, startDirectCall);
 router.patch('/calls/:id', changeDirectCall);
 router.post('/calls/:id/token', directCallToken);
+router.post('/calls/:id/release', releaseDirectCallJoin);
 router.get('/unread-count',                 getUnreadCount);
 router.get('/recipients',                   getRecipients);
 router.get('/upload-signature',             getUploadSignature);

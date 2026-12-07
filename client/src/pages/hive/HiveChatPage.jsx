@@ -159,6 +159,10 @@ function AttachmentRest({ attachments }) {
   return (
     <div className={`hc-att-grid hc-att-grid--${count}`}>
       {attachments.map((att, i) => {
+        if (att.mime_type === 'audio/wav' && att.url?.startsWith('/api/hives/')) {
+          return <audio key={i} className="hc-att-audio" controls preload="metadata" src={attachmentUrl(att)}
+            aria-label={att.file_name ?? 'Audio attachment'} />;
+        }
         if (att.resource_type === 'video') {
           return (
             <video key={i} className="hc-att-video" controls preload="metadata">
@@ -1947,14 +1951,14 @@ export default function HiveChatPage() {
   async function _uploadFile(entry) {
     try {
       if (privateAttachments) {
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(entry.file.type) || entry.file.size > 2 * 1024 * 1024) {
-          throw new Error('Restricted rooms accept JPEG, PNG, and WebP images up to 2 MB.');
+        if (!['image/jpeg', 'image/png', 'image/webp', 'audio/wav', 'audio/x-wav', 'text/plain', 'text/csv'].includes(entry.file.type) || entry.file.size > 2 * 1024 * 1024) {
+          throw new Error('Choose a JPEG, PNG, WebP, TXT, CSV, or PCM WAV file up to 2 MB.');
         }
         const path = `/api/hives/${hiveId}/channels/${activeChannelId}/private-images`;
-        const image = await api.put(path, entry.file);
+        const image = await api.put(path, entry.file.type === 'audio/x-wav' ? entry.file.slice(0, entry.file.size, 'audio/wav') : entry.file);
         setAllStagedFiles(prev => prev.map(file => file.id === entry.id ? {
           ...file, status: 'done', cloudinary: {
-            ...image, resource_type: 'image', url: entry.objectUrl, file_name: 'image.webp',
+            ...image, resource_type: image.mime_type === 'image/webp' ? 'image' : 'raw', url: entry.objectUrl,
           },
         } : file));
         return;

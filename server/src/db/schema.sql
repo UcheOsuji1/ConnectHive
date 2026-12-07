@@ -2546,3 +2546,37 @@ DROP TRIGGER IF EXISTS delete_message_private_images ON messages;
 CREATE TRIGGER delete_message_private_images
   BEFORE UPDATE OF deleted_at OR DELETE ON messages FOR EACH ROW
   EXECUTE FUNCTION delete_message_private_images();
+ALTER TABLE hive_private_images ADD COLUMN IF NOT EXISTS mime_type TEXT NOT NULL DEFAULT 'image/webp';
+
+ALTER TABLE hive_live_moderation DROP CONSTRAINT IF EXISTS hive_live_moderation_action_check;
+ALTER TABLE hive_live_moderation ADD CONSTRAINT hive_live_moderation_action_check CHECK (action IN (
+  'mute', 'restrict-microphone', 'restrict-camera', 'restrict-screen', 'remove',
+  'restore-microphone', 'restore-camera', 'restore-screen'
+));
+
+ALTER TABLE hive_live_join_reservations ALTER COLUMN channel_id DROP NOT NULL;
+ALTER TABLE hive_live_join_reservations ADD COLUMN IF NOT EXISTS call_id UUID REFERENCES dm_call_invitations(call_id) ON DELETE CASCADE;
+
+CREATE TABLE IF NOT EXISTS hive_live_group_sessions (
+  session_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  host_id UUID NOT NULL REFERENCES users(user_id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at TIMESTAMPTZ,
+  cleanup_due_at TIMESTAMPTZ,
+  cleanup_attempts INTEGER NOT NULL DEFAULT 0,
+  host_absent_since TIMESTAMPTZ,
+  next_host_check_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '30 seconds'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hive_live_active_group ON hive_live_group_sessions(channel_id) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_hive_live_group_cleanup ON hive_live_group_sessions(cleanup_due_at) WHERE cleanup_due_at IS NOT NULL;
+ALTER TABLE dm_call_invitations ADD COLUMN IF NOT EXISTS group_session_id UUID REFERENCES hive_live_group_sessions(session_id);
+ALTER TABLE hive_live_moderation ADD COLUMN IF NOT EXISTS group_session_id UUID REFERENCES hive_live_group_sessions(session_id);
+CREATE TABLE IF NOT EXISTS hive_live_host_actions (
+  event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID NOT NULL REFERENCES hive_live_group_sessions(session_id) ON DELETE CASCADE,
+  actor_id UUID REFERENCES users(user_id),
+  target_id UUID REFERENCES users(user_id),
+  action TEXT NOT NULL CHECK (action IN ('transfer', 'end', 'host-left')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

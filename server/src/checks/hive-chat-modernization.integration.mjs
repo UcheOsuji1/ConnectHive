@@ -53,7 +53,14 @@ try {
       method, headers: { cookie: cookie(role), 'content-type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
     });
-    return { status: response.status, data: await response.json() };
+    const data = await response.json();
+    if (data.reservationId && path.endsWith('/live-dev-token') && !body?.keepReservation) {
+      await fetch(base + '/api/hives/' + id + path.replace(/live-dev-token$/, 'live-release'), {
+        method: 'POST', headers: { cookie: cookie(role), 'content-type': 'application/json' },
+        body: JSON.stringify({ reservationId: data.reservationId }),
+      });
+    }
+    return { status: response.status, data };
   }
   const message = { channel_id: announcements.channel_id, message_text: 'Fixture announcement' };
   assert.equal((await call('member', '/messages', message)).status, 403);
@@ -95,10 +102,19 @@ try {
   let leaked = false;
   member.on('typing_update', () => { leaked = true; });
   member.on('receive_message', () => { leaked = true; });
-  function receive(socket, event) {
+  function receive(socket, event, match = () => true) {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(event + ' was not delivered')), 3000);
-      socket.once(event, value => { clearTimeout(timer); resolve(value); });
+      const timer = setTimeout(() => {
+        socket.off(event, listener);
+        reject(new Error(event + ' was not delivered'));
+      }, 3000);
+      function listener(value) {
+        if (!match(value)) return;
+        clearTimeout(timer);
+        socket.off(event, listener);
+        resolve(value);
+      }
+      socket.on(event, listener);
     });
   }
   const appearance = { accent: '#235b64', opacity: 40, blur: 3, position: 'top', scale: 160, pattern: 'honeycomb', banner: 'Welcome!' };
@@ -171,14 +187,14 @@ try {
   assert.equal((await call('owner', livePath(pair), {})).status, 404);
   process.env.HIVE_LIVE_DEV = '1';
   process.env.LIVEKIT_URL = 'ws://127.0.0.1:7880';
-  process.env.LIVEKIT_API_KEY = 'fixture-key';
-  process.env.LIVEKIT_API_SECRET = randomBytes(32).toString('hex');
+  process.env.LIVEKIT_API_KEY = 'devkey';
+  process.env.LIVEKIT_API_SECRET = 'secret';
   assert.equal((await call('outsider', livePath(announcements), {})).status, 403);
   assert.equal((await call('member', livePath(pair), {})).status, 404);
   const listener = await call('member', livePath(announcements), {});
   assert.equal(listener.status, 200);
   const listenerClaims = jwt.verify(listener.data.token, process.env.LIVEKIT_API_SECRET, {
-    algorithms: ['HS256'], issuer: 'fixture-key', subject: people.member.user_id,
+    algorithms: ['HS256'], issuer: 'devkey', subject: people.member.user_id,
   });
   assert.equal(listenerClaims.video.canPublish, false);
   assert.equal(listenerClaims.video.canPublishData, false);
@@ -450,6 +466,29 @@ try {
   assert.equal((await call('owner', '/messages/' + privateImageMessage.message_id, undefined, 'DELETE')).status, 200);
   assert.equal((await image('owner')).status, 404);
   console.log('PASS private image upload, decode, quota-size, message binding, download, ACL, and deletion');
+  const wave = Buffer.alloc(16044);
+  wave.write('RIFF', 0); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(8000, 24); wave.writeUInt32LE(16000, 28); wave.writeUInt16LE(2, 32);
+  wave.writeUInt16LE(16, 34); wave.write('data', 36); wave.writeUInt32LE(wave.length - 44, 40);
+  for (const [bytes, mime] of [[Buffer.from('a,b\n1,2\n'), 'text/csv'], [Buffer.from('Text document'), 'text/plain'], [wave, 'audio/wav']]) {
+    const staged = await upload('owner', bytes, mime);
+    assert.equal(staged.status, 201, await staged.clone().text());
+    const reference = await staged.json();
+    const sent = await call('owner', '/messages', { channel_id: privateRoom.data.channel_id, attachments: [reference] });
+    assert.equal(sent.status, 201);
+    const path = imagesPath + '/' + reference.private_image_id;
+    const ranged = await fetch(base + path, { headers: { cookie: cookie('owner'), Range: 'bytes=0-3' } });
+    assert.equal(ranged.status, mime === 'audio/wav' ? 206 : 200);
+    if (mime === 'audio/wav') {
+      assert.equal(ranged.headers.get('content-range'), 'bytes 0-3/' + wave.length);
+      assert.equal(await ranged.text(), 'RIFF');
+    } else assert.match(ranged.headers.get('content-disposition'), /^attachment/);
+    assert.equal((await image('member', path)).status, 404);
+  }
+  assert.equal((await upload('owner', pngBytes, 'audio/wav')).status, 400);
+  assert.equal((await upload('owner', Buffer.from('invalid'), 'application/zip')).status, 415);
+  console.log('PASS private TXT, CSV and WAV delivery, authenticated ranges and unsupported file rejection');
   if (process.env.HIVE_LIVE_APP_BASE) {
     const { verifyDedicatedLiveRooms, verifyDirectCallApp, verifyHiveLiveApp } = await import('./hive-live-app.mjs');
     process.env.HIVE_LIVE_DEV = '1';
@@ -472,9 +511,9 @@ try {
     });
     assert.equal(memberVoice.status, 201, JSON.stringify(memberVoice.data));
     const concurrent = await Promise.all([
-      call('member', livePath(memberVoice.data), {}),
-      call('member', livePath(memberVoice.data), {}),
-      call('owner', livePath(memberVoice.data), {}),
+      call('member', livePath(memberVoice.data), { keepReservation: true }),
+      call('member', livePath(memberVoice.data), { keepReservation: true }),
+      call('owner', livePath(memberVoice.data), { keepReservation: true }),
     ]);
     assert.deepEqual(concurrent.slice(0, 2).map(item => item.status).sort(), [200, 409]);
     assert.equal(concurrent[2].status, 200);
@@ -502,7 +541,7 @@ try {
     assert.ok(!Object.hasOwn((await call('member', activity)).data.rooms, staff.data.channel_id));
     await verifyDedicatedLiveRooms({
       appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: id,
-      privateImageFixture: { channelId: privateRoom.data.channel_id, bytes: pngBytes },
+      privateImageFixture: { channelId: privateRoom.data.channel_id, bytes: pngBytes, wave },
       users: ['owner', 'member', 'unselected'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
       async verifyVoice(channelId) {
         const rooms = (await call('owner', '/channels')).data.channels;
@@ -543,7 +582,7 @@ try {
         })).status, 403);
         const path = '/channels/' + channelId;
         assert.equal((await member.timeout(2000).emitWithAck('join_channel', info)).ok, true);
-        const revoked = receive(member, 'room_access_revoked');
+        const revoked = receive(member, 'room_access_revoked', value => value.channel_id === channelId);
         assert.equal((await call('owner', path, { access_mode: 'roles', access_role_ids: [role.role_id] }, 'PATCH')).status, 200);
         assert.equal((await call('owner', rolePath, { role_id: null }, 'PATCH')).status, 200);
         assert.equal((await revoked).channel_id, channelId);
@@ -582,6 +621,38 @@ try {
     assert.equal((await dmCall('outsider', dial, { kind: 'video' })).status, 404);
     await verifyDirectCallApp({
       appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: id, conversationId, channelId: general.channel_id,
+      async checkHosted() {
+        const { rows: [session] } = await pool.query(
+          'SELECT session_id FROM hive_live_group_sessions WHERE channel_id = $1 AND ended_at IS NULL', [general.channel_id],
+        );
+        const endpoint = '/channels/' + general.channel_id + '/live-groups/' + session.session_id;
+        assert.equal((await call('member', endpoint, { action: 'end' }, 'PATCH')).status, 403);
+        return {
+          async beforeEnd() {
+            assert.equal((await call('owner', endpoint, { action: 'end' }, 'PATCH')).status, 403);
+            process.env.LIVEKIT_API_SECRET = 'fixture-invalid-secret';
+          },
+          async verifyEnd() {
+            const { setTimeout: wait } = await import('node:timers/promises');
+            let state;
+            for (let i = 0; i < 30; i++) {
+              ({ rows: [state] } = await pool.query(
+                'SELECT ended_at, cleanup_attempts FROM hive_live_group_sessions WHERE session_id = $1', [session.session_id],
+              ));
+              if (state.cleanup_attempts) break;
+              await wait(100);
+            }
+            assert.ok(state.ended_at && state.cleanup_attempts === 1);
+            process.env.LIVEKIT_API_SECRET = 'secret';
+            await pool.query('UPDATE hive_live_group_sessions SET cleanup_due_at = NOW() WHERE session_id = $1', [session.session_id]);
+            const { runHostedGroupMaintenance } = await import('../lib/hiveLiveGroups.js');
+            assert.equal(await runHostedGroupMaintenance(mediaService(), session.session_id), true);
+            assert.equal((await call('owner', endpoint)).status, 404);
+            assert.equal((await call('owner', '/messages?channel_id=' + general.channel_id)).status, 200);
+          },
+          restoreProvider() { process.env.LIVEKIT_API_SECRET = 'secret'; },
+        };
+      },
       users: ['owner','member'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
     });
     const { rows: [closedCall] } = await pool.query(
@@ -617,6 +688,24 @@ try {
     );
     assert.deepEqual(recoveredCleanup, { status: 'ended', cleanup_attempts: 0 });
     console.log('PASS direct-call cleanup records provider failure and resumes in a fresh worker process');
+    const { rows: [admissionCall] } = await pool.query(
+      `INSERT INTO dm_call_invitations (conversation_id, hive_id, caller_id, recipient_id, media_kind, status, accepted_at)
+       VALUES ($1, $2, $3, $4, 'video', 'accepted', NOW()) RETURNING call_id`,
+      [conversationId, id, people.owner.user_id, people.member.user_id],
+    );
+    const tokenPath = 'calls/' + admissionCall.call_id + '/token';
+    const sameDirect = await Promise.all([dmCall('owner', tokenPath, {}), dmCall('owner', tokenPath, {}), dmCall('member', tokenPath, {})]);
+    assert.deepEqual(sameDirect.slice(0, 2).map(item => item.status).sort(), [200, 409]);
+    assert.equal(sameDirect[2].status, 200);
+    for (const [roleName, item] of [['owner', sameDirect.slice(0, 2).find(result => result.status === 200)], ['member', sameDirect[2]]]) {
+      const response = await fetch(base + item.data.releasePath, {
+        method: 'POST', headers: { cookie: cookie(roleName), 'content-type': 'application/json' },
+        body: JSON.stringify({ reservationId: item.data.reservationId }),
+      });
+      assert.equal(response.status, 204);
+    }
+    assert.equal((await dmCall('owner', 'calls/' + admissionCall.call_id, { action: 'end' }, 'PATCH')).status, 200);
+    console.log('PASS concurrent direct grants admit both participants and reject the duplicate request');
     const notification = receive(member, 'direct_call_changed');
     const invitation = await dmCall('owner', dial, { kind: 'voice' });
     assert.equal(invitation.status, 201);

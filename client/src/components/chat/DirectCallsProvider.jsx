@@ -108,6 +108,7 @@ function Calls({ userId, children }) {
     {canJoinAccepted && joinIntent === call.call_id && <Suspense fallback={<p role="status">Connecting call…</p>}>
       <CallPanel key={call.call_id} hiveId={call.hive_id} call={{
         name: (call.media_kind === 'voice' ? 'Voice' : 'Video') + ' call with ' + (call.other_name || 'Hive member'),
+        kind: !call.group_channel_id && call.media_kind === 'voice' ? 'voice' : undefined,
         tokenPath: '/api/dm/calls/' + call.call_id + '/token',
         members: { [incoming ? call.caller_id : call.recipient_id]: call.other_name },
       }} onLeave={() => action('end')} />

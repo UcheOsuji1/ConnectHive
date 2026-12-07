@@ -1,7 +1,8 @@
-﻿import sharp from 'sharp';
+import sharp from 'sharp';
 import { getClient, query } from '../db/index.js';
 import { requireMembership, requireCanPost } from '../lib/hiveMembership.js';
 import { canPostInChannel, requireChannelAccess } from '../lib/hiveChannels.js';
+import { privateFileNames, validatePrivateFile } from '../lib/hivePrivateFiles.js';
 import { isUuid } from '../lib/isUuid.js';
 
 const formats = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -26,21 +27,27 @@ export async function requirePrivateImageUpload(req, res, next) {
 }
 
 export async function uploadPrivateImage(req, res, next) {
-  const declared = formats[req.get('Content-Type')?.toLowerCase()];
-  if (!declared || !Buffer.isBuffer(req.body) || !req.body.length) {
-    return res.status(415).json({ error: 'Choose a JPEG, PNG, or WebP image.' });
+  const inputType = req.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  const declared = formats[inputType];
+  const mimeType = declared ? 'image/webp' : inputType;
+  if (!Object.hasOwn(privateFileNames, mimeType) || (!declared && mimeType === 'image/webp') || !Buffer.isBuffer(req.body) || !req.body.length) {
+    return res.status(415).json({ error: 'Choose a JPEG, PNG, WebP, TXT, CSV, or 16-bit PCM WAV file.' });
   }
   let image;
   try {
-    const input = sharp(req.body, { failOn: 'warning', limitInputPixels: 16_000_000 });
-    const info = await input.metadata();
-    if (info.format !== declared || (info.pages ?? 1) > 1) {
-      return res.status(415).json({ error: 'Choose a static image matching its file type.' });
+    if (!declared) {
+      image = validatePrivateFile(req.body, mimeType);
+    } else {
+      const input = sharp(req.body, { failOn: 'warning', limitInputPixels: 16_000_000 });
+      const info = await input.metadata();
+      if (info.format !== declared || (info.pages ?? 1) > 1) {
+        return res.status(415).json({ error: 'Choose a static image matching its file type.' });
+      }
+      image = await input.rotate().resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp().toBuffer();
     }
-    image = await input.rotate().resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp().toBuffer();
     if (image.length > 2 * 1024 * 1024) return res.status(413).json({ error: 'Choose a smaller image.' });
   } catch {
-    return res.status(400).json({ error: 'The image could not be decoded.' });
+    return res.status(400).json({ error: 'The file does not match a supported encoding.' });
   }
 
   const client = await getClient();
@@ -53,8 +60,8 @@ export async function uploadPrivateImage(req, res, next) {
          AND NOT EXISTS (SELECT 1 FROM message_attachments a WHERE a.private_image_id = i.image_id)`, [req.userId],
     );
     const { rows: [item] } = await client.query(
-      `INSERT INTO hive_private_images (channel_id, uploader_id, image)
-       SELECT c.channel_id, $3, $4 FROM hive_channels c
+      `INSERT INTO hive_private_images (channel_id, uploader_id, image, mime_type)
+       SELECT c.channel_id, $3, $4, $5 FROM hive_channels c
        JOIN hive_members hm ON hm.hive_id = c.hive_id AND hm.user_id = $3
        WHERE c.channel_id = $2 AND c.hive_id = $1 AND c.kind = 'room'
          AND c.archived_at IS NULL AND c.access_mode <> 'all' AND NOT c.attachments_disabled
@@ -62,11 +69,11 @@ export async function uploadPrivateImage(req, res, next) {
          AND c.channel_type NOT IN ('voice', 'video') AND hive_room_can_access(c.channel_id, $3)
          AND (SELECT COALESCE(SUM(octet_length(image)), 0) FROM hive_private_images WHERE uploader_id = $3)
            + octet_length($4::bytea) <= 20971520
-       RETURNING image_id`, [hiveId, channelId, req.userId, image],
+       RETURNING image_id`, [hiveId, channelId, req.userId, image, mimeType],
     );
     await client.query('COMMIT');
     if (!item) return res.status(403).json({ error: 'Room access changed or your private image storage is full.' });
-    return res.status(201).json({ private_image_id: item.image_id });
+    return res.status(201).json({ private_image_id: item.image_id, mime_type: mimeType, file_name: privateFileNames[mimeType] });
   } catch (error) {
     await client.query('ROLLBACK');
     return next(error);
@@ -82,7 +89,7 @@ export async function getPrivateImage(req, res, next) {
   try {
     await requireMembership(hiveId, req.userId);
     const { rows: [item] } = await query(
-      `SELECT i.image FROM hive_private_images i
+      `SELECT i.image, i.mime_type FROM hive_private_images i
        JOIN hive_channels c ON c.channel_id = i.channel_id AND c.hive_id = $1
        JOIN message_attachments a ON a.private_image_id = i.image_id
        JOIN messages m ON m.message_id = a.message_id AND m.channel_id = c.channel_id
@@ -96,8 +103,24 @@ export async function getPrivateImage(req, res, next) {
     if (!item) return res.status(404).end();
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Cross-Origin-Resource-Policy', 'same-site');
-    res.set('Content-Disposition', req.query.download === '1' ? 'attachment; filename="image.webp"' : 'inline');
-    return res.type('image/webp').send(item.image);
+    const download = req.query.download === '1' || item.mime_type.startsWith('text/');
+    res.set('Content-Disposition', (download ? 'attachment' : 'inline') + '; filename="' + privateFileNames[item.mime_type] + '"');
+    res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.type(item.mime_type);
+    const total = item.image.length;
+    if (item.mime_type === 'audio/wav') {
+      res.set('Accept-Ranges', 'bytes');
+      if (req.get('Range')) {
+        const ranges = req.range(total);
+        if (!Array.isArray(ranges) || ranges.type !== 'bytes' || ranges.length !== 1) {
+          return res.set('Content-Range', 'bytes */' + total).status(416).end();
+        }
+        const { start, end } = ranges[0];
+        res.status(206).set('Content-Range', 'bytes ' + start + '-' + end + '/' + total);
+        return res.set('Content-Length', String(end - start + 1)).end(item.image.subarray(start, end + 1));
+      }
+    }
+    return res.set('Content-Length', String(total)).end(item.image);
   } catch (error) {
     if (error.status) return res.status(error.status).end();
     return next(error);

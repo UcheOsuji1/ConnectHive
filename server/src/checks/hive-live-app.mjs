@@ -16,14 +16,18 @@ async function fixtureContext(browser, apiBase, user) {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { user: {
       userId: user.id, fullName: user.role, emailVerified: true, hasProfile: true, hasActiveHive: true,
     } } });
+    const headers = { cookie: user.cookie, 'content-type': request.headers()['content-type'] ?? 'application/json' };
+    if (request.headers().range) headers.Range = request.headers().range;
     const response = await fetch(apiBase + url.pathname + url.search, {
-      method: request.method(), headers: { cookie: user.cookie, 'content-type': request.headers()['content-type'] ?? 'application/json' },
+      method: request.method(), headers,
       body: request.postDataBuffer() ?? undefined,
     });
     if (response.status === 204) return route.fulfill({ status: 204 });
     return route.fulfill({
       status: response.status, body: Buffer.from(await response.arrayBuffer()),
       contentType: response.headers.get('content-type') ?? 'application/json',
+      headers: Object.fromEntries(['accept-ranges', 'content-range'].flatMap(name =>
+        response.headers.has(name) ? [[name, response.headers.get(name)]] : [])),
     });
   });
   return context;
@@ -111,7 +115,7 @@ export async function verifyHiveLiveApp({ appBase, apiBase, hiveId, channelId, u
   }
 }
 
-export async function verifyDirectCallApp({ appBase, apiBase, hiveId, conversationId, channelId, users }) {
+export async function verifyDirectCallApp({ appBase, apiBase, hiveId, conversationId, channelId, users, checkHosted }) {
   const browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   });
@@ -204,10 +208,24 @@ export async function verifyDirectCallApp({ appBase, apiBase, hiveId, conversati
     await expect(media(recipient).getByRole('status')).toContainText('2 participants');
     await group.getByRole('button', { name: 'Turn on microphone' }).click();
     await recipient.waitForFunction(() => document.querySelector('.hl-panel audio')?.readyState >= 2);
-    await media(recipient).getByRole('button', { name: 'Leave call' }).click();
-    await expect(group.getByRole('status')).toContainText('1 participants');
+    const commands = await checkHosted();
+    const actions = group.locator('details').filter({ hasText: 'Actions for Fixture Member' });
+    await actions.locator('summary').click();
+    await group.screenshot({ path: join(tmpdir(), 'truehive-5f2-host-transfer.png') });
+    caller.once('dialog', dialog => dialog.accept());
+    await actions.getByRole('button', { name: 'Transfer host' }).click();
+    await expect(group.getByRole('button', { name: 'End call for everyone' })).toHaveCount(0);
+    const memberPanel = media(recipient);
+    await expect(memberPanel.getByRole('button', { name: 'End call for everyone' })).toBeVisible();
+    try {
+      await commands.beforeEnd();
+      recipient.once('dialog', dialog => dialog.accept());
+      await memberPanel.getByRole('button', { name: 'End call for everyone' }).click();
+      await commands.verifyEnd();
+    } finally { commands.restoreProvider(); }
+    await expect(group.getByRole('status')).toContainText('disconnected');
     await group.getByRole('button', { name: 'Leave call' }).click();
-    console.log('PASS group invitation admits the member to the existing LiveKit conversation room');
+    console.log('PASS group invitation, host transfer, end for everyone and durable generation cleanup');
   } finally { await browser.close(); }
 }
 
@@ -250,6 +268,16 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     await expect.poll(() => storedImage.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
     await owner.locator('.hc-center').screenshot({ path: join(tmpdir(), 'truehive-increment5f-private-image.png') });
     console.log('PASS Chat attaches and renders an authenticated private image');
+    await owner.locator('input.hc-file-input:not([accept])').setInputFiles({
+      name: 'fixture.wav', mimeType: 'audio/wav', buffer: privateImageFixture.wave,
+    });
+    await owner.getByRole('button', { name: 'Send message' }).click({ timeout: 8000 });
+    const audio = owner.locator('audio[src*="/private-images/"]').last();
+    await expect(audio).toBeVisible();
+    await expect.poll(() => audio.evaluate(element => element.duration)).toBeGreaterThan(0);
+    await owner.locator('.hc-center').screenshot({ path: join(tmpdir(), 'truehive-5f2-private-audio.png') });
+    console.log('PASS Chat renders browser-playable authenticated WAV audio');
+
     await owner.goto(base + '/rooms');
     await owner.getByLabel('Room type').selectOption('voice');
     await owner.getByLabel('New room name').fill('Drop-in Voice');
@@ -380,6 +408,14 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
       await expect(videoOwner.getByText('Moderation action recorded.')).toBeVisible();
     }
     await verifyModeration(videoUrl.split('/').at(-1));
+    for (const action of ['Restore microphone permission', 'Restore camera permission', 'Restore screen-sharing permission']) {
+      await videoOwner.getByRole('button', { name: action }).click();
+    }
+    await expect(videoMember.getByRole('button', { name: 'Turn on microphone' })).toBeVisible();
+    await expect(videoMember.getByRole('button', { name: 'Turn on camera' })).toBeVisible();
+    await videoMember.getByRole('button', { name: 'Turn on microphone' }).click();
+    await expect(videoMember.getByRole('button', { name: 'Mute microphone' })).toBeVisible();
+    console.log('PASS restored publication permits explicit microphone activation');
     const guest = await open(users[2]);
     await guest.goto(videoUrl);
     const guestPanel = await joinConversation(guest);

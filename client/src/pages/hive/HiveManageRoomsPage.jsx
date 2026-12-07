@@ -30,7 +30,7 @@ function RoomAccessFields({ access, onChange, audience, disabled = false, label 
         </label>)}
       </div>
     )}
-    {access.access_mode !== 'all' && <small>Owners and admins retain access. Restricted conversation rooms accept private JPEG, PNG, and WebP images.</small>}
+    {access.access_mode !== 'all' && <small>Owners and admins retain access. Restricted conversation rooms accept private images, TXT, CSV, and PCM WAV files.</small>}
   </fieldset>;
 }
 
