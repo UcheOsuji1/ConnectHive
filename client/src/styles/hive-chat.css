@@ -1277,3 +1277,80 @@
    the app's own Light/Dark/System setting, and a newer but incomplete
    :root[data-theme="dark"] block that only covered half of what the first
    one did. */
+
+.hc-voice-recorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem;
+  color: var(--th-text);
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
+  border-radius: .65rem;
+}
+.hc-voice-recorder audio { width: min(240px, 65vw); height: 44px; }
+.hc-voice-recorder button {
+  font: inherit;
+  padding: .4rem .65rem;
+  color: inherit;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
+  border-radius: .4rem;
+}
+.hc-voice-recorder button:focus-visible { outline: 2px solid var(--th-gold); }
+
+.hc-format-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.hc-format-controls button, .hc-message-actions button:not(.hc-modal-close) {
+  color: inherit;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
+  border-radius: .4rem;
+  padding: .3rem .55rem;
+}
+.hc-formatted-message { overflow-wrap: anywhere; }
+.hc-formatted-message pre { max-width: 100%; overflow: auto; }
+.hc-formatted-message p:first-child { margin-top: 0; }
+.hc-formatted-message p:last-child { margin-bottom: 0; }
+.hc-message-actions .hc-modal-body { max-height: 70dvh; overflow: auto; }
+.hc-message-actions form, .hc-message-actions article { display: grid; gap: .55rem; }
+.hc-message-actions article { padding: .75rem 0; border-top: 1px solid var(--th-border); }
+.hc-message-actions label { display: grid; gap: .35rem; }
+.hc-message-actions input, .hc-message-actions textarea {
+  color: inherit;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
+  padding: .45rem;
+  width: 100%;
+  font: inherit;
+}
+
+.hc-link-preview {
+  display: grid;
+  gap: .3rem;
+  margin-top: .35rem;
+  padding: .5rem .65rem;
+  border-inline-start: 2px solid var(--th-gold);
+  overflow-wrap: anywhere;
+}
+.hc-link-preview p { margin: 0; }
+.hc-link-preview-toggle {
+  justify-self: start;
+  color: inherit;
+  text-decoration: underline;
+  border: 0;
+  background: transparent;
+  padding: .2rem 0;
+}
+.hc-message-actions input[type="checkbox"] { width: auto; }
+.hc-message-actions select {
+  color: inherit;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
+  padding: .45rem;
+  font: inherit;
+}

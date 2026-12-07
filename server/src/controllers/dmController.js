@@ -1,3 +1,4 @@
+import { firstMessageLink, lookupLinkPreview } from '../lib/chatLinkPreview.js';
 /**
  * Direct Messages (Prompt 86).
  *
@@ -93,6 +94,7 @@ function shapeMessage(m) {
     message_id:      m.message_id,
     conversation_id: m.conversation_id,
     sender_id:       m.sender_id,
+    message_format: m.message_format,
     body:            deleted ? null : m.body,
     image_url:       deleted ? null : m.image_url,
     created_at:      m.created_at,
@@ -279,6 +281,28 @@ export const getConversation = async (req, res) => {
 // ── GET /api/dm/conversations/:id/messages?before= ───────────────────────────
 // 30 per page, oldest → newest within the page. `before` is the created_at of
 // the oldest message the client already has.
+export async function getDmLinkPreview(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const read = async () => {
+      const conv = await requireConversation(req.params.id, req.userId);
+      const { rows: [message] } = await query(
+        'SELECT body FROM dm_messages WHERE conversation_id = $1 AND message_id = $2 AND deleted_at IS NULL',
+        [conv.conversation_id, req.params.messageId],
+      );
+      return message;
+    };
+    const message = await read();
+    if (!message) return res.status(404).json({ error: 'Message not found.' });
+    const link = firstMessageLink(message.body);
+    const preview = link ? await lookupLinkPreview(link) : null;
+    if ((await read())?.body !== message.body) return res.status(404).json({ error: 'Message changed.' });
+    return res.json({ preview });
+  } catch (error) {
+    return fail(res, error, 'getDmLinkPreview', 'Could not load preview.');
+  }
+}
+
 export const getMessages = async (req, res) => {
   try {
     const conv = await requireConversation(req.params.id, req.userId);
@@ -289,7 +313,7 @@ export const getMessages = async (req, res) => {
       before = d.toISOString();
     }
     const { rows } = await query(
-      `SELECT message_id, conversation_id, sender_id, body, image_url, created_at, edited_at, deleted_at
+      `SELECT message_id, conversation_id, sender_id, body, image_url, message_format, created_at, edited_at, deleted_at
          FROM dm_messages
         WHERE conversation_id = $1 AND ($2::timestamptz IS NULL OR created_at < $2::timestamptz)
         ORDER BY created_at DESC
@@ -332,7 +356,7 @@ function cleanImageUrl(raw, me) {
 // ── Send ─────────────────────────────────────────────────────────────────────
 // POST /api/dm/messages { toUserId, body, image_url }
 // POST /api/dm/conversations/:id/messages { body, image_url }
-async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: rawImage }) {
+async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: rawImage, messageFormat }) {
   const body = cleanBody(rawBody);
   const imageUrl = cleanImageUrl(rawImage, me);
   if (!body && !imageUrl) throw httpError(400, 'Write a message or add a photo.');
@@ -420,9 +444,9 @@ async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: raw
     }
 
     ({ rows: [message] } = await client.query(
-      `INSERT INTO dm_messages (conversation_id, sender_id, body, image_url)
-       VALUES ($1, $2, $3, $4) RETURNING *`,
-      [conv.conversation_id, me, body, imageUrl],
+      `INSERT INTO dm_messages (conversation_id, sender_id, body, image_url, message_format)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [conv.conversation_id, me, body, imageUrl, messageFormat === 'markdown' ? 'markdown' : 'plain'],
     ));
     await client.query(
       `UPDATE dm_conversations SET last_message_at = $2 WHERE conversation_id = $1`,
@@ -462,7 +486,7 @@ async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: raw
 export const sendToUser = async (req, res) => {
   try {
     const out = await send(req.userId, {
-      toUserId: req.body?.toUserId, body: req.body?.body, imageUrl: req.body?.image_url,
+      toUserId: req.body?.toUserId, body: req.body?.body, imageUrl: req.body?.image_url, messageFormat: req.body?.message_format,
     });
     res.status(201).json(out);
   } catch (err) {
@@ -473,7 +497,7 @@ export const sendToUser = async (req, res) => {
 export const sendToConversation = async (req, res) => {
   try {
     const out = await send(req.userId, {
-      conversationId: req.params.id, body: req.body?.body, imageUrl: req.body?.image_url,
+      conversationId: req.params.id, body: req.body?.body, imageUrl: req.body?.image_url, messageFormat: req.body?.message_format,
     });
     res.status(201).json(out);
   } catch (err) {

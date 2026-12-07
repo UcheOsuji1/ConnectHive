@@ -4,7 +4,7 @@ import {
   listConversations,
   openConversation,
   getConversation,
-  getMessages,
+  getMessages, getDmLinkPreview,
   sendToUser,
   sendToConversation,
   editMessage,
@@ -60,6 +60,9 @@ router.get('/upload-signature',             getUploadSignature);
 router.get('/conversations',                listConversations);
 router.post('/conversations',               openConversation);
 router.get('/conversations/:id',            getConversation);
+router.get('/conversations/:id/messages/:messageId/link-preview', rateLimit({
+  windowMs: 60_000, limit: 12, keyGenerator: req => req.userId, standardHeaders: true, legacyHeaders: false,
+}), getDmLinkPreview);
 router.get('/conversations/:id/messages',   getMessages);
 router.post('/conversations/:id/messages',  sendLimiter, sendToConversation);
 router.post('/conversations/:id/read',      markRead);

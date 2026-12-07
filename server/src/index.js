@@ -1,3 +1,4 @@
+import { startHiveMessageActionsJob } from './jobs/hiveMessageActionsJob.js';
 import './env.js'; // Load configuration before database/runtime imports.
 import {ensureBillingRuntime,ensureDatabaseNamespace} from './lib/billingRuntime.js';
 import {stripe} from './lib/stripe.js';
@@ -268,6 +269,7 @@ server.listen(PORT, async () => {
   startCoffeeChatJob();
   startOpportunityDigestJob();
   startTaskDueJob();
+  startHiveMessageActionsJob();
   startPurgeJob();
   startEmailOutboxJob();
   startDigestJob();

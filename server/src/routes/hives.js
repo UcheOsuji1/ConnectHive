@@ -1,3 +1,4 @@
+import { changeMessageAction, createMessageAction, getRoomMessagePrefs, listMessageActions, saveRoomMessagePrefs } from '../controllers/hiveMessageActions.js';
 import { getPrivateImage, requirePrivateImageUpload, uploadPrivateImage } from '../controllers/hivePrivateImagesController.js';
 import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -47,7 +48,7 @@ import {
 } from '../controllers/hivesController.js';
 import {
   listMessages,
-  searchMessages,
+  searchMessages, getMessageLinkPreview,
   updateMessageBookmark,
   createMessage,
   updateMessage,
@@ -353,6 +354,16 @@ router.post('/:id/channels/:channelId/live-moderation', requireAuth, rateLimit({
 router.post('/:id/channels/:channelId/live-dev-token', requireAuth, hiveLiveDevLimiter, createHiveLiveDevToken);
 router.get('/:id/messages',                          requireAuth, listMessages);
 router.get('/:id/messages/search',                   requireAuth, messageSearchLimiter, searchMessages);
+router.get('/:id/channels/:channelId/message-preferences', requireAuth, getRoomMessagePrefs);
+router.put('/:id/channels/:channelId/message-preferences', requireAuth, saveRoomMessagePrefs);
+router.get('/:id/channels/:channelId/message-actions', requireAuth, listMessageActions);
+router.post('/:id/channels/:channelId/message-actions', requireAuth, createMessageAction);
+router.patch('/:id/channels/:channelId/message-actions/:actionId', requireAuth, changeMessageAction);
+router.delete('/:id/channels/:channelId/message-actions/:actionId', requireAuth, changeMessageAction);
+router.get('/:id/messages/:messageId/link-preview', requireAuth, rateLimit({
+  windowMs: 60_000, max: 12, keyGenerator: req => req.userId,
+  standardHeaders: true, legacyHeaders: false,
+}), getMessageLinkPreview);
 router.put('/:id/messages/:messageId/bookmark',       requireAuth, updateMessageBookmark);
 router.delete('/:id/messages/:messageId/bookmark',    requireAuth, updateMessageBookmark);
 router.post('/:id/messages',                         requireAuth, createMessage);

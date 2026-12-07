@@ -1,3 +1,4 @@
+import { FormattedMessage } from './MessageFormatting.jsx';
 ﻿import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -20,7 +21,7 @@ export default function ChatThreadPanel({ hiveId, roomId, root, blockedIds, onCl
       {onReply && <button type="button" onClick={onReply}>Reply to thread</button>}
       <button className="hc-lookup-close" type="button" onClick={onClose}>Close</button>
     </div>
-    <p>{root.message_text || 'Original message'}</p>
+    {root.message_format === 'markdown' && root.message_text ? <FormattedMessage text={root.message_text} /> : <p>{root.message_text || 'Original message'}</p>}
     {error && <p role="alert">{error}</p>}
     {!result && !error && <p role="status">Loading replies…</p>}
     {result?.messages.length === 0 && <p>No replies yet.</p>}

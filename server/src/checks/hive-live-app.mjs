@@ -7,7 +7,7 @@ const requireClient = createRequire(new URL('../../../client/package.json', impo
 const { chromium } = requireClient('playwright');
 const { expect } = requireClient('@playwright/test');
 
-async function fixtureContext(browser, apiBase, user) {
+export async function fixtureContext(browser, apiBase, user) {
   const context = await browser.newContext({ colorScheme: 'dark', viewport: { width: 1440, height: 900 } });
   await context.route('**/socket.io/**', route => route.abort());
   await context.route('**/api/**', async route => {

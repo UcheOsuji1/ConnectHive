@@ -1,3 +1,5 @@
+import MessageLinkPreview from '../components/chat/MessageLinkPreview.jsx';
+import { FormattedMessage, MessageFormatTools } from '../components/chat/MessageFormatting.jsx';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
@@ -140,7 +142,8 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, seen }) {
             {m.deleted ? 'Message deleted' : (
               <>
                 {m.image_url && <a href={m.image_url} target="_blank" rel="noreferrer"><img src={m.image_url} alt="Photo" className="dm-img" /></a>}
-                {m.body && <span className="dm-text">{m.body}</span>}
+                {m.body && (m.message_format === 'markdown' ? <FormattedMessage text={m.body} /> : <span className="dm-text">{m.body}</span>)}
+                {m.body && <MessageLinkPreview key={m.body} message={{ ...m, message_text: m.body }} />}
                 {m.edited_at && <span className="dm-edited"> (edited)</span>}
               </>
             )}
@@ -168,6 +171,9 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
+  const [formatting, setFormatting] = useState(false);
+  const [markdown, setMarkdown] = useState(false);
+  const formatField = useRef(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const [typing, setTyping] = useState(false);
@@ -192,7 +198,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   // Load messages for this conversation.
   useEffect(() => {
     let cancelled = false;
-    setMessages([]); setHasMore(false); setError(null); setText(''); setTyping(false);
+    setMessages([]); setHasMore(false); setError(null); setText(''); setMarkdown(false); setFormatting(false); setTyping(false);
     if (!convId) { setLoading(false); return undefined; }
     setLoading(true);
     api.get(`/api/dm/conversations/${convId}/messages`)
@@ -256,9 +262,10 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
     if (sending) return false;
     setSending(true); setError(null);
     try {
+      const message_format = markdown ? 'markdown' : 'plain';
       const out = convId
-        ? await api.post(`/api/dm/conversations/${convId}/messages`, { body, image_url })
-        : await api.post('/api/dm/messages', { toUserId: otherId, body, image_url });
+        ? await api.post(`/api/dm/conversations/${convId}/messages`, { body, image_url, message_format })
+        : await api.post('/api/dm/messages', { toUserId: otherId, body, image_url, message_format });
       setMessages(prev => prev.some(x => x.message_id === out.message.message_id) ? prev : [...prev, out.message]);
       if (!convId) {
         navigate(`/messages/${out.conversation_id}`, { replace: true });
@@ -279,7 +286,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   async function submit() {
     const body = text.trim();
     if (!body) return;
-    if (await send({ body })) setText('');
+    if (await send({ body })) { setText(''); setMarkdown(false); }
   }
 
   function onInput(e) {
@@ -438,11 +445,13 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
       )}
       {error && <div className="dm-error" role="alert">{error}</div>}
 
+      {formatting && <MessageFormatTools field={formatField} value={text} onChange={setText} onFormat={() => setMarkdown(true)} />}
       <form className="dm-composer" onSubmit={e => { e.preventDefault(); submit(); }}>
         <button type="button" className="dm-icon-btn dm-img-btn" aria-label="Send a photo"
                 disabled={composerDisabled} onClick={() => fileRef.current?.click()}><ImageIcon /></button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickImage} />
         <textarea
+          ref={formatField}
           className="dm-input"
           rows={1}
           placeholder={uploading ? 'Uploading photo…' : `Message ${otherFirst}…`}
@@ -453,6 +462,8 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
           aria-label={`Message ${otherFirst}`}
           maxLength={4000}
         />
+        <button type="button" className="dm-icon-btn" aria-label="Formatting tools" aria-expanded={formatting}
+          disabled={composerDisabled} onClick={() => setFormatting(open => !open)}>Aa</button>
         <button type="submit" className="dm-send" disabled={composerDisabled || !text.trim()}>Send</button>
       </form>
 

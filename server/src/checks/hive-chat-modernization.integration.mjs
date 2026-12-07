@@ -511,6 +511,111 @@ try {
     assert.equal(delivered.headers.get('content-type'), 'image/webp');
   }
   console.log('PASS production RTC disabled with no credentials while Chat and protected JPEG, PNG, WebP, TXT, CSV and WAV work');
+
+  const { setTimeout: waitForMessageRateWindow } = await import('node:timers/promises');
+  await waitForMessageRateWindow(10_100);
+  assert.equal((await call('owner', generalPath, { attachments_disabled: false }, 'PATCH')).status, 200);
+  const recorded = Buffer.from(wave);
+  recorded.writeUInt32LE(16000, 24);
+  recorded.writeUInt32LE(32000, 28);
+  for (const [channelId, reader, deniedReader] of [[general.channel_id, 'member', 'outsider'], [pair.channel_id, 'admin', 'member']]) {
+    const root = '/api/hives/' + id + '/channels/' + channelId + '/private-images';
+    const staged = await fetch(base + root + '?recording=1', {
+      method: 'PUT', headers: { cookie: cookie('owner'), 'content-type': 'audio/wav' }, body: recorded,
+    });
+    assert.equal(staged.status, 201, await staged.clone().text());
+    const attachment = await staged.json();
+    const sent = await call('owner', '/messages', { channel_id: channelId, attachments: [attachment] });
+    assert.equal(sent.status, 201, JSON.stringify(sent.data));
+    assert.equal(sent.data.attachments[0].file_name, 'Voice message.wav');
+    assert.equal((await image(reader, root + '/' + attachment.private_image_id)).status, 200);
+    assert.ok([403,404].includes((await image(deniedReader, root + '/' + attachment.private_image_id)).status));
+  }
+  console.log('PASS protected recordings in Hive-wide and private pair rooms with RTC absent');
+
+  const actionsPath = '/channels/' + general.channel_id + '/message-actions';
+  const prefsPath = '/channels/' + general.channel_id + '/message-preferences';
+  const due = new Date(Date.now() + 180000).toISOString();
+  const { runHiveMessageAction } = await import('../jobs/hiveMessageActionsJob.js');
+  const forceDue = actionId => pool.query(
+    "UPDATE hive_message_actions SET due_at = NOW() - INTERVAL '1 second' WHERE action_id = $1", [actionId],
+  );
+  const scheduled = await call('owner', actionsPath, { kind: 'schedule', due_at: due, message_text: '**Scheduled fixture**', message_format: 'markdown' });
+  assert.equal(scheduled.status, 201, JSON.stringify(scheduled.data));
+  assert.equal((await call('member', actionsPath)).data.actions.length, 0);
+  const actionId = scheduled.data.action_id;
+  assert.equal((await call('owner', actionsPath + '/' + actionId, { due_at: due, message_text: '**Edited scheduled fixture**' }, 'PATCH')).status, 200);
+  assert.equal(await runHiveMessageAction(), false);
+  await forceDue(actionId);
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { fileURLToPath } = await import('node:url');
+  const worker = () => promisify(execFile)(process.execPath, ['--input-type=module', '-e', `
+    import { runHiveMessageAction } from './jobs/hiveMessageActionsJob.js';
+    import { pool } from './db/index.js';
+    try { await runHiveMessageAction(); } finally { await pool.end(); }
+  `], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { ...process.env, NODE_ENV: 'test', HIVE_LIVE_DEV: '0', PGOPTIONS: pool.options.options }, timeout: 10_000,
+  });
+  await Promise.all([worker(), worker()]);
+  const { rows: [delivery] } = await pool.query(
+    "SELECT count(*)::int AS total, max(message_format) AS format FROM messages WHERE message_text = '**Edited scheduled fixture**'",
+  );
+  assert.deepEqual(delivery, { total: 1, format: 'markdown' });
+  assert.equal((await call('owner', actionsPath + '/' + actionId, undefined, 'DELETE')).status, 404);
+  const cancel = await call('owner', actionsPath, { kind: 'schedule', due_at: due, message_text: 'Never deliver' });
+  assert.equal((await call('owner', actionsPath + '/' + cancel.data.action_id, undefined, 'DELETE')).status, 200);
+  await forceDue(cancel.data.action_id);
+  assert.equal(await runHiveMessageAction(), false);
+
+  const queuedRoom = await call('owner', '/channels', { name: 'Queued fixture' });
+  const queuedPath = '/channels/' + queuedRoom.data.channel_id;
+  const queued = await call('member', queuedPath + '/message-actions', { kind: 'schedule', due_at: due, message_text: 'No longer authorized' });
+  assert.equal(queued.status, 201, JSON.stringify(queued.data));
+  assert.equal((await call('owner', queuedPath, { access_mode: 'staff' }, 'PATCH')).status, 200);
+  await forceDue(queued.data.action_id);
+  assert.equal(await runHiveMessageAction(), true);
+  assert.equal((await call('member', queuedPath + '/message-actions')).data.actions[0].state, 'failed');
+  console.log('PASS scheduled message edits, cancellation, worker restart, duplicate prevention and delivery-time ACL');
+
+  const ping = await call('owner', '/messages', { channel_id: general.channel_id, message_text: 'Reminder fixture' });
+  assert.equal(ping.status, 201, JSON.stringify(ping.data));
+  const reminder = await call('member', actionsPath, { kind: 'reminder', due_at: due, source_message_id: ping.data.message_id });
+  assert.equal(reminder.status, 201, JSON.stringify(reminder.data));
+  assert.ok(!(await call('owner', actionsPath)).data.actions.some(item => item.action_id === reminder.data.action_id));
+  await forceDue(reminder.data.action_id);
+  assert.equal(await runHiveMessageAction(), true);
+  const notes = await pool.query("SELECT user_id, link FROM notifications WHERE type = 'message_reminder'");
+  assert.deepEqual(notes.rows, [{ user_id: people.member.user_id, link: '/hive/' + id + '/chat/' + general.channel_id + '?message=' + ping.data.message_id }]);
+  assert.equal((await call('member', prefsPath, { mode: 'muted', replies: false, reminders: false }, 'PUT')).status, 200);
+  assert.deepEqual((await call('member', prefsPath)).data, { mode: 'muted', replies: false, reminders: false });
+  const quiet = await call('member', actionsPath, { kind: 'reminder', due_at: due, source_message_id: ping.data.message_id });
+  await forceDue(quiet.data.action_id);
+  assert.equal(await runHiveMessageAction(), true);
+  assert.equal((await pool.query("SELECT 1 FROM notifications WHERE type = 'message_reminder'")).rowCount, 1);
+  assert.equal((await call('member', prefsPath, { mode: 'muted', replies: false, reminders: true }, 'PUT')).status, 200);
+  const unavailable = await call('member', actionsPath, { kind: 'reminder', due_at: due, source_message_id: ping.data.message_id });
+  assert.equal(unavailable.status, 201);
+  assert.equal((await call('owner', '/messages/' + ping.data.message_id, undefined, 'DELETE')).status, 200);
+  await forceDue(unavailable.data.action_id);
+  assert.equal(await runHiveMessageAction(), true);
+  const { rows: [withdrawn] } = await pool.query(
+    "SELECT title, link, body FROM notifications WHERE type = 'message_reminder' ORDER BY created_at DESC LIMIT 1",
+  );
+  assert.deepEqual(withdrawn, { title: 'A message you saved a reminder for is unavailable', link: null, body: null });
+  console.log('PASS private reminder notification and persistent room preference suppression');
+
+  if (process.env.HIVE_MESSAGING_APP_BASE) {
+    const { verifyMessagingApp } = await import('./hive-messaging-app.mjs');
+    await pool.query('UPDATE hive_members SET welcome_seen_at = NOW() WHERE hive_id = $1', [id]);
+    await verifyMessagingApp({
+      appBase: process.env.HIVE_MESSAGING_APP_BASE, apiBase: base, hiveId: id,
+      channelId: general.channel_id, postId: created.data.plan.post_id, otherHiveId: secondHive.hive_id,
+      users: ['owner','member'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
+    });
+  }
+
   if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = previousNodeEnv;
   rtcSettings.forEach((key, i) => {

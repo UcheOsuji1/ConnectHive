@@ -35,11 +35,11 @@ const ALLOWED_TAGS = [
 // else is stripped to a bare "#" by DOMPurify.
 const SAFE_URI_REGEXP = /^(?:https?|mailto):/i;
 
-export function renderMarkdown(raw) {
+export function renderMarkdown(raw, { chat = false } = {}) {
   installLinkHook();
   const html = marked.parse(raw ?? '');
   return DOMPurify.sanitize(html, {
-    ALLOWED_TAGS,
+    ALLOWED_TAGS: chat ? [...ALLOWED_TAGS, 'u'] : ALLOWED_TAGS,
     ALLOWED_ATTR: ['href'],
     ALLOWED_URI_REGEXP: SAFE_URI_REGEXP,
   });

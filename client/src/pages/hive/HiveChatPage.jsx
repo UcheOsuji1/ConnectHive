@@ -1,3 +1,8 @@
+import RoomMessagePreferences from '../../components/chat/RoomMessagePreferences.jsx';
+import MessageLinkPreview from '../../components/chat/MessageLinkPreview.jsx';
+import MessageActionsDialog from '../../components/chat/MessageActionsDialog.jsx';
+import { FormattedMessage, MessageFormatTools } from '../../components/chat/MessageFormatting.jsx';
+import VoiceRecorder, { pauseOtherRecordings } from '../../components/chat/VoiceRecorder.jsx';
 import { chatAppearanceAttributes } from '../../components/chat/chatAppearance.js';
 import { useChatWallpaper } from '../../components/chat/useChatWallpaper.js';
 import ChatThreadPanel from '../../components/chat/ChatThreadPanel.jsx';
@@ -160,7 +165,7 @@ function AttachmentRest({ attachments }) {
     <div className={`hc-att-grid hc-att-grid--${count}`}>
       {attachments.map((att, i) => {
         if (att.mime_type === 'audio/wav' && att.url?.startsWith('/api/hives/')) {
-          return <audio key={i} className="hc-att-audio" controls preload="metadata" src={attachmentUrl(att)}
+          return <audio key={i} className="hc-att-audio" controls onPlay={pauseOtherRecordings} preload="metadata" src={attachmentUrl(att)}
             aria-label={att.file_name ?? 'Audio attachment'} />;
         }
         if (att.resource_type === 'video') {
@@ -484,7 +489,7 @@ function MessageRow({
   onPin, onPlanRsvp, onPollVote,
   onSuggestionVote, onSuggestionApprove, onSuggestionDecline, onSuggestionWithdraw, voteMode,
   msg, isOwn, isLast, members, userId,
-  onReply, onEdit, onDelete, onReaction, isOwner, onPlanDraft, onBookmark, onThread,
+  onReply, onEdit, onDelete, onReaction, isOwner, onPlanDraft, onBookmark, onRemind, onThread,
   editingId, editText, onEditChange, onEditSave, onEditCancel,
   onRetry, onDiscard,
   blockedIds, onBlock, onReport, reportedByMe,
@@ -619,7 +624,8 @@ function MessageRow({
                 ? 'Message deleted'
                 : isHidden
                 ? <HiddenPlaceholder kind="message" reason={msg.hidden ?? 'auto'} />
-                : renderWithMentions(msg.message_text, msg.mentions, userId)}
+                : msg.message_format === 'markdown' ? <FormattedMessage text={msg.message_text} />
+                  : renderWithMentions(msg.message_text, msg.mentions, userId)}
               {!isDeleted && !isHidden && (msg.plan || msg.plan_removed) && (
                 <PlanMessageCard plan={msg.plan} removed={msg.plan_removed}
                                  hiveId={msg.hive_id} onRsvp={onPlanRsvp} />
@@ -637,6 +643,7 @@ function MessageRow({
               {!isDeleted && !isHidden && msg.time_poll && (
                 <TimePollMessageCard poll={msg.time_poll} hiveId={msg.hive_id} />
               )}
+              {!isTemp && !isDeleted && !isHidden && msg.message_text && <MessageLinkPreview key={msg.message_text} message={msg} />}
               {!isDeleted && !isHidden && hasAttachments && (
                 <AttachmentGrid attachments={msg.attachments} />
               )}
@@ -681,6 +688,8 @@ function MessageRow({
                 <button className="hc-action-btn" onClick={() => onReply(msg)}>Reply</button>
                 {!isTemp && <button className="hc-action-btn" onClick={() => onThread(msg)}>View thread</button>}
                 {!isTemp && <button className="hc-action-btn" onClick={() => onBookmark(msg.message_id)}>Save message</button>}
+                {!isTemp && !isHidden && !isDeleted && <button className="hc-action-btn"
+                  onClick={() => onRemind(msg.message_id)}>Remind me</button>}
                 {onPlanDraft && msg.message_text && (
                   <button className="hc-action-btn" onClick={() => onPlanDraft(msg)}>Draft a plan</button>
                 )}
@@ -1144,6 +1153,8 @@ export default function HiveChatPage() {
   }
 
   // Composer
+  const [formatRoom, setFormatRoom] = useState(null);
+  const [markdownRoom, setMarkdownRoom] = useState(null);
   const [roomDrafts, setRoomDrafts] = useState({});
   const draftText = roomDrafts[activeChannelId] ?? '';
   function setDraftText(update) {
@@ -1203,6 +1214,9 @@ export default function HiveChatPage() {
   const [showRooms,   setShowRooms]   = useState(false);
   const [pinsOpen,    setPinsOpen]    = useState(false);
   const [metPromptDismissed, setMetPromptDismissed] = useState(false);
+  const [preferencesRoom, setPreferencesRoom] = useState(null);
+  const [messageActions, setMessageActions] = useState(null);
+  const [voiceRoom, setVoiceRoom] = useState(null);
   const [plusOpen,    setPlusOpen]    = useState(false);
   const [planOpen,    setPlanOpen]    = useState(false);
   const [planSource, setPlanSource] = useState(null);
@@ -1934,7 +1948,7 @@ export default function HiveChatPage() {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
 
-    const remaining = MAX_ATTACHMENTS - stagedFiles.length;
+    const remaining = stagedFiles.some(file => file.recording) ? 0 : MAX_ATTACHMENTS - stagedFiles.length;
     const toAdd     = files.slice(0, remaining);
 
     const newEntries = toAdd.map(file => {
@@ -1948,13 +1962,20 @@ export default function HiveChatPage() {
     newEntries.forEach(entry => _uploadFile(entry));
   }
 
+  function attachRecording(file) {
+    const entry = { id: crypto.randomUUID(), file, status: 'uploading', recording: true };
+    setVoiceRoom(null);
+    setStagedFiles(previous => [...previous, entry]);
+    void _uploadFile(entry);
+  }
+
   async function _uploadFile(entry) {
     try {
-      if (privateAttachments) {
+      if (privateAttachments || entry.recording) {
         if (!['image/jpeg', 'image/png', 'image/webp', 'audio/wav', 'audio/x-wav', 'text/plain', 'text/csv'].includes(entry.file.type) || entry.file.size > 2 * 1024 * 1024) {
           throw new Error('Choose a JPEG, PNG, WebP, TXT, CSV, or PCM WAV file up to 2 MB.');
         }
-        const path = `/api/hives/${hiveId}/channels/${activeChannelId}/private-images`;
+        const path = `/api/hives/${hiveId}/channels/${activeChannelId}/private-images${entry.recording ? '?recording=1' : ''}`;
         const image = await api.put(path, entry.file.type === 'audio/x-wav' ? entry.file.slice(0, entry.file.size, 'audio/wav') : entry.file);
         setAllStagedFiles(prev => prev.map(file => file.id === entry.id ? {
           ...file, status: 'done', cloudinary: {
@@ -2037,10 +2058,12 @@ export default function HiveChatPage() {
     if (text.length > 2000)              return;
     if (stagedFiles.some(f => f.status === 'uploading')) return; // wait for uploads
 
+    const messageFormat = markdownRoom === activeChannelId ? 'markdown' : 'plain';
     const capturedReply = replyTo;
     const capturedAtts  = readyAtts;
 
     setDraftText('');
+    setMarkdownRoom(null);
     setReplyTo(null);
     setStagedFiles([]);
     stopTyping();
@@ -2053,6 +2076,7 @@ export default function HiveChatPage() {
       channel_id:     activeChannelId,
       sender_user_id: userId,
       message_text:   text || null,
+      message_format: messageFormat,
       sent_at:        new Date().toISOString(),
       edited_at:      null,
       is_deleted:     false,
@@ -2082,6 +2106,7 @@ export default function HiveChatPage() {
         reply_to_message_id: capturedReply?.message_id ?? null,
         channel_id:          activeChannelId,
         client_nonce:        tempId,
+        message_format:      messageFormat,
       };
       if (text)                  payload.message_text = text;
       if (capturedAtts.length)   payload.attachments  = capturedAtts;
@@ -2160,6 +2185,7 @@ export default function HiveChatPage() {
       const payload = {
         reply_to_message_id: msg.reply_to?.message_id ?? null,
         channel_id:          msg.channel_id ?? activeChannelIdRef.current,
+        message_format:      msg.message_format,
         client_nonce:        tempId,
       };
       if (msg.message_text)         payload.message_text = msg.message_text;
@@ -2394,6 +2420,12 @@ export default function HiveChatPage() {
         />
       )}
 
+      {preferencesRoom === activeChannelId && activeChannelId && <RoomMessagePreferences
+        key={activeChannelId} hiveId={hiveId} channelId={activeChannelId} onClose={() => setPreferencesRoom(null)} />}
+      {messageActions && activeChannelId && <MessageActionsDialog key={activeChannelId}
+        hiveId={hiveId} channelId={activeChannelId} kind={messageActions.kind} sourceId={messageActions.source}
+        draft={messageActions.kind === 'schedule' ? draftText : ''} markdown={markdownRoom === activeChannelId}
+        onScheduled={() => { setDraftText(''); setMarkdownRoom(null); }} onClose={() => setMessageActions(null)} />}
       {showCreateChannel && (
         <CreateChannelModal
           hiveId={hiveId}
@@ -2460,6 +2492,8 @@ export default function HiveChatPage() {
             })}>Join live room</button>
           )}
 
+          {!dedicatedRoom && activeChannelId && <button type="button" className="hc-header-members"
+            onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>}
           {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
             onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>}
 
@@ -2585,6 +2619,7 @@ export default function HiveChatPage() {
                   isOwner={isOwner}
                   onReply={startReply}
                   onBookmark={saveBookmark}
+                  onRemind={source => setMessageActions({ kind: 'reminder', source })}
                   onThread={message => { setSearchOpen(false); setThread(message); }}
                   onPlanDraft={isOwner && !isPairActive && (!msg._status || msg._status === 'sent') ? message => {
                     setPlanSource(message);
@@ -2662,6 +2697,10 @@ export default function HiveChatPage() {
               </div>
             )}
 
+            {formatRoom === activeChannelId && activeChannelId && <MessageFormatTools
+                field={composerRef} value={draftText} onChange={setDraftText} onFormat={() => setMarkdownRoom(activeChannelId)} />}
+              {voiceRoom === activeChannelId && activeChannelId && !activeChannel?.attachments_disabled &&
+                <VoiceRecorder key={activeChannelId} onAttach={attachRecording} onClose={() => setVoiceRoom(null)} />}
             <div className="hc-composer-row">
               <div className="hc-plus-wrap">
               <button
@@ -2708,6 +2747,21 @@ export default function HiveChatPage() {
                         🕐 Find a time
                       </button>
                     )}
+                    <button type="button" role="menuitem" className="hc-plus-item" onClick={() => {
+                      setPlusOpen(false);
+                      setFormatRoom(formatRoom === activeChannelId ? null : activeChannelId);
+                    }}>Formatting tools</button>
+                    {activeChannelId && <button type="button" role="menuitem" className="hc-plus-item"
+                      disabled={!draftText.trim() || stagedFiles.length > 0}
+                      onClick={() => { setPlusOpen(false); setMessageActions({ kind: 'schedule' }); }}>Schedule message</button>}
+                    <button type="button" role="menuitem" className="hc-plus-item"
+                      onClick={() => { setPlusOpen(false); setMessageActions({}); }}>Scheduled messages and reminders</button>
+
+                    <button type="button" role="menuitem" className="hc-plus-item"
+                      disabled={activeChannel?.attachments_disabled || stagedFiles.length > 0}
+                      onClick={() => { setPlusOpen(false); setVoiceRoom(activeChannelId); }}>
+                      Record voice message
+                    </button>
                     {toolShortcuts.map(tool => (
                       <Link key={tool.key} role="menuitem" className="hc-plus-item"
                         to={`/hive/${hiveId}/tools/${tool.key}`} onClick={() => setPlusOpen(false)}>
