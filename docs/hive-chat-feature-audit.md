@@ -413,3 +413,11 @@ The final disposable PostgreSQL, Socket.IO, application API and Chromium run exi
 
 Run the existing native integration command from Increment 5F with `HIVE_LIVE_APP_BASE` and `HIVE_LIVE_TEST_SCREEN=1` against the disposable database and loopback LiveKit. The already verified standalone RTC packet smoke was omitted. Host transfer and private audio captures are in `%TEMP%/truehive-5f2-screenshots.zip`.
 Local implementation commit e954903. The pre-existing untracked master specification remains in the workspace.
+
+## Increment 5G checkpoint
+
+The release-readiness pass fixed unavailable calling controls, profile call initiation, signaling recovery labels and media rendering, and Socket.IO subscriptions to deleted Hives. The final local application integration passed 37 checkpoints. Production-build fixtures passed five cases with no RTC traffic, and an independent native check served Chat and all six supported private attachment formats with production RTC endpoints disabled and no provider credentials.
+
+The tested signaling outage recovered without starting capture. Direct, hosted and dedicated grant concurrency held in the tested cases. A new worker retried failed hosted termination, and cleanup for the ended generation left replacement participants connected. Voluntary Hive leave and fixture Hive deletion removed connected media, denied new grants and revoked socket access.
+
+Hive Live is ready for local development testing. Production RTC stays disabled. Cached-token replay and production private-media confidentiality remain unresolved. There was no schema change for this increment. See [the release-readiness matrix](./hive-live-release-readiness.md), [the physical device checklist](./hive-live-manual-testing.md), and [the production architecture decision](./hive-live-production-architecture.md). Runtime and verification changes are in `9d53d6f`. Increment 6 has not started.
