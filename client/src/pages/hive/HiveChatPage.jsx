@@ -1,3 +1,5 @@
+import { useRoomAppearance } from '../../components/chat/RoomAppearance.jsx';
+import { ChatAssetContext, ChatAssetText, useChatAssets } from '../../components/chat/ChatAssets.jsx';
 import RoomMessagePreferences from '../../components/chat/RoomMessagePreferences.jsx';
 import MessageLinkPreview from '../../components/chat/MessageLinkPreview.jsx';
 import MessageActionsDialog from '../../components/chat/MessageActionsDialog.jsx';
@@ -93,7 +95,7 @@ function statusLabel(s) {
 function renderWithMentions(text, mentions, meId) {
   if (!text) return text ?? null;
   const list = (mentions ?? []).filter(m => m.full_name);
-  if (!list.length) return text;
+  if (!list.length) return <ChatAssetText text={text} />;
 
   const byLength = [...list].sort((a, b) => b.full_name.length - a.full_name.length);
   const out = [];
@@ -106,8 +108,8 @@ function renderWithMentions(text, mentions, meId) {
       const i = rest.indexOf('@' + m.full_name);
       if (i !== -1 && (hit === null || i < hit.i)) hit = { i, m };
     }
-    if (!hit) { out.push(rest); break; }
-    if (hit.i > 0) out.push(rest.slice(0, hit.i));
+    if (!hit) { out.push(<ChatAssetText key={key++} text={rest} />); break; }
+    if (hit.i > 0) out.push(<ChatAssetText key={key++} text={rest.slice(0, hit.i)} />);
     out.push(
       <Link
         key={`mention-${key++}`}
@@ -673,7 +675,7 @@ function MessageRow({
                       title={reactorNames(r.user_ids)}
                       onClick={() => onReaction(msg.message_id, r.emoji)}
                     >
-                      {r.emoji} {r.count}
+                      <ChatAssetText text={r.emoji} /> {r.count}
                     </button>
                   );
                 })}
@@ -878,6 +880,9 @@ function ContextRail({
           onChange={event => onReadingChange('motion', event.target.checked ? 'reduce' : 'system')} /> Reduce chat motion</label>
         <label><input type="checkbox" checked={reading.hideWallpaper}
           onChange={event => onReadingChange('hideWallpaper', event.target.checked)} /> Hide uploaded wallpapers</label>
+        <label>Personal accent <input type="color" value={reading.accent ?? '#c9a24a'}
+          onChange={event => onReadingChange('accent', event.target.value)} /></label>
+        {reading.accent && <button type="button" onClick={() => onReadingChange('accent', null)}>Use shared accent</button>}
       </fieldset>
 
       {/* ── Upcoming Plan ── */}
@@ -1061,7 +1066,8 @@ export default function HiveChatPage() {
       const stored = JSON.parse(localStorage.getItem(readingKey) ?? '{}');
       return { size: stored?.size === 'large' ? 'large' : 'standard',
         spacing: stored?.spacing === 'roomy' ? 'roomy' : 'standard',
-        motion: stored?.motion === 'reduce' ? 'reduce' : 'system', hideWallpaper: stored?.hideWallpaper === true };
+        motion: stored?.motion === 'reduce' ? 'reduce' : 'system', hideWallpaper: stored?.hideWallpaper === true,
+        accent: /^#[0-9a-f]{6}$/i.test(stored?.accent ?? '') ? stored.accent : null };
     } catch {
       return { size: 'standard', spacing: 'standard', motion: 'system', hideWallpaper: false };
     }
@@ -2214,7 +2220,7 @@ export default function HiveChatPage() {
     setReplyTo({
       message_id:  msg.message_id,
       sender_name: msg.sender?.full_name ?? 'Unknown',
-      snippet:     msg.message_text?.substring(0, 90) ?? '',
+      snippet:     msg.message_text?.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 90) ?? '',
     });
     composerRef.current?.focus();
   }
@@ -2312,16 +2318,23 @@ export default function HiveChatPage() {
   const anyReady      = stagedFiles.some(f => f.status === 'done');
   const canSend       = (draftText.trim() || anyReady) && draftText.length <= 2000 && !uploading;
 
+  const { collection: chatAssets } = useChatAssets(hiveId, Boolean(hive?.my_role));
   const appearance = hive?.chat_appearance ?? {};
-  const showSharedBackground = !hideBackground && !activeChannel?.background_preset;
-  const { wallpaper } = useChatWallpaper(hiveId, Boolean(hive?.my_role) && showSharedBackground && !reading.hideWallpaper);
+  const allowWallpaper = Boolean(hive?.my_role) && !hideBackground && !reading.hideWallpaper;
+  const { appearance: roomAppearance } = useRoomAppearance(hiveId,
+    activeChannel?.kind !== 'pair' ? activeChannelId : null, allowWallpaper);
+  const legacy = roomAppearance ? roomAppearance.legacy_preset : activeChannel?.background_preset;
+  const roomSettings = roomAppearance?.settings ?? {};
+  const { wallpaper } = useChatWallpaper(hiveId, allowWallpaper && !roomAppearance?.wallpaper && !legacy);
+  const shared = hideBackground || legacy ? {} : appearance;
   const appearanceAttributes = chatAppearanceAttributes(
-    showSharedBackground ? appearance : {},
-    hideBackground ? 'classic' : activeChannel?.background_preset ?? hive?.chat_background ?? 'classic',
-    wallpaper,
+    { ...shared, ...(!hideBackground && roomSettings), ...(reading.accent ? { accent: reading.accent } : {}) },
+    hideBackground ? 'classic' : roomSettings.preset ?? legacy ?? hive?.chat_background ?? 'classic',
+    allowWallpaper ? roomAppearance?.url ?? wallpaper : null,
   );
 
   return (
+    <ChatAssetContext.Provider value={chatAssets}>
     <div className="hc-root" {...appearanceAttributes}
       data-chat-size={reading.size} data-chat-spacing={reading.spacing} data-chat-motion={reading.motion}>
       {planOpen && (
@@ -2681,6 +2694,9 @@ export default function HiveChatPage() {
 
             {/* Staged file chips */}
             <StagedFileChips files={stagedFiles} onRemove={removeStagedFile} />
+            {/:hive-(emoji|sticker)-/i.test(draftText) && <div className="hc-custom-draft" aria-label="Message preview">
+              <ChatAssetText text={draftText} />
+            </div>}
 
             {mentionQuery !== null && mentionMatches.length > 0 && (
               <div className="hc-mention-menu" role="listbox" aria-label="Mention a member">
@@ -2810,7 +2826,7 @@ export default function HiveChatPage() {
               />
 
               <div className="hc-composer-tools">
-                <EmojiPicker onSelect={insertEmoji} />
+                <EmojiPicker onSelect={insertEmoji} stickers={!activeChannel?.attachments_disabled} onSticker={insertEmoji} />
                 <button
                   type="button"
                   className="hc-tool-btn"
@@ -2895,5 +2911,6 @@ export default function HiveChatPage() {
         />
       )}
     </div>
+    </ChatAssetContext.Provider>
   );
 }

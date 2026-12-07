@@ -1,3 +1,4 @@
+import ManageChatAssets from '../../components/chat/ManageChatAssets.jsx';
 import { useEffect, useState } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -255,6 +256,7 @@ export default function HiveManageAppearancePage() {
           </button>
         </div>
       </form>
+      <ManageChatAssets hiveId={hiveId} />
     </div>
   );
 }

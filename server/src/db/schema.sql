@@ -2672,3 +2672,21 @@ $delete_dm_recording$;
 DROP TRIGGER IF EXISTS delete_unlinked_dm_recording ON dm_messages;
 CREATE TRIGGER delete_unlinked_dm_recording AFTER UPDATE OF recording_id ON dm_messages
   FOR EACH ROW EXECUTE FUNCTION delete_unlinked_dm_recording();
+
+CREATE TABLE IF NOT EXISTS hive_chat_assets (
+  asset_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  hive_id UUID NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('emoji','sticker')),
+  name TEXT NOT NULL CHECK (name ~ '^[a-z0-9][a-z0-9_-]{1,31}$'),
+  description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 160),
+  image BYTEA CHECK (octet_length(image) BETWEEN 1 AND 262144),
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  version UUID NOT NULL DEFAULT gen_random_uuid(),
+  UNIQUE (hive_id, kind, name)
+);
+
+CREATE TABLE IF NOT EXISTS hive_room_appearance (
+  channel_id UUID PRIMARY KEY REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+  image BYTEA CHECK (octet_length(image) BETWEEN 1 AND 2097152)
+);

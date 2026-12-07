@@ -1,7 +1,9 @@
+import { useFormattedChatAssets } from './ChatAssets.jsx';
 ﻿import { renderMarkdown } from '../../lib/safeMarkdown.js';
 
 export function FormattedMessage({ text }) {
-  return <div className="hc-formatted-message" dangerouslySetInnerHTML={{ __html: renderMarkdown(text, { chat: true }) }} />;
+  const html = useFormattedChatAssets(renderMarkdown(text, { chat: true }));
+  return <div className="hc-formatted-message" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 const formats = [

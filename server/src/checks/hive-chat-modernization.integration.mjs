@@ -760,6 +760,88 @@ try {
   assert.equal((await call('member', threadPath)).status, 404);
   console.log('PASS private thread-follow preference, reply delivery, global mute precedence and deleted source privacy');
 
+  const customizationRoom = await call('owner', '/channels', { name: 'Customization fixture' });
+  assert.equal(customizationRoom.status, 201);
+  const customRoom = customizationRoom.data.channel_id;
+  const customPath = '/channels/' + customRoom;
+  const options = { preset: 'noir', accent: '#a98242', opacity: 55, blur: 6, position: 'top', scale: 130 };
+  const binary = (role, path, mime = 'image/png', data = pngBytes, method = 'PUT', hive = id) => fetch(
+    base + '/api/hives/' + hive + path, {
+      method, body: data, headers: { cookie: cookie(role), 'Content-Type': mime },
+    },
+  );
+  assert.deepEqual((await call('member', customPath + '/appearance')).data, { settings: {}, wallpaper: false, legacy_preset: null });
+  assert.equal((await call('member', customPath + '/appearance', { settings: options }, 'PATCH')).status, 403);
+  assert.equal((await call('admin', customPath + '/appearance', { settings: { accent: 'url(example.invalid)' } }, 'PATCH')).status, 400);
+  await member.timeout(2000).emitWithAck('join_channel', { hiveId: id, channelId: customRoom });
+  const appearanceBroadcast = receive(member, 'hive_room_appearance_updated');
+  assert.equal((await binary('admin', customPath + '/appearance')).status, 204);
+  assert.equal((await appearanceBroadcast).channel_id, customRoom);
+  assert.equal((await fetch(base + '/api/hives/' + id + customPath + '/appearance', {
+    method: 'PATCH', headers: { cookie: cookie('owner'), 'Content-Type': 'application/json' }, body: JSON.stringify({ settings: options }),
+  })).status, 204);
+  assert.deepEqual((await call('member', customPath + '/appearance')).data.settings, options);
+  assert.equal((await image('member', '/api/hives/' + id + customPath + '/appearance?image=1')).status, 200);
+  assert.equal((await call('owner', customPath, { access_mode: 'staff' }, 'PATCH')).status, 200);
+  assert.equal((await image('member', '/api/hives/' + id + customPath + '/appearance?image=1')).status, 404);
+  assert.equal((await image('admin', '/api/hives/' + id + customPath + '/appearance?image=1')).status, 200);
+  const reset = await fetch(base + '/api/hives/' + id + customPath + '/appearance', { method: 'DELETE', headers: { cookie: cookie('owner') } });
+  assert.equal(reset.status, 204);
+  assert.deepEqual((await call('admin', customPath + '/appearance')).data.settings, {});
+  assert.equal((await image('admin', '/api/hives/' + id + customPath + '/appearance?image=1')).status, 204);
+  assert.equal((await call('owner', customPath, { access_mode: 'all' }, 'PATCH')).status, 200);
+  console.log('PASS room appearance inheritance, owner/admin writes, wallpaper revocation and reset');
+
+  const assetsPath = '/chat-assets';
+  const emojiQuery = assetsPath + '?kind=emoji&name=gold_bee';
+  assert.equal((await binary('member', emojiQuery, 'image/png', pngBytes, 'POST')).status, 403);
+  assert.equal((await binary('admin', emojiQuery, 'image/jpeg', pngBytes, 'POST')).status, 415);
+  const createdEmoji = await binary('admin', emojiQuery, 'image/png', pngBytes, 'POST');
+  assert.equal(createdEmoji.status, 201, await createdEmoji.clone().text());
+  const emojiAsset = await createdEmoji.json();
+  const createdSticker = await binary('admin', assetsPath + '?kind=sticker&name=gold_hive', 'image/png', pngBytes, 'POST');
+  assert.equal(createdSticker.status, 201, await createdSticker.clone().text());
+  const stickerAsset = await createdSticker.json();
+  assert.equal((await call('member', assetsPath)).data.assets.length, 2);
+  assert.equal((await image('outsider', '/api/hives/' + id + assetsPath + '/' + emojiAsset.asset_id)).status, 403);
+  assert.equal((await image('outsider', '/api/hives/' + secondHive.hive_id + assetsPath + '/' + emojiAsset.asset_id)).status, 404);
+  const emoji = ':hive-emoji-' + emojiAsset.asset_id + ':';
+  const sticker = ':hive-sticker-' + stickerAsset.asset_id + ':';
+  const unknown = ':hive-emoji-00000000-0000-4000-8000-000000000001:';
+  const wrong = await call('member', '/messages', { channel_id: customRoom, message_text: unknown });
+  assert.equal(wrong.status, 400, JSON.stringify(wrong.data));
+  const customMessage = await call('member', '/messages', {
+    channel_id: customRoom, message_text: '**Hive ' + emoji + '** ' + sticker, message_format: 'markdown',
+  });
+  assert.equal(customMessage.status, 201, JSON.stringify(customMessage.data));
+  const foundSticker = await call('member', '/messages/search?channel_id=' + customRoom + '&q=gold_hive');
+  assert.equal(foundSticker.status, 200, JSON.stringify(foundSticker.data));
+  assert.ok(foundSticker.data.results.some(result => result.message_id === customMessage.data.message_id && result.snippet.includes('[Hive sticker]')));
+  const reactPath = '/messages/' + customMessage.data.message_id + '/reactions';
+  assert.equal((await call('admin', reactPath, { emoji })).status, 200);
+  assert.equal((await call('admin', reactPath, { emoji: unknown })).status, 400);
+
+  if (process.env.HIVE_MESSAGING_APP_BASE) {
+    const { verifyCustomizationApp } = await import('./hive-customization-app.mjs');
+    await verifyCustomizationApp({
+      appBase: process.env.HIVE_MESSAGING_APP_BASE, apiBase: base, hiveId: id, roomId: customRoom, pngBytes,
+      users: ['owner', 'member'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
+    });
+  }
+  const emojiPath = assetsPath + '/' + emojiAsset.asset_id;
+  assert.equal((await call('member', emojiPath, { name: 'unauthorized' }, 'PATCH')).status, 403);
+  assert.equal((await call('admin', emojiPath, { name: 'gold_renamed', enabled: false }, 'PATCH')).status, 200);
+  assert.equal((await image('member', '/api/hives/' + id + emojiPath)).status, 404);
+  assert.equal((await binary('admin', emojiPath)).status, 200);
+  assert.equal((await call('admin', emojiPath, undefined, 'DELETE')).status, 200);
+  assert.equal((await image('admin', '/api/hives/' + id + emojiPath + '?manage=1')).status, 404);
+  const preserved = (await call('member', '/messages?channel_id=' + customRoom)).data.messages.find(item => item.message_id === customMessage.data.message_id);
+  assert.ok(preserved.message_text.includes(emoji));
+  assert.ok(preserved.reactions.some(reaction => reaction.emoji === emoji));
+  assert.equal((await call('owner', customPath, { attachments_disabled: true }, 'PATCH')).status, 200);
+  assert.equal((await call('member', '/messages', { channel_id: customRoom, message_text: sticker })).status, 403);
+  console.log('PASS custom emoji and sticker access, posting, reaction and historical lifecycle');
+
   if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = previousNodeEnv;
   rtcSettings.forEach((key, i) => {

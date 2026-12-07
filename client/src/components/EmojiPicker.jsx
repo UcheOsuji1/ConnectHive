@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
+import { ChatAssetContext, assetToken, assetUrl } from './chat/ChatAssets.jsx';
+import { useState, useRef, useEffect, useContext } from 'react';
 
 const EMOJIS = [
   '😊','😂','❤️','🔥','👍','🎉','🙌','😍','🤔','💯',
@@ -28,7 +29,10 @@ function nearestScrollParent(el) {
   return null;
 }
 
-export default function EmojiPicker({ onSelect }) {
+export default function EmojiPicker({ onSelect, stickers = false, onSticker }) {
+  const collection = useContext(ChatAssetContext);
+  const [search, setSearch] = useState('');
+  const [selectedSticker, setSelectedSticker] = useState(null);
   const [open, setOpen]   = useState(false);
   const [dropDown, setDropDown] = useState(false);
   const wrapRef           = useRef(null);
@@ -49,6 +53,7 @@ export default function EmojiPicker({ onSelect }) {
       const topBoundary = scrollParent ? scrollParent.getBoundingClientRect().top : 0;
       setDropDown(rect.top - topBoundary < PICKER_HEIGHT_PX);
     }
+    if (!open) { setSearch(''); setSelectedSticker(null); }
     setOpen(v => !v);
   }
 
@@ -59,12 +64,21 @@ export default function EmojiPicker({ onSelect }) {
         className="ep-trigger"
         onClick={toggleOpen}
         title="Add emoji"
+        aria-expanded={open}
         aria-label="Emoji picker"
       >
         😊
       </button>
       {open && (
-        <div className={`ep-grid${dropDown ? ' ep-grid--down' : ''}`} role="grid">
+        <div className={`ep-grid${dropDown ? ' ep-grid--down' : ''}`} role="group" aria-label="Emoji choices" onKeyDown={event => {
+          if (event.key === 'Escape') {
+            setOpen(false);
+            wrapRef.current?.querySelector('button')?.focus();
+          }
+        }}>
+          {collection && <input className="ep-search" aria-label="Search Hive emojis and stickers"
+            value={search} onChange={event => setSearch(event.target.value)} placeholder="Search Hive assets" />}
+          {collection && <strong className="ep-custom">Standard emojis</strong>}
           {EMOJIS.map(emoji => (
             <button
               key={emoji}
@@ -76,6 +90,27 @@ export default function EmojiPicker({ onSelect }) {
               {emoji}
             </button>
           ))}
+          {collection && ['emoji', ...(stickers ? ['sticker'] : [])].map(kind => {
+            const choices = collection.assets.filter(asset => asset.kind === kind && asset.enabled &&
+              (asset.name.includes(search.toLowerCase()) || asset.description.toLowerCase().includes(search.toLowerCase())));
+            if (!choices.length) return null;
+            return <div key={kind} className="ep-custom">
+              <strong>{kind === 'emoji' ? 'Hive emojis' : 'Hive stickers'}</strong>
+              <div>{choices.map(asset => <button type="button" key={asset.asset_id} className="ep-emoji"
+                aria-label={asset.name + ' ' + kind} onClick={() => {
+                  if (kind === 'sticker') setSelectedSticker(asset);
+                  else { onSelect(assetToken(asset)); setOpen(false); }
+                }}><img src={assetUrl(collection.hiveId, asset)} alt="" /></button>)}</div>
+            </div>;
+          })}
+          {selectedSticker && stickers && <div className="ep-custom">
+            <img className="hc-custom-sticker" src={assetUrl(collection.hiveId, selectedSticker)} alt={selectedSticker.name} />
+            <button type="button" onClick={() => {
+              onSticker(assetToken(selectedSticker));
+              setSelectedSticker(null);
+              setOpen(false);
+            }}>Add sticker to message</button>
+          </div>}
         </div>
       )}
     </div>

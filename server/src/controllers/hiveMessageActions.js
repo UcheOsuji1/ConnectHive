@@ -1,3 +1,4 @@
+import { validateChatAssetReferences } from './hiveChatAssetsController.js';
 import { getClient, query } from '../db/index.js';
 import { eligibleDmConversation } from './dmController.js';
 import { isUuid } from '../lib/isUuid.js';
@@ -105,7 +106,8 @@ export const createMessageAction = route(async (req, res, hiveId, channelId, con
       : kind === 'schedule'
       ? await scheduledRoom(client, hiveId, channelId, req.userId)
       : await readableReminder(client, hiveId, channelId, req.userId, source);
-    if (!allowed || (attachments.length && allowed.attachments_disabled)) return res.status(403).json({ error: 'This message or room is unavailable.' });
+    if (hiveId && kind === 'schedule') await validateChatAssetReferences(hiveId, body, '', client);
+    if (!allowed || ((attachments.length || /:hive-sticker-/i.test(body)) && allowed.attachments_disabled)) return res.status(403).json({ error: 'This message or room is unavailable.' });
     const { rows: [item] } = await client.query(
       `INSERT INTO hive_message_actions (user_id,hive_id,channel_id,kind,due_at,source_message_id,message_text,message_format,conversation_id,dm_source_message_id,attachment_count)
        SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11 WHERE
@@ -143,6 +145,7 @@ export const changeMessageAction = route(async (req, res, hiveId, channelId, con
   if (!cancel && (!date || (body !== undefined && (typeof body !== 'string' || body.trim().length > 2000)))) {
     return res.status(400).json({ error: 'Choose a future time and valid message text.' });
   }
+  if (hiveId && typeof body === 'string' && !cancel) await validateChatAssetReferences(hiveId, body);
   const { rows: [item] } = await query(
     `WITH changed AS (UPDATE hive_message_actions SET
        state = CASE WHEN $5 THEN 'canceled' ELSE state END,

@@ -1,10 +1,11 @@
+import { validateChatAssetReferences } from './hiveChatAssetsController.js';
 import { firstMessageLink, lookupLinkPreview } from '../lib/chatLinkPreview.js';
 import crypto from 'crypto';
 import { getClient, query } from '../db/index.js';
 import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
 import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
-import { isPairChannelBlocked } from '../lib/blocks.js';
+import { isBlockedEitherWay, isPairChannelBlocked } from '../lib/blocks.js';
 import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
 import { createNotification, DEFAULTS as NOTIF_DEFAULTS } from './notificationsController.js';
 import { PLAN_SELECT, shapePlan } from './eventsController.js';
@@ -137,7 +138,7 @@ async function _runEnriched(extraSQL, params, viewerId = null) {
          WHEN rm.channel_id IS DISTINCT FROM m.channel_id THEN NULL
          WHEN rm.deleted_at IS NOT NULL      THEN '[deleted]'
          WHEN rm.hidden_at IS NOT NULL       THEN '[hidden]'
-         ELSE LEFT(rm.message_text, 90)
+         ELSE LEFT(regexp_replace(rm.message_text, ':hive-(emoji|sticker)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:', '[Hive \\1]', 'gi'), 90)
        END                                AS reply_snippet,
        COALESCE(mn.mentions, '[]'::json)   AS mentions,
        COALESCE(rxn.reactions, '[]'::json) AS reactions,
@@ -455,11 +456,16 @@ export async function searchMessages(req, res) {
       `SELECT m.message_id, m.channel_id, m.sent_at, p.full_name,
          CASE WHEN c.kind = 'pair' THEN 'Private chat'
            WHEN c.is_default AND lower(c.name) = 'general' THEN 'General' ELSE c.name END AS room_name,
-         substring(m.message_text FROM greatest(1, strpos(lower(m.message_text), lower($4)) - 45) FOR 240) AS snippet
+         substring(regexp_replace(m.message_text, ':hive-(emoji|sticker)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:', '[Hive \\1]', 'gi')
+           FROM greatest(1, strpos(lower(m.message_text), lower($4)) - 45) FOR 240) AS snippet
        FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
        LEFT JOIN profiles p ON p.user_id = m.sender_user_id
        WHERE ${visibleSearchMessages} AND ($3::uuid IS NULL OR c.channel_id = $3)
-         AND ($4 = '' OR strpos(lower(m.message_text), lower($4)) > 0)
+         AND ($4 = '' OR strpos(lower(m.message_text), lower($4)) > 0 OR EXISTS (
+           SELECT 1 FROM hive_chat_assets a WHERE a.hive_id = m.hive_id AND a.enabled
+             AND strpos(a.name, lower($4)) > 0
+             AND strpos(lower(m.message_text), ':hive-' || a.kind || '-' || a.asset_id || ':') > 0
+         ))
          AND (NOT $5::boolean OR EXISTS (
            SELECT 1 FROM hive_message_bookmarks b WHERE b.user_id = $2 AND b.message_id = m.message_id
          ))
@@ -586,6 +592,10 @@ export const createMessage = async (req, res) => {
     const channel = await _resolveChannel(hiveId, reqChannelId, req.userId);
     if (!canPostInChannel(channel, membership.role)) {
       return res.status(403).json({ error: 'You cannot post in this room.' });
+    }
+    await validateChatAssetReferences(hiveId, text);
+    if (channel.attachments_disabled && /:hive-sticker-/i.test(text)) {
+      return res.status(403).json({ error: 'Stickers are disabled in this room.' });
     }
     const restricted = channel.kind === 'room' && channel.access_mode !== 'all';
     if (attachments.length && (channel.attachments_disabled || (restricted && !privateAttachments.length))) {
@@ -752,7 +762,7 @@ export const createMessage = async (req, res) => {
           userId: r.user_id,
           type: 'mention', category: 'mentions',
           title: `${who} mentioned you in ${channelKind === 'pair' ? 'a private chat' : ch?.name ?? 'chat'}`,
-          body: text ? text.slice(0, 140) : null,
+          body: text ? text.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 140) : null,
           hiveId,
           actorUserId: req.userId,
           link: `/hive/${hiveId}/chat/${channelId}`,
@@ -820,7 +830,7 @@ export const updateMessage = async (req, res) => {
     }
 
     const { rows: [existing] } = await query(
-      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at FROM messages WHERE message_id = $1`,
+      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at, message_text FROM messages WHERE message_id = $1`,
       [messageId],
     );
     if (!existing)           return res.status(404).json({ error: 'Message not found.' });
@@ -832,10 +842,11 @@ export const updateMessage = async (req, res) => {
     const membership = await requireMembership(existing.hive_id, req.userId);
     if (existing.channel_id) {
       const channel = await requireChannelAccess(existing.hive_id, existing.channel_id, req.userId);
-      if (!canPostInChannel(channel, membership.role)) {
+      if (!canPostInChannel(channel, membership.role) || (channel.attachments_disabled && /:hive-sticker-/i.test(text))) {
         return res.status(403).json({ error: 'You cannot edit messages in this room.' });
       }
     }
+    await validateChatAssetReferences(existing.hive_id, text, existing.message_text);
     await query(
       `UPDATE messages SET message_text = $1, edited_at = NOW() WHERE message_id = $2`,
       [text, messageId],
@@ -905,19 +916,28 @@ export const deleteMessage = async (req, res) => {
 export const toggleReaction = async (req, res) => {
   try {
     const { messageId } = req.params;
-    const emoji = ((req.body ?? {}).emoji ?? '').trim();
-    if (!emoji || emoji.length > 16) {
+    const emoji = typeof req.body?.emoji === 'string' ? req.body.emoji.trim() : '';
+    const custom = /^:hive-emoji-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}:$/.test(emoji);
+    if (!emoji || (!custom && emoji.length > 16)) {
       return res.status(400).json({ error: 'Invalid emoji.' });
     }
 
     const { rows: [msg] } = await query(
-      `SELECT message_id, hive_id, channel_id FROM messages WHERE message_id = $1`, [messageId],
+      `SELECT message_id, hive_id, channel_id, sender_user_id FROM messages WHERE message_id = $1 AND deleted_at IS NULL AND hidden_at IS NULL`, [messageId],
     );
     if (!msg) return res.status(404).json({ error: 'Message not found.' });
 
     await requireMembership(msg.hive_id, req.userId);
+    if (await isBlockedEitherWay(req.userId, msg.sender_user_id)) {
+      return res.status(404).json({ error: 'Message not found.' });
+    }
     // Legacy pre-channel messages (channel_id NULL) have no pair concept.
-    if (msg.channel_id) await requireChannelAccess(msg.hive_id, msg.channel_id, req.userId);
+    if (msg.channel_id) {
+      const channel = await requireChannelAccess(msg.hive_id, msg.channel_id, req.userId);
+      if (channel.archived_at || (channel.kind === 'pair' && await isPairChannelBlocked(msg.channel_id))) {
+        return res.status(404).json({ error: 'Message not found.' });
+      }
+    }
 
     const { rows: [existing] } = await query(
       `SELECT reaction_id FROM message_reactions
@@ -928,6 +948,7 @@ export const toggleReaction = async (req, res) => {
     if (existing) {
       await query(`DELETE FROM message_reactions WHERE reaction_id = $1`, [existing.reaction_id]);
     } else {
+      if (custom) await validateChatAssetReferences(msg.hive_id, emoji);
       await query(
         `INSERT INTO message_reactions (message_id, user_id, emoji)
          VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,

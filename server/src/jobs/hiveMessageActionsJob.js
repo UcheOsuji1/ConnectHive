@@ -1,3 +1,4 @@
+import { validateChatAssetReferences } from '../controllers/hiveChatAssetsController.js';
 import { getClient, query } from '../db/index.js';
 import { announceDmMessage, eligibleDmConversation, persistDmMessage } from '../controllers/dmController.js';
 import { readableDmReminder, readableReminder, scheduledRoom } from '../controllers/hiveMessageActions.js';
@@ -31,11 +32,17 @@ export async function runHiveMessageAction() {
         });
       }
       const room = job.conversation_id ? null : await scheduledRoom(client, job.hive_id, job.channel_id, job.user_id);
+      let assetsAvailable = true;
+      if (room) {
+        try { await validateChatAssetReferences(job.hive_id, job.message_text, '', client); }
+        catch (error) { if (!error.status) throw error; assetsAvailable = false; }
+      }
       const { rows: attachments } = await client.query(
         'SELECT image_id, is_recording FROM hive_private_images WHERE scheduled_action_id = $1 ORDER BY created_at, image_id FOR UPDATE',
         [job.action_id],
       );
-      if (room && attachments.length === job.attachment_count && (!attachments.length ||
+      if (room && assetsAvailable && !(room.attachments_disabled && /:hive-sticker-/i.test(job.message_text ?? '')) &&
+          attachments.length === job.attachment_count && (!attachments.length ||
           (!room.attachments_disabled && attachments.every(file => file.is_recording || (room.kind === 'room' && room.access_mode !== 'all'))))) {
         job.channelKind = room.kind;
         const { rows: [message] } = await client.query(

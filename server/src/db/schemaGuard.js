@@ -72,6 +72,8 @@ const REQUIRED = {
   hive_message_actions: ['conversation_id', 'dm_source_message_id', 'published_message_id', 'attachment_count'],
   hive_thread_message_prefs: ['mode'],
   hive_room_message_prefs: [],
+  hive_room_appearance: ['settings', 'image'],
+  hive_chat_assets: ['asset_id', 'image', 'version'],
   hive_chat_wallpapers: ['image'],
   hive_live_revocations: [],
   dm_call_invitations: ['cleanup_due_at', 'cleanup_attempts'],

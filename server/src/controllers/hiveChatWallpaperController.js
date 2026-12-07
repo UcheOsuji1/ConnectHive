@@ -3,7 +3,7 @@ import { query } from '../db/index.js';
 import { requireMembership } from '../lib/hiveMembership.js';
 import { publishHiveChatWallpaper } from '../realtime/socket.js';
 
-const formats = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
+export const imageFormats = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export async function requireWallpaperEditor(req, res, next) {
   try {
@@ -33,24 +33,29 @@ export async function getChatWallpaper(req, res, next) {
   }
 }
 
+export async function encodeChatImage(bytes, format, width, height, quality = 78) {
+  const input = sharp(bytes, { failOn: 'warning', limitInputPixels: 16_000_000 });
+  const metadata = await input.metadata();
+  if (metadata.format !== format || (metadata.pages ?? 1) > 1) {
+    const error = new Error('Choose a static image matching its file type.');
+    error.status = 415;
+    throw error;
+  }
+  return input.rotate().resize(width, height, { fit: 'inside', withoutEnlargement: true }).webp({ quality }).toBuffer();
+}
+
 export async function saveChatWallpaper(req, res, next) {
-  const declaredFormat = formats[req.get('Content-Type')?.toLowerCase()];
+  const declaredFormat = imageFormats[req.get('Content-Type')?.toLowerCase()];
   if (!declaredFormat || !Buffer.isBuffer(req.body) || !req.body.length) {
     return res.status(415).json({ error: 'Choose a JPEG, PNG, or WebP image.' });
   }
 
   let image;
   try {
-    const input = sharp(req.body, { failOn: 'warning', limitInputPixels: 16_000_000 });
-    const metadata = await input.metadata();
-    if (metadata.format !== declaredFormat || (metadata.pages ?? 1) > 1) {
-      return res.status(415).json({ error: 'Choose a static image matching its file type.' });
-    }
-    image = await input.rotate().resize(2560, 1440, {
-      fit: 'inside', withoutEnlargement: true,
-    }).webp({ quality: 78 }).toBuffer();
+    image = await encodeChatImage(req.body, declaredFormat, 2560, 1440);
     if (image.length > 2 * 1024 * 1024) return res.status(413).json({ error: 'Choose a smaller image.' });
-  } catch {
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     return res.status(400).json({ error: 'The image could not be decoded or is too large.' });
   }
 

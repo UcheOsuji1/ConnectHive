@@ -1,3 +1,4 @@
+import RoomAppearance from '../../components/chat/RoomAppearance.jsx';
 import { DEDICATED_ROOM_TYPES, isDedicatedRoom } from '../../lib/liveRoomTypes.js';
 import { roomDisplayName } from '../../lib/roomDisplayName.js';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -35,7 +36,7 @@ function RoomAccessFields({ access, onChange, audience, disabled = false, label 
 }
 
 export default function HiveManageRoomsPage() {
-  const { hiveId, isOwner, liveEnabled } = useOutletContext();
+  const { hive, hiveId, isOwner, liveEnabled } = useOutletContext();
 
   const [rooms, setRooms] = useState(null);
   const [error, setError] = useState(null);
@@ -56,7 +57,6 @@ export default function HiveManageRoomsPage() {
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editSection, setEditSection] = useState('');
-  const [editBackground, setEditBackground] = useState('');
   const [editIcon, setEditIcon] = useState('');
   const [staffPostsOnly, setStaffPostsOnly] = useState(false);
   const [attachmentsDisabled, setAttachmentsDisabled] = useState(false);
@@ -150,7 +150,6 @@ export default function HiveManageRoomsPage() {
     setEditName(r.name);
     setEditDesc(r.description ?? '');
     setEditSection(r.room_section ?? '');
-    setEditBackground(r.background_preset ?? '');
     setEditIcon(r.icon ?? '');
     setStaffPostsOnly(r.staff_posts_only === true);
     setAttachmentsDisabled(r.attachments_disabled === true);
@@ -165,7 +164,7 @@ export default function HiveManageRoomsPage() {
     try {
       await api.patch(`/api/hives/${hiveId}/channels/${room.channel_id}`, {
         name: editName.trim(), description: editDesc.trim() || null, room_section: editSection.trim() || null,
-        background_preset: editBackground || null, icon: editIcon.trim() || null,
+        icon: editIcon.trim() || null,
         ...(!isDedicatedRoom(room) && { staff_posts_only: staffPostsOnly, attachments_disabled: attachmentsDisabled }),
         ...editAccess,
       });
@@ -286,10 +285,7 @@ export default function HiveManageRoomsPage() {
                          placeholder="Section (optional)" aria-label="Room section" maxLength={36} />
                   <input className="hw-settings-input" value={editIcon} onChange={e => setEditIcon(e.target.value)}
                          placeholder="Icon or emoji (optional)" aria-label="Room icon" maxLength={16} />
-                  <select className="hw-settings-input" value={editBackground} onChange={e => setEditBackground(e.target.value)} aria-label="Room background">
-                    <option value="">Inherit Hive background</option>
-                    <option value="classic">Classic</option><option value="gold-glow">Gold glow</option><option value="noir">Noir</option>
-                  </select>
+                  <RoomAppearance hiveId={hiveId} room={r} shared={hive ?? {}} />
                   <RoomAccessFields access={editAccess} onChange={setEditAccess} audience={audience}
                     disabled={r.is_default} label="Existing room access" />
                   <div className="hmr-edit-actions">

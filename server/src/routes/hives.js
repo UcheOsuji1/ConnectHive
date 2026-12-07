@@ -1,3 +1,5 @@
+import { getRoomAppearance, changeRoomAppearance } from '../controllers/hiveRoomAppearanceController.js';
+import { listChatAssets, getChatAsset, uploadChatAsset, changeChatAsset } from '../controllers/hiveChatAssetsController.js';
 import { changeMessageAction, createMessageAction, getRoomMessagePrefs, threadMessagePrefs, listMessageActions, saveRoomMessagePrefs } from '../controllers/hiveMessageActions.js';
 import { getPrivateImage, requirePrivateImageUpload, uploadPrivateImage } from '../controllers/hivePrivateImagesController.js';
 import { Router, raw } from 'express';
@@ -290,6 +292,17 @@ for (const param of [
 router.get('/:id',             requireAuth, getHive);
 router.put('/:id',             requireAuth, updateHive);
 router.patch('/:id',           requireAuth, updateHive);
+const chatAssetBody = raw({ type: () => true, limit: '512kb', inflate: false });
+router.get('/:id/channels/:channelId/appearance', requireAuth, getRoomAppearance);
+router.patch('/:id/channels/:channelId/appearance', requireAuth, wallpaperEditLimiter, changeRoomAppearance);
+router.put('/:id/channels/:channelId/appearance', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, wallpaperBody, changeRoomAppearance);
+router.delete('/:id/channels/:channelId/appearance', requireAuth, wallpaperEditLimiter, changeRoomAppearance);
+router.get('/:id/chat-assets', requireAuth, listChatAssets);
+router.get('/:id/chat-assets/:assetId', requireAuth, getChatAsset);
+router.post('/:id/chat-assets', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, chatAssetBody, uploadChatAsset);
+router.put('/:id/chat-assets/:assetId', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, chatAssetBody, uploadChatAsset);
+router.patch('/:id/chat-assets/:assetId', requireAuth, wallpaperEditLimiter, changeChatAsset);
+router.delete('/:id/chat-assets/:assetId', requireAuth, wallpaperEditLimiter, changeChatAsset);
 router.get('/:id/chat-wallpaper', requireAuth, getChatWallpaper);
 router.put('/:id/chat-wallpaper', requireAuth, requireWallpaperEditor, wallpaperEditLimiter,
   (req, res, next) => wallpaperBody(req, res, error => {
