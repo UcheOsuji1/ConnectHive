@@ -123,7 +123,7 @@ export const toggleRsvp = async (req, res) => {
     const { postId } = req.params;
     const { rows: [post] } = await query(
       `SELECT post_id, post_type, hive_id, event_at, event_end_at, visibility, cancelled_at
-         FROM hive_posts WHERE post_id = $1`,
+         FROM hive_posts WHERE post_id = $1 AND hidden_at IS NULL`,
       [postId],
     );
     if (!post) return res.status(400).json({ error: 'Post not found.' });
@@ -785,7 +785,7 @@ export const getPlanDetail = async (req, res) => {
     if (!member) return res.status(403).json({ error: 'You must be a member of this Hive.' });
 
     const { rows } = await query(
-      `${PLAN_SELECT} WHERE p.post_id = $2 AND p.post_type = 'event'`,
+      `${PLAN_SELECT} WHERE p.post_id = $2 AND p.post_type = 'event' AND p.hidden_at IS NULL`,
       [req.userId, req.params.postId],
     );
     const row = rows[0];
@@ -860,6 +860,7 @@ export const editPlan = async (req, res) => {
     }
 
     const { rows } = await query(`${PLAN_SELECT} WHERE p.post_id = $2`, [req.userId, post.post_id]);
+    notifyPlanChange(hiveId, post.post_id);
     res.json({ plan: shapePlan(rows[0]) });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -930,6 +931,7 @@ export const cancelPlan = async (req, res) => {
       [targetIds],
     );
 
+    for (const postId of targetIds) notifyPlanChange(post.hive_id, postId);
     res.json({ cancelled: targetIds });
 
     // Notify everyone who RSVP'd Going or Maybe to each cancelled occurrence —
@@ -959,3 +961,9 @@ export const cancelPlan = async (req, res) => {
     res.status(500).json({ error: 'Failed to cancel this plan.' });
   }
 };
+
+
+function notifyPlanChange(hiveId, postId) {
+  try { getIO().to('hive:' + hiveId).emit('plan_resource_updated', { hive_id: hiveId, post_id: postId }); }
+  catch { /* Canonical Plan remains available on reload. */ }
+}

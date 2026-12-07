@@ -1,3 +1,4 @@
+import { socket } from '../../lib/socket.js';
 import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
@@ -30,6 +31,7 @@ function GoalModal({ hiveId, metrics, goal, onClose, onSaved }) {
   const [periodStart, setPeriodStart] = useState(goal?.period_start?.slice(0, 10) ?? todayISO());
   const [periodEnd, setPeriodEnd] = useState(goal?.period_end?.slice(0, 10) ?? addDaysISO(30));
   const [manualValue, setManualValue] = useState(goal?.manual_value ?? 0);
+  const [isChallenge, setChallenge] = useState(false);
   const [featured, setFeatured] = useState(goal?.featured ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -37,7 +39,7 @@ function GoalModal({ hiveId, metrics, goal, onClose, onSaved }) {
   async function submit(e) {
     e.preventDefault();
     setBusy(true); setError(null);
-    const body = { title, description, metric, target: Number(target), periodStart, periodEnd, manualValue: Number(manualValue), featured };
+    const body = { title, description, metric, target: Number(target), periodStart, periodEnd, manualValue: Number(manualValue), featured, isChallenge };
     try {
       const result = goal
         ? await api.patch(`/api/hives/${hiveId}/tools/goals/goals/${goal.goal_id}`, body)
@@ -58,6 +60,8 @@ function GoalModal({ hiveId, metrics, goal, onClose, onSaved }) {
           <button type="button" className="gl-modal-x" onClick={onClose} aria-label="Close">×</button>
         </div>
         <form className="gl-form" onSubmit={submit}>
+          {!goal && <label><input type="checkbox" checked={isChallenge} onChange={event => setChallenge(event.target.checked)} /> Make this a voluntary challenge</label>}
+
           <label className="gl-field">
             Title
             <input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} autoFocus />
@@ -167,6 +171,20 @@ function ManualProgressModal({ hiveId, goal, onClose, onSaved }) {
 function GoalRow({ goal, isOwner, onEdit, onArchive, onUpdateProgress }) {
   const done = !!goal.completed_at;
   const archived = !!goal.archived_at;
+  const [joined, setJoined] = useState(null);
+  const [joinError, setJoinError] = useState('');
+  const [working, setWorking] = useState(false);
+  const isJoined = joined ?? goal.joined;
+  async function participate() {
+    setWorking(true);
+    setJoinError('');
+    try {
+      const path = '/api/hives/' + goal.hive_id + '/tools/goals/goals/' + goal.goal_id + '/participation';
+      const result = isJoined ? await api.delete(path) : await api.post(path);
+      setJoined(result.joined);
+    } catch (error) { setJoinError(error.message); }
+    finally { setWorking(false); }
+  }
   return (
     <div id={goal.goal_id} className={`gl-card${done ? ' gl-card--done' : ''}${archived ? ' gl-card--archived' : ''}`}>
       <div className="gl-card-top">
@@ -186,6 +204,12 @@ function GoalRow({ goal, isOwner, onEdit, onArchive, onUpdateProgress }) {
         )}
       </div>
       <ProgressBar pct={goal.progress_pct} />
+      {goal.is_challenge && !archived && <div>
+        <small>{goal.participants} participating in this challenge</small>
+        {(!done || isJoined) && <button type="button" disabled={working} className="gl-btn-text"
+          onClick={participate}>{isJoined ? 'Leave challenge' : 'Join challenge'}</button>}
+        {joinError && <p role="alert">{joinError}</p>}
+      </div>}
       <p className="gl-card-meta">
         {goal.metric_label}: {goal.value} / {goal.target} · {goal.progress_pct}%
         {done && <span className="gl-done-chip"> · Completed 🎉</span>}
@@ -209,7 +233,12 @@ export default function HiveGoalsPage() {
       .catch(() => setGoals([]));
   }, [hiveId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const refresh = event => { if (event.hive_id === hiveId) load(); };
+    socket.on('goal_updated', refresh);
+    return () => socket.off('goal_updated', refresh);
+  }, [hiveId, load]);
 
   function handleSaved(result) {
     setEditingGoal(undefined);

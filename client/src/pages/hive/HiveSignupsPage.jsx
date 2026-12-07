@@ -1,3 +1,4 @@
+import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useOutletContext, useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -303,6 +304,7 @@ export function SignupListDetail({ hiveId, listId, isOwner }) {
       <div className="sul-head">
         <div>
           <h2 className="sul-title">{data.list.title}</h2>
+          <CopyResourceLink path={'/hive/' + hiveId + '/tools/signups/' + listId} className="sul-btn" />
           {closed && <span className="sul-status sul-status--closed">Closed</span>}
         </div>
         {canAdd && !closed && (

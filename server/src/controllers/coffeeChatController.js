@@ -72,7 +72,19 @@ export const getCoffeeStatus = async (req, res) => {
       `SELECT opted_in_at, paused_until FROM hive_coffee_optins WHERE hive_id = $1 AND user_id = $2`,
       [hiveId, req.userId],
     );
+    const { rows: [pair] } = await query(
+      `SELECT c.channel_id, p.created_at, p.met FROM hive_coffee_pairs p
+        JOIN hive_channels c USING (channel_id)
+        WHERE c.hive_id = $1 AND $2 = ANY(p.user_ids) AND c.archived_at IS NULL
+          AND hive_room_can_access(c.channel_id, $2)
+          AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE
+            (b.blocker_id = $2 AND b.blocked_id = ANY(p.user_ids))
+            OR (b.blocked_id = $2 AND b.blocker_id = ANY(p.user_ids)))
+        ORDER BY p.created_at DESC LIMIT 1`, [hiveId, req.userId],
+    );
+    res.set('Cache-Control', 'private, no-store');
     res.json({
+      pairing: pair ?? null,
       optedIn: !!optin,
       pausedUntil: optin?.paused_until ?? null,
     });

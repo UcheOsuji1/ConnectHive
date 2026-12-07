@@ -1,3 +1,5 @@
+import { icebreakers } from '../../lib/icebreakers.js';
+import { Link } from 'react-router-dom';
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -60,7 +62,7 @@ function SettingsPanel({ hiveId }) {
 }
 
 export default function HiveCoffeeChatsPage() {
-  const { hiveId, isOwner } = useOutletContext() ?? {};
+  const { hive, hiveId, isOwner } = useOutletContext() ?? {};
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -126,6 +128,11 @@ export default function HiveCoffeeChatsPage() {
         )}
       </div>
 
+      {status.pairing && <section className="cc-card">
+        <h3 className="cc-card-title">Your latest match</h3>
+        <p>{icebreakers(hive?.category_name, hive?.icebreaker)[0]}</p>
+        <Link className="cc-btn-ghost" to={'/hive/' + hiveId + '/chat/' + status.pairing.channel_id}>Open private conversation</Link>
+      </section>}
       {isOwner && <SettingsPanel hiveId={hiveId} />}
     </div>
   );

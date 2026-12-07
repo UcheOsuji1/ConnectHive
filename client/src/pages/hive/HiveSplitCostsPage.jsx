@@ -1,3 +1,4 @@
+import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useOutletContext, useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -365,6 +366,7 @@ function GroupDetail({ hiveId, groupId, isOwner }) {
       <div className="sc-head">
         <div>
           <h2 className="sc-title">{g.title}</h2>
+          <CopyResourceLink path={'/hive/' + hiveId + '/tools/split_costs/' + g.group_id} className="sc-btn" />
           <p className="sc-sub">{g.currency} <BalanceLabel cents={data.your_balance_cents} currency={g.currency} /></p>
         </div>
         <button type="button" className="sc-btn-gold" onClick={() => { setEditingExpense(null); setAddOpen(true); }}>+ Add expense</button>
@@ -380,7 +382,7 @@ function GroupDetail({ hiveId, groupId, isOwner }) {
           ) : (
             <div className="sc-expense-list">
               {data.expenses.map(e => (
-                <div key={e.expense_id} className="sc-expense-row">
+                <div key={e.expense_id} id={e.expense_id} className="sc-expense-row">
                   <Avatar name={e.paid_by_name} src={e.paid_by_photo} size={30} />
                   <div className="sc-expense-main">
                     <div className="sc-expense-top">
@@ -393,6 +395,8 @@ function GroupDetail({ hiveId, groupId, isOwner }) {
                       {e.last_edited_at && ` · edited ${fmtDate(e.last_edited_at)}`}
                     </div>
                   </div>
+                  <CopyResourceLink path={'/hive/' + hiveId + '/tools/split_costs/' + g.group_id}
+                    id={e.expense_id} className="sc-btn-text" />
                   {(e.created_by === viewerId || e.paid_by === viewerId || isOwner) && (
                     <div className="sc-expense-actions">
                       <button type="button" className="sc-btn-text" onClick={() => { setEditingExpense(e); setAddOpen(true); }}>Edit</button>

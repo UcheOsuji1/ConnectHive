@@ -1,3 +1,5 @@
+import { changeChallengeParticipation } from '../controllers/goalsController.js';
+import { chatResource } from '../controllers/chatResourcesController.js';
 import { getRoomAppearance, changeRoomAppearance } from '../controllers/hiveRoomAppearanceController.js';
 import { listChatAssets, getChatAsset, uploadChatAsset, changeChatAsset } from '../controllers/hiveChatAssetsController.js';
 import { changeMessageAction, createMessageAction, getRoomMessagePrefs, threadMessagePrefs, listMessageActions, saveRoomMessagePrefs } from '../controllers/hiveMessageActions.js';
@@ -375,6 +377,8 @@ router.get('/:id/channels/:channelId/message-actions', requireAuth, listMessageA
 router.post('/:id/channels/:channelId/message-actions', requireAuth, createMessageAction);
 router.patch('/:id/channels/:channelId/message-actions/:actionId', requireAuth, changeMessageAction);
 router.delete('/:id/channels/:channelId/message-actions/:actionId', requireAuth, changeMessageAction);
+router.get('/:id/messages/:messageId/resource', requireAuth, chatResource());
+router.post('/:id/messages/:messageId/resource', requireAuth, chatResource());
 router.get('/:id/messages/:messageId/link-preview', requireAuth, rateLimit({
   windowMs: 60_000, max: 12, keyGenerator: req => req.userId,
   standardHeaders: true, legacyHeaders: false,
@@ -516,6 +520,8 @@ router.delete('/:id/tools/docs/docs/:docId/pin',             requireAuth, requir
 router.get('/:id/tools/docs/docs/:docId/revisions',          requireAuth, requireTool('docs'), listRevisions);
 router.post('/:id/tools/docs/docs/:docId/revisions/:revisionId/restore', requireAuth, requireTool('docs'), restoreRevision);
 
+router.post('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
+router.delete('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
 router.get('/:id/tools/goals/goals',                requireAuth, requireTool('goals'), listGoals);
 router.post('/:id/tools/goals/goals',               requireAuth, requireTool('goals'), createGoal);
 router.patch('/:id/tools/goals/goals/:goalId',      requireAuth, requireTool('goals'), updateGoal);

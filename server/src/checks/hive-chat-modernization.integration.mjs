@@ -13,6 +13,8 @@ process.env.BILLING_ENABLED = 'off';
 const { pool } = await import('../db/index.js');
 const { default: hives } = await import('../routes/hives.js');
 const { default: notifications } = await import('../routes/notifications.js');
+const { default: posts } = await import('../routes/posts.js');
+const { default: events } = await import('../routes/events.js');
 const { default: dm } = await import('../routes/dm.js');
 const { default: users } = await import('../routes/users.js');
 const { initSocket } = await import('../realtime/socket.js');
@@ -22,6 +24,8 @@ const app = express();
 app.use(express.json(), cookieParser());
 app.use('/api/hives', hives);
 app.use('/api/dm', dm);
+app.use('/api/posts', posts);
+app.use('/api/events', events);
 app.use('/api/notifications', notifications);
 app.use('/api/users', users);
 const server = app.listen(0, '127.0.0.1');
@@ -841,6 +845,119 @@ try {
   assert.equal((await call('owner', customPath, { attachments_disabled: true }, 'PATCH')).status, 200);
   assert.equal((await call('member', '/messages', { channel_id: customRoom, message_text: sticker })).status, 403);
   console.log('PASS custom emoji and sticker access, posting, reaction and historical lifecycle');
+
+  await pool.query(
+    `INSERT INTO hive_tools (hive_id, tool_key, enabled)
+     SELECT $1, tool, true FROM unnest(ARRAY['goals','ideas','find_time','signups','split_costs']) tool
+     ON CONFLICT (hive_id, tool_key) DO UPDATE SET enabled = true`, [id],
+  );
+  async function shareFixture(path) {
+    const { rows: [message] } = await pool.query(
+      `INSERT INTO messages (hive_id, channel_id, sender_user_id, message_text)
+       VALUES ($1,$2,$3,$4) RETURNING message_id`, [id, customRoom, people.owner.user_id, path],
+    );
+    return '/messages/' + message.message_id + '/resource?path=' + encodeURIComponent(path);
+  }
+  const planId = created.data.plan.post_id;
+  const planResource = await shareFixture('/hive/' + id + '/events/' + planId);
+  const rsvpEvent = receive(admin, 'plan_rsvp_updated', update => update.post_id === planId);
+  assert.equal((await call('member', planResource, { action: 'rsvp', value: 'going' })).status, 200);
+  assert.ok((await rsvpEvent).going_count >= 1);
+  assert.equal((await call('member', detail)).data.plan.viewer_rsvp, 'going');
+  const eventResponse = await fetch(base + '/api/events/' + planId + '/rsvp', {
+    method: 'POST', headers: { cookie: cookie('member'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'maybe' }),
+  });
+  assert.equal(eventResponse.status, 200);
+  assert.equal((await call('member', planResource)).data.card.mine, 'maybe');
+  assert.equal((await call('outsider', planResource, { action: 'rsvp', value: 'going' })).status, 404);
+  assert.equal((await call('member', planResource.replace(encodeURIComponent(planId), '00000000-0000-4000-8000-000000000001'))).status, 404);
+  console.log('PASS Chat and canonical Plan RSVP stay consistent with a conversation authorization gate');
+
+  const pollRoot = '/tools/find_time/polls';
+  const pollResult = await call('owner', pollRoot, { title: 'Availability fixture', channelId: customRoom,
+    durationMinutes: 45, slots: [new Date(Date.now() + 86400000).toISOString(), new Date(Date.now() + 172800000).toISOString()],
+  });
+  assert.equal(pollResult.status, 201, JSON.stringify(pollResult.data));
+  const poll = pollResult.data.poll;
+  const pollResource = await shareFixture('/hive/' + id + '/tools/find_time/' + poll.poll_id);
+  const slotId = poll.slots[0].slot_id;
+  assert.equal((await call('member', pollResource, { action: 'answer', value: 'works', slotId })).status, 200);
+  assert.equal((await call('member', pollRoot + '/' + poll.poll_id)).data.poll.slots[0].viewer_answer, 'works');
+  if (process.env.HIVE_MESSAGING_APP_BASE) {
+    const { verifyInteractiveTools } = await import('./hive-messaging-app.mjs');
+    await verifyInteractiveTools({
+      appBase: process.env.HIVE_MESSAGING_APP_BASE, apiBase: base, hiveId: id, channelId: customRoom,
+      pollId: poll.poll_id, user: { role: 'admin', id: people.admin.user_id, cookie: cookie('admin') },
+    });
+  }
+  assert.equal((await call('owner', pollRoot + '/' + poll.poll_id + '/close', {})).status, 200);
+  assert.equal((await call('member', pollResource, { action: 'answer', value: 'cant', slotId })).status, 409);
+  console.log('PASS availability shared card writes the canonical vote and rejects closed polls');
+
+  const signupRoot = '/tools/signups/lists';
+  const signup = await call('owner', signupRoot, { title: 'Last slot fixture', items: [{ label: 'Greeter', slots: 1 }] });
+  assert.equal(signup.status, 201, JSON.stringify(signup.data));
+  const listId = signup.data.list.list_id;
+  const signupResource = await shareFixture('/hive/' + id + '/tools/signups/' + listId);
+  const signupSlot = (await call('member', signupResource)).data.card.slots[0].id;
+  const claims = await Promise.all(['admin', 'member'].map(role =>
+    call(role, signupResource, { action: 'claim', slotId: signupSlot })));
+  assert.deepEqual(claims.map(result => result.status).sort(), [200, 400]);
+  assert.equal((await call('member', signupRoot + '/' + listId)).data.items[0].claimed_slots, 1);
+  console.log('PASS competing Chat sign-up claims preserve canonical capacity');
+
+  const challenge = await call('owner', '/tools/goals/goals', {
+    title: 'Shared challenge', metric: 'manual', target: 5, periodStart: new Date().toISOString().slice(0,10),
+    periodEnd: new Date(Date.now() + 86400000 * 10).toISOString().slice(0,10), isChallenge: true,
+  });
+  assert.equal(challenge.status, 201, JSON.stringify(challenge.data));
+  const goalId = challenge.data.goal.goal_id;
+  const challengeResource = await shareFixture('/hive/' + id + '/tools/goals#' + goalId);
+  assert.equal((await call('member', challengeResource, { action: 'join' })).status, 200);
+  assert.equal((await call('member', challengeResource, { action: 'join' })).status, 200);
+  assert.equal((await call('member', challengeResource)).data.card.participants, 1);
+  assert.equal((await call('member', challengeResource, { action: 'progress', value: 3 })).status, 403);
+  assert.equal((await call('owner', challengeResource, { action: 'progress', value: 3 })).status, 200);
+  assert.equal((await call('member', challengeResource)).data.card.progress, 60);
+  assert.equal((await call('member', challengeResource, { action: 'leave' })).status, 200);
+  assert.equal((await call('member', challengeResource)).data.card.participants, 0);
+  console.log('PASS voluntary Challenge participation, aggregate progress and role restrictions');
+
+  const { rows: [group] } = await pool.query(
+    "INSERT INTO hive_cost_groups (hive_id, created_by, title) VALUES ($1,$2,'Fixture costs') RETURNING group_id",
+    [id, people.owner.user_id],
+  );
+  const { rows: [expense] } = await pool.query(
+    `INSERT INTO hive_expenses (group_id, paid_by, amount_cents, description, split_mode, created_by)
+     VALUES ($1,$2,4200,'Fixture expense','equal',$2) RETURNING expense_id`, [group.group_id, people.owner.user_id],
+  );
+  await pool.query('INSERT INTO hive_expense_shares VALUES ($1,$2,2100),($1,$3,2100)',
+    [expense.expense_id, people.member.user_id, people.owner.user_id]);
+  const costResource = await shareFixture('/hive/' + id + '/tools/split_costs/' + group.group_id + '#' + expense.expense_id);
+  const expenseCard = await call('member', costResource);
+  assert.equal(expenseCard.status, 200, JSON.stringify(expenseCard.data));
+  assert.equal(expenseCard.data.card.amount, 4200);
+  assert.equal(expenseCard.data.card.personalShare, 2100);
+  assert.equal(expenseCard.data.card.personalBalance, -2100);
+  assert.equal(expenseCard.data.card.transfers, undefined);
+  assert.equal((await call('outsider', costResource)).status, 404);
+  console.log('PASS expense cards expose only authorized totals and the viewing member share');
+
+  const memory = await fetch(base + '/api/posts', {
+    method: 'POST', headers: { cookie: cookie('owner'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hiveId: id, postType: 'memory', headline: 'Hive memory fixture', memoryDate: '2026-01-01',
+      memoryPlanId: planId, visibility: 'public', mediaUrl: '/api/private-media/fixture' }),
+  });
+  assert.equal(memory.status, 201, await memory.clone().text());
+  const memoryPost = (await memory.json()).post;
+  assert.equal(memoryPost.visibility, 'hive');
+  assert.equal(memoryPost.media_url, null);
+  assert.equal(memoryPost.memory_plan_id, planId);
+  const memories = await call('member', '/posts?kind=memory');
+  assert.ok(memories.data.posts.some(post => post.post_id === memoryPost.post_id));
+  assert.equal((await call('outsider', '/posts?kind=memory')).status, 403);
+  console.log('PASS Hive-only Memory reuses Posts and rejects unscoped media');
 
   if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = previousNodeEnv;

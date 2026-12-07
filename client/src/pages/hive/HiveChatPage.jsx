@@ -1,3 +1,4 @@
+import { icebreakers } from '../../lib/icebreakers.js';
 import { useRoomAppearance } from '../../components/chat/RoomAppearance.jsx';
 import { ChatAssetContext, ChatAssetText, useChatAssets } from '../../components/chat/ChatAssets.jsx';
 import RoomMessagePreferences from '../../components/chat/RoomMessagePreferences.jsx';
@@ -1221,6 +1222,15 @@ export default function HiveChatPage() {
   const [pinsOpen,    setPinsOpen]    = useState(false);
   const [metPromptDismissed, setMetPromptDismissed] = useState(false);
   const [preferencesRoom, setPreferencesRoom] = useState(null);
+  const [icebreakerIndex, setIcebreakerIndex] = useState(0);
+  const [icebreakerOpen, setIcebreakerOpen] = useState(false);
+  const prompts = icebreakers(hive?.category_name, hive?.icebreaker);
+  const prompt = prompts[icebreakerIndex % prompts.length];
+  function addIcebreaker() {
+    setDraftText(value => value.trim() ? value + '\n' + prompt : prompt);
+    setIcebreakerOpen(false);
+    composerRef.current?.focus();
+  }
   const [messageActions, setMessageActions] = useState(null);
   const [voiceRoom, setVoiceRoom] = useState(null);
   const [plusOpen,    setPlusOpen]    = useState(false);
@@ -2435,6 +2445,21 @@ export default function HiveChatPage() {
 
       {preferencesRoom === activeChannelId && activeChannelId && <RoomMessagePreferences
         key={activeChannelId} hiveId={hiveId} channelId={activeChannelId} onClose={() => setPreferencesRoom(null)} />}
+      {icebreakerOpen && <div className="hc-modal-overlay" onClick={() => setIcebreakerOpen(false)}>
+        <section className="hc-modal" role="dialog" aria-label="Icebreaker prompts" aria-modal="true"
+          onClick={event => event.stopPropagation()} onKeyDown={event => {
+            if (event.key === 'Escape') setIcebreakerOpen(false);
+          }}>
+          <div className="hc-modal-body">
+            <p>{prompt}</p>
+            <div className="hc-format-controls">
+              <button type="button" autoFocus onClick={() => setIcebreakerIndex(index => index + 1)}>Another prompt</button>
+              <button type="button" onClick={addIcebreaker}>Add to draft</button>
+              <button type="button" onClick={() => setIcebreakerOpen(false)}>Close</button>
+            </div>
+          </div>
+        </section>
+      </div>}
       {messageActions && activeChannelId && <MessageActionsDialog key={activeChannelId}
         hiveId={hiveId} channelId={activeChannelId} kind={messageActions.kind} sourceId={messageActions.source}
         draft={messageActions.kind === 'schedule' ? draftText : ''} markdown={markdownRoom === activeChannelId}
@@ -2741,6 +2766,8 @@ export default function HiveChatPage() {
                 <>
                   <div className="hc-plus-scrim" onClick={() => setPlusOpen(false)} />
                   <div className="hc-plus-menu" role="menu" aria-label="Add to this message">
+                    <button type="button" role="menuitem" className="hc-plus-item"
+                      onClick={() => { setPlusOpen(false); setIcebreakerOpen(true); }}>Icebreaker</button>
                     <button type="button" role="menuitem" className="hc-plus-item"
                             disabled={activeChannel?.attachments_disabled}
                             onClick={() => { setPlusOpen(false); imageInputRef.current?.click(); }}>

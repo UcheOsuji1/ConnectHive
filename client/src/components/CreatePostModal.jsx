@@ -35,6 +35,21 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
   const [postType,      setPostType]      = useState(initialPostType);
   const [headline,      setHeadline]      = useState('');
   const [body,          setBody]          = useState('');
+  const [memoryDate, setMemoryDate] = useState('');
+  const [memoryPlans, setMemoryPlans] = useState([]);
+  const [memoryPlanId, setMemoryPlanId] = useState('');
+  const [usePlanPhoto, setUsePlanPhoto] = useState(false);
+  useEffect(() => {
+    setMemoryPlanId('');
+    setUsePlanPhoto(false);
+    setMemoryPlans([]);
+    if (!hiveId || postType !== 'memory') return;
+    let active = true;
+    api.get('/api/hives/' + hiveId + '/plans?tab=past').then(data => {
+      if (active) setMemoryPlans(data.plans ?? []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [hiveId, postType]);
   const [photo, setPhoto] = useState(null);
   const [eventAt,       setEventAt]       = useState('');
   const [eventLocation, setEventLocation] = useState('');
@@ -69,7 +84,7 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
     setSaving(true);
     setError(null);
     try {
-      const mediaUrl = photo ? await uploadPhoto() : null;
+      const mediaUrl = photo && (personal || postType !== 'memory') ? await uploadPhoto() : null;
       const data = personal
         ? await api.post('/api/posts', { body: body.trim(), mediaUrl })
         : await api.post('/api/posts', {
@@ -79,6 +94,7 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
           body: body.trim() || null,
           postType,
           visibility,
+          ...(postType === 'memory' && { memoryDate, memoryPlanId, usePlanPhoto }),
           eventAt: postType === 'event' && eventAt ? new Date(eventAt).toISOString() : null,
           eventLocation: postType === 'event' && eventLocation.trim() ? eventLocation.trim() : null,
         });
@@ -203,6 +219,17 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
               </div>
 
               {photoField}
+              {postType === 'memory' && <div className="cpm-field">
+                <label>Memory date <input type="date" required value={memoryDate} onChange={event => setMemoryDate(event.target.value)} /></label>
+                <label>Related Plan <select value={memoryPlanId} onChange={event => {
+                  setMemoryPlanId(event.target.value); setUsePlanPhoto(false);
+                }}>
+                  <option value="">No Plan</option>
+                  {memoryPlans.map(plan => <option key={plan.post_id} value={plan.post_id}>{plan.headline}</option>)}
+                </select></label>
+                {memoryPlans.some(plan => plan.post_id === memoryPlanId && plan.media_url) &&
+                  <label><input type="checkbox" checked={usePlanPhoto} onChange={event => setUsePlanPhoto(event.target.checked)} /> Include the Plan photo</label>}
+              </div>}
               {postType === 'event' && (
                 <>
                   <div className="cpm-field">
@@ -229,7 +256,7 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
               )}
 
               {/* Visibility — shown only to owners/admins; defaults to 'hive' every open */}
-              {canSetPublic && (
+              {canSetPublic && postType !== 'memory' && (
                 <div className="cpm-field">
                   <label className="cpm-label">Who can see this</label>
                   <div className="cpm-visibility-row">

@@ -46,7 +46,7 @@ const REQUIRED = {
   hive_members: ['welcome_seen_at', 'onboarding_status', 'onboarding_screen', 'collab_role_id'],
   compatibility_scores: ['factors', 'scorer_version'],
   join_requests: ['role_id', 'portfolio_url'],
-  hive_posts: ['visibility', 'event_end_at', 'plan_type', 'cancelled_at', 'series_id', 'series_index', 'chat_source_message_id',
+  hive_posts: ['memory_date', 'memory_plan_id', 'memory_use_plan_photo', 'visibility', 'event_end_at', 'plan_type', 'cancelled_at', 'series_id', 'series_index', 'chat_source_message_id',
                'hidden_at', 'hidden_reason'],
   event_rsvps: ['updated_at'],
   messages: ['message_format', 'channel_id', 'edited_at', 'deleted_at', 'pinned_at', 'pinned_by',
@@ -61,6 +61,8 @@ const REQUIRED = {
                            'source_idea_id', 'source_trip_item_id'],
   hive_time_polls: ['pending_suggestion_id'],
   hive_notification_prefs: ['costs', 'matches', 'opportunities', 'tasks', 'posts'],
+  hive_goals: ['is_challenge'],
+  hive_goal_participants: ['goal_id', 'user_id'],
   hive_channels: ['kind', 'created_for', 'room_section', 'background_preset', 'staff_posts_only', 'attachments_disabled', 'access_mode', 'access_member_ids', 'access_role_ids'],
   notifications: ['group_key', 'group_count', 'updated_at'],
   // New tables (Prompt 69/70) — an empty column list still catches the

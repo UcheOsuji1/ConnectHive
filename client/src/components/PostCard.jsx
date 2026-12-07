@@ -625,6 +625,10 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
       {/* ── Event badge ── */}
       </>}
       {homeLayout && followBtn && <div className="th-post-follow">{followBtn}</div>}
+      {post.post_type === 'memory' && <div className="post-event-badge">
+        Memory {post.memory_date && <time dateTime={post.memory_date.slice(0,10)}>{new Date(post.memory_date.slice(0,10) + 'T12:00:00').toLocaleDateString()}</time>}
+        {post.memory_plan_id && <a href={'/hive/' + post.hive_id + '/events/' + post.memory_plan_id}>Open related Plan</a>}
+      </div>}
       {post.post_type === 'event' && <div className="post-event-badge">🗓 Event</div>}
 
       {/* ── Content ── */}

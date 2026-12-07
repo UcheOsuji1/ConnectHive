@@ -1,3 +1,4 @@
+import { chatResource } from '../controllers/chatResourcesController.js';
 import { listMessageActions, createMessageAction, changeMessageAction } from '../controllers/hiveMessageActions.js';
 import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -61,6 +62,8 @@ router.get('/upload-signature',             getUploadSignature);
 router.get('/conversations',                listConversations);
 router.post('/conversations',               openConversation);
 router.get('/conversations/:id',            getConversation);
+router.get('/conversations/:id/messages/:messageId/resource', chatResource(true));
+router.post('/conversations/:id/messages/:messageId/resource', chatResource(true));
 router.get('/conversations/:id/messages/:messageId/link-preview', rateLimit({
   windowMs: 60_000, limit: 12, keyGenerator: req => req.userId, standardHeaders: true, legacyHeaders: false,
 }), getDmLinkPreview);

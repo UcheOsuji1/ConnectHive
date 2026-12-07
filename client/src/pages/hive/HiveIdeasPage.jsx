@@ -1,3 +1,4 @@
+import { socket } from '../../lib/socket.js';
 import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
@@ -125,7 +126,12 @@ export default function HiveIdeasPage() {
       .then(d => { setIdeas(d.ideas ?? []); setDone(d.done ?? []); })
       .catch(() => { setIdeas([]); setDone([]); });
   }, [hiveId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const refresh = event => { if (event.hive_id === hiveId) load(); };
+    socket.on('idea_updated', refresh);
+    return () => socket.off('idea_updated', refresh);
+  }, [hiveId, load]);
 
   async function vote(idea) {
     setIdeas(prev => prev.map(i => i.idea_id === idea.idea_id ? { ...i, my_vote: true, vote_count: i.vote_count + 1 } : i));

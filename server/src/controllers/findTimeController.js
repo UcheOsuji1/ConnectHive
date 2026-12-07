@@ -266,28 +266,37 @@ export const answerTimePollSlot = async (req, res) => {
 
     const { rows: [poll] } = await query(`SELECT * FROM hive_time_polls WHERE poll_id = $1`, [req.params.pollId]);
     if (!poll || poll.hive_id !== hiveId) return res.status(404).json({ error: 'Poll not found.' });
-    if (poll.status !== 'open') return res.status(400).json({ error: 'This poll is no longer open.' });
-
     const { slotId, answer } = req.body ?? {};
     if (!['works', 'if_needed', 'cant', 'clear'].includes(answer)) {
-      return res.status(400).json({ error: 'answer must be "works", "if_needed", "cant" or "clear".' });
+      return res.status(400).json({ error: 'Choose a valid availability response.' });
     }
-    const { rows: [slot] } = await query(
-      `SELECT slot_id FROM hive_time_poll_slots WHERE slot_id = $1 AND poll_id = $2`,
-      [slotId, req.params.pollId],
-    );
-    if (!slot) return res.status(400).json({ error: 'That slot does not belong to this poll.' });
-
-    if (answer === 'clear') {
-      await query(`DELETE FROM hive_time_poll_answers WHERE slot_id = $1 AND user_id = $2`, [slotId, req.userId]);
-    } else {
-      await query(
-        `INSERT INTO hive_time_poll_answers (slot_id, user_id, answer)
-         VALUES ($1,$2,$3)
-         ON CONFLICT (slot_id, user_id) DO UPDATE SET answer = EXCLUDED.answer`,
-        [slotId, req.userId, answer],
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const { rowCount } = await client.query(
+        `SELECT 1 FROM hive_time_polls p JOIN hive_time_poll_slots s USING (poll_id)
+          WHERE p.poll_id = $1 AND p.hive_id = $2 AND s.slot_id = $3 AND p.status = 'open'
+            AND (p.closes_at IS NULL OR p.closes_at > clock_timestamp()) FOR SHARE OF p, s`,
+        [poll.poll_id, hiveId, slotId],
       );
-    }
+      if (!rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'This poll or slot is closed or unavailable.' });
+      }
+      if (answer === 'clear') {
+        await client.query('DELETE FROM hive_time_poll_answers WHERE slot_id = $1 AND user_id = $2', [slotId, req.userId]);
+      } else {
+        await client.query(
+          `INSERT INTO hive_time_poll_answers (slot_id, user_id, answer) VALUES ($1,$2,$3)
+           ON CONFLICT (slot_id, user_id) DO UPDATE SET answer = EXCLUDED.answer`,
+          [slotId, req.userId, answer],
+        );
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
 
     const loaded = await loadPollWithSlots(req.params.pollId);
     const shaped = shapePoll(loaded, req.userId);

@@ -38,6 +38,7 @@ export default function HiveHomePage() {
   const [data, setData]       = useState(null);
   const [error, setError]     = useState(null);
   const [forbidden, setForbidden] = useState(false);
+  const [onlyMemories, showMemories] = useState(false);
   const [posts, setPosts]     = useState([]);
   const [postsLoading, setPostsLoading] = useState(true);
   const [postsError, setPostsError] = useState(null);
@@ -68,17 +69,19 @@ export default function HiveHomePage() {
   const loadPosts = useCallback(() => {
     setPostsLoading(true);
     setPostsError(null);
-    api.get(`/api/hives/${hiveId}/posts`)
+    api.get(`/api/hives/${hiveId}/posts` + (onlyMemories ? '?kind=memory' : ''))
       .then(d => setPosts(d.posts ?? []))
       .catch(e => setPostsError(e?.data?.error ?? 'Could not load updates.'))
       .finally(() => setPostsLoading(false));
-  }, [hiveId]);
+  }, [hiveId, onlyMemories]);
 
   useEffect(() => { loadPosts(); }, [loadPosts]);
 
   useEffect(() => {
-    if (newPost) setPosts(prev => [newPost, ...prev.filter(p => p.post_id !== newPost.post_id)]);
-  }, [newPost]);
+    if (!newPost) return;
+    if (onlyMemories) { if (newPost.post_type === 'memory') loadPosts(); }
+    else setPosts(prev => [newPost, ...prev.filter(p => p.post_id !== newPost.post_id)]);
+  }, [newPost, onlyMemories, loadPosts]);
 
   // ── Live presence ────────────────────────────────────────────────────────
   // Same shared socket singleton HiveChatPage uses — never a second connection.
@@ -252,6 +255,10 @@ export default function HiveHomePage() {
           )}
         </div>
 
+        <div className="hc-format-controls" aria-label="Hive post filters">
+          <button type="button" aria-pressed={!onlyMemories} onClick={() => showMemories(false)}>All updates</button>
+          <button type="button" aria-pressed={onlyMemories} onClick={() => showMemories(true)}>Memories</button>
+        </div>
         {postsLoading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[1, 2].map(i => <div key={i} className="hh-skel" style={{ height: 130 }} />)}
@@ -266,7 +273,7 @@ export default function HiveHomePage() {
         ) : posts.length === 0 ? (
           <div className="hh-card">
             <div className="hh-empty">
-              <div className="hh-empty-strong">No posts yet.</div>
+              <div className="hh-empty-strong">{onlyMemories ? 'No memories yet.' : 'No posts yet.'}</div>
               {isOwner && <div>Share the first update with your Hive.</div>}
             </div>
           </div>

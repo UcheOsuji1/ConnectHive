@@ -75,7 +75,11 @@ export async function verifyMessagingApp({ appBase, apiBase, hiveId, channelId, 
     await input.fill('/hive/' + hiveId + '/events/' + postId);
     await author.getByRole('button', { name: 'Send message' }).click();
     await author.getByRole('button', { name: 'Preview plan' }).last().click();
-    await expect(author.getByRole('complementary', { name: 'Link preview' }).getByRole('link')).toBeVisible();
+    const planCard = author.getByRole('complementary', { name: 'Link preview' });
+    await expect(planCard.getByRole('link')).toBeVisible();
+    await planCard.getByRole('button', { name: 'Going', exact: true }).click();
+    await expect(planCard).toContainText('Your RSVP is going.');
+    await planCard.screenshot({ path: join(tmpdir(), 'truehive-8-plan-card.png') });
     await input.fill('/hive/' + otherHiveId + '/events/' + postId);
     await author.getByRole('button', { name: 'Send message' }).click();
     await author.getByRole('button', { name: 'Preview plan' }).last().click();
@@ -165,4 +169,33 @@ export async function verifyMessagingApp({ appBase, apiBase, hiveId, channelId, 
   } finally {
     await browser.close();
   }
+}
+
+
+export async function verifyInteractiveTools({ appBase, apiBase, hiveId, channelId, pollId, user }) {
+  const browser = await chromium.launch();
+  try {
+    const context = await fixtureContext(browser, apiBase, user);
+    const page = await context.newPage();
+    await page.goto(appBase + '/hive/' + hiveId + '/chat/' + channelId);
+    await page.getByRole('button', { name: 'Preview availability poll' }).click();
+    const card = page.getByRole('complementary', { name: 'Link preview' });
+    const slot = card.getByRole('combobox').first();
+    await slot.selectOption('if_needed');
+    await expect(slot).toHaveValue('if_needed');
+    const canonical = await fetch(apiBase + '/api/hives/' + hiveId + '/tools/find_time/polls/' + pollId, {
+      headers: { cookie: user.cookie },
+    });
+    expect((await canonical.json()).poll.slots[0].viewer_answer).toBe('if_needed');
+    await card.screenshot({ path: join(tmpdir(), 'truehive-8-availability-card.png') });
+    await page.getByRole('button', { name: 'Add to this message' }).click();
+    await page.getByRole('menuitem', { name: 'Icebreaker' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Icebreaker prompts' });
+    const before = await dialog.locator('p').textContent();
+    await dialog.getByRole('button', { name: 'Another prompt' }).click();
+    await expect(dialog.locator('p')).not.toHaveText(before);
+    await dialog.getByRole('button', { name: 'Add to draft' }).click();
+    await expect(page.getByRole('textbox', { name: 'Message input' })).not.toHaveValue('');
+    console.log('PASS authenticated Chromium availability voting and explicit icebreaker drafting');
+  } finally { await browser.close(); }
 }

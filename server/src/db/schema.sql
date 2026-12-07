@@ -2690,3 +2690,17 @@ CREATE TABLE IF NOT EXISTS hive_room_appearance (
   settings JSONB NOT NULL DEFAULT '{}'::jsonb,
   image BYTEA CHECK (octet_length(image) BETWEEN 1 AND 2097152)
 );
+
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS memory_date DATE;
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS memory_plan_id UUID REFERENCES hive_posts(post_id) ON DELETE SET NULL;
+ALTER TABLE hive_posts DROP CONSTRAINT IF EXISTS hive_posts_post_type_check;
+ALTER TABLE hive_posts ADD CONSTRAINT hive_posts_post_type_check
+  CHECK (post_type IN ('update','event','milestone','welcome','completion','memory'));
+ALTER TABLE hive_goals ADD COLUMN IF NOT EXISTS is_challenge BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS hive_goal_participants (
+  goal_id UUID NOT NULL REFERENCES hive_goals(goal_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  PRIMARY KEY (goal_id, user_id)
+);
+
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS memory_use_plan_photo BOOLEAN NOT NULL DEFAULT FALSE;

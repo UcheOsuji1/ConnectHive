@@ -1,3 +1,4 @@
+import { isUuid } from '../lib/isUuid.js';
 import { query } from '../db/index.js';
 import { createNotification } from './notificationsController.js';
 import { getMembership } from '../lib/hiveMembership.js';
@@ -38,10 +39,15 @@ export const REACTIONS = ['like', 'love', 'haha', 'wow', 'sad', 'wave'];
 // ── Shared SELECT (userId always = $1; caller appends WHERE/ORDER/LIMIT) ─────
 export const FEED_SELECT = `
   SELECT
-    p.post_id, p.hive_id, p.author_user_id, p.post_type, p.visibility,
+    p.post_id, p.hive_id, p.author_user_id, p.post_type, p.visibility, p.memory_date, p.memory_plan_id,
     CASE WHEN p.hidden_at IS NOT NULL THEN NULL ELSE p.headline   END AS headline,
     CASE WHEN p.hidden_at IS NOT NULL THEN NULL ELSE p.body       END AS body,
-    CASE WHEN p.hidden_at IS NOT NULL THEN NULL ELSE p.media_url  END AS media_url,
+    CASE WHEN p.hidden_at IS NOT NULL THEN NULL
+      WHEN p.post_type = 'memory' AND p.memory_use_plan_photo THEN (
+        SELECT plan.media_url FROM hive_posts plan WHERE plan.post_id = p.memory_plan_id
+          AND plan.hive_id = p.hive_id AND plan.post_type = 'event' AND plan.hidden_at IS NULL
+          AND plan.media_url LIKE 'https://res.cloudinary.com/%'
+      ) ELSE p.media_url END AS media_url,
     p.hidden_reason AS hidden,
     p.event_at, p.event_location, p.created_at,
     EXISTS(SELECT 1 FROM saved_home_posts WHERE post_id=p.post_id AND user_id=$1) AS is_saved,
@@ -267,7 +273,7 @@ async function createPersonalPost(req, res) {
 
 export const createPost = async (req, res) => {
   try {
-    const { hiveId, headline, body, mediaUrl, postType, eventAt, eventLocation, visibility } = req.body;
+    const { hiveId, headline, body, mediaUrl, postType, eventAt, eventLocation, visibility, memoryDate, memoryPlanId, usePlanPhoto } = req.body;
     if (!hiveId) return await createPersonalPost(req, res);
     if (!headline?.trim()) {
       return res.status(400).json({ error: 'Headline and hiveId are required.' });
@@ -279,24 +285,45 @@ export const createPost = async (req, res) => {
     if (!member || !['owner', 'admin'].includes(member.role)) {
       return res.status(403).json({ error: 'Only Hive owners and admins can post.' });
     }
+    const isMemory = postType === 'memory';
+    let includePlanPhoto = false;
+    if (isMemory) {
+      const date = typeof memoryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(memoryDate)
+        ? new Date(memoryDate + 'T00:00:00Z') : null;
+      if (!date || !Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== memoryDate) {
+        return res.status(400).json({ error: 'Choose a valid date for the memory.' });
+      }
+      if (memoryPlanId) {
+        if (!isUuid(memoryPlanId)) return res.status(400).json({ error: 'Choose an existing Plan.' });
+        const { rows: [plan] } = await query(
+          "SELECT media_url FROM hive_posts WHERE hive_id = $1 AND post_id = $2 AND post_type = 'event' AND hidden_at IS NULL",
+          [hiveId, memoryPlanId],
+        );
+        if (!plan) return res.status(404).json({ error: 'Plan unavailable.' });
+        includePlanPhoto = usePlanPhoto === true && Boolean(plan.media_url?.startsWith('https://res.cloudinary.com/'));
+      }
+    }
     // Only owners/admins may set 'public'; any other value (or role) silently defaults to 'hive'.
-    const safeVisibility = (visibility === 'public' && ['owner', 'admin'].includes(member.role))
+    const safeVisibility = (!isMemory && visibility === 'public' && ['owner', 'admin'].includes(member.role))
       ? 'public'
       : 'hive';
     const { rows: [inserted] } = await query(
       `INSERT INTO hive_posts
-         (hive_id, author_user_id, post_type, headline, body, media_url, event_at, event_location, visibility)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         (hive_id, author_user_id, post_type, headline, body, media_url, event_at, event_location, visibility, memory_date, memory_plan_id, memory_use_plan_photo)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        RETURNING post_id`,
       [
         hiveId, req.userId,
         postType || 'update',
         headline.trim(),
         body?.trim()          || null,
-        mediaUrl?.trim()      || null,
+        isMemory ? null : mediaUrl?.trim() || null,
         eventAt               || null,
         eventLocation?.trim() || null,
         safeVisibility,
+        isMemory ? memoryDate : null,
+        isMemory ? memoryPlanId || null : null,
+        includePlanPhoto,
       ],
     );
     const { rows: [post] } = await query(
@@ -367,16 +394,17 @@ export const getHivePosts = async (req, res) => {
     if (!access.is_member && !access.is_following) {
       return res.status(403).json({ error: 'You must be a member of this Hive.' });
     }
+    const memories = req.query.kind === 'memory';
     const visibilityClause = access.is_member ? '' : `AND p.visibility = 'public'`;
 
     const limit  = Math.min(Number(req.query.limit)  || 20, 50);
     const offset = Number(req.query.offset) || 0;
     const { rows: posts } = await query(
       `${FEED_SELECT}
-       WHERE p.hive_id = $2 ${visibilityClause}
-       ORDER BY p.created_at DESC
+       WHERE p.hive_id = $2 ${visibilityClause} AND (NOT $5::boolean OR p.post_type = 'memory')
+       ORDER BY CASE WHEN $5 THEN p.memory_date END DESC NULLS LAST, p.created_at DESC
        LIMIT $3 OFFSET $4`,
-      [req.userId, hiveId, limit, offset],
+      [req.userId, hiveId, limit, offset, memories],
     );
     res.json({ posts: await attachTopComments(posts) });
   } catch (err) {
@@ -691,11 +719,14 @@ export const updatePostVisibility = async (req, res) => {
     }
 
     const { rows: [post] } = await query(
-      'SELECT hive_id, visibility FROM hive_posts WHERE post_id=$1',
+      'SELECT hive_id, visibility, post_type FROM hive_posts WHERE post_id=$1',
       [req.params.id],
     );
     if (!post) return res.status(404).json({ error: 'Post not found.' });
     if (!post.hive_id) return res.status(400).json({ error: 'Personal posts have no visibility setting.' });
+    if (post.post_type === 'memory' && visibility === 'public') {
+      return res.status(400).json({ error: 'Hive memories are shared with the Hive.' });
+    }
 
     const member = await getMembership(post.hive_id, req.userId);
     if (!member) {

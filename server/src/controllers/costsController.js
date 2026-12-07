@@ -1,3 +1,4 @@
+import { getIO } from '../realtime/socket.js';
 // Split costs (Prompt 62 Part 1, tool_key = 'split_costs'). TrueHive never
 // moves money — this is a ledger plus deep links to each person's own
 // payment app. All amounts are integer cents throughout.
@@ -162,12 +163,13 @@ export const getCostGroup = async (req, res) => {
               e.paid_by, e.created_by, e.created_at, e.deleted_at,
               pr.full_name AS paid_by_name, pr.profile_photo_url AS paid_by_photo,
               (SELECT COUNT(*)::int FROM hive_expense_shares s WHERE s.expense_id = e.expense_id) AS participant_count,
+              (SELECT s.share_cents FROM hive_expense_shares s WHERE s.expense_id = e.expense_id AND s.user_id = $2) AS viewer_share_cents,
               (SELECT MAX(at) FROM hive_expense_events ev WHERE ev.expense_id = e.expense_id AND ev.action = 'edited') AS last_edited_at
          FROM hive_expenses e
          LEFT JOIN profiles pr ON pr.user_id = e.paid_by
         WHERE e.group_id = $1 AND e.deleted_at IS NULL
         ORDER BY e.created_at DESC`,
-      [req.params.groupId],
+      [req.params.groupId, req.userId],
     );
 
     const balanceRows = await computeBalances(req.params.groupId);
@@ -302,6 +304,7 @@ export const createExpense = async (req, res) => {
       client.release();
     }
 
+    resourceChanged(hiveId, req.params.groupId);
     res.status(201).json({ expense_id: expenseId });
 
     // Notify everyone whose share isn't zero, except the person who added it.
@@ -414,6 +417,7 @@ export const editExpense = async (req, res) => {
       client.release();
     }
 
+    resourceChanged(hiveId, e.group_id);
     res.json({ expense_id: e.expense_id });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -434,6 +438,7 @@ export const deleteExpense = async (req, res) => {
        VALUES ($1,$2,'deleted',$3)`,
       [e.expense_id, req.userId, JSON.stringify({ amount_cents: e.amount_cents, description: e.description })],
     );
+    resourceChanged(hiveId, e.group_id);
     res.json({ deleted: true });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -550,3 +555,8 @@ export const deleteSettlement = async (req, res) => {
     res.status(500).json({ error: 'Failed to delete the settlement.' });
   }
 };
+
+function resourceChanged(hiveId, id) {
+  try { getIO().to('hive:' + hiveId).emit('cost_group_updated', { hive_id: hiveId, group_id: id }); }
+  catch { /* Resource state is available from its canonical endpoint. */ }
+}

@@ -1377,3 +1377,10 @@
 .hc-custom-settings ul { list-style: none; padding: 0; }
 .hc-custom-settings li { padding-block: .4rem; }
 .hc-custom-preview { min-height: 5rem; width: 100%; border-radius: .5rem; overflow: hidden; }
+
+.hc-resource-actions { display: grid; gap: .4rem; }
+.hc-resource-actions ul { margin: 0; padding-inline-start: 1rem; }
+.hc-resource-actions li, .hc-resource-actions form { margin-block: .3rem; }
+.hc-resource-actions li button, .hc-resource-actions select { margin-inline-start: .5rem; }
+.hc-resource-actions input[type='number'] { width: 6rem; }
+.hc-resource-actions progress { max-width: 100%; }
