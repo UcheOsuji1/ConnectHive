@@ -1,4 +1,4 @@
-﻿# Hive Dashboard and Chat feature audit
+# Hive Dashboard and Chat feature audit
 
 ## Phase 0 checkpoint
 
@@ -420,4 +420,37 @@ The release-readiness pass fixed unavailable calling controls, profile call init
 
 The tested signaling outage recovered without starting capture. Direct, hosted and dedicated grant concurrency held in the tested cases. A new worker retried failed hosted termination, and cleanup for the ended generation left replacement participants connected. Voluntary Hive leave and fixture Hive deletion removed connected media, denied new grants and revoked socket access.
 
-Hive Live is ready for local development testing. Production RTC stays disabled. Cached-token replay and production private-media confidentiality remain unresolved. There was no schema change for this increment. See [the release-readiness matrix](./hive-live-release-readiness.md), [the physical device checklist](./hive-live-manual-testing.md), and [the production architecture decision](./hive-live-production-architecture.md). Runtime and verification changes are in `9d53d6f`. Increment 6 has not started.
+Hive Live is ready for local development testing. Production RTC stays disabled. Cached-token replay and production private-media confidentiality remain unresolved. There was no schema change for this increment. See [the release-readiness matrix](./hive-live-release-readiness.md), [the physical device checklist](./hive-live-manual-testing.md), and [the production architecture decision](./hive-live-production-architecture.md). Runtime and verification changes are in `9d53d6f`.
+
+## Increment 6 advanced messaging
+
+The baseline already provided room permissions, posting and attachment restrictions, protected media, replies, edits, deletion, threads, reactions, pins, mentions, search, bookmarks, unread counts, typing, drafts, appearance and conversation-to-Plan. The new features reuse those paths, Socket.IO, the existing background-job startup and the notification bell.
+
+| Acceptance question | Result |
+|---|---|
+| 1. Can members record, preview, send and play voice messages? | Yes in Hive Chat, including private pair rooms. The composer supports explicit microphone activation, elapsed time, stop, cancel, preview, discard and explicit sending. Standalone Private Messages recording remains open. |
+| 2. Do recordings work with Hive Live disabled? | Yes. Authenticated Chromium recorded, sent and played a synthetic microphone capture with production RTC disabled and credentials cleared. Physical-device testing remains open. |
+| 3. Are recordings protected by room and message authorization? | Yes. Upload and playback reuse room and attachment permissions, validated storage and authenticated range delivery. Tests covered Hive-wide and private pair access. Future requests check current privileges. Buffered or downloaded bytes can remain on a recipient device. Voice-specific browser coverage after restricted-room revocation remains open. |
+| 4. Do external previews work safely? | Opt-in, dismissible text cards show title, description, domain and destination where available. The server validates and pins DNS results, rechecks redirects, bounds time, bytes and concurrent work, rate-limits requests and caches metadata. Cards render text. Thumbnails and live controlled timeout and oversized-response checks remain open. |
+| 5. Are internal previews permission-aware? | Yes for Plans and events, Hive Docs, sign-up lists and availability polls. Resource APIs independently authorize reads. Chromium covered an authorized Plan and cross-Hive denial. Goals, Ideas, member profiles, shared resources and complete deleted or archived-resource tests remain open. |
+| 6. Does formatting preserve existing messages and prevent unsafe content? | New messages opt into allowlisted Markdown with sanitized underline and hyperlinks. Historical messages keep their original bodies and plain-text default. Hive Chat, Private Messages and thread roots render formatting. Some thread replies, search, notification and other excerpts stay plain. Full surface and browser XSS regression coverage remains open. |
+| 7. Can scheduling survive worker restart without duplicate delivery? | Yes for tested text messages in Hive Chat. PostgreSQL stores UTC timestamps and commits the message and delivered job state together. Tests covered a fresh worker and competing claims. The composer displays browser-local time and rejects nonexistent local times. Repeated-hour DST selection, cancellation at the delivery boundary, attachment scheduling and standalone Private Messages scheduling remain open. |
+| 8. Does scheduled delivery recheck permissions? | Yes. The worker checks current author eligibility, Hive and room availability, posting rules and private pair restrictions. The integration verified blocked delivery after permission loss. Authors can see failures privately. Dedicated scheduled tests for each archive and role transition remain open. |
+| 9. Can members create and receive private reminders? | Yes in Hive Chat. Options include relative presets and custom date and time, with listing, editing and cancellation. Tests verified private delivery, source deletion and reminder suppression. An unavailable source produces generic copy. Dedicated reminder restart, concurrency, timezone and source-access revocation checks remain open. |
+| 10. Do notification preferences work and persist? | Tested room defaults, all, mentions-only and mute persist on refresh and through API reads. The room also stores reply and reminder preferences. Existing Hive and Private Messages mute settings are reused. Thread following, additional global DM preferences and a dedicated logout/login test remain open. |
+| 11. Which other original requirements remain incomplete? | The gaps above, GIF availability review, physical microphone compatibility, full keyboard and assistive-technology checks, full per-control responsive and theme coverage, and full Tools and billing regression coverage. |
+
+### Implementation files and rollout
+
+- Client changes cover the Hive Chat and Private Messages pages, the thread panel, shared Markdown sanitization, composer controls, protected audio playback, previews, message actions, room preferences and related styles. AudioWorklet emits mono 16 kHz 16-bit PCM WAV with a 45-second client cap, using the existing server decoder and byte limits. Microphone access requires a browser with AudioWorklet support in a secure context.
+- Server changes cover Hive and Private Messages routes and controllers, private attachment handling, link metadata fetching, worker startup, durable message actions, schema and startup guards. Link previews send the requested destination URL, including its query string, to the destination. Cards avoid third-party image requests. Internal previews retain the message link and read the current resource from its authorized API.
+- Apply the additive schema with npm run db:migrate --prefix server in approved development or staging before starting compatible application versions. This adds format and recording metadata and tables for durable actions and room preferences. Historical bodies and existing media are preserved. For rollback, retain additive schema and protected attachment reads. Review pending jobs before pausing the worker. Compatible workers can resume retained pending jobs.
+- Local implementation commit 08a7d74 contains the code and automated checks. Production Hive Live stays disabled. The existing Hive Live release gates remain in hive-live-release-readiness.md. This increment involved no production deployment, remote push, live billing change or external service provisioning.
+
+### Verification evidence
+
+- From server, node --test src/checks/chat-link-preview.test.mjs passed three tests with controlled DNS and transport fixtures.
+- From server, node --import ./src/checks/prompt73a-postgres-preload.mjs ./src/checks/hive-chat-modernization.integration.mjs passed 20 checkpoints using disposable loopback PostgreSQL through STAGING_DATABASE_URL and HIVE_MESSAGING_APP_BASE=http://127.0.0.1:5173. The run included Socket.IO, authenticated Chromium, synthetic microphone input, permission denial, protected byte ranges, scheduling and reminder privacy.
+- From client, npm.cmd run build passed with the existing Vite chunk-size warning. With HIVE_CHAT_BASE=http://127.0.0.1:4173 and HIVE_CHAT_ASSERT_RTC_DISABLED=1, node src/checks/hive-chat-modernization.mjs passed five owner, administrator, member and outsider fixtures across desktop, tablet, mobile, light and dark.
+- The local temporary archive truehive-increment6-screenshots.zip contains voice preview, scheduling and room preference captures at 850px and 390px. The responsive checks do not establish full theme or accessibility coverage.
+- Release validation still needs physical microphones on target browsers and devices. A staging rollout requires approval.
