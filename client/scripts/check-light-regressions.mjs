@@ -48,6 +48,12 @@ const CSS_FILES = [
   'client/src/styles/hive-dashboard-layout.css',
   'client/src/styles/hive-home.css',
   'client/src/styles/hive.css',
+  // Prompt 102b Parts 1-2.
+  'client/src/styles/hive-plans.css',
+  'client/src/styles/hive-members.css',
+  'client/src/styles/hive-tasks.css',
+  'client/src/styles/create-hive.css',
+  'client/src/styles/admin-reports.css',
 ];
 
 // Token-defining files: their *light* (:root, not :root[data-theme="dark"])
