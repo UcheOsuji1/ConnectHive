@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -12,6 +12,7 @@ process.env.JWT_SECRET = randomBytes(32).toString('hex');
 process.env.BILLING_ENABLED = 'off';
 const { pool } = await import('../db/index.js');
 const { default: hives } = await import('../routes/hives.js');
+const { default: notifications } = await import('../routes/notifications.js');
 const { default: dm } = await import('../routes/dm.js');
 const { default: users } = await import('../routes/users.js');
 const { initSocket } = await import('../realtime/socket.js');
@@ -21,6 +22,7 @@ const app = express();
 app.use(express.json(), cookieParser());
 app.use('/api/hives', hives);
 app.use('/api/dm', dm);
+app.use('/api/notifications', notifications);
 app.use('/api/users', users);
 const server = app.listen(0, '127.0.0.1');
 await new Promise(resolve => server.once('listening', resolve));
@@ -606,15 +608,157 @@ try {
   assert.deepEqual(withdrawn, { title: 'A message you saved a reminder for is unavailable', link: null, body: null });
   console.log('PASS private reminder notification and persistent room preference suppression');
 
+  function direct(role, path, body, method = body ? 'POST' : 'GET') {
+    const binary = Buffer.isBuffer(body);
+    return fetch(base + '/api/dm' + path, {
+      method, headers: { cookie: cookie(role), 'Content-Type': binary ? 'audio/wav' : 'application/json' },
+      body: binary ? body : body ? JSON.stringify(body) : undefined,
+    });
+  }
+  const firstDm = await direct('member', '/messages', { toUserId: people.owner.user_id, body: 'Private test thread' });
+  assert.equal(firstDm.status, 201, await firstDm.clone().text());
+  const conversationId = (await firstDm.json()).conversation_id;
+  const dmPath = '/conversations/' + conversationId;
+  const incomingRecording = new Promise(resolve => owner.once('dm_message', resolve));
+  const recordingUpload = await direct('member', dmPath + '/recordings', recorded);
+  assert.equal(recordingUpload.status, 201, await recordingUpload.clone().text());
+  const dmRecording = (await recordingUpload.json()).message;
+  assert.equal((await incomingRecording).message.recording_id, dmRecording.recording_id);
+  const voicePath = dmPath + '/recordings/' + dmRecording.recording_id;
+  assert.equal((await direct('owner', voicePath)).status, 200);
+  assert.equal((await direct('admin', voicePath)).status, 404);
+  assert.ok((await (await direct('owner', dmPath + '/messages')).json()).messages.some(
+    item => item.recording_id === dmRecording.recording_id,
+  ));
+  assert.equal((await direct('member', dmPath + '/recordings', Buffer.from('invalid WAV'))).status, 400);
+  const dmActions = dmPath + '/message-actions';
+  const dmScheduled = await direct('member', dmActions, { kind: 'schedule', due_at: due, message_text: 'Private schedule' });
+  assert.equal(dmScheduled.status, 201, await dmScheduled.clone().text());
+  const dmActionId = (await dmScheduled.json()).action_id;
+  assert.equal((await direct('member', dmActions + '/' + dmActionId, { due_at: due, message_text: 'Edited private schedule' }, 'PATCH')).status, 200);
+  assert.deepEqual((await (await direct('owner', dmActions)).json()).actions, []);
+  await forceDue(dmActionId);
+  await Promise.all([worker(), worker()]);
+  assert.equal((await pool.query("SELECT 1 FROM dm_messages WHERE body = 'Edited private schedule'")).rowCount, 1);
+  const blockedSchedule = await (await direct('member', dmActions, { kind: 'schedule', due_at: due, message_text: 'Blocked private schedule' })).json();
+  await pool.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1,$2)', [people.owner.user_id, people.member.user_id]);
+  try {
+    await forceDue(blockedSchedule.action_id);
+    await runHiveMessageAction();
+    assert.equal((await direct('owner', voicePath)).status, 404);
+    assert.equal((await pool.query("SELECT 1 FROM dm_messages WHERE body = 'Blocked private schedule'")).rowCount, 0);
+    assert.equal((await pool.query('SELECT state FROM hive_message_actions WHERE action_id = $1', [blockedSchedule.action_id])).rows[0].state, 'failed');
+  } finally {
+    await pool.query('DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [people.owner.user_id, people.member.user_id]);
+  }
+  console.log('PASS standalone Private Messages WAV authorization and durable scheduling with block revalidation');
+
+  const privatePath = '/api/hives/' + id + '/channels/' + general.channel_id + '/private-images';
+  async function stagedRecording() {
+    const response = await fetch(base + privatePath + '?recording=1', {
+      method: 'PUT', headers: { cookie: cookie('owner'), 'content-type': 'audio/wav' }, body: recorded,
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    return (await response.json()).private_image_id;
+  }
+  const stagedId = await stagedRecording();
+  const withAttachment = await call('owner', actionsPath, { kind: 'schedule', due_at: due, attachment_ids: [stagedId] });
+  assert.equal(withAttachment.status, 201, JSON.stringify(withAttachment.data));
+  const mediaPath = privatePath + '/' + stagedId;
+  assert.equal((await image('member', mediaPath)).status, 404);
+  await forceDue(withAttachment.data.action_id);
+  await Promise.all([worker(), worker()]);
+  assert.equal((await image('member', mediaPath)).status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM message_attachments WHERE private_image_id = $1', [stagedId])).rowCount, 1);
+  const canceledId = await stagedRecording();
+  const pendingAttachment = await call('owner', actionsPath, { kind: 'schedule', due_at: due, attachment_ids: [canceledId] });
+  assert.equal(pendingAttachment.status, 201);
+  assert.equal((await call('owner', actionsPath + '/' + pendingAttachment.data.action_id, undefined, 'DELETE')).status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM hive_private_images WHERE image_id = $1', [canceledId])).rowCount, 0);
+  console.log('PASS scheduled protected attachment remains private until atomic delivery and cancellation deletes pending bytes');
+
+  const deniedFile = await stagedRecording();
+  const deniedAttachment = await call('owner', actionsPath, { kind: 'schedule', due_at: due, attachment_ids: [deniedFile] });
+  assert.equal(deniedAttachment.status, 201);
+  assert.equal((await call('owner', generalPath, { attachments_disabled: true }, 'PATCH')).status, 200);
+  await forceDue(deniedAttachment.data.action_id);
+  assert.equal(await runHiveMessageAction(), true);
+  assert.equal((await pool.query('SELECT state FROM hive_message_actions WHERE action_id = $1', [deniedAttachment.data.action_id])).rows[0].state, 'failed');
+  assert.equal((await pool.query('SELECT 1 FROM hive_private_images WHERE image_id = $1', [deniedFile])).rowCount, 0);
+  assert.equal((await call('owner', generalPath, { attachments_disabled: false }, 'PATCH')).status, 200);
+  console.log('PASS revoking attachment permissions prevents scheduled publication and frees pending bytes');
+
   if (process.env.HIVE_MESSAGING_APP_BASE) {
     const { verifyMessagingApp } = await import('./hive-messaging-app.mjs');
     await pool.query('UPDATE hive_members SET welcome_seen_at = NOW() WHERE hive_id = $1', [id]);
+    await pool.query("INSERT INTO hive_tools (hive_id, tool_key, enabled) VALUES ($1,'goals',true),($1,'ideas',true) ON CONFLICT (hive_id, tool_key) DO UPDATE SET enabled = true", [id]);
+    const { rows: [goal] } = await pool.query(
+      `INSERT INTO hive_goals (hive_id, title, metric, target, period_start, period_end, created_by)
+       VALUES ($1,'Shared fixture goal','manual',10,CURRENT_DATE,CURRENT_DATE + 5,$2) RETURNING goal_id`, [id, people.admin.user_id],
+    );
+    const { rows: [idea] } = await pool.query(
+      `INSERT INTO hive_ideas (hive_id, title, kind, created_by, archived_at)
+       VALUES ($1,'Archived title stays private','other',$2,NOW()) RETURNING idea_id`, [id, people.admin.user_id],
+    );
+    for (const message_text of [
+      '/hive/' + id + '/tools/goals#' + goal.goal_id,
+      '/hive/' + id + '/tools/ideas#' + idea.idea_id,
+    ]) {
+      assert.equal((await call('admin', '/messages', { channel_id: general.channel_id, message_text })).status, 201);
+    }
+    const unsafe = await call('admin', '/messages', {
+      channel_id: general.channel_id, message_format: 'markdown',
+      message_text: '**Safe fixture** <img src=x onerror=alert(1)> [bad link](javascript:alert(1))',
+    });
+    assert.equal(unsafe.status, 201);
     await verifyMessagingApp({
       appBase: process.env.HIVE_MESSAGING_APP_BASE, apiBase: base, hiveId: id,
-      channelId: general.channel_id, postId: created.data.plan.post_id, otherHiveId: secondHive.hive_id,
+      conversationId, channelId: general.channel_id, postId: created.data.plan.post_id, otherHiveId: secondHive.hive_id,
       users: ['owner','member'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
     });
   }
+
+  const eraseRecording = await direct('member', '/messages/' + dmRecording.message_id, undefined, 'DELETE');
+  assert.equal(eraseRecording.status, 200);
+  assert.equal((await direct('owner', voicePath)).status, 404);
+  assert.equal((await pool.query('SELECT 1 FROM hive_private_images WHERE image_id = $1', [dmRecording.recording_id])).rowCount, 0);
+  assert.ok((await (await direct('owner', dmPath + '/messages')).json()).messages.some(
+    item => item.message_id === dmRecording.message_id && item.deleted,
+  ));
+  console.log('PASS deleting a standalone recording revokes playback, frees its storage and preserves the tombstone');
+
+  const threadRoot = await call('admin', '/messages', { channel_id: general.channel_id, message_text: 'Thread preferences fixture' });
+  assert.equal(threadRoot.status, 201);
+  const threadPath = '/channels/' + general.channel_id + '/messages/' + threadRoot.data.message_id + '/thread-preferences';
+  assert.equal((await call('member', prefsPath, { mode: 'all', replies: false, reminders: true }, 'PUT')).status, 200);
+  assert.equal((await call('member', threadPath, { mode: 'followed' }, 'PUT')).data.mode, 'followed');
+  assert.equal((await call('owner', threadPath)).data.mode, 'default');
+  await call('admin', '/messages', { channel_id: general.channel_id, message_text: 'Notifies follower', reply_to_message_id: threadRoot.data.message_id });
+  const readReplyNotifications = () => pool.query(
+    "SELECT 1 FROM notifications WHERE type = 'message_reply' AND user_id = $1", [people.member.user_id],
+  );
+  for (let attempt = 0; attempt < 30 && (await readReplyNotifications()).rowCount === 0; attempt++) {
+    await waitForMessageRateWindow(30);
+  }
+  assert.equal((await readReplyNotifications()).rowCount, 1);
+  const settings = base + '/api/notifications/message-preferences';
+  const update = { message_notifications: 'muted', dm_badge_notifications: false, message_reminders: false };
+  const settingsHeaders = { cookie: cookie('member'), 'Content-Type': 'application/json' };
+  const saved = await fetch(settings, { method: 'PUT', headers: settingsHeaders, body: JSON.stringify(update) });
+  assert.deepEqual(await saved.json(), update);
+  assert.deepEqual(await (await fetch(settings, { headers: settingsHeaders })).json(), update);
+  await call('admin', '/messages', { channel_id: general.channel_id, message_text: 'Global mute suppresses follow', reply_to_message_id: threadRoot.data.message_id });
+  await waitForMessageRateWindow(250);
+  assert.equal((await readReplyNotifications()).rowCount, 1);
+  assert.equal((await call('member', threadPath, { mode: 'muted' }, 'PUT')).data.mode, 'muted');
+  assert.equal((await call('member', threadPath, { mode: 'default' }, 'PUT')).data.mode, 'default');
+  assert.equal((await call('member', '/messages?channel_id=' + general.channel_id)).status, 200);
+  assert.equal((await call('admin', '/messages/' + threadRoot.data.message_id, undefined, 'DELETE')).status, 200);
+  const bell = await fetch(base + '/api/notifications', { headers: settingsHeaders });
+  assert.equal(bell.status, 200);
+  assert.ok(!(await bell.json()).notifications.some(item => item.type === 'message_reply'));
+  assert.equal((await call('member', threadPath)).status, 404);
+  console.log('PASS private thread-follow preference, reply delivery, global mute precedence and deleted source privacy');
 
   if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = previousNodeEnv;

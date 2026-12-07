@@ -1,3 +1,4 @@
+import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -167,13 +168,14 @@ function GoalRow({ goal, isOwner, onEdit, onArchive, onUpdateProgress }) {
   const done = !!goal.completed_at;
   const archived = !!goal.archived_at;
   return (
-    <div className={`gl-card${done ? ' gl-card--done' : ''}${archived ? ' gl-card--archived' : ''}`}>
+    <div id={goal.goal_id} className={`gl-card${done ? ' gl-card--done' : ''}${archived ? ' gl-card--archived' : ''}`}>
       <div className="gl-card-top">
         <div>
           <h3 className="gl-card-title">
             {goal.featured && !archived && <span aria-hidden="true" className="gl-star">⭐</span>} {goal.title}
           </h3>
           {goal.description && <p className="gl-card-desc">{goal.description}</p>}
+          {!archived && <CopyResourceLink id={goal.goal_id} path={'/hive/' + goal.hive_id + '/tools/goals'} className="gl-btn-text" />}
         </div>
         {isOwner && !done && !archived && (
           <div className="gl-card-actions">

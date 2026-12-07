@@ -7,7 +7,7 @@ const requireClient = createRequire(new URL('../../../client/package.json', impo
 const { chromium } = requireClient('playwright');
 const { expect } = requireClient('@playwright/test');
 
-export async function verifyMessagingApp({ appBase, apiBase, hiveId, channelId, postId, otherHiveId, users }) {
+export async function verifyMessagingApp({ appBase, apiBase, hiveId, channelId, conversationId, postId, otherHiveId, users }) {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   try {
     const contexts = await Promise.all(users.map(user => fixtureContext(browser, apiBase, user)));
@@ -115,6 +115,53 @@ export async function verifyMessagingApp({ appBase, apiBase, hiveId, channelId, 
     }
 
     console.log('PASS formatting, authorized Plan preview, safe external fallback, scheduling and room preferences from Chat');
+    await preferences.getByRole('button', { name: 'Close' }).click();
+    await author.setViewportSize({ width: 1440, height: 900 });
+    await author.reload();
+    await author.getByRole('button', { name: 'Preview goal' }).click();
+    await expect(author.getByRole('complementary', { name: 'Link preview' })).toContainText('Shared fixture goal');
+    await author.getByRole('button', { name: 'Hide preview' }).click();
+    await author.getByRole('button', { name: 'Preview idea' }).click();
+    await expect(author.getByRole('complementary', { name: 'Link preview' })).toContainText('Preview unavailable');
+    await expect(author.getByText('Archived title stays private')).toHaveCount(0);
+    const safe = author.locator('strong').filter({ hasText: 'Safe fixture' });
+    await expect(safe).toBeVisible();
+    await expect(author.locator('[onerror], a[href^="javascript:"]')).toHaveCount(0);
+    console.log('PASS Goal preview, archived Idea fallback and sanitized formatting in Chromium');
+
+    const privatePath = appBase + '/messages/' + conversationId;
+    await author.goto(privatePath);
+    await reader.goto(privatePath);
+    await author.getByRole('button', { name: 'Record voice message', exact: true }).click();
+    await author.getByRole('button', { name: 'Start recording' }).click();
+    await expect(author.getByRole('region', { name: 'Voice recording' })).toContainText('Recording');
+    await author.getByRole('button', { name: 'Cancel recording' }).click();
+    await expect.poll(() => author.evaluate(() => voiceTracks.every(track => track.readyState === 'ended'))).toBe(true);
+    await author.getByRole('button', { name: 'Record voice message', exact: true }).click();
+    await author.getByRole('button', { name: 'Start recording' }).click();
+    await expect(author.getByRole('button', { name: 'Stop recording' })).toBeVisible();
+    await expect.poll(() => author.getByLabel('Recording duration').textContent()).toContain('1 /');
+    await author.getByRole('button', { name: 'Stop recording' }).click();
+    await expect(author.getByLabel('Preview voice recording')).toBeVisible();
+    await author.getByRole('region', { name: 'Voice recording' }).screenshot({ path: join(tmpdir(), 'truehive-6b-private-voice.png') });
+    await author.getByRole('button', { name: 'Attach recording' }).click();
+    await author.getByRole('button', { name: 'Send voice message' }).click();
+    await expect(author.getByLabel('Voice message')).toHaveCount(2);
+    await reader.reload();
+    await expect(reader.getByLabel('Voice message')).toHaveCount(2);
+    const audio = reader.getByLabel('Voice message').last();
+    await expect.poll(() => audio.evaluate(node => node.readyState)).toBeGreaterThan(0);
+    await audio.evaluate(node => node.play());
+    await expect.poll(() => audio.evaluate(node => node.currentTime)).toBeGreaterThan(0);
+    await author.getByRole('button', { name: 'Schedule message', exact: true }).click();
+    const privateDialog = author.getByRole('dialog', { name: 'Scheduled messages and reminders' });
+    await privateDialog.getByRole('textbox', { name: 'Message' }).fill('Private browser schedule');
+    await privateDialog.getByRole('button', { name: 'Schedule message' }).click();
+    await expect(privateDialog).toContainText('Private browser schedule');
+    await privateDialog.screenshot({ path: join(tmpdir(), 'truehive-6b-private-schedule.png') });
+    await privateDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(privateDialog).not.toContainText('Private browser schedule');
+    console.log('PASS standalone Private Messages browser recording, explicit sending, reload playback and scheduling');
   } finally {
     await browser.close();
   }

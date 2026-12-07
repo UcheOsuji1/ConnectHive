@@ -2425,7 +2425,11 @@ export default function HiveChatPage() {
       {messageActions && activeChannelId && <MessageActionsDialog key={activeChannelId}
         hiveId={hiveId} channelId={activeChannelId} kind={messageActions.kind} sourceId={messageActions.source}
         draft={messageActions.kind === 'schedule' ? draftText : ''} markdown={markdownRoom === activeChannelId}
-        onScheduled={() => { setDraftText(''); setMarkdownRoom(null); }} onClose={() => setMessageActions(null)} />}
+        attachments={messageActions.kind === 'schedule' ? stagedFiles.map(file => file.cloudinary) : []}
+        onScheduled={() => {
+          setDraftText(''); setMarkdownRoom(null);
+          stagedFiles.forEach(file => removeStagedFile(file.id));
+        }} onClose={() => setMessageActions(null)} />}
       {showCreateChannel && (
         <CreateChannelModal
           hiveId={hiveId}
@@ -2752,7 +2756,8 @@ export default function HiveChatPage() {
                       setFormatRoom(formatRoom === activeChannelId ? null : activeChannelId);
                     }}>Formatting tools</button>
                     {activeChannelId && <button type="button" role="menuitem" className="hc-plus-item"
-                      disabled={!draftText.trim() || stagedFiles.length > 0}
+                      disabled={(!draftText.trim() && !stagedFiles.length) ||
+                        stagedFiles.some(file => file.status !== 'done' || !file.cloudinary?.private_image_id)}
                       onClick={() => { setPlusOpen(false); setMessageActions({ kind: 'schedule' }); }}>Schedule message</button>}
                     <button type="button" role="menuitem" className="hc-plus-item"
                       onClick={() => { setPlusOpen(false); setMessageActions({}); }}>Scheduled messages and reminders</button>

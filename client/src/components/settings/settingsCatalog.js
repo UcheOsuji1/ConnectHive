@@ -65,7 +65,8 @@ export const settingsCategories = {
   notifications: {
     title: 'Notifications', icon: 'bell',
     description: 'Choose which optional emails you receive from TrueHive.',
-    groups: [[null, [['email-notifications', 'Email notifications', 'Manage Hive activity, the activity digest and TrueHive news.']]]],
+    groups: [[null, [['email-notifications', 'Email notifications', 'Manage Hive activity, the activity digest and TrueHive news.'],
+      ['message-notifications', 'Message notifications']]]],
     searchRows: emailPreferences,
   },
   billing: {

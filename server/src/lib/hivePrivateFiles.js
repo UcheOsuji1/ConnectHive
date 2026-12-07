@@ -29,3 +29,36 @@ export function validatePrivateFile(bytes, type) {
       (bytes.length - 44) % frameSize !== 0) throw new Error('Invalid audio frames.');
   return bytes;
 }
+
+export function validateVoiceRecording(bytes) {
+  validatePrivateFile(bytes, 'audio/wav');
+  if (bytes.readUInt16LE(22) !== 1 || bytes.readUInt32LE(24) !== 16000 ||
+      bytes.length > 44 + 45 * 16000 * 2) {
+    throw new Error('Choose a mono 16 kHz recording of 45 seconds or less.');
+  }
+  return bytes;
+}
+
+export function servePrivateFile(req, res, item) {
+  res.set('Cache-Control', 'private, no-store');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Cross-Origin-Resource-Policy', 'same-site');
+  const download = req.query.download === '1' || item.mime_type.startsWith('text/');
+  res.set('Content-Disposition', (download ? 'attachment' : 'inline') + '; filename="' + privateFileNames[item.mime_type] + '"');
+  res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.type(item.mime_type);
+  const total = item.image.length;
+  if (item.mime_type === 'audio/wav') {
+    res.set('Accept-Ranges', 'bytes');
+    if (req.get('Range')) {
+      const ranges = req.range(total);
+      if (!Array.isArray(ranges) || ranges.type !== 'bytes' || ranges.length !== 1) {
+        return res.set('Content-Range', 'bytes */' + total).status(416).end();
+      }
+      const { start, end } = ranges[0];
+      res.status(206).set('Content-Range', 'bytes ' + start + '-' + end + '/' + total);
+      return res.set('Content-Length', String(end - start + 1)).end(item.image.subarray(start, end + 1));
+    }
+  }
+  return res.set('Content-Length', String(total)).end(item.image);
+}

@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import ipaddr from 'ipaddr.js';
+import sharp from 'sharp';
 
 const maxBytes = 64 * 1024;
 const maxTime = 4500;
@@ -50,14 +51,18 @@ async function resolvePublic(url, milliseconds) {
   return records[0];
 }
 
-function readPage(url, pinned, milliseconds) {
+const imageFormats = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
+const thumbnailBytes = 256 * 1024;
+
+function readPage(url, pinned, milliseconds, image = false) {
+  const byteLimit = image ? thumbnailBytes : maxBytes;
   const request = url.protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
     const req = request(url, {
       agent: false,
       lookup: (_hostname, options, callback) => options.all
         ? callback(null, [pinned]) : callback(null, pinned.address, pinned.family),
-      headers: { Accept: 'text/html', 'Accept-Encoding': 'identity', 'User-Agent': 'TrueHive Link Preview' },
+      headers: { Accept: image ? 'image/jpeg,image/png,image/webp' : 'text/html', 'Accept-Encoding': 'identity', 'User-Agent': 'TrueHive Link Preview' },
       maxHeaderSize: 8192,
     }, response => {
       const location = response.headers.location;
@@ -67,9 +72,11 @@ function readPage(url, pinned, milliseconds) {
         return;
       }
       const type = response.headers['content-type'] ?? '';
-      if (response.statusCode !== 200 || !/^text\/html(?:;|$)/i.test(type) ||
+      const contentType = type.split(';')[0].trim().toLowerCase();
+      const supported = image ? Object.hasOwn(imageFormats, contentType) : contentType === 'text/html';
+      if (response.statusCode !== 200 || !supported ||
           !['identity', undefined].includes(response.headers['content-encoding']) ||
-          Number(response.headers['content-length']) > maxBytes) {
+          Number(response.headers['content-length']) > byteLimit) {
         response.destroy();
         reject(new Error('Preview response is unavailable.'));
         return;
@@ -78,11 +85,14 @@ function readPage(url, pinned, milliseconds) {
       let count = 0;
       response.on('data', bytes => {
         count += bytes.length;
-        if (count > maxBytes) req.destroy(new Error('Preview response too large.'));
+        if (count > byteLimit) req.destroy(new Error('Preview response too large.'));
         else chunks.push(bytes);
       });
       response.on('error', reject);
-      response.on('end', () => resolve({ html: Buffer.concat(chunks).toString('utf8') }));
+      response.on('end', () => {
+        const bytes = Buffer.concat(chunks);
+        resolve(image ? { bytes, contentType } : { html: bytes.toString('utf8') });
+      });
     });
     const timer = setTimeout(() => req.destroy(new Error('Preview response timed out.')), milliseconds);
     req.on('error', reject);
@@ -98,7 +108,7 @@ function clean(value, size) {
     .replace(/\s+/g, ' ').trim().slice(0, size);
 }
 
-export function extractPreview(html, url) {
+function metadata(html) {
   const candidate = html.split(/<\/head\s*>/i, 1)[0].replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
   const read = new Map();
   for (const [tag] of candidate.matchAll(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
@@ -109,12 +119,46 @@ export function extractPreview(html, url) {
     const key = values.get('property') ?? values.get('name');
     if (key) read.set(key.toLowerCase(), values.get('content'));
   }
+  return { candidate, read };
+}
+
+export function extractPreview(html, url) {
+  const { candidate, read } = metadata(html);
   return {
     title: clean(read.get('og:title') ?? candidate.match(/<title\b[^>]*>([^<]*)<\/title\s*>/i)?.[1], 150) || url.hostname,
     description: clean(read.get('og:description') ?? read.get('description'), 240) || null,
     domain: url.hostname,
     url: url.href,
   };
+}
+
+export async function renderThumbnail(bytes, contentType) {
+  const format = imageFormats[contentType];
+  if (!Object.hasOwn(imageFormats, contentType) || !Buffer.isBuffer(bytes) || bytes.length > thumbnailBytes) return null;
+  try {
+    // Check the signature before passing bytes to the decoder.
+    const signature = format === 'jpeg' ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+      : format === 'png' ? bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
+        : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+    if (!signature) return null;
+    const image = sharp(bytes, { limitInputPixels: 2_000_000, failOn: 'warning' });
+    const info = await image.metadata();
+    if (info.format !== format || (info.pages ?? 1) > 1 || info.width > 2048 || info.height > 2048) return null;
+    const output = await image.rotate().resize(256, 144, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 65 }).toBuffer();
+    return output.length <= 24 * 1024 ? 'data:image/webp;base64,' + output.toString('base64') : null;
+  } catch { return null; }
+}
+
+async function fetchThumbnail(value, pageUrl, resolve, read, limit) {
+  let url = previewUrl(new URL(value, pageUrl).href);
+  for (let redirects = 0; redirects <= maxRedirects; redirects++) {
+    if (url.origin !== pageUrl.origin) return null;
+    const pinned = await resolve(url, limit());
+    const result = await read(url, pinned, limit(), true);
+    if (!result.location) return renderThumbnail(result.bytes, result.contentType);
+    url = previewUrl(new URL(result.location, url).href);
+  }
+  return null;
 }
 
 export async function fetchPreview(initial, resolve = resolvePublic, read = readPage) {
@@ -128,7 +172,13 @@ export async function fetchPreview(initial, resolve = resolvePublic, read = read
     };
     const pinned = await resolve(url, limit());
     const result = await read(url, pinned, limit());
-    if (!result.location) return extractPreview(result.html, url);
+    if (!result.location) {
+      const preview = extractPreview(result.html, url);
+      const image = metadata(result.html).read.get('og:image');
+      if (!image || image.length > 1000) return preview;
+      const thumbnail = await fetchThumbnail(image, url, resolve, read, limit).catch(() => null);
+      return thumbnail ? { ...preview, thumbnail } : preview;
+    }
     url = previewUrl(new URL(result.location, url).href);
   }
   return null;

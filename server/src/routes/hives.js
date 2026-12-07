@@ -1,4 +1,4 @@
-import { changeMessageAction, createMessageAction, getRoomMessagePrefs, listMessageActions, saveRoomMessagePrefs } from '../controllers/hiveMessageActions.js';
+import { changeMessageAction, createMessageAction, getRoomMessagePrefs, threadMessagePrefs, listMessageActions, saveRoomMessagePrefs } from '../controllers/hiveMessageActions.js';
 import { getPrivateImage, requirePrivateImageUpload, uploadPrivateImage } from '../controllers/hivePrivateImagesController.js';
 import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -356,6 +356,8 @@ router.get('/:id/messages',                          requireAuth, listMessages);
 router.get('/:id/messages/search',                   requireAuth, messageSearchLimiter, searchMessages);
 router.get('/:id/channels/:channelId/message-preferences', requireAuth, getRoomMessagePrefs);
 router.put('/:id/channels/:channelId/message-preferences', requireAuth, saveRoomMessagePrefs);
+router.get('/:id/channels/:channelId/messages/:messageId/thread-preferences', requireAuth, threadMessagePrefs);
+router.put('/:id/channels/:channelId/messages/:messageId/thread-preferences', requireAuth, threadMessagePrefs);
 router.get('/:id/channels/:channelId/message-actions', requireAuth, listMessageActions);
 router.post('/:id/channels/:channelId/message-actions', requireAuth, createMessageAction);
 router.patch('/:id/channels/:channelId/message-actions/:actionId', requireAuth, changeMessageAction);

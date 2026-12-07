@@ -1,4 +1,5 @@
 import { getClient, query } from '../db/index.js';
+import { eligibleDmConversation } from './dmController.js';
 import { isUuid } from '../lib/isUuid.js';
 import { requireChannelAccess } from '../lib/hiveChannels.js';
 
@@ -39,7 +40,16 @@ export async function readableReminder(db, hiveId, channelId, userId, messageId)
   return rowCount > 0;
 }
 
-const known = 'action_id, channel_id, kind, due_at, state, source_message_id, message_text, message_format, last_error';
+export async function readableDmReminder(db, conversationId, userId, messageId) {
+  if (!isUuid(messageId) || !await eligibleDmConversation(db, conversationId, userId)) return false;
+  const { rowCount } = await db.query(
+    'SELECT 1 FROM dm_messages WHERE conversation_id = $1 AND message_id = $2 AND deleted_at IS NULL',
+    [conversationId, messageId],
+  );
+  return rowCount > 0;
+}
+
+const known = 'action_id, channel_id, kind, due_at, state, source_message_id, message_text, message_format, attachment_count, last_error';
 
 function dateFrom(value) {
   if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return null;
@@ -50,9 +60,9 @@ function dateFrom(value) {
 
 function route(action) {
   return async (req, res, next) => {
-    const { id: hiveId, channelId } = req.params;
+    const { id, channelId } = req.params;
     res.set('Cache-Control', 'private, no-store');
-    try { return await action(req, res, hiveId, channelId); }
+    try { return await action(req, res, channelId ? id : null, channelId ?? null, channelId ? null : id); }
     catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       return next(error);
@@ -60,64 +70,93 @@ function route(action) {
   };
 }
 
-export const listMessageActions = route(async (req, res, hiveId, channelId) => {
+export const listMessageActions = route(async (req, res, hiveId, channelId, conversationId) => {
   const { rows } = await query(
-    `SELECT ${known} FROM hive_message_actions WHERE user_id = $1 AND hive_id = $2
-        AND channel_id = $3 AND state IN ('pending','failed') ORDER BY due_at LIMIT 100`,
-    [req.userId, hiveId, channelId],
+    `SELECT ${known} FROM hive_message_actions WHERE user_id = $1 AND hive_id IS NOT DISTINCT FROM $2::uuid
+        AND channel_id IS NOT DISTINCT FROM $3::uuid AND conversation_id IS NOT DISTINCT FROM $4::uuid AND state IN ('pending','failed') ORDER BY due_at LIMIT 100`,
+    [req.userId, hiveId, channelId, conversationId],
   );
   return res.json({ actions: rows });
 });
 
-export const createMessageAction = route(async (req, res, hiveId, channelId) => {
-  const { kind, due_at: input, source_message_id: source, message_text: value = '', message_format } = req.body ?? {};
+export const createMessageAction = route(async (req, res, hiveId, channelId, conversationId) => {
+  const { kind, due_at: input, source_message_id: source, message_text: value = '', message_format, attachment_ids: attachments = [] } = req.body ?? {};
   const date = dateFrom(input);
   const body = typeof value === 'string' ? value.trim() : '';
-  if (!date || !['schedule','reminder'].includes(kind) || (kind === 'schedule' && (!body || body.length > 2000))) {
+  if (!Array.isArray(attachments) || attachments.length > 6 || !attachments.every(isUuid) ||
+      new Set(attachments.map(id => id.toLowerCase())).size !== attachments.length ||
+      (attachments.length && (conversationId || kind !== 'schedule'))) {
+    return res.status(400).json({ error: 'Choose supported protected attachments from this room.' });
+  }
+  if (!date || !['schedule','reminder'].includes(kind) ||
+      (kind === 'schedule' && ((!body && !attachments.length) || body.length > 2000))) {
     return res.status(400).json({ error: 'Choose a future delivery time and provide valid message details.' });
   }
-  await requireChannelAccess(hiveId, channelId, req.userId);
+  if (!conversationId) await requireChannelAccess(hiveId, channelId, req.userId);
   const client = await getClient();
+  let committed = false;
   try {
     await client.query('BEGIN');
-    await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE', [req.userId]);
-    const allowed = kind === 'schedule'
+    await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR NO KEY UPDATE', [req.userId]);
+    const allowed = conversationId
+      ? kind === 'schedule'
+        ? await eligibleDmConversation(client, conversationId, req.userId)
+        : await readableDmReminder(client, conversationId, req.userId, source)
+      : kind === 'schedule'
       ? await scheduledRoom(client, hiveId, channelId, req.userId)
       : await readableReminder(client, hiveId, channelId, req.userId, source);
-    if (!allowed) return res.status(403).json({ error: 'This message or room is unavailable.' });
+    if (!allowed || (attachments.length && allowed.attachments_disabled)) return res.status(403).json({ error: 'This message or room is unavailable.' });
     const { rows: [item] } = await client.query(
-      `INSERT INTO hive_message_actions (user_id,hive_id,channel_id,kind,due_at,source_message_id,message_text,message_format)
-       SELECT $1,$2,$3,$4,$5,$6,$7,$8 WHERE
+      `INSERT INTO hive_message_actions (user_id,hive_id,channel_id,kind,due_at,source_message_id,message_text,message_format,conversation_id,dm_source_message_id,attachment_count)
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11 WHERE
          (SELECT COUNT(*) FROM hive_message_actions WHERE user_id = $1 AND state = 'pending') < 100
        RETURNING ${known}`,
-      [req.userId, hiveId, channelId, kind, date, kind === 'reminder' ? source : null,
-        kind === 'schedule' ? body : null, message_format === 'markdown' ? 'markdown' : 'plain'],
+      [req.userId, hiveId, channelId, kind, date, kind === 'reminder' && !conversationId ? source : null,
+        kind === 'schedule' ? body || null : null, message_format === 'markdown' ? 'markdown' : 'plain',
+        conversationId, kind === 'reminder' && conversationId ? source : null, attachments.length],
     );
+    if (item && attachments.length) {
+      const { rowCount } = await client.query(
+        `UPDATE hive_private_images f SET scheduled_action_id = $1
+         WHERE f.image_id = ANY($2::uuid[]) AND f.channel_id = $3 AND f.uploader_id = $4
+           AND f.scheduled_action_id IS NULL AND f.created_at > NOW() - INTERVAL '30 minutes'
+           AND NOT EXISTS (SELECT 1 FROM message_attachments a WHERE a.private_image_id = f.image_id)`,
+        [item.action_id, attachments, channelId, req.userId],
+      );
+      if (rowCount !== attachments.length) return res.status(409).json({ error: 'A protected attachment is unavailable. Upload it again.' });
+    }
     await client.query('COMMIT');
+    committed = true;
     return item ? res.status(201).json(item) : res.status(409).json({ error: 'You already have 100 pending actions.' });
   } finally {
-    await client.query('ROLLBACK');
-    client.release();
+    try { if (!committed) await client.query('ROLLBACK'); }
+    finally { client.release(); }
   }
 });
 
-export const changeMessageAction = route(async (req, res, hiveId, channelId) => {
+export const changeMessageAction = route(async (req, res, hiveId, channelId, conversationId) => {
   const { actionId } = req.params;
   if (!isUuid(actionId)) return res.status(404).json({ error: 'Action not found.' });
   const cancel = req.method === 'DELETE';
   const date = cancel ? null : dateFrom(req.body?.due_at);
   const body = req.body?.message_text;
-  if (!cancel && (!date || (body !== undefined && (typeof body !== 'string' || !body.trim() || body.trim().length > 2000)))) {
+  if (!cancel && (!date || (body !== undefined && (typeof body !== 'string' || body.trim().length > 2000)))) {
     return res.status(400).json({ error: 'Choose a future time and valid message text.' });
   }
   const { rows: [item] } = await query(
-    `UPDATE hive_message_actions SET
+    `WITH changed AS (UPDATE hive_message_actions SET
        state = CASE WHEN $5 THEN 'canceled' ELSE state END,
        due_at = COALESCE($6, due_at),
        message_text = CASE WHEN kind = 'schedule' THEN COALESCE($7, message_text) ELSE NULL END
-       WHERE action_id = $1 AND hive_id = $2 AND channel_id = $3 AND user_id = $4
-         AND state = 'pending' RETURNING ${known}`,
-    [actionId, hiveId, channelId, req.userId, cancel, date, cancel ? null : body?.trim() ?? null],
+       WHERE action_id = $1 AND hive_id IS NOT DISTINCT FROM $2::uuid
+         AND channel_id IS NOT DISTINCT FROM $3::uuid AND user_id = $4
+         AND conversation_id IS NOT DISTINCT FROM $8::uuid
+         AND state = 'pending' AND ($5 OR $7::text IS DISTINCT FROM '' OR EXISTS (
+           SELECT 1 FROM hive_private_images f WHERE f.scheduled_action_id = action_id))
+       RETURNING ${known}), removed AS (
+         DELETE FROM hive_private_images f USING changed c WHERE $5 AND f.scheduled_action_id = c.action_id
+       ) SELECT * FROM changed`,
+    [actionId, hiveId, channelId, req.userId, cancel, date, cancel ? null : body?.trim() ?? null, conversationId],
   );
   return item ? res.json(item) : res.status(404).json({ error: 'This pending action is no longer available.' });
 });
@@ -146,4 +185,34 @@ export const saveRoomMessagePrefs = route(async (req, res, hiveId, channelId) =>
        RETURNING mode, replies, reminders`, [hiveId, channelId, req.userId, mode, replies, reminders],
   );
   return item ? res.json(item) : res.status(404).json({ error: 'Room not found.' });
+});
+
+
+export const threadMessagePrefs = route(async (req, res, hiveId, channelId) => {
+  const { messageId } = req.params;
+  const mode = req.body?.mode;
+  if (req.method === 'PUT' && !['followed', 'muted', 'default'].includes(mode)) {
+    return res.status(400).json({ error: 'Choose a thread notification preference.' });
+  }
+  if (!await readableReminder({ query }, hiveId, channelId, req.userId, messageId)) {
+    return res.status(404).json({ error: 'Thread not found.' });
+  }
+  res.set('Cache-Control', 'private, no-store');
+  if (req.method === 'GET') {
+    const { rows: [item] } = await query(
+      'SELECT mode FROM hive_thread_message_prefs WHERE message_id = $1 AND user_id = $2',
+      [messageId, req.userId],
+    );
+    return res.json(item ?? { mode: 'default' });
+  }
+  if (mode === 'default') {
+    await query('DELETE FROM hive_thread_message_prefs WHERE message_id = $1 AND user_id = $2', [messageId, req.userId]);
+  } else {
+    await query(
+      `INSERT INTO hive_thread_message_prefs (message_id, user_id, mode) VALUES ($1,$2,$3)
+       ON CONFLICT (message_id, user_id) DO UPDATE SET mode = EXCLUDED.mode`,
+      [messageId, req.userId, mode],
+    );
+  }
+  return res.json({ mode });
 });

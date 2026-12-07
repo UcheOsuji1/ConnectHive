@@ -1,3 +1,4 @@
+import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -77,9 +78,9 @@ function NewIdeaModal({ hiveId, onClose, onCreated }) {
   );
 }
 
-function IdeaCard({ idea, canArchive, onVote, onUnvote, onArchive, onMakePlan, showMakePlan }) {
+function IdeaCard({ hiveId, idea, canArchive, onVote, onUnvote, onArchive, onMakePlan, showMakePlan }) {
   return (
-    <div className="id-card">
+    <div id={idea.idea_id} className="id-card">
       <div className="id-card-top">
         <button type="button" className={`id-vote-btn${idea.my_vote ? ' id-vote-btn--on' : ''}`}
                 onClick={() => (idea.my_vote ? onUnvote(idea) : onVote(idea))} aria-pressed={idea.my_vote}
@@ -99,6 +100,7 @@ function IdeaCard({ idea, canArchive, onVote, onUnvote, onArchive, onMakePlan, s
         </div>
       </div>
       <div className="id-card-actions">
+        <CopyResourceLink id={idea.idea_id} path={'/hive/' + hiveId + '/tools/ideas'} className="id-btn-text" />
         {showMakePlan && <button type="button" className="id-btn-text" onClick={() => onMakePlan(idea)}>Make it a plan</button>}
         {canArchive && <button type="button" className="id-btn-text id-btn-text--danger" onClick={() => onArchive(idea)}>Archive</button>}
       </div>
@@ -173,7 +175,7 @@ export default function HiveIdeasPage() {
       ) : (
         <div className="id-list">
           {filtered.map(idea => (
-            <IdeaCard key={idea.idea_id} idea={idea}
+            <IdeaCard hiveId={hiveId} key={idea.idea_id} idea={idea}
                       canArchive={isOwner || idea.created_by === viewerId}
                       onVote={vote} onUnvote={unvote} onArchive={archive}
                       onMakePlan={setPlanIdea} showMakePlan={!!mode} />

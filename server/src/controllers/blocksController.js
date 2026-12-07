@@ -1,3 +1,4 @@
+import { getIO } from '../realtime/socket.js';
 import { query } from '../db/index.js';
 import { blockAndDisconnect } from '../lib/connections.js';
 
@@ -12,6 +13,10 @@ export const createBlock = async (req, res) => {
 
     // Also drops the pair's connection, in the same statement (Prompt 86).
     await blockAndDisconnect(req.userId, blockedId);
+    try {
+      getIO().to('user:' + req.userId).emit('dm_access_revoked', { user_id: blockedId });
+      getIO().to('user:' + blockedId).emit('dm_access_revoked', { user_id: req.userId });
+    } catch { /* Future requests enforce the block independently of the socket. */ }
     res.json({ blocked: true });
   } catch (err) {
     console.error('[blocks/createBlock]', err);

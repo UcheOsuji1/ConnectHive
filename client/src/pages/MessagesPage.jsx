@@ -1,3 +1,5 @@
+import VoiceRecorder, { pauseOtherRecordings } from '../components/chat/VoiceRecorder.jsx';
+import MessageActionsDialog from '../components/chat/MessageActionsDialog.jsx';
 import MessageLinkPreview from '../components/chat/MessageLinkPreview.jsx';
 import { FormattedMessage, MessageFormatTools } from '../components/chat/MessageFormatting.jsx';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -6,7 +8,7 @@ import Navbar from '../components/Navbar';
 import Avatar from '../components/Avatar.jsx';
 import BlockModal from '../components/BlockModal.jsx';
 import ReportModal from '../components/ReportModal.jsx';
-import { api } from '../lib/api.js';
+import { api, apiUrl } from '../lib/api.js';
 import { socket } from '../lib/socket.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDirectCalls } from '../components/chat/DirectCallsProvider.jsx';
@@ -109,7 +111,7 @@ function NewMessageModal({ onClose, onPick }) {
 }
 
 // ── One message bubble ───────────────────────────────────────────────────────
-function Bubble({ m, mine, onEdit, onDelete, onReport, seen }) {
+function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, seen }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.body ?? '');
@@ -126,7 +128,7 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, seen }) {
   }
 
   return (
-    <div className={`dm-msg${mine ? ' dm-msg--mine' : ''}`}>
+    <div id={'dm-message-' + m.message_id} className={`dm-msg${mine ? ' dm-msg--mine' : ''}`}>
       <div className="dm-msg-row" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchMove={onTouchEnd}>
         {editing ? (
           <div className="dm-edit">
@@ -141,6 +143,9 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, seen }) {
           <div className={`dm-bubble${m.deleted ? ' dm-bubble--deleted' : ''}${m.image_url && !m.body ? ' dm-bubble--image' : ''}`}>
             {m.deleted ? 'Message deleted' : (
               <>
+                {m.recording_id && <audio controls preload="metadata" onPlay={pauseOtherRecordings}
+                  className="hc-att-audio" aria-label="Voice message"
+                  src={apiUrl('/api/dm/conversations/' + m.conversation_id + '/recordings/' + m.recording_id)} />}
                 {m.image_url && <a href={m.image_url} target="_blank" rel="noreferrer"><img src={m.image_url} alt="Photo" className="dm-img" /></a>}
                 {m.body && (m.message_format === 'markdown' ? <FormattedMessage text={m.body} /> : <span className="dm-text">{m.body}</span>)}
                 {m.body && <MessageLinkPreview key={m.body} message={{ ...m, message_text: m.body }} />}
@@ -153,6 +158,7 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, seen }) {
           <div className={`dm-msg-actions${menu ? ' open' : ''}`}>
             {canEdit && m.body !== null && <button type="button" onClick={() => { setMenu(false); setDraft(m.body ?? ''); setEditing(true); }}>Edit</button>}
             {mine && <button type="button" onClick={() => { setMenu(false); onDelete(m); }}>Delete</button>}
+            {onRemind && !m.deleted && <button type="button" onClick={() => { setMenu(false); onRemind(); }}>Remind me</button>}
             {!mine && <button type="button" onClick={() => { setMenu(false); onReport(m); }}>Report</button>}
             {menu && <button type="button" onClick={() => setMenu(false)} aria-label="Close">×</button>}
           </div>
@@ -180,12 +186,17 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [showBlock, setShowBlock] = useState(false);
   const [report, setReport] = useState(null); // { targetType, targetId }
+  const [recordingOpen, setRecordingOpen] = useState(false);
+  const [recording, setRecording] = useState(null);
+  const [actions, setActions] = useState(null);
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef(null);
   const fileRef = useRef(null);
   const typingTimer = useRef(null);
   const lastTypingEmit = useRef(0);
   const convId = view.conversation_id;
+  const [searchParams] = useSearchParams();
+  const messageTarget = searchParams.get('message');
   const lastCall = calling?.callHistory(convId)[0];
   const otherId = view.other.user_id;
   const otherFirst = first(view.other.full_name);
@@ -212,8 +223,11 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   // Stick to the bottom as messages arrive.
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, typing]);
+    if (!el) return;
+    const target = messageTarget && document.getElementById('dm-message-' + messageTarget);
+    if (target) target.scrollIntoView({ block: 'nearest' });
+    else el.scrollTop = el.scrollHeight;
+  }, [messages.length, typing, messageTarget]);
 
   // Live events for this conversation.
   useEffect(() => {
@@ -237,12 +251,15 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
       typingTimer.current = setTimeout(() => setTyping(false), TYPING_SHOW_MS);
     }
     function onVisible() { if (document.visibilityState === 'visible') markRead(); }
+    function onRevoked(payload) { if (payload.user_id === otherId) onGone(); }
+    socket.on('dm_access_revoked', onRevoked);
     socket.on('dm_message', onMessage);
     socket.on('dm_message_updated', onUpdated);
     socket.on('dm_read', onRead);
     socket.on('dm_typing', onTyping);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      socket.off('dm_access_revoked', onRevoked);
       socket.off('dm_message', onMessage);
       socket.off('dm_message_updated', onUpdated);
       socket.off('dm_read', onRead);
@@ -281,6 +298,22 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
     } finally {
       setSending(false);
     }
+  }
+
+  async function sendRecording() {
+    if (!recording || !convId || uploading) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const result = await api.post('/api/dm/conversations/' + convId + '/recordings', recording);
+      setMessages(items => items.some(item => item.message_id === result.message.message_id)
+        ? items : [...items, result.message]);
+      setRecording(null);
+      onChanged();
+    } catch (error) {
+      setError(error.message);
+      if (error.status === 403 || error.status === 404) setRecording(null);
+    } finally { setUploading(false); }
   }
 
   async function submit() {
@@ -424,7 +457,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
             divider,
             <Bubble key={m.message_id} m={m} mine={m.sender_id === me}
                     seen={m.message_id === seenId}
-                    onEdit={editMessage} onDelete={deleteMessage}
+                    onRemind={view.status === 'active' ? () => setActions({ kind: 'reminder', sourceId: m.message_id }) : null} onEdit={editMessage} onDelete={deleteMessage}
                     onReport={(msg) => setReport({ targetType: 'dm_message', targetId: msg.message_id })} />,
           ];
         })}
@@ -445,6 +478,24 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
       )}
       {error && <div className="dm-error" role="alert">{error}</div>}
 
+      {convId && view.can_send && view.status === 'active' && <div className="hc-format-controls">
+        <button type="button" disabled={composerDisabled || !!recording} aria-expanded={recordingOpen}
+          onClick={() => setRecordingOpen(value => !value)}>Record voice message</button>
+        <button type="button" disabled={composerDisabled}
+          onClick={() => setActions({ kind: 'schedule' })}>Schedule message</button>
+        <button type="button" onClick={() => setActions({})}>Scheduled messages and reminders</button>
+      </div>}
+      {view.can_send && recordingOpen && <VoiceRecorder
+        onClose={() => setRecordingOpen(false)}
+        onAttach={file => { setRecording(file); setRecordingOpen(false); }} />}
+      {recording && view.can_send && <div className="hc-format-controls">
+        <button type="button" disabled={uploading} onClick={sendRecording}>Send voice message</button>
+        <button type="button" disabled={uploading} onClick={() => setRecording(null)}>Discard recording</button>
+        {uploading && <span role="status">Uploading voice message?</span>}
+      </div>}
+      {actions && <MessageActionsDialog conversationId={convId} kind={actions.kind} sourceId={actions.sourceId}
+        draft={text} markdown={markdown} onScheduled={() => { setText(''); setMarkdown(false); }}
+        onClose={() => setActions(null)} />}
       {formatting && <MessageFormatTools field={formatField} value={text} onChange={setText} onFormat={() => setMarkdown(true)} />}
       <form className="dm-composer" onSubmit={e => { e.preventDefault(); submit(); }}>
         <button type="button" className="dm-icon-btn dm-img-btn" aria-label="Send a photo"

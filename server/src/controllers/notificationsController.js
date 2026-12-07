@@ -1,5 +1,6 @@
 import { query, getClient } from '../db/index.js';
 import { isBlockedEitherWay } from '../lib/blocks.js';
+import { pushDmUnread } from './dmController.js';
 import { getIO } from '../realtime/socket.js';
 
 async function readUnreadCount(userId) {
@@ -168,7 +169,19 @@ export const getNotifications = async (req, res) => {
            LEFT JOIN profiles ap ON ap.user_id = n.actor_user_id
            LEFT JOIN hives h     ON h.hive_id = n.hive_id
            LEFT JOIN categories c ON c.category_id = h.category_id
-          WHERE n.user_id = $1
+          WHERE n.user_id = $1 AND (n.type <> 'message_reply' OR EXISTS (
+            SELECT 1 FROM messages reply
+              JOIN messages root ON root.message_id = reply.reply_to_message_id
+              JOIN hive_channels room ON room.channel_id = reply.channel_id
+             WHERE reply.message_id::text = split_part(n.link, '?message=', 2)
+               AND reply.hive_id = n.hive_id AND reply.channel_id = root.channel_id AND room.archived_at IS NULL
+               AND reply.deleted_at IS NULL AND reply.hidden_at IS NULL
+               AND root.deleted_at IS NULL AND root.hidden_at IS NULL
+               AND hive_room_can_access(room.channel_id, n.user_id)
+               AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                 WHERE (b.blocker_id = n.user_id AND b.blocked_id IN (root.sender_user_id, reply.sender_user_id))
+                    OR (b.blocked_id = n.user_id AND b.blocker_id IN (root.sender_user_id, reply.sender_user_id)))
+          ))
           ORDER BY n.updated_at DESC LIMIT 30`,
         [req.userId],
       ),
@@ -270,3 +283,29 @@ export const updateHiveNotificationPrefs = async (req, res) => {
     res.status(500).json({ error: 'Failed to save notification preferences.' });
   }
 };
+
+
+export async function messageNotificationPreferences(req, res, next) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    let result;
+    if (req.method === 'PUT') {
+      const { message_notifications: mode, dm_badge_notifications: dm, message_reminders: reminders } = req.body ?? {};
+      if (!['all', 'mentions', 'muted'].includes(mode) || typeof dm !== 'boolean' || typeof reminders !== 'boolean') {
+        return res.status(400).json({ error: 'Choose valid message notification preferences.' });
+      }
+      result = await query(
+        `UPDATE users SET message_notifications = $2, dm_badge_notifications = $3, message_reminders = $4
+           WHERE user_id = $1 RETURNING message_notifications, dm_badge_notifications, message_reminders`,
+        [req.userId, mode, dm, reminders],
+      );
+      void pushDmUnread(req.userId);
+    } else {
+      result = await query(
+        'SELECT message_notifications, dm_badge_notifications, message_reminders FROM users WHERE user_id = $1',
+        [req.userId],
+      );
+    }
+    return res.json(result.rows[0]);
+  } catch (error) { return next(error); }
+}

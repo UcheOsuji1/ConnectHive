@@ -2520,7 +2520,9 @@ BEGIN
       SELECT 1 FROM hive_private_images i JOIN messages m
         ON m.channel_id = i.channel_id AND m.sender_user_id = i.uploader_id
       WHERE i.image_id = NEW.private_image_id AND m.message_id = NEW.message_id AND m.deleted_at IS NULL
-        AND i.created_at > NOW() - INTERVAL '30 minutes'
+        AND ((i.scheduled_action_id IS NULL AND i.created_at > NOW() - INTERVAL '30 minutes')
+          OR EXISTS (SELECT 1 FROM hive_message_actions job
+            WHERE job.action_id = i.scheduled_action_id AND job.published_message_id = m.message_id AND job.state = 'pending'))
         AND (i.is_recording OR (room_kind = 'room' AND room_mode <> 'all'))
     ) THEN
       RAISE EXCEPTION 'Private image does not belong to this message' USING ERRCODE = '42501';
@@ -2613,3 +2615,60 @@ CREATE TABLE IF NOT EXISTS hive_room_message_prefs (
   reminders BOOLEAN NOT NULL DEFAULT TRUE,
   PRIMARY KEY (channel_id, user_id)
 );
+
+-- Standalone conversations share the protected attachment store and durable action queue.
+ALTER TABLE hive_private_images ALTER COLUMN channel_id DROP NOT NULL;
+ALTER TABLE hive_private_images ADD COLUMN IF NOT EXISTS dm_conversation_id UUID REFERENCES dm_conversations(conversation_id) ON DELETE CASCADE;
+ALTER TABLE hive_private_images DROP CONSTRAINT IF EXISTS private_file_destination;
+ALTER TABLE hive_private_images ADD CONSTRAINT private_file_destination CHECK (num_nonnulls(channel_id, dm_conversation_id) = 1);
+ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS recording_id UUID REFERENCES hive_private_images(image_id) ON DELETE CASCADE;
+ALTER TABLE dm_messages DROP CONSTRAINT IF EXISTS dm_messages_check;
+ALTER TABLE dm_messages ADD CONSTRAINT dm_messages_check CHECK (body IS NOT NULL OR image_url IS NOT NULL OR recording_id IS NOT NULL OR deleted_at IS NOT NULL);
+
+ALTER TABLE hive_message_actions ALTER COLUMN channel_id DROP NOT NULL;
+ALTER TABLE hive_message_actions ALTER COLUMN hive_id DROP NOT NULL;
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS conversation_id UUID REFERENCES dm_conversations(conversation_id) ON DELETE CASCADE;
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS dm_source_message_id UUID REFERENCES dm_messages(message_id) ON DELETE SET NULL;
+ALTER TABLE hive_message_actions DROP CONSTRAINT IF EXISTS message_action_destination;
+ALTER TABLE hive_message_actions ADD CONSTRAINT message_action_destination CHECK (
+  (conversation_id IS NULL AND hive_id IS NOT NULL AND channel_id IS NOT NULL AND dm_source_message_id IS NULL)
+  OR (conversation_id IS NOT NULL AND hive_id IS NULL AND channel_id IS NULL AND source_message_id IS NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_message_actions_dm ON hive_message_actions (user_id, conversation_id, due_at) WHERE conversation_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS hive_thread_message_prefs (
+  message_id UUID NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  mode TEXT NOT NULL CHECK (mode IN ('followed', 'muted')),
+  PRIMARY KEY (message_id, user_id)
+);
+
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS published_message_id UUID REFERENCES messages(message_id) ON DELETE SET NULL;
+ALTER TABLE hive_private_images ADD COLUMN IF NOT EXISTS scheduled_action_id UUID REFERENCES hive_message_actions(action_id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_private_file_scheduled ON hive_private_images(scheduled_action_id) WHERE scheduled_action_id IS NOT NULL;
+
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS attachment_count SMALLINT NOT NULL DEFAULT 0
+  CHECK (attachment_count BETWEEN 0 AND 6);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS message_notifications TEXT NOT NULL DEFAULT 'all'
+  CHECK (message_notifications IN ('all', 'mentions', 'muted'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS dm_badge_notifications BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS message_reminders BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_private_file_unscheduled_expiry ON hive_private_images(created_at)
+  WHERE channel_id IS NOT NULL AND scheduled_action_id IS NULL;
+
+CREATE OR REPLACE FUNCTION delete_unlinked_dm_recording()
+RETURNS trigger LANGUAGE plpgsql AS $delete_dm_recording$
+BEGIN
+  IF OLD.recording_id IS NOT NULL AND NEW.recording_id IS NULL THEN
+    DELETE FROM hive_private_images
+     WHERE image_id = OLD.recording_id AND dm_conversation_id = OLD.conversation_id;
+  END IF;
+  RETURN NEW;
+END;
+$delete_dm_recording$;
+
+DROP TRIGGER IF EXISTS delete_unlinked_dm_recording ON dm_messages;
+CREATE TRIGGER delete_unlinked_dm_recording AFTER UPDATE OF recording_id ON dm_messages
+  FOR EACH ROW EXECUTE FUNCTION delete_unlinked_dm_recording();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FormattedMessage } from './MessageFormatting.jsx';
 import { api } from '../../lib/api.js';
 
 function localTime(date) {
@@ -12,7 +13,7 @@ function calendarAhead(days) {
   return localTime(date);
 }
 
-export default function MessageActionsDialog({ hiveId, channelId, kind, sourceId, draft, markdown, onScheduled, onClose }) {
+export default function MessageActionsDialog({ hiveId, channelId, conversationId, kind, sourceId, draft, markdown, attachments = [], onScheduled, onClose }) {
   const [actions, setActions] = useState([]);
   const [editing, setEditing] = useState(null);
   const [time, setTime] = useState(() => ahead(30));
@@ -21,7 +22,8 @@ export default function MessageActionsDialog({ hiveId, channelId, kind, sourceId
   const [feedback, setFeedback] = useState('');
   const [formKind, setFormKind] = useState(kind);
   const dialog = useRef(null);
-  const path = '/api/hives/' + hiveId + '/channels/' + channelId + '/message-actions';
+  const path = conversationId ? '/api/dm/conversations/' + conversationId + '/message-actions'
+    : '/api/hives/' + hiveId + '/channels/' + channelId + '/message-actions';
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -47,6 +49,7 @@ export default function MessageActionsDialog({ hiveId, channelId, kind, sourceId
     const details = { due_at: date.toISOString(), kind: formKind, source_message_id: sourceId };
     if (formKind === 'schedule') {
       details.message_text = text;
+      if (!editing) details.attachment_ids = attachments.map(file => file.private_image_id);
       details.message_format = markdown ? 'markdown' : 'plain';
     }
     try {
@@ -89,7 +92,9 @@ export default function MessageActionsDialog({ hiveId, channelId, kind, sourceId
       <div className="hc-modal-body">
         {formKind && <form onSubmit={save}>
           {formKind === 'schedule' && <label>Message<textarea value={text} onChange={event => setText(event.target.value)}
-            maxLength={2000} required /></label>}
+            maxLength={2000} required={!editing && !attachments.length} /></label>}
+          {formKind === 'schedule' && !editing && attachments.length > 0 &&
+            <p>{attachments.length} protected {attachments.length === 1 ? 'attachment' : 'attachments'} will be sent at delivery.</p>}
           {formKind === 'reminder' && <div className="hc-format-controls">
             {[[() => ahead(30), 'In 30 minutes'], [() => ahead(60), 'In one hour'], [() => calendarAhead(1), 'Tomorrow'], [() => calendarAhead(7), 'Next week']].map(([getTime, label]) =>
               <button type="button" key={label} onClick={() => setTime(getTime())}>{label}</button>)}
@@ -99,9 +104,12 @@ export default function MessageActionsDialog({ hiveId, channelId, kind, sourceId
           <button type="submit" disabled={saving}>{editing ? 'Save changes' : formKind === 'schedule' ? 'Schedule message' : 'Save reminder'}</button>
         </form>}
         <p aria-live="polite">{feedback}</p>
-        {!actions.length && !formKind && <p>No pending messages or reminders in this room.</p>}
+        {!actions.length && !formKind && <p>No pending messages or reminders in this conversation.</p>}
         {actions.map(item => <article key={item.action_id}>
-          <strong>{item.kind === 'schedule' ? item.message_text : 'Private reminder'}</strong>
+          {item.kind === 'schedule' && item.message_format === 'markdown'
+            ? <FormattedMessage text={item.message_text} />
+            : <strong>{item.kind === 'schedule' ? item.message_text : 'Private reminder'}</strong>}
+          {item.attachment_count > 0 && <small>{item.attachment_count} protected {item.attachment_count === 1 ? 'attachment' : 'attachments'}</small>}
           <time dateTime={item.due_at}>{new Date(item.due_at).toLocaleString()}</time>
           {item.last_error && <p>{item.last_error}</p>}
           {item.state === 'pending' && <div className="hc-format-controls">

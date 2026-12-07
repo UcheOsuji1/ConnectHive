@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import { listMessageActions, createMessageAction, changeMessageAction } from '../controllers/hiveMessageActions.js';
+import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
   listConversations,
@@ -14,7 +15,7 @@ import {
   hideConversation,
   muteConversation,
   getUnreadCount,
-  getRecipients,
+  getRecipients, sendDmRecording, getDmRecording,
   getUploadSignature,
 } from '../controllers/dmController.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -63,6 +64,12 @@ router.get('/conversations/:id',            getConversation);
 router.get('/conversations/:id/messages/:messageId/link-preview', rateLimit({
   windowMs: 60_000, limit: 12, keyGenerator: req => req.userId, standardHeaders: true, legacyHeaders: false,
 }), getDmLinkPreview);
+router.post('/conversations/:id/recordings', sendLimiter, raw({ type: 'audio/wav', limit: '1440044b', inflate: false }), sendDmRecording);
+router.get('/conversations/:id/recordings/:recordingId', getDmRecording);
+router.get('/conversations/:id/message-actions', listMessageActions);
+router.post('/conversations/:id/message-actions', sendLimiter, createMessageAction);
+router.patch('/conversations/:id/message-actions/:actionId', changeMessageAction);
+router.delete('/conversations/:id/message-actions/:actionId', changeMessageAction);
 router.get('/conversations/:id/messages',   getMessages);
 router.post('/conversations/:id/messages',  sendLimiter, sendToConversation);
 router.post('/conversations/:id/read',      markRead);

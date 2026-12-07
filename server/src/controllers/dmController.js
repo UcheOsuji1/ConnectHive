@@ -15,6 +15,7 @@ import { firstMessageLink, lookupLinkPreview } from '../lib/chatLinkPreview.js';
 import crypto from 'crypto';
 import { query, getClient } from '../db/index.js';
 import { isBlockedEitherWay } from '../lib/blocks.js';
+import { validateVoiceRecording, servePrivateFile } from '../lib/hivePrivateFiles.js';
 import { contextFor, messagingContext, messageableUsers } from '../lib/connections.js';
 import { isUuid } from '../lib/isUuid.js';
 import { LIMITS } from '../lib/limits.js';
@@ -73,6 +74,7 @@ export async function unreadCounts(userId) {
        FROM dm_members m
        JOIN dm_conversations c ON c.conversation_id = m.conversation_id
       WHERE m.user_id = $1 AND m.hidden_at IS NULL AND NOT m.muted
+        AND (SELECT dm_badge_notifications FROM users WHERE user_id = $1)
         AND ${NOT_BLOCKED}
         AND ${UNREAD_FOR('$1')}`,
     [userId],
@@ -80,7 +82,7 @@ export async function unreadCounts(userId) {
   return { inbox: r.inbox, requests: r.requests };
 }
 
-async function pushUnread(userId) {
+export async function pushDmUnread(userId) {
   try {
     emitTo(userId, 'dm_unread', await unreadCounts(userId));
   } catch (err) {
@@ -97,6 +99,7 @@ function shapeMessage(m) {
     message_format: m.message_format,
     body:            deleted ? null : m.body,
     image_url:       deleted ? null : m.image_url,
+    recording_id:    deleted ? null : m.recording_id,
     created_at:      m.created_at,
     edited_at:       m.edited_at,
     deleted,
@@ -106,7 +109,7 @@ function shapeMessage(m) {
 function previewOf(r, me) {
   if (r.last_deleted) return 'Message deleted';
   const mine = r.last_sender === me;
-  const text = r.last_body ? r.last_body.replace(/\s+/g, ' ').slice(0, 140) : 'Photo';
+  const text = r.last_recording ? 'Voice message' : r.last_body ? r.last_body.replace(/\s+/g, ' ').slice(0, 140) : 'Photo';
   return mine ? `You: ${text}` : text;
 }
 
@@ -184,7 +187,7 @@ export const listConversations = async (req, res) => {
       `SELECT c.conversation_id, c.status, c.requested_by, c.last_message_at,
               o.other_id, m.muted,
               p.full_name, p.profile_photo_url, p.headline,
-              lm.body AS last_body, lm.image_url AS last_image, lm.sender_id AS last_sender,
+              lm.body AS last_body, lm.image_url AS last_image, lm.recording_id AS last_recording, lm.sender_id AS last_sender,
               (lm.deleted_at IS NOT NULL) AS last_deleted,
               (SELECT COUNT(*)::int FROM dm_messages x
                 WHERE x.conversation_id = c.conversation_id AND x.sender_id <> $1 AND x.deleted_at IS NULL
@@ -194,7 +197,7 @@ export const listConversations = async (req, res) => {
          CROSS JOIN LATERAL (SELECT CASE WHEN c.user_a = $1 THEN c.user_b ELSE c.user_a END AS other_id) o
          LEFT JOIN profiles p ON p.user_id = o.other_id
          LEFT JOIN LATERAL (
-           SELECT body, image_url, sender_id, deleted_at
+           SELECT body, image_url, sender_id, deleted_at, recording_id
              FROM dm_messages WHERE conversation_id = c.conversation_id
             ORDER BY created_at DESC LIMIT 1
          ) lm ON TRUE
@@ -313,7 +316,7 @@ export const getMessages = async (req, res) => {
       before = d.toISOString();
     }
     const { rows } = await query(
-      `SELECT message_id, conversation_id, sender_id, body, image_url, message_format, created_at, edited_at, deleted_at
+      `SELECT message_id, conversation_id, sender_id, body, image_url, message_format, recording_id, created_at, edited_at, deleted_at
          FROM dm_messages
         WHERE conversation_id = $1 AND ($2::timestamptz IS NULL OR created_at < $2::timestamptz)
         ORDER BY created_at DESC
@@ -443,25 +446,7 @@ async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: raw
       }
     }
 
-    ({ rows: [message] } = await client.query(
-      `INSERT INTO dm_messages (conversation_id, sender_id, body, image_url, message_format)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [conv.conversation_id, me, body, imageUrl, messageFormat === 'markdown' ? 'markdown' : 'plain'],
-    ));
-    await client.query(
-      `UPDATE dm_conversations SET last_message_at = $2 WHERE conversation_id = $1`,
-      [conv.conversation_id, message.created_at],
-    );
-    // A new message brings the conversation back for both sides (the
-    // recipient may have ignored/deleted it; the sender is clearly using it),
-    // and the sender has read everything up to what they just sent.
-    await client.query(
-      `UPDATE dm_members
-          SET hidden_at = NULL,
-              last_read_at = CASE WHEN user_id = $2 THEN GREATEST(COALESCE(last_read_at, $3), $3) ELSE last_read_at END
-        WHERE conversation_id = $1`,
-      [conv.conversation_id, me, message.created_at],
-    );
+    message = await persistDmMessage(client, conv, me, { body, imageUrl, messageFormat });
 
     await client.query('COMMIT');
   } catch (err) {
@@ -471,6 +456,10 @@ async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: raw
     client.release();
   }
 
+  return announceDmMessage(conv, me, otherId, message);
+}
+
+export function announceDmMessage(conv, me, otherId, message) {
   const payload = {
     conversation_id: conv.conversation_id,
     status:          conv.status,
@@ -479,8 +468,44 @@ async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: raw
   };
   emitTo(me, 'dm_message', payload);
   emitTo(otherId, 'dm_message', payload);
-  void pushUnread(otherId);
+  void pushDmUnread(otherId);
   return payload;
+}
+
+export async function persistDmMessage(client, conv, me, { body, imageUrl = null, messageFormat, recordingId = null }) {
+  const { rows: [message] } = await client.query(
+    `INSERT INTO dm_messages (conversation_id, sender_id, body, image_url, message_format, recording_id)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [conv.conversation_id, me, body, imageUrl, messageFormat === 'markdown' ? 'markdown' : 'plain', recordingId],
+  );
+  await client.query(
+    `UPDATE dm_conversations SET last_message_at = $2 WHERE conversation_id = $1`,
+    [conv.conversation_id, message.created_at],
+  );
+  // A new message brings the conversation back for both sides (the
+  // recipient may have ignored/deleted it; the sender is clearly using it),
+  // and the sender has read everything up to what they just sent.
+  await client.query(
+    `UPDATE dm_members
+        SET hidden_at = NULL,
+            last_read_at = CASE WHEN user_id = $2 THEN GREATEST(COALESCE(last_read_at, $3), $3) ELSE last_read_at END
+      WHERE conversation_id = $1`,
+    [conv.conversation_id, me, message.created_at],
+  );
+
+  return message;
+}
+
+export async function eligibleDmConversation(db, conversationId, userId) {
+  const conv = await loadMembership(conversationId, userId, db);
+  if (!conv || conv.status !== 'active') return null;
+  const { rowCount } = await db.query(
+    `SELECT user_id FROM users WHERE user_id IN ($1, $2)
+      AND account_status = 'active' AND access_status = 'active' AND NOT is_system`,
+    [userId, conv.other_id],
+  );
+  if (rowCount !== 2 || await isBlockedEitherWay(userId, conv.other_id, db)) return null;
+  return conv;
 }
 
 export const sendToUser = async (req, res) => {
@@ -538,7 +563,7 @@ export const editMessage = async (req, res) => {
       return res.status(403).json({ error: 'Messages can only be edited for 15 minutes after sending.' });
     }
     const body = cleanBody(req.body?.body);
-    if (!body && !m.image_url) return res.status(400).json({ error: 'A message needs text or a photo.' });
+    if (!body && !m.image_url && !m.recording_id) return res.status(400).json({ error: 'A message needs text or a photo.' });
 
     const { rows: [updated] } = await query(
       `UPDATE dm_messages SET body = $2, edited_at = NOW() WHERE message_id = $1 RETURNING *`,
@@ -559,12 +584,12 @@ export const deleteMessage = async (req, res) => {
   try {
     const m = await loadOwnMessage(req.params.messageId, req.userId);
     const { rows: [updated] } = await query(
-      `UPDATE dm_messages SET deleted_at = COALESCE(deleted_at, NOW()) WHERE message_id = $1 RETURNING *`,
+      `UPDATE dm_messages SET deleted_at = COALESCE(deleted_at, NOW()), recording_id = NULL WHERE message_id = $1 RETURNING *`,
       [m.message_id],
     );
     updated.other_id = m.other_id;
     emitUpdated(updated);
-    void pushUnread(m.other_id);
+    void pushDmUnread(m.other_id);
     res.json({ message: shapeMessage(updated) });
   } catch (err) {
     fail(res, err, 'deleteMessage', 'Failed to delete the message.');
@@ -585,7 +610,7 @@ export const markRead = async (req, res) => {
     emitTo(conv.other_id, 'dm_read', {
       conversation_id: conv.conversation_id, user_id: req.userId, last_read_at: m.last_read_at,
     });
-    void pushUnread(req.userId);
+    void pushDmUnread(req.userId);
   } catch (err) {
     fail(res, err, 'markRead', 'Failed to mark as read.');
   }
@@ -604,7 +629,7 @@ export const ignoreRequest = async (req, res) => {
       [conv.conversation_id, req.userId],
     );
     res.json({ ok: true });
-    void pushUnread(req.userId);
+    void pushDmUnread(req.userId);
   } catch (err) {
     fail(res, err, 'ignoreRequest', 'Failed to ignore the request.');
   }
@@ -620,7 +645,7 @@ export const hideConversation = async (req, res) => {
       [conv.conversation_id, req.userId],
     );
     res.json({ ok: true });
-    void pushUnread(req.userId);
+    void pushDmUnread(req.userId);
   } catch (err) {
     fail(res, err, 'hideConversation', 'Failed to delete the conversation.');
   }
@@ -637,7 +662,7 @@ export const muteConversation = async (req, res) => {
       [conv.conversation_id, req.userId, muted],
     );
     res.json({ ok: true, muted });
-    void pushUnread(req.userId);
+    void pushDmUnread(req.userId);
   } catch (err) {
     fail(res, err, 'muteConversation', 'Failed to update the conversation.');
   }
@@ -697,4 +722,59 @@ export async function relayTyping(userId, conversationId) {
   if (!conv) return;
   if (await isBlockedEitherWay(userId, conv.other_id)) return;
   emitTo(conv.other_id, 'dm_typing', { conversation_id: conv.conversation_id, user_id: userId });
+}
+
+
+export async function sendDmRecording(req, res) {
+  let audio;
+  try {
+    if (!req.is('audio/wav') || !Buffer.isBuffer(req.body)) throw new Error();
+    audio = validateVoiceRecording(req.body);
+  } catch {
+    return res.status(400).json({ error: 'Choose a mono 16 kHz WAV recording of 45 seconds or less.' });
+  }
+  try {
+    const client = await getClient();
+    let conv;
+    let message;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR NO KEY UPDATE', [req.userId]);
+      conv = await eligibleDmConversation(client, req.params.id, req.userId);
+      if (!conv) throw httpError(403, 'This conversation cannot receive recordings.');
+      const { rows: [file] } = await client.query(
+        `INSERT INTO hive_private_images (dm_conversation_id, uploader_id, image, mime_type, is_recording)
+         SELECT $1, $2, $3, 'audio/wav', TRUE WHERE
+           (SELECT COALESCE(SUM(octet_length(image)), 0) FROM hive_private_images WHERE uploader_id = $2)
+             + octet_length($3::bytea) <= 20971520 RETURNING image_id`,
+        [conv.conversation_id, req.userId, audio],
+      );
+      if (!file) throw httpError(413, 'Your protected attachment storage is full.');
+      message = await persistDmMessage(client, conv, req.userId, { body: null, recordingId: file.image_id });
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally { client.release(); }
+    return res.status(201).json(announceDmMessage(conv, req.userId, conv.other_id, message));
+  } catch (error) {
+    return fail(res, error, 'sendDmRecording', 'Failed to send the recording.');
+  }
+}
+
+export async function getDmRecording(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const conv = await eligibleDmConversation({ query }, req.params.id, req.userId);
+    if (!conv || !isUuid(req.params.recordingId)) return res.status(404).end();
+    const { rows: [file] } = await query(
+      `SELECT f.image, f.mime_type FROM hive_private_images f
+        JOIN dm_messages m ON m.recording_id = f.image_id AND m.conversation_id = f.dm_conversation_id
+        WHERE f.dm_conversation_id = $1 AND f.image_id = $2 AND f.is_recording AND m.deleted_at IS NULL`,
+      [conv.conversation_id, req.params.recordingId],
+    );
+    return file ? servePrivateFile(req, res, file) : res.status(404).end();
+  } catch (error) {
+    return fail(res, error, 'getDmRecording', 'Failed to load the recording.');
+  }
 }

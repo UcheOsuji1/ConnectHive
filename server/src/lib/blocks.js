@@ -6,9 +6,9 @@
  */
 import { query } from '../db/index.js';
 
-export async function isBlockedEitherWay(a, b) {
+export async function isBlockedEitherWay(a, b, db = { query }) {
   if (!a || !b || a === b) return false;
-  const { rows } = await query(
+  const { rows } = await db.query(
     `SELECT 1 FROM user_blocks
       WHERE (blocker_id = $1 AND blocked_id = $2)
          OR (blocker_id = $2 AND blocked_id = $1)

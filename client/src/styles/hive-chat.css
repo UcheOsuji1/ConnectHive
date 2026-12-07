@@ -1354,3 +1354,11 @@
   padding: .45rem;
   font: inherit;
 }
+
+.hc-link-thumbnail {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+}

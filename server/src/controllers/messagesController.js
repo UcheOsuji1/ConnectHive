@@ -260,7 +260,7 @@ async function _resolveChannel(hiveId, requestedId, userId) {
 // recipient — per the fan-out's own query-count budget.
 const PAIR_LABELS = { coffee_chat: 'coffee', mentorship: 'mentorship', ride: 'ride' };
 
-async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, senderName, mentionedIds }) {
+async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, senderName, mentionedIds, replyId = null }) {
   try {
     // Who has this room open right now? Skip them entirely.
     const viewing = new Set();
@@ -271,12 +271,16 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
 
     if (channelKind === 'pair') {
       const { rows: members } = await query(
-        `SELECT cm.user_id, p.mode FROM hive_channel_members cm
-           LEFT JOIN hive_room_message_prefs p USING (channel_id, user_id)
-           WHERE channel_id = $1 AND hive_room_can_access(channel_id, cm.user_id)`, [channelId],
+        `SELECT cm.user_id, p.mode, u.message_notifications, hp.all_messages FROM hive_channel_members cm
+           JOIN users u ON u.user_id = cm.user_id
+           LEFT JOIN hive_notification_prefs hp ON hp.hive_id = $2 AND hp.user_id = cm.user_id
+           LEFT JOIN hive_room_message_prefs p ON p.channel_id = cm.channel_id AND p.user_id = cm.user_id
+           WHERE cm.channel_id = $1 AND hive_room_can_access(cm.channel_id, cm.user_id)
+             AND NOT EXISTS (SELECT 1 FROM hive_thread_message_prefs f
+               WHERE f.message_id = $3 AND f.user_id = cm.user_id AND f.mode = 'muted')`, [channelId, hiveId, replyId],
       );
       const isOneToOne = members.length === 2; // sender + exactly one other
-      const recipients = members.filter(row => !['muted', 'mentions'].includes(row.mode))
+      const recipients = members.filter(row => row.message_notifications === 'all' && row.all_messages !== false && !['muted', 'mentions'].includes(row.mode))
         .map(r => r.user_id)
         .filter(id => id !== senderId && !viewing.has(id) && !mentionedIds.has(id));
       if (!recipients.length) return;
@@ -310,10 +314,13 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
     // Room — one shared read each for membership and prefs, not per recipient.
     const { rows: members } = await query(
       `SELECT m.user_id, p.mode FROM hive_members m
+        JOIN users u ON u.user_id = m.user_id AND u.message_notifications = 'all'
         LEFT JOIN hive_room_message_prefs p ON p.user_id = m.user_id AND p.channel_id = $3
         WHERE m.hive_id = $1 AND m.membership_status = 'active' AND m.user_id != $2
-          AND hive_room_can_access($3, m.user_id)`,
-      [hiveId, senderId, channelId],
+          AND hive_room_can_access($3, m.user_id)
+          AND NOT EXISTS (SELECT 1 FROM hive_thread_message_prefs f
+            WHERE f.message_id = $4 AND f.user_id = m.user_id AND f.mode = 'muted')`,
+      [hiveId, senderId, channelId, replyId],
     );
     const recipients = members.filter(row => !['muted', 'mentions'].includes(row.mode)).map(r => r.user_id).filter(id => !viewing.has(id) && !mentionedIds.has(id));
     if (!recipients.length) return;
@@ -619,6 +626,7 @@ export const createMessage = async (req, res) => {
       const client = await getClient();
       try {
         await client.query('BEGIN');
+        await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR NO KEY UPDATE', [req.userId]);
         const { rows: [current] } = await client.query(
           `SELECT c.* FROM hive_channels c WHERE c.channel_id = $1
              AND hive_room_can_access(c.channel_id, $2) FOR SHARE`,
@@ -638,7 +646,7 @@ export const createMessage = async (req, res) => {
              i.mime_type, octet_length(i.image), input.position - 1, i.image_id
            FROM unnest($5::uuid[]) WITH ORDINALITY AS input(image_id, position)
            JOIN hive_private_images i USING (image_id)
-           WHERE i.channel_id = $3 AND i.uploader_id = $4 AND i.created_at > NOW() - INTERVAL '30 minutes'
+           WHERE i.channel_id = $3 AND i.uploader_id = $4 AND i.scheduled_action_id IS NULL AND i.created_at > NOW() - INTERVAL '30 minutes'
              AND (i.is_recording OR $6)
            ON CONFLICT (private_image_id) WHERE private_image_id IS NOT NULL DO NOTHING`,
           [ins.message_id, hiveId, channelId, req.userId, privateAttachments.map(image => image.private_image_id), restricted],
@@ -732,7 +740,10 @@ export const createMessage = async (req, res) => {
         `SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]);
       const who = msg.sender?.full_name ?? 'Someone';
       const { rows: muted } = await query(
-        "SELECT user_id FROM hive_room_message_prefs WHERE channel_id = $1 AND mode = 'muted'", [channelId],
+        `SELECT user_id FROM hive_room_message_prefs WHERE channel_id = $1 AND mode = 'muted'
+         UNION SELECT user_id FROM users WHERE user_id = ANY($2::uuid[]) AND message_notifications = 'muted'
+         UNION SELECT user_id FROM hive_thread_message_prefs WHERE message_id = $3 AND mode = 'muted'`,
+        [channelId, mentioned.map(person => person.user_id), reply_to_message_id ?? null],
       );
       const mutedIds = new Set(muted.map(row => row.user_id));
       await Promise.all(mentioned
@@ -752,21 +763,32 @@ export const createMessage = async (req, res) => {
     res.status(201).json(msg);
     if (reply_to_message_id) setImmediate(async () => {
       try {
-        const { rows: [watcher] } = await query(
-          `SELECT m.sender_user_id FROM messages m
-            JOIN hive_room_message_prefs p ON p.channel_id = m.channel_id AND p.user_id = m.sender_user_id
+        const { rows: watchers } = await query(
+          `SELECT watcher.user_id FROM messages m
+            CROSS JOIN LATERAL (
+              SELECT m.sender_user_id AS user_id
+              UNION SELECT f.user_id FROM hive_thread_message_prefs f
+                WHERE f.message_id = m.message_id AND f.mode = 'followed'
+            ) watcher
+            LEFT JOIN hive_room_message_prefs p ON p.channel_id = m.channel_id AND p.user_id = watcher.user_id
+            LEFT JOIN hive_thread_message_prefs f ON f.message_id = m.message_id AND f.user_id = watcher.user_id
+            JOIN users u ON u.user_id = watcher.user_id AND u.account_status = 'active' AND u.access_status = 'active' AND u.message_notifications <> 'muted'
             WHERE m.message_id = $1 AND m.channel_id = $2 AND m.deleted_at IS NULL AND m.hidden_at IS NULL
-              AND m.sender_user_id <> $3 AND p.replies AND p.mode <> 'muted'
-              AND hive_room_can_access(m.channel_id, m.sender_user_id)
-              AND COALESCE((SELECT all_messages FROM hive_notification_prefs WHERE hive_id = m.hive_id AND user_id = m.sender_user_id), TRUE)`,
+              AND watcher.user_id <> $3 AND (p.replies OR f.mode = 'followed')
+              AND COALESCE(p.mode, 'inherit') <> 'muted' AND COALESCE(f.mode, 'default') <> 'muted'
+              AND hive_room_can_access(m.channel_id, watcher.user_id)
+              AND COALESCE((SELECT all_messages FROM hive_notification_prefs WHERE hive_id = m.hive_id AND user_id = watcher.user_id), TRUE)
+              AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                WHERE (b.blocker_id = watcher.user_id AND b.blocked_id IN ($3, m.sender_user_id))
+                   OR (b.blocked_id = watcher.user_id AND b.blocker_id IN ($3, m.sender_user_id)))`,
           [reply_to_message_id, channelId, req.userId],
         );
-        if (watcher && !mentioned.some(person => person.user_id === watcher.sender_user_id)) {
-          await createNotification({
-            userId: watcher.sender_user_id, type: 'message_reply', title: 'Someone replied to your message',
+        const mentionedIds = new Set(mentioned.map(person => person.user_id));
+        await Promise.all(watchers.filter(watcher => !mentionedIds.has(watcher.user_id)).map(watcher =>
+          createNotification({
+            userId: watcher.user_id, type: 'message_reply', title: 'New thread reply',
             actorUserId: req.userId, hiveId, link: `/hive/${hiveId}/chat/${channelId}?message=${ins.message_id}`,
-          });
-        }
+          })));
       } catch (error) { console.error('[messages/reply-notification]', error.code ?? error.name); }
     });
 
@@ -779,6 +801,7 @@ export const createMessage = async (req, res) => {
         senderId: req.userId,
         senderName: msg.sender?.full_name ?? 'Someone',
         mentionedIds,
+        replyId: reply_to_message_id,
       });
     });
   } catch (err) {

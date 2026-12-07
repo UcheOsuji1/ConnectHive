@@ -7,6 +7,11 @@ const resources = [
   ['/events/', '/plans/', 'Plan', data => data.plan, 'headline'],
   ['/tools/docs/', '/tools/docs/docs/', 'Hive document', data => data.doc, 'title'],
   ['/tools/find_time/', '/tools/find_time/polls/', 'Availability poll', data => data.poll, 'question'],
+  ['/tools/split_costs/', '/tools/split_costs/groups', 'Split costs', (data, id) =>
+    data.groups?.find(item => item.group_id === id), 'title', true, true],
+  ['/tools/goals/', '/tools/goals/goals', 'Goal', (data, id) => data.goals?.find(item => item.goal_id === id), 'title', true],
+  ['/tools/ideas/', '/tools/ideas/ideas', 'Idea', (data, id) =>
+    [...(data.ideas ?? []), ...(data.done ?? [])].find(item => item.idea_id === id), 'title', true],
   ['/tools/signups/', '/tools/signups/lists/', 'Sign-up list', data => data.list, 'title'],
 ];
 
@@ -16,10 +21,15 @@ function messageLink(text) {
   try {
     const url = new URL((value[1] ?? value[0]).replace(/[.,;!?)]*$/, ''), window.location.origin);
     if (url.origin === window.location.origin) {
-      for (const [page, apiPath, type, item, field] of resources) {
-        const match = new RegExp('^/hive/(' + uuid + ')' + page + '(' + uuid + ')/?$', 'i').exec(url.pathname);
+      for (const [page, apiPath, type, item, field, useList, deepLink] of resources) {
+        const anchor = url.pathname + '/' + url.hash.slice(1);
+        const pattern = new RegExp('^/hive/(' + uuid + ')' + page + '(' + uuid + ')/?$', 'i');
+        const hashMatch = url.hash && useList && !deepLink ? pattern.exec(anchor) : null;
+        const match = hashMatch || pattern.exec(url.pathname);
         if (match) return {
-          path: url.pathname, endpoint: '/api/hives/' + match[1] + apiPath + match[2], type, item, field,
+          path: hashMatch ? url.pathname + url.hash : useList && !deepLink ? url.pathname.slice(0, url.pathname.lastIndexOf(match[2]) - 1) : url.pathname,
+          endpoint: '/api/hives/' + match[1] + apiPath + (useList ? '' : match[2]),
+          type, item, field, id: match[2].toLowerCase(),
         };
       }
       return null;
@@ -52,7 +62,7 @@ export default function MessageLinkPreview({ message }) {
     setStatus('loading');
     const read = target.endpoint
       ? api.get(target.endpoint).then(data => {
-        const resource = target.item(data);
+        const resource = target.item(data, target.id);
         const title = resource?.[target.field];
         return title && !resource.archived_at ? { title, label: target.type, url: target.path } : null;
       })
@@ -61,7 +71,7 @@ export default function MessageLinkPreview({ message }) {
     read.then(data => { if (active) setStatus(data ?? 'unavailable'); })
       .catch(() => { if (active) setStatus('unavailable'); });
     return () => { active = false; };
-  }, [show, target?.path, previewPath]);
+  }, [show, target?.path, target?.id, previewPath]);
 
   if (!target) return null;
   if (!show) return <button type="button" className="hc-link-preview-toggle" onClick={() => { setStatus('loading'); setShow(true); }}>
@@ -74,6 +84,7 @@ export default function MessageLinkPreview({ message }) {
     {status && typeof status === 'object' && <>
       <small>{status.label}</small>
       <a href={status.url} target="_blank" rel="noopener noreferrer">{status.title}</a>
+      {status.thumbnail && <img src={status.thumbnail} alt="" className="hc-link-thumbnail" />}
       {status.description && <p>{status.description}</p>}
     </>}
   </aside>;

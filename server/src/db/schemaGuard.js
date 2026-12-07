@@ -19,7 +19,7 @@ import { reportProblem } from '../lib/reportProblem.js';
 // Columns schema.sql adds via ALTER. These are the ones that drift, because a
 // missing CREATE TABLE fails loudly on its own.
 const REQUIRED = {
-  users: ['is_system', 'member_id', 'date_of_birth', 'terms_accepted_at', 'terms_policy_version',
+  users: ['message_notifications', 'dm_badge_notifications', 'message_reminders', 'is_system', 'member_id', 'date_of_birth', 'terms_accepted_at', 'terms_policy_version',
           'email_verified', 'token_version', 'presence_status',
           'deletion_requested_at', 'deletion_scheduled_for', 'deleted_at',
           'suspended_at', 'suspension_note',
@@ -69,7 +69,8 @@ const REQUIRED = {
   reports: [],
   user_blocks: [],
   hive_message_bookmarks: [],
-  hive_message_actions: [],
+  hive_message_actions: ['conversation_id', 'dm_source_message_id', 'published_message_id', 'attachment_count'],
+  hive_thread_message_prefs: ['mode'],
   hive_room_message_prefs: [],
   hive_chat_wallpapers: ['image'],
   hive_live_revocations: [],
@@ -78,7 +79,7 @@ const REQUIRED = {
   hive_live_join_reservations: ['call_id'],
   hive_live_group_sessions: [],
   hive_live_host_actions: [],
-  hive_private_images: ['mime_type', 'is_recording'],
+  hive_private_images: ['mime_type', 'is_recording', 'dm_conversation_id', 'scheduled_action_id'],
   message_attachments: ['private_image_id'],
   email_outbox: [],
   newsletter_sends: [],
@@ -108,7 +109,7 @@ const REQUIRED = {
   app_flags: [],
   dm_conversations: [],
   dm_members: [],
-  dm_messages: ['message_format'],
+  dm_messages: ['message_format', 'recording_id'],
   // Prompt 87 — follows.
   user_follows: [],
   site_settings: [],
