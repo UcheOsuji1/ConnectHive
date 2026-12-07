@@ -2526,30 +2526,32 @@ export default function HiveChatPage() {
             )}
           </div>
 
-          {joinLiveRoom && isOwner && activeChannel && !dedicatedRoom && (
-            <button type="button" className="hc-header-members" onClick={() => joinLiveRoom({
-              channelId: activeChannel.channel_id, name: roomDisplayName(activeChannel),
-              members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
-              memberRoles: Object.fromEntries(members.map(person => [person.user_id, person.role])),
-            })}>Join live room</button>
-          )}
+          <div className="hc-header-actions">
+            {joinLiveRoom && isOwner && activeChannel && !dedicatedRoom && (
+              <button type="button" className="hc-header-members" onClick={() => joinLiveRoom({
+                channelId: activeChannel.channel_id, name: roomDisplayName(activeChannel),
+                members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
+                memberRoles: Object.fromEntries(members.map(person => [person.user_id, person.role])),
+              })}>Join live room</button>
+            )}
 
-          {!dedicatedRoom && activeChannelId && <button type="button" className="hc-header-members"
-            onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>}
-          {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
-            onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>}
+            {!dedicatedRoom && activeChannelId && <button type="button" className="hc-header-members"
+              onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>}
+            {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
+              onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>}
 
-          {!isPairActive && !dedicatedRoom && (
-            <button
-              type="button"
-              className="hc-header-members"
-              onClick={() => setShowContext(v => !v)}
-              aria-label={showContext ? 'Hide the context rail' : 'Show the context rail'}
-              aria-expanded={showContext}
-            >
-              {memberCount} member{memberCount === 1 ? '' : 's'} <span aria-hidden="true">›</span>
-            </button>
-          )}
+            {!isPairActive && !dedicatedRoom && (
+              <button
+                type="button"
+                className="hc-header-members"
+                onClick={() => setShowContext(v => !v)}
+                aria-label={showContext ? 'Hide the context rail' : 'Show the context rail'}
+                aria-expanded={showContext}
+              >
+                {memberCount} member{memberCount === 1 ? '' : 's'} <span aria-hidden="true">›</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {dedicatedRoom ? <LiveRoomPreview key={activeChannelId} room={activeChannel}
