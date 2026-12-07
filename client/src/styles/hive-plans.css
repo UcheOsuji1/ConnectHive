@@ -11,7 +11,7 @@
 /* Recurring plans (Prompt 61 Part 4) */
 .plans-series-chip {
   display: inline-block; font-family: 'DM Sans', sans-serif; font-size: 0.68rem; font-weight: 700;
-  color: var(--hdl-gold, #c49a28); background: rgba(196,154,40,.12); padding: 3px 9px; border-radius: 100px;
+  color: var(--hdl-gold); background: color-mix(in srgb, var(--th-gold-fill) 12%, transparent); padding: 3px 9px; border-radius: 100px;
   margin-bottom: 4px;
 }
 /* Collapsed-series "+N more" link (Prompt 62 Part 0.2) — sits inside the chip. */
@@ -36,9 +36,9 @@
 
 .plans-btn-gold {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 0 20px; border: none; border-radius: 999px;
+  min-height: 44px; padding: 0 20px; border: none; border-radius: 999px; /* dm-fixed: fixed warm-gold CTA gradient, matches the house's always-gold button chrome (see hive.css .mh-create-btn) */
   background: linear-gradient(120deg, #e8c84a 0%, var(--hdl-gold) 100%);
-  color: #17120a; font-size: .86rem; font-weight: 700; cursor: pointer;
+  color: var(--th-on-gold); font-size: .86rem; font-weight: 700; cursor: pointer;
   font-family: inherit; text-decoration: none;
 }
 .plans-btn-gold:hover { opacity: .9; }
@@ -48,23 +48,23 @@
 .plans-btn-ghost {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 44px; padding: 0 18px; border-radius: 999px;
-  border: 1.5px solid rgba(196,154,40,.5); background: none;
-  color: #a97f16; font-size: .84rem; font-weight: 600; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--th-gold-fill) 50%, transparent); background: none;
+  color: var(--th-gold-fill); font-size: .84rem; font-weight: 600; cursor: pointer;
   font-family: inherit; text-decoration: none;
 }
-.plans-btn-ghost:hover { background: rgba(196,154,40,.08); }
+.plans-btn-ghost:hover { background: color-mix(in srgb, var(--th-gold-fill) 8%, transparent); }
 .plans-btn-ghost:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
 .plans-btn-text {
   min-height: 44px; padding: 0 2px; border: none; background: none;
-  color: #a97f16; font-size: .8rem; font-weight: 600; cursor: pointer;
+  color: var(--th-gold-fill); font-size: .8rem; font-weight: 600; cursor: pointer;
   font-family: inherit;
 }
 .plans-btn-text:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
 /* ── Tabs ─────────────────────────────────────────────────────────────────── */
 .plans-tabs {
-  display: flex; gap: 4px; border-bottom: 1px solid rgba(35,31,28,.1);
+  display: flex; gap: 4px; border-bottom: 1px solid color-mix(in srgb, var(--th-text) 10%, transparent);
   margin-bottom: 20px; flex-wrap: wrap;
 }
 .plans-tab {
@@ -77,7 +77,7 @@
 
 .plans-pillcount {
   display: inline-block; margin-left: 5px; padding: 1px 7px;
-  border-radius: 999px; background: rgba(35,31,28,.07);
+  border-radius: 999px; background: color-mix(in srgb, var(--th-text) 7%, transparent);
   font-size: .7rem; font-weight: 600; color: var(--hdl-muted);
 }
 
@@ -96,9 +96,9 @@
   background-size: cover; background-position: center;
   margin-bottom: 26px;
 }
-.plans-hero--nocover { background-image: linear-gradient(135deg,#2d200a,#5a4214 60%,#c49a28 140%); }
+.plans-hero--nocover { background-image: linear-gradient(135deg,#2d200a,#5a4214 60%,#c49a28 140%); } /* dm-fixed: decorative gold-to-dark placeholder gradient shown when a plan has no cover photo — stays fixed regardless of theme */
 .plans-hero-scrim {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0; /* dm-fixed: scrim over a user-uploaded cover photo, stays dark in both themes (same pattern as profile.css .prof-cover-scrim) */
   background: linear-gradient(180deg, rgba(20,16,10,.25) 0%, rgba(20,16,10,.88) 72%);
 }
 .plans-hero-top,
@@ -110,21 +110,22 @@
   padding: 4px 11px; font-size: .68rem; font-weight: 700; letter-spacing: .04em;
   text-transform: uppercase; white-space: nowrap;
 }
-.plans-chip--next { background: var(--hdl-gold); color: #17120a; }
+.plans-chip--next { background: var(--hdl-gold); color: var(--th-on-gold); }
 /* Sentence case — "In 3 days" reads as a phrase, not a label. */
-.plans-chip--when {
+.plans-chip--when { /* dm-fixed: dark translucent chip + light text, sits over an arbitrary hero/cover photo so it must stay legible regardless of theme */
   background: rgba(0,0,0,.55); color: #f3ead5;
   text-transform: none; letter-spacing: 0; font-weight: 600; font-size: .7rem;
 }
 .plans-chip--sm { font-size: .62rem; padding: 3px 9px; text-transform: none; letter-spacing: 0; }
 
 .plans-hero-title {
-  font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 600;
-  color: #fff; line-height: 1.12; margin: 0 0 8px;
+  font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 600; /* dm-fixed: hero text sits over the cover-photo scrim, stays light regardless of theme (same reasoning as hive-plan-detail.css's sibling hero) */
+  color: #fff;
+  line-height: 1.12; margin: 0 0 8px;
 }
 .plans-hero-meta {
   display: flex; flex-wrap: wrap; gap: 14px;
-  font-size: .82rem; color: rgba(255,255,255,.88); margin-bottom: 14px;
+  font-size: .82rem; color: rgba(255,255,255,.88); /* dm-fixed: over hero scrim, stays light */ margin-bottom: 14px;
 }
 .plans-hero-foot {
   display: flex; align-items: flex-end; justify-content: space-between;
@@ -136,17 +137,17 @@
 .plans-host-txt { min-width: 0; }
 .plans-host-name {
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
-  font-size: .84rem; font-weight: 600; color: #fff; margin-bottom: 3px;
+  font-size: .84rem; font-weight: 600; color: #fff; /* dm-fixed: over hero scrim, stays light */ margin-bottom: 3px;
 }
 .plans-hero-desc {
-  font-size: .8rem; color: rgba(255,255,255,.78); line-height: 1.5;
+  font-size: .8rem; color: rgba(255,255,255,.78); /* dm-fixed: over hero scrim, stays light */ line-height: 1.5;
   margin: 0; max-width: 100%;
 }
 .plans-hero-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 .plans-role {
   display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
-  background: rgba(196,154,40,.22); color: var(--hdl-gold);
+  background: color-mix(in srgb, var(--th-gold-fill) 22%, transparent); color: var(--hdl-gold);
   font-size: .6rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
 }
 
@@ -158,16 +159,17 @@
 }
 .plans-people:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; border-radius: 8px; }
 .plans-avstack { display: flex; }
+/* dm-fixed: avatar-stack separator ring — used over the hero/cover photo and on a plain card; kept fixed so it reads consistently over arbitrary photos. */
 .plans-avstack > * { margin-left: -8px; border: 2px solid rgba(255,255,255,.9); border-radius: 50%; }
 .plans-avstack > *:first-child { margin-left: 0; }
 .plans-avmore {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; border-radius: 50%; margin-left: -8px;
+  width: 26px; height: 26px; border-radius: 50%; margin-left: -8px; /* dm-fixed: "+N" overflow badge for the avatar stack above — same fixed-chrome reasoning */
   background: #3a3228; color: #f3ead5; font-size: .62rem; font-weight: 700;
-  border: 2px solid rgba(255,255,255,.9);
+  border: 2px solid rgba(255,255,255,.9); /* dm-fixed: same fixed-chrome reasoning as above */
 }
 .plans-avmore--sm { width: 22px; height: 22px; font-size: .58rem; }
-.plans-count { font-size: .8rem; color: #fff; white-space: nowrap; }
+.plans-count { font-size: .8rem; color: #fff; /* dm-fixed: over hero scrim, stays light (see .plans-count--stacked for the plain-card variant that already uses --hdl-ink) */ white-space: nowrap; }
 .plans-count--stacked {
   display: flex; flex-direction: column; line-height: 1.25; color: var(--hdl-ink);
 }
@@ -199,44 +201,45 @@
 }
 .plans-sugg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .plans-sugg-label {
-  font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #a97f16;
+  font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--th-gold-fill);
 }
 .plans-sugg-status {
   font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
   padding: 2px 8px; border-radius: 99px;
 }
+/* dm-fixed: bright teal "approved" accent — no --th-success match resolves within light-regression tolerance, so this brand teal stays a fixed literal. */
 .plans-sugg-status--approved { background: rgba(93,202,165,.15); color: #2e9e74; }
-.plans-sugg-status--declined, .plans-sugg-status--expired { background: #f5f0e8; color: #6b5c3e; }
-.plans-sugg-status--withdrawn { background: #f5f0e8; color: #8c7f6c; }
+.plans-sugg-status--declined, .plans-sugg-status--expired { background: var(--th-chip-bg); color: var(--th-muted); }
+.plans-sugg-status--withdrawn { background: var(--th-chip-bg); color: var(--th-muted); }
 .plans-sugg-by {
   display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--hdl-muted); margin-top: 2px;
 }
-.plans-sugg-planlink { font-size: .8rem; font-weight: 600; color: #a97f16; text-decoration: none; margin-top: 4px; }
+.plans-sugg-planlink { font-size: .8rem; font-weight: 600; color: var(--th-gold-fill); text-decoration: none; margin-top: 4px; }
 .plans-sugg-planlink:hover { text-decoration: underline; }
 
 .plans-sugg-votewrap { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .plans-sugg-votebar {
-  height: 8px; border-radius: 99px; background: #f5c3bf; overflow: hidden;
+  height: 8px; border-radius: 99px; background: #f5c3bf; overflow: hidden; /* dm-fixed: fixed teal/pink "yes vs no" vote-bar pair — a vivid data-viz accent, not a surface/text/border role; paired with the fixed vote-button colors below */
 }
-.plans-sugg-voteyes { height: 100%; background: #5dcaa5; }
+.plans-sugg-voteyes { height: 100%; background: #5dcaa5; } /* dm-fixed: pairs with the fixed vote-bar above */
 .plans-sugg-votecounts {
   display: flex; align-items: center; gap: 10px; font-size: .74rem; color: var(--hdl-muted);
 }
-.plans-sugg-votecounts span:first-child { color: #2e9e74; font-weight: 600; }
-.plans-sugg-votecounts span:nth-child(2) { color: #c0392b; font-weight: 600; }
+.plans-sugg-votecounts span:first-child { color: #2e9e74; font-weight: 600; } /* dm-fixed: pairs with the fixed teal vote-bar above */
+.plans-sugg-votecounts span:nth-child(2) { color: var(--th-danger); font-weight: 600; }
 .plans-sugg-closes { margin-left: auto; font-size: .74rem; color: var(--hdl-muted); }
 .plans-sugg-voteactions { display: flex; gap: 8px; margin-top: 2px; }
 .plans-sugg-votebtn {
   flex: 1; min-height: 38px; border-radius: 8px; font-size: .84rem; font-weight: 600;
-  font-family: inherit; cursor: pointer; border: 1.5px solid #e9dfcf; background: #fff; color: var(--hdl-ink);
+  font-family: inherit; cursor: pointer; border: 1.5px solid var(--th-border); background: var(--th-card); color: var(--hdl-ink);
 }
 .plans-sugg-votebtn:disabled { opacity: .55; cursor: default; }
-.plans-sugg-votebtn--yes.plans-sugg-votebtn--on { background: #5dcaa5; border-color: #5dcaa5; color: #fff; }
-.plans-sugg-votebtn--no.plans-sugg-votebtn--on { background: #e05252; border-color: #e05252; color: #fff; }
+.plans-sugg-votebtn--yes.plans-sugg-votebtn--on { background: #5dcaa5; border-color: #5dcaa5; color: #fff; } /* dm-fixed: active vote-button fill — fixed teal/white pair matching the vote-bar above, contrast holds regardless of theme */
+.plans-sugg-votebtn--no.plans-sugg-votebtn--on { background: #e05252; border-color: #e05252; color: #fff; } /* dm-fixed: active vote-button fill — fixed red/white pair matching the vote-bar above */
 .plans-sugg-votebtn:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
 .plans-sugg-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.plans-sugg-decline { color: #c0392b; }
+.plans-sugg-decline { color: var(--th-danger); }
 .plans-sugg-editform { display: flex; flex-direction: column; gap: 10px; }
 
 /* ── Cards ────────────────────────────────────────────────────────────────── */
@@ -246,7 +249,7 @@
   display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px;
 }
 .plans-card {
-  background: #fff; border: 1px solid rgba(35,31,28,.09); border-radius: 14px;
+  background: var(--th-card); border: 1px solid color-mix(in srgb, var(--th-text) 9%, transparent); border-radius: 14px;
   overflow: hidden; display: flex; flex-direction: column; min-width: 0;
 }
 .plans-card--past .plans-card-cover { filter: grayscale(.75) brightness(.9); }
@@ -255,13 +258,13 @@
   position: relative; height: 120px; background-size: cover; background-position: center;
   display: flex; align-items: center; justify-content: center;
 }
-.plans-card-cover--nocover { background-image: linear-gradient(135deg,#2d200a,#5a4214 60%,#c49a28 140%); }
+.plans-card-cover--nocover { background-image: linear-gradient(135deg,#2d200a,#5a4214 60%,#c49a28 140%); } /* dm-fixed: same fixed gold-to-dark placeholder gradient as .plans-hero--nocover */
 .plans-cover-word {
   font-family: 'Cormorant Garamond', serif; font-style: italic;
-  font-size: 1.3rem; color: rgba(255,255,255,.92);
+  font-size: 1.3rem; color: rgba(255,255,255,.92); /* dm-fixed: sits on the cover photo/gradient, stays light */
 }
 .plans-tag {
-  position: absolute; top: 10px; left: 10px; z-index: 1;
+  position: absolute; top: 10px; left: 10px; z-index: 1; /* dm-fixed: pale pill sitting on the cover photo/gradient, stays light regardless of theme */
   background: rgba(255,255,255,.92); color: #3a3228;
   border-radius: 999px; padding: 3px 9px;
   font-size: .6rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
@@ -275,12 +278,12 @@
 }
 .plans-card-meta { font-size: .76rem; color: var(--hdl-muted); }
 .plans-card-desc {
-  font-size: .8rem; color: #4a4036; line-height: 1.5; margin: 4px 0 0;
+  font-size: .8rem; color: color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%); line-height: 1.5; margin: 4px 0 0;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .plans-card-host {
   display: flex; align-items: center; gap: 7px; margin-top: 8px;
-  padding-top: 9px; border-top: 1px solid rgba(35,31,28,.07);
+  padding-top: 9px; border-top: 1px solid color-mix(in srgb, var(--th-text) 7%, transparent);
   font-size: .76rem; color: var(--hdl-muted);
 }
 .plans-card-foot {
@@ -294,35 +297,35 @@
   display: inline-flex; align-items: center; gap: 5px; min-height: 40px;
   padding: 0 15px; border-radius: 999px; cursor: pointer; font-family: inherit;
   font-size: .8rem; font-weight: 600;
-  border: 1.5px solid rgba(196,154,40,.55); background: #fff; color: #a97f16;
+  border: 1.5px solid color-mix(in srgb, var(--th-gold-fill) 55%, transparent); background: var(--th-card); color: var(--th-gold-fill);
 }
-.plans-rsvp-btn--going     { background: var(--hdl-gold); border-color: var(--hdl-gold); color: #17120a; }
-.plans-rsvp-btn--maybe     { background: rgba(196,154,40,.18); border-color: rgba(196,154,40,.4); color: #8a6510; }
-.plans-rsvp-btn--not_going { background: #f5f0e8; border-color: rgba(35,31,28,.16); color: #6b6057; }
+.plans-rsvp-btn--going     { background: var(--hdl-gold); border-color: var(--hdl-gold); color: var(--th-on-gold); }
+.plans-rsvp-btn--maybe     { background: color-mix(in srgb, var(--th-gold-fill) 18%, transparent); border-color: color-mix(in srgb, var(--th-gold-fill) 40%, transparent); color: var(--th-gold); }
+.plans-rsvp-btn--not_going { background: var(--th-chip-bg); border-color: color-mix(in srgb, var(--th-text) 16%, transparent); color: var(--th-muted); }
 .plans-rsvp-btn:disabled { opacity: .6; cursor: default; }
 .plans-rsvp-btn:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 .plans-rsvp-caret { font-size: .7rem; }
 
 .plans-rsvp-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
-  min-width: 176px; padding: 5px; border-radius: 12px; background: #fff;
-  border: 1px solid rgba(35,31,28,.1); box-shadow: 0 10px 30px rgba(35,31,28,.16);
+  min-width: 176px; padding: 5px; border-radius: 12px; background: var(--th-card);
+  border: 1px solid color-mix(in srgb, var(--th-text) 10%, transparent); box-shadow: 0 10px 30px rgba(35,31,28,.16);
   display: flex; flex-direction: column;
 }
 .plans-rsvp-menu--up { top: auto; bottom: calc(100% + 6px); }
 .plans-rsvp-item {
   text-align: left; min-height: 40px; padding: 0 11px; border: none; background: none;
-  border-radius: 8px; font-family: inherit; font-size: .82rem; color: #3a3228; cursor: pointer;
+  border-radius: 8px; font-family: inherit; font-size: .82rem; color: var(--th-text); cursor: pointer;
 }
-.plans-rsvp-item:hover { background: #f5f0e8; }
+.plans-rsvp-item:hover { background: var(--th-chip-bg); }
 .plans-rsvp-item:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: -2px; }
-.plans-rsvp-item--on { color: #a97f16; font-weight: 700; }
-.plans-rsvp-item--clear { color: #665e53; }
-.plans-rsvp-div { height: 1px; background: rgba(35,31,28,.09); margin: 4px 0; }
+.plans-rsvp-item--on { color: var(--th-gold-fill); font-weight: 700; }
+.plans-rsvp-item--clear { color: var(--th-muted); }
+.plans-rsvp-div { height: 1px; background: color-mix(in srgb, var(--th-text) 9%, transparent); margin: 4px 0; }
 
 /* ── Rail ─────────────────────────────────────────────────────────────────── */
 .plans-panel {
-  background: #fff; border: 1px solid rgba(35,31,28,.09);
+  background: var(--th-card); border: 1px solid color-mix(in srgb, var(--th-text) 9%, transparent);
   border-radius: 14px; padding: 15px 16px 17px;
 }
 .plans-panel--dim { opacity: .45; }
@@ -334,7 +337,7 @@
 
 .plans-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .plans-stat {
-  background: #faf6ee; border-radius: 10px; padding: 11px 12px;
+  background: var(--th-raised); border-radius: 10px; padding: 11px 12px;
   display: flex; flex-direction: column; gap: 2px;
 }
 .plans-stat--wide { grid-column: 1 / -1; }
@@ -351,16 +354,16 @@
 .plans-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .plans-pill {
   min-height: 34px; padding: 0 11px; border-radius: 999px; cursor: pointer;
-  border: 1px solid rgba(35,31,28,.14); background: #fff;
-  font-family: inherit; font-size: .76rem; color: #4a4036;
+  border: 1px solid color-mix(in srgb, var(--th-text) 14%, transparent); background: var(--th-card);
+  font-family: inherit; font-size: .76rem; color: color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%);
 }
-.plans-pill--on { background: rgba(196,154,40,.16); border-color: rgba(196,154,40,.5); color: #a97f16; font-weight: 600; }
+.plans-pill--on { background: color-mix(in srgb, var(--th-gold-fill) 16%, transparent); border-color: color-mix(in srgb, var(--th-gold-fill) 50%, transparent); color: var(--th-gold-fill); font-weight: 600; }
 .plans-pill:disabled { opacity: .4; cursor: default; }
 .plans-pill:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
 /* ── Empty + states ───────────────────────────────────────────────────────── */
 .plans-empty {
-  background: #fff; border: 1px solid rgba(35,31,28,.09); border-radius: 16px;
+  background: var(--th-card); border: 1px solid color-mix(in srgb, var(--th-text) 9%, transparent); border-radius: 16px;
   padding: 52px 26px; text-align: center;
 }
 .plans-hex {
@@ -379,14 +382,14 @@
 .plans-starters { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .plans-starter {
   min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
-  border: 1px solid rgba(35,31,28,.14); background: #fff;
-  font-family: inherit; font-size: .8rem; color: #4a4036;
+  border: 1px solid color-mix(in srgb, var(--th-text) 14%, transparent); background: var(--th-card);
+  font-family: inherit; font-size: .8rem; color: color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%);
 }
-.plans-starter:hover { border-color: rgba(196,154,40,.5); }
+.plans-starter:hover { border-color: color-mix(in srgb, var(--th-gold-fill) 50%, transparent); }
 .plans-starter:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
 .plans-nomatch {
-  border: 1px dashed rgba(196,154,40,.45); border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--th-gold-fill) 45%, transparent); border-radius: 14px;
   padding: 34px 20px; text-align: center; color: var(--hdl-muted); font-size: .86rem;
 }
 .plans-nomatch p { margin: 0 0 14px; }
@@ -397,7 +400,7 @@
 
 .plans-skel {
   border-radius: 14px;
-  background: linear-gradient(90deg,#efe8db 25%,#f7f1e6 50%,#efe8db 75%);
+  background: linear-gradient(90deg,var(--th-raised) 25%,var(--th-bg) 50%,var(--th-raised) 75%);
   background-size: 200% 100%; animation: plans-sh 1.4s infinite;
 }
 .plans-skel--hero { height: 300px; margin-bottom: 26px; }
@@ -405,15 +408,15 @@
 @keyframes plans-sh { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
 /* ── Drawer ───────────────────────────────────────────────────────────────── */
-.plans-scrim { position: fixed; inset: 0; background: rgba(20,16,10,.45); z-index: 60; }
+.plans-scrim { position: fixed; inset: 0; background: var(--th-overlay); z-index: 60; }
 .plans-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; width: 380px; max-width: 100vw;
-  background: #fffdf9; z-index: 61; display: flex; flex-direction: column;
+  background: var(--th-card); z-index: 61; display: flex; flex-direction: column;
   box-shadow: -8px 0 30px rgba(35,31,28,.18);
 }
 .plans-drawer-head {
   display: flex; align-items: flex-start; justify-content: space-between;
-  gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid rgba(35,31,28,.08);
+  gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid color-mix(in srgb, var(--th-text) 8%, transparent);
 }
 .plans-drawer-title {
   font-family: 'Cormorant Garamond', serif; font-size: 1.2rem;
@@ -425,32 +428,32 @@
   font-size: 1.3rem; color: var(--hdl-muted); cursor: pointer; line-height: 1;
 }
 .plans-drawer-x:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: -2px; }
-.plans-drawer-tabs { display: flex; gap: 2px; padding: 8px 10px; border-bottom: 1px solid rgba(35,31,28,.08); }
+.plans-drawer-tabs { display: flex; gap: 2px; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--th-text) 8%, transparent); }
 .plans-drawer-tab {
   min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: 8px;
   font-family: inherit; font-size: .8rem; color: var(--hdl-muted); cursor: pointer;
 }
-.plans-drawer-tab--on { background: rgba(196,154,40,.14); color: #a97f16; font-weight: 600; }
+.plans-drawer-tab--on { background: color-mix(in srgb, var(--th-gold-fill) 14%, transparent); color: var(--th-gold-fill); font-weight: 600; }
 .plans-drawer-body { padding: 10px; overflow-y: auto; flex: 1; }
 .plans-att {
   display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px;
   text-decoration: none; color: inherit; min-height: 44px;
 }
-.plans-att:hover { background: #f5f0e8; }
+.plans-att:hover { background: var(--th-chip-bg); }
 .plans-att:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: -2px; }
 .plans-att-txt { display: flex; flex-direction: column; min-width: 0; }
 .plans-att-name { display: flex; align-items: center; gap: 7px; font-size: .85rem; color: var(--hdl-ink); }
 .plans-att-host { font-size: .7rem; color: var(--hdl-muted); }
 .plans-att-outside {
   padding: 12px 10px 4px; font-size: .78rem; color: var(--hdl-muted);
-  border-top: 1px solid rgba(35,31,28,.08); margin-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--th-text) 8%, transparent); margin-top: 8px;
 }
 
 /* ── Modal ────────────────────────────────────────────────────────────────── */
 .plans-modal {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
   width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
-  overflow-y: auto; background: #fffdf9; border-radius: 16px; z-index: 61;
+  overflow-y: auto; background: var(--th-card); border-radius: 16px; z-index: 61;
   box-shadow: 0 20px 60px rgba(35,31,28,.28);
 }
 .plans-modal-head {
@@ -466,7 +469,7 @@
 .plans-field > span { font-size: .74rem; font-weight: 600; color: var(--hdl-muted); }
 .plans-field input, .plans-field select, .plans-field textarea {
   min-height: 42px; padding: 9px 11px; border-radius: 9px;
-  border: 1px solid rgba(35,31,28,.16); background: #fff;
+  border: 1px solid color-mix(in srgb, var(--th-text) 16%, transparent); background: var(--th-card);
   font-family: inherit; font-size: .86rem; color: var(--hdl-ink); width: 100%;
 }
 .plans-field textarea { min-height: 74px; resize: vertical; }
@@ -477,12 +480,12 @@
 .plans-cover-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .plans-cover-thumb { width: 54px; height: 40px; object-fit: cover; border-radius: 7px; }
 .plans-form-error {
-  background: rgba(192,81,42,.09); border: 1px solid rgba(192,81,42,.28);
-  border-radius: 9px; padding: 8px 11px; font-size: .8rem; color: #c0512a; margin: 0;
+  background: color-mix(in srgb, var(--th-danger) 9%, transparent); border: 1px solid color-mix(in srgb, var(--th-danger) 28%, transparent);
+  border-radius: 9px; padding: 8px 11px; font-size: .8rem; color: var(--th-danger); margin: 0;
 }
 .plans-form-note { font-size: .76rem; color: var(--hdl-muted); margin: 0; }
 .plans-skipvote-row {
-  display: flex; align-items: center; gap: 8px; font-size: .84rem; color: #3a3228; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--th-text); cursor: pointer;
 }
 .plans-skipvote-row input { accent-color: var(--hdl-gold); cursor: pointer; width: 16px; height: 16px; }
 .plans-page > .plans-form-error { margin-bottom: 14px; }
