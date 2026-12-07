@@ -963,11 +963,11 @@ try {
   const history = await (await direct('member', dmBase + '/messages')).json();
   const sourceDm = history.messages.find(item => item.body && !item.deleted);
   assert.ok(sourceDm);
-  const reply = await direct('member', dmBase + '/messages', {
+  const dmReplyResponse = await direct('member', dmBase + '/messages', {
     body: '**Private full-history fixture**', message_format: 'markdown', reply_to_id: sourceDm.message_id,
   });
-  assert.equal(reply.status, 201, await reply.clone().text());
-  const privateReply = (await reply.json()).message;
+  assert.equal(dmReplyResponse.status, 201, await dmReplyResponse.clone().text());
+  const privateReply = (await dmReplyResponse.json()).message;
   assert.equal(privateReply.reply_to_id, sourceDm.message_id);
   assert.ok(privateReply.reply_excerpt);
   const mark = dmBase + '/messages/' + privateReply.message_id + '/marks/';
