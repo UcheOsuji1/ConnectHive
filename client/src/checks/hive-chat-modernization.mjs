@@ -94,6 +94,10 @@ try {
       if (!before && width <= 768) {
         const navigation = page.locator('.hdl-nav-group').first();
         await expect.poll(() => navigation.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+        const roomHeading = await page.locator('.hc-header-room').boundingBox();
+        const roomActions = await page.locator('.hc-header-actions').boundingBox();
+        expect(roomActions.y).toBeGreaterThanOrEqual(roomHeading.y + roomHeading.height - 1);
+        expect(roomActions.x + roomActions.width).toBeLessThanOrEqual(width + 1);
         const tabs = navigation.getByRole('link');
         for (const tab of await tabs.all()) {
           await tab.focus();
