@@ -375,7 +375,7 @@ export default function MyHivePage() {
               <div className="mhp-empty-icon" aria-hidden="true"><HexOutlineIcon size={26} /></div>
               <h2 className="mhp-empty-title">No Hives yet</h2>
               <p className="mhp-empty-sub">
-                A Hive is a small group built around something you care about.
+                A Hive is a group built around something you care about.
                 Start one and invite people, or look through what already exists.
               </p>
               <div className="mhp-empty-actions">

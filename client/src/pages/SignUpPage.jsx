@@ -160,7 +160,7 @@ export default function SignUpPage() {
           {/* Subtext */}
           <p className="su-subtext">
             {earlyAccess
-              ? <>We're letting people in from {joinNames(siteStatus.openAreaNames)} in small groups. Create your account to save your spot.</>
+              ? <>We're letting people in from {joinNames(siteStatus.openAreaNames)} a few at a time. Create your account to save your spot.</>
               : 'Create your account, build your profile, and get matched with groups built around your purpose.'}
           </p>
 

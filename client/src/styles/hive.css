@@ -29,7 +29,7 @@
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   margin-bottom: 6px;
 }
 
@@ -62,7 +62,7 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.hive-badge-owner { background: rgba(196, 154, 40, 0.18); color: var(--th-gold); }
+.hive-badge-owner { background: rgba(196, 154, 40, 0.18); color: var(--th-gold-fill); }
 .hive-badge-admin { background: rgba(196, 154, 40, 0.10); color: var(--th-gold); }
 .hive-badge-member { background: rgba(255,255,255,0.06); color: var(--th-muted); }
 
@@ -159,7 +159,7 @@
 }
 
 .mh-sum-gold {
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   font-weight: 600;
 }
 
@@ -188,8 +188,8 @@
   gap: 12px;
   padding: 14px 16px;
   background: var(--th-card);
-  border: 1px solid color-mix(in srgb, var(--th-gold) 35%, transparent);
-  border-left: 3px solid var(--th-gold);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
+  border-left: 3px solid var(--th-gold-fill);
   border-radius: 10px;
 }
 
@@ -229,12 +229,12 @@
   display: inline-flex;
   align-items: center;
   padding: 6px 14px;
-  border: 1.5px solid var(--th-gold);
+  border: 1.5px solid var(--th-gold-fill);
   border-radius: 8px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   text-decoration: none;
   flex-shrink: 0;
   white-space: nowrap;
@@ -339,8 +339,8 @@
 .mh-badge-owner {
   display: inline-flex;
   align-items: center;
-  background: color-mix(in srgb, var(--th-gold) 14%, var(--th-card));
-  border: 1px solid color-mix(in srgb, var(--th-gold) 35%, transparent);
+  background: color-mix(in srgb, var(--th-gold-fill) 14%, var(--th-card));
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
   color: var(--th-gold);
   border-radius: 6px;
   padding: 2px 8px;
@@ -407,14 +407,14 @@
   line-height: 1;
 }
 
-.mh-signal-row-gold { color: var(--th-gold); font-weight: 600; }
+.mh-signal-row-gold { color: var(--th-gold-fill); font-weight: 600; }
 .mh-signal-row-muted { color: var(--th-muted); }
 
 .mh-signal-icon {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
 }
 .mh-signal-icon-muted {
   display: flex;
@@ -427,7 +427,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
 }
 
 /* Card actions */
@@ -471,7 +471,7 @@
   white-space: nowrap;
   transition: border-color 0.15s, background 0.15s;
 }
-.mh-btn-secondary:hover { border-color: var(--th-gold); background: rgba(196, 154, 40, 0.06); }
+.mh-btn-secondary:hover { border-color: var(--th-gold-fill); background: rgba(196, 154, 40, 0.06); }
 
 /* Skeleton for light grid */
 .mh-grid-skel {
@@ -516,7 +516,7 @@
   text-decoration: none;
   transition: border-color 0.15s, color 0.15s;
 }
-.mh-grow-explore:hover { border-color: var(--th-gold); color: var(--th-gold); }
+.mh-grow-explore:hover { border-color: var(--th-gold-fill); color: var(--th-gold-fill); }
 
 /* Responsive */
 @media (max-width: 640px) {
@@ -1416,8 +1416,8 @@
   transition: border-color 0.15s, color 0.15s;
 }
 .hrt-sort-btn.active {
-  border-color: var(--th-gold);
-  color: var(--th-gold);
+  border-color: var(--th-gold-fill);
+  color: var(--th-gold-fill);
   font-weight: 700;
 }
 .hrt-sort-btn:hover:not(.active) { border-color: var(--th-border); color: var(--th-text); }

@@ -12,7 +12,7 @@
   border: 1px solid var(--th-border);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--hdl-bg, var(--th-card));
+  background: var(--hdl-bg, var(--th-bg));
   font-family: 'DM Sans', system-ui, sans-serif;
 }
 
@@ -30,7 +30,7 @@
   width: 150px;
   flex-shrink: 0;
   background: var(--th-raised);
-  border-right: 1px solid var(--th-border);
+  border-right: 1px solid color-mix(in srgb, var(--th-muted) 25%, transparent);
   display: flex;
   flex-direction: column;
   padding: 16px 0 12px;
@@ -66,12 +66,12 @@
   transition: background 0.1s, color 0.1s;
 }
 .hc-room-item:hover {
-  background: rgba(196, 154, 40, 0.1);
-  color: var(--th-text);
+  background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent);
+  color: var(--th-muted);
 }
 .hc-room-item--active {
-  background: rgba(196, 154, 40, 0.18);
-  color: #c49a28;
+  background: color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
+  color: var(--th-gold-fill);
   font-weight: 700;
 }
 .hc-room-item--disabled {
@@ -103,7 +103,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #c49a28;
+  background: var(--th-gold-fill);
   flex-shrink: 0;
 }
 
@@ -112,7 +112,7 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  background: var(--th-border);
+  background: var(--th-raised);
   color: var(--th-muted);
   border-radius: 99px;
   padding: 1px 5px;
@@ -124,7 +124,7 @@
   width: calc(100% - 16px);
   margin: 12px 8px 0;
   padding: 6px 10px;
-  border: 1px dashed var(--th-border);
+  border: 1px dashed color-mix(in srgb, var(--th-muted) 40%, transparent);
   border-radius: 6px;
   font-size: 0.78rem;
   color: var(--th-muted);
@@ -134,15 +134,15 @@
   transition: border-color 0.1s, color 0.1s;
 }
 .hc-add-room:hover {
-  border-color: rgba(196, 154, 40, 0.5);
-  color: #c49a28;
+  border-color: color-mix(in srgb, var(--th-gold-fill) 50%, transparent);
+  color: var(--th-gold-fill);
 }
 
 /* ── Create channel modal ────────────────────────────────────────────────── */
 .hc-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(26, 20, 8, 0.45);
+  background: var(--th-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -202,17 +202,17 @@
 .hc-modal-input {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--th-border);
+  border: 1px solid var(--th-input-border);
   border-radius: 6px;
   font-size: 0.88rem;
   color: var(--th-text);
-  background: var(--th-card);
+  background: var(--th-input-bg);
   outline: none;
   box-sizing: border-box;
   font-family: 'DM Sans', system-ui, sans-serif;
   transition: border-color 0.15s;
 }
-.hc-modal-input:focus { border-color: #c49a28; }
+.hc-modal-input:focus { border-color: var(--th-gold-fill); }
 
 .hc-modal-types {
   display: flex;
@@ -229,11 +229,11 @@
   cursor: pointer;
   transition: all 0.12s;
 }
-.hc-modal-type:hover { border-color: #c49a28; color: #c49a28; }
+.hc-modal-type:hover { border-color: var(--th-gold-fill); color: var(--th-gold-fill); }
 .hc-modal-type--active {
-  background: rgba(196, 154, 40, 0.15);
-  border-color: #c49a28;
-  color: #c49a28;
+  background: color-mix(in srgb, var(--th-gold-fill) 15%, transparent);
+  border-color: var(--th-gold-fill);
+  color: var(--th-gold-fill);
   font-weight: 600;
 }
 
@@ -267,10 +267,10 @@
 }
 .hc-modal-btn--cancel:hover { background: var(--th-raised); }
 .hc-modal-btn--create {
-  background: #c49a28;
-  color: #1e1b18;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
 }
-.hc-modal-btn--create:hover:not(:disabled) { background: #b08a20; }
+.hc-modal-btn--create:hover:not(:disabled) { filter: brightness(0.88); }
 .hc-modal-btn--create:disabled { opacity: 0.6; cursor: not-allowed; }
 
 @media (max-width: 900px) {
@@ -319,7 +319,7 @@
 .hc-presence-dot {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: 50%; /* dm-fixed: online-presence teal below stays constant across themes, like the owner/admin badge accents */
   background: #5dcaa5;
   flex-shrink: 0;
 }
@@ -339,7 +339,7 @@
 
 /* Socket error banner */
 .hc-socket-error {
-  background: var(--th-raised);
+  background: var(--th-chip-bg);
   border-bottom: 1px solid var(--th-border);
   color: var(--th-muted);
   font-size: 0.78rem;
@@ -386,7 +386,7 @@
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  background: var(--th-raised);
+  background: var(--th-chip-bg);
   color: var(--th-muted);
   border-radius: 99px;
   padding: 2px 9px;
@@ -453,13 +453,13 @@
   border-radius: 99px;
 }
 .hc-msg-badge--owner {
-  background: rgba(196, 154, 40, 0.18);
-  color: #c49a28;
-  border: 1px solid rgba(196, 154, 40, 0.35);
+  background: color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
+  color: var(--th-gold-fill);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
 }
-.hc-msg-badge--admin {
-  background: rgba(93, 202, 165, 0.15);
-  color: #5dcaa5;
+.hc-msg-badge--admin { /* dm-fixed: admin-badge teal stays constant across themes, like the owner gold badge */
+  background: rgba(93, 202, 165, 0.15); /* dm-fixed: admin-badge teal */
+  color: #5dcaa5; /* dm-fixed: admin-badge teal */
   border: 1px solid rgba(93, 202, 165, 0.3);
 }
 .hc-msg-time {
@@ -482,8 +482,8 @@
 }
 
 .hc-msg-row--own .hc-bubble {
-  background: rgba(196, 154, 40, 0.14);
-  border-color: rgba(196, 154, 40, 0.35);
+  background: color-mix(in srgb, var(--th-gold-fill) 14%, transparent);
+  border-color: color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
   border-radius: 14px 4px 14px 14px;
 }
 
@@ -498,14 +498,14 @@
 
 /* Sending / failed states */
 .hc-bubble--sending { opacity: 0.65; }
-.hc-bubble--failed  { border-color: var(--th-danger) !important; }
+.hc-bubble--failed  { border-color: color-mix(in srgb, var(--th-danger) 80%, var(--th-card) 20%) !important; }
 
 /* Edit textarea */
 .hc-edit-area {
   width: 100%;
   min-width: 240px;
   background: var(--th-card);
-  border: 1.5px solid #c49a28;
+  border: 1.5px solid var(--th-gold-fill);
   border-radius: 8px;
   padding: 7px 10px;
   font-size: 0.84rem;
@@ -528,13 +528,13 @@
   cursor: pointer;
   border: 1px solid transparent;
 }
-.hc-edit-save   { background: #c49a28; color: #1e1b18; border-color: #c49a28; }
+.hc-edit-save   { background: var(--th-gold-fill); color: var(--th-on-gold-fill); border-color: var(--th-gold-fill); }
 .hc-edit-cancel { background: transparent; border-color: var(--th-border); color: var(--th-muted); }
 
 /* Reply quote block inside bubble */
 .hc-reply-quote {
-  border-left: 3px solid #c49a28;
-  background: rgba(196, 154, 40, 0.10);
+  border-left: 3px solid var(--th-gold-fill);
+  background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent);
   border-radius: 0 4px 4px 0;
   padding: 4px 8px;
   margin-bottom: 6px;
@@ -555,7 +555,7 @@
 
 /* Sent indicator on last own confirmed message */
 .hc-sent-tick {
-  font-size: 0.65rem;
+  font-size: 0.65rem; /* dm-fixed: color below matches the fixed presence/admin teal */
   color: #5dcaa5;
   margin-top: 2px;
   text-align: right;
@@ -573,7 +573,7 @@
 .hc-failed-strip button {
   background: none;
   border: none;
-  color: #c49a28;
+  color: var(--th-gold-fill);
   font-size: 0.72rem;
   cursor: pointer;
   padding: 0;
@@ -598,15 +598,15 @@
   padding: 2px 8px;
   border-radius: 99px;
   border: 1px solid var(--th-border);
-  background: var(--th-raised);
+  background: var(--th-chip-bg);
   cursor: pointer;
   transition: background 0.1s;
   font-family: 'DM Sans', system-ui, sans-serif;
 }
 .hc-reaction-chip:hover { background: var(--th-border); }
 .hc-reaction-chip--mine {
-  background: rgba(196, 154, 40, 0.18);
-  border-color: rgba(196, 154, 40, 0.55);
+  background: color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
+  border-color: color-mix(in srgb, var(--th-gold-fill) 55%, transparent);
   color: var(--th-gold);
 }
 
@@ -621,13 +621,13 @@
   height: 22px;
   padding: 0;
   border-radius: 99px;
-  border: 1px dashed rgba(196, 154, 40, 0.55);
+  border: 1px dashed color-mix(in srgb, var(--th-gold-fill) 55%, transparent);
   background: transparent;
   cursor: pointer;
-  color: #c49a28;
+  color: var(--th-gold-fill);
   transition: background 0.1s;
 }
-.hc-reactions .ep-trigger:hover { background: rgba(196, 154, 40, 0.1); }
+.hc-reactions .ep-trigger:hover { background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent); }
 .hc-reactions .ep-grid {
   position: absolute;
   bottom: 100%;
@@ -665,7 +665,7 @@
   justify-content: center;
   transition: background 0.1s;
 }
-.hc-reactions .ep-emoji:hover { background: var(--th-raised); }
+.hc-reactions .ep-emoji:hover { background: var(--th-chip-bg); }
 
 /* ── Hover actions ────────────────────────────────────────────────────────── */
 .hc-msg-actions {
@@ -689,7 +689,7 @@
   transition: color 0.1s;
 }
 .hc-action-btn:hover { color: var(--th-text); }
-.hc-action-btn--del  { color: var(--th-danger); }
+.hc-action-btn--del  { color: color-mix(in srgb, var(--th-danger) 65%, var(--th-card) 35%); }
 .hc-action-btn--del:hover { color: var(--th-danger); }
 
 /* Always show on mobile */
@@ -706,7 +706,7 @@
 }
 .hc-skeleton-row--right { justify-content: flex-end; }
 .hc-skel {
-  background: linear-gradient(90deg, var(--th-raised) 25%, var(--th-border) 50%, var(--th-raised) 75%);
+  background: linear-gradient(90deg, var(--th-raised) 25%, var(--th-raised) 50%, var(--th-raised) 75%);
   background-size: 200% 100%;
   border-radius: 8px;
 }
@@ -736,7 +736,7 @@
 }
 .hc-empty-sub { font-size: 0.84rem; color: var(--th-muted); margin: 0; max-width: 340px; }
 .hc-icebreaker-card {
-  background: var(--th-raised);
+  background: var(--th-chip-bg);
   border: 1.5px solid var(--th-border);
   border-radius: 10px;
   padding: 12px 16px;
@@ -756,8 +756,8 @@
 .hc-icebreaker-btn {
   font-size: 0.78rem;
   font-weight: 700;
-  background: #c49a28;
-  color: #1e1b18;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
   border: none;
   border-radius: 7px;
   padding: 6px 14px;
@@ -772,8 +772,8 @@
   bottom: 80px;
   left: 50%;
   transform: translateX(-50%);
-  background: #c49a28;
-  color: #1e1b18;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
   font-size: 0.76rem;
   font-weight: 700;
   border: none;
@@ -841,7 +841,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  background: var(--th-raised);
+  background: var(--th-chip-bg);
   border: 1px solid var(--th-border);
   border-radius: 8px;
   padding: 6px 10px;
@@ -882,7 +882,7 @@
   padding: 8px 12px;
   border: 1.5px solid var(--th-border);
   border-radius: 10px;
-  background: var(--th-card);
+  background: var(--th-bg);
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 0.84rem;
   color: var(--th-text);
@@ -892,14 +892,14 @@
   transition: border-color 0.15s;
   overflow-y: hidden;
 }
-.hc-textarea:focus { border-color: #c49a28; }
+.hc-textarea:focus { border-color: var(--th-gold-fill); }
 .hc-textarea::placeholder { color: var(--th-muted); }
 
 .hc-send-btn {
   width: 38px;
   height: 38px;
   flex-shrink: 0;
-  background: #c49a28;
+  background: var(--th-gold-fill);
   border: none;
   border-radius: 10px;
   cursor: pointer;
@@ -907,11 +907,11 @@
   align-items: center;
   justify-content: center;
   transition: background 0.15s;
-  color: #1e1b18;
+  color: var(--th-on-gold-fill);
   font-size: 1rem;
 }
 .hc-send-btn:hover:not(:disabled)  { background: var(--th-gold); }
-.hc-send-btn:disabled { background: var(--th-border); cursor: default; }
+.hc-send-btn:disabled { background: var(--th-raised); cursor: default; }
 
 /* Below textarea: hint + counter */
 .hc-composer-meta {
@@ -921,8 +921,8 @@
   margin-top: 4px;
   padding: 0 2px;
 }
-.hc-composer-hint { font-size: 0.68rem; color: #b4b2a9; }
-.hc-char-count { font-size: 0.68rem; color: #b4b2a9; }
+.hc-composer-hint { font-size: 0.68rem; color: color-mix(in srgb, var(--th-muted) 55%, var(--th-card) 45%); }
+.hc-char-count { font-size: 0.68rem; color: color-mix(in srgb, var(--th-muted) 55%, var(--th-card) 45%); }
 .hc-char-count--over { color: var(--th-danger); }
 
 /* canPost = false: disabled notice */
@@ -935,14 +935,14 @@
   color: var(--th-muted);
   flex-shrink: 0;
 }
-.hc-composer-gate a { color: #c49a28; text-decoration: underline; }
+.hc-composer-gate a { color: var(--th-gold-fill); text-decoration: underline; }
 
 /* ── Right: Context Rail (170px) ─────────────────────────────────────────── */
 .hc-context-rail {
   width: 170px;
   flex-shrink: 0;
   background: var(--th-raised);
-  border-left: 1px solid var(--th-border);
+  border-left: 1px solid color-mix(in srgb, var(--th-muted) 25%, transparent);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -986,7 +986,7 @@
 
 /* Pinned goal card */
 .hc-pinned-card {
-  background: var(--th-raised);
+  background: var(--th-chip-bg);
   border: 1.2px solid var(--th-border);
   border-radius: 10px;
   padding: 10px 12px;
@@ -1011,7 +1011,7 @@
 .hc-upcoming-slot {
   margin: 0 8px;
   padding: 8px 10px;
-  border: 1px dashed var(--th-border);
+  border: 1px dashed color-mix(in srgb, var(--th-muted) 35%, transparent);
   border-radius: 8px;
   font-size: 0.72rem;
   color: var(--th-muted);
@@ -1024,7 +1024,7 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  background: var(--th-border);
+  background: var(--th-raised);
   color: var(--th-muted);
   border-radius: 99px;
   padding: 1px 5px;
@@ -1067,7 +1067,7 @@
   border-radius: 6px;
   overflow: hidden;
   max-height: 260px;
-  background: var(--th-border);
+  background: var(--th-raised);
 }
 .hc-att-img {
   width: 100%;
@@ -1079,7 +1079,7 @@
   width: 100%;
   max-height: 260px;
   border-radius: 6px;
-  display: block;
+  display: block; /* dm-fixed: background below stays black regardless of theme (video letterbox) */
   background: #000;
 }
 .hc-att-audio {
@@ -1092,14 +1092,14 @@
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  background: var(--th-hover);
+  background: color-mix(in srgb, var(--th-text) 5%, transparent);
   border-radius: 6px;
   text-decoration: none;
   color: inherit;
-  border: 1px solid var(--th-border);
+  border: 1px solid color-mix(in srgb, var(--th-muted) 20%, transparent);
   transition: background 0.15s;
 }
-.hc-att-file-card:hover { background: var(--th-raised); }
+.hc-att-file-card:hover { background: color-mix(in srgb, var(--th-text) 10%, transparent); }
 .hc-att-file-icon { font-size: 1.1rem; flex-shrink: 0; }
 .hc-att-file-info { min-width: 0; }
 .hc-att-file-name {
@@ -1162,14 +1162,14 @@
   color: var(--th-muted);
 }
 .hc-staged-chip--done {
-  background: var(--th-raised);
-  border-color: var(--th-border);
-  color: #2d7a5a;
+  background: var(--th-success-bg);
+  border-color: var(--th-success-border);
+  color: var(--th-success-text);
 }
 .hc-staged-chip--error {
-  background: var(--th-raised);
-  border-color: var(--th-border);
-  color: var(--th-danger);
+  background: color-mix(in srgb, var(--th-danger) 12%, var(--th-card) 88%);
+  border-color: color-mix(in srgb, var(--th-danger) 35%, var(--th-card) 65%);
+  color: color-mix(in srgb, var(--th-danger) 85%, var(--th-text) 15%);
 }
 .hc-staged-name {
   flex: 1;
@@ -1217,7 +1217,7 @@
   width: 100%;
   padding: 6px 8px;
   background: var(--th-raised);
-  border: 1px solid var(--th-border);
+  border: 1px solid color-mix(in srgb, var(--th-muted) 30%, transparent);
   border-radius: 7px;
   cursor: pointer;
   font-size: 0.75rem;
@@ -1226,7 +1226,7 @@
   text-align: left;
   transition: background 0.15s;
 }
-.hc-status-btn:hover { background: var(--th-hover); }
+.hc-status-btn:hover { background: var(--th-raised); }
 .hc-status-label { flex: 1; }
 .hc-status-chevron { font-size: 0.6rem; opacity: 0.6; }
 
@@ -1257,8 +1257,8 @@
   text-align: left;
   transition: background 0.12s;
 }
-.hc-status-option:hover          { background: var(--th-hover); }
-.hc-status-option--active        { background: color-mix(in srgb, var(--th-gold) 14%, transparent); }
+.hc-status-option:hover          { background: var(--th-raised); }
+.hc-status-option--active        { background: var(--th-chip-bg); }
 .hc-status-hint { color: var(--th-muted); font-size: 0.68rem; }
 
 /* Smaller presence dot for status picker */

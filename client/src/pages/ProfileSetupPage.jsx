@@ -11,6 +11,7 @@ import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import AreaLocationInput from '../components/AreaLocationInput.jsx';
 import { sameSkill } from '../lib/skillLabel.js';
+import { uploadProfileImage } from '../lib/uploadProfileImage.js';
 
 // ── Data ──────────────────────────────────────────────────────
 
@@ -611,6 +612,10 @@ export default function ProfileSetupPage() {
 
   // Step 1
   const [avatarPreview, setAvatarPreview] = useState(null);
+  const [photoUrl, setPhotoUrl] = useState(null);
+  const [photoTouched, setPhotoTouched] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState(null);
   const [form1, setForm1] = useState({ firstName: '', lastName: '', age: '', location: '', school: '', bio: '' });
 
   // Step 2
@@ -666,6 +671,8 @@ export default function ProfileSetupPage() {
           school:    p.school_company || '',
           bio:       p.bio || '',
         });
+        setPhotoUrl(p.profile_photo_url || null);
+        setAvatarPreview(p.profile_photo_url || null);
         setPurposes(Array.isArray(p.connection_purposes) ? p.connection_purposes : []);
 
         // Interests: map recognized chips to category keys; anything else → custom
@@ -759,7 +766,9 @@ export default function ProfileSetupPage() {
     location:              form1.location || null,
     school_company:        form1.school   || null,
     bio:                   form1.bio      || null,
-    profile_photo_url:     null,
+    // Omitted entirely in edit mode when the photo was never touched, so
+    // the server keeps whatever photo is already saved instead of wiping it.
+    ...(!isEdit || photoTouched ? { profile_photo_url: photoUrl } : {}),
     interests:             [...new Set([...Object.values(interests).flat(), ...customInterests])],
     skills:                [...new Set([...Object.values(skills).flat(),    ...customSkills])],
     goals:                 matters,
@@ -826,12 +835,34 @@ export default function ProfileSetupPage() {
   const toggleMatters = key =>
     setMatters(p => p.includes(key) ? p.filter(k => k !== key) : [...p, key]);
 
-  function handlePhotoChange(e) {
+  async function handlePhotoChange(e) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    // Instant local preview while the real upload is in flight.
     const reader = new FileReader();
     reader.onload = ev => setAvatarPreview(ev.target.result);
     reader.readAsDataURL(file);
+    setPhotoUploadError(null);
+    setPhotoUploading(true);
+    try {
+      const url = await uploadProfileImage(file, 'photo');
+      setPhotoUrl(url);
+      setAvatarPreview(url);
+      setPhotoTouched(true);
+    } catch (err) {
+      setPhotoUploadError(err.message || 'Upload failed — please try again.');
+      setAvatarPreview(photoUrl);
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
+  function removePhoto() {
+    setPhotoUrl(null);
+    setAvatarPreview(null);
+    setPhotoTouched(true);
+    setPhotoUploadError(null);
   }
 
   const f1 = (field, val) => setForm1(p => ({ ...p, [field]: val }));
@@ -931,23 +962,36 @@ export default function ProfileSetupPage() {
             <div className="ps-photo-row">
               <input
                 type="file"
-                accept="image/jpeg,image/png"
+                accept="image/jpeg,image/png,image/webp"
                 id="ps-photo-input"
                 style={{ display: 'none' }}
                 onChange={handlePhotoChange}
+                disabled={photoUploading}
               />
               <label htmlFor="ps-photo-input" className="ps-avatar-circle">
-                {avatarPreview
-                  ? <img src={avatarPreview} alt="Profile" className="ps-avatar-img" />
-                  : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c49a28" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="8" r="4"/>
-                      <path d="M20 21a8 8 0 1 0-16 0"/>
-                    </svg>
-                }
+                {photoUploading ? (
+                  <span className="ps-avatar-spinner" aria-label="Uploading" />
+                ) : avatarPreview ? (
+                  <img src={avatarPreview} alt="Profile" className="ps-avatar-img" />
+                ) : (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c49a28" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M20 21a8 8 0 1 0-16 0"/>
+                  </svg>
+                )}
               </label>
               <div>
                 <div className="ps-hint-bold">Add a profile photo</div>
-                <div className="ps-hint-sub">Helps others recognize you in your Hive. JPG or PNG, max 5MB.</div>
+                <div className="ps-hint-sub">
+                  {photoUploading ? 'Uploading…' : 'JPG, PNG or WebP, max 5MB.'}
+                  {photoUrl && !photoUploading && (
+                    <>
+                      {' · '}
+                      <button type="button" className="ps-photo-remove" onClick={removePhoto}>Remove photo</button>
+                    </>
+                  )}
+                </div>
+                {photoUploadError && <div className="ps-photo-error">{photoUploadError}</div>}
               </div>
             </div>
 
@@ -990,12 +1034,12 @@ export default function ProfileSetupPage() {
 
             {isEdit
               ? <SectionSaveBar
-                  saving={sectionSaving === 1}
+                  saving={sectionSaving === 1 || photoUploading}
                   saved={sectionSaved === 1}
                   error={sectionSaving === null && sectionError && sectionSaved !== 1 ? sectionError : null}
                   onSave={() => handleSaveSection(1)}
                 />
-              : <NavButtons step={1} onBack={goBack} onNext={goNext} isLast={false} />
+              : <NavButtons step={1} onBack={goBack} onNext={goNext} isLast={false} saving={photoUploading} />
             }
           </div>
         )}

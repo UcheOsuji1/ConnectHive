@@ -71,7 +71,7 @@
 .sf-modal-note {
   margin-top: 14px;
   padding: 10px 12px;
-  background: color-mix(in srgb, var(--th-gold) 12%, var(--th-card));
+  background: color-mix(in srgb, var(--th-gold-fill) 12%, var(--th-card));
   border: 1px solid var(--th-border);
   border-radius: 8px;
   font-size: 0.8rem;
@@ -110,12 +110,12 @@
   cursor: pointer;
   transition: border-color 0.12s, background 0.12s;
 }
-.sf-reason:hover { border-color: var(--th-gold); }
+.sf-reason:hover { border-color: var(--th-gold-fill); }
 .sf-reason--active {
-  border-color: var(--th-gold);
-  background: color-mix(in srgb, var(--th-gold) 8%, transparent);
+  border-color: var(--th-gold-fill);
+  background: color-mix(in srgb, var(--th-gold-fill) 8%, transparent);
 }
-.sf-reason input[type="radio"] { margin-top: 2px; accent-color: var(--th-gold); }
+.sf-reason input[type="radio"] { margin-top: 2px; accent-color: var(--th-gold-fill); }
 .sf-reason-text { display: flex; flex-direction: column; gap: 2px; }
 .sf-reason-label { font-family: 'DM Sans', system-ui, sans-serif; font-size: 0.86rem; font-weight: 600; color: var(--th-text); }
 .sf-reason-sub { font-family: 'DM Sans', system-ui, sans-serif; font-size: 0.76rem; color: var(--th-muted); }
@@ -135,7 +135,7 @@
   min-height: 64px;
   transition: border-color 0.15s;
 }
-.sf-modal-textarea:focus { border-color: var(--th-gold); }
+.sf-modal-textarea:focus { border-color: var(--th-gold-fill); }
 .sf-modal-charcount { text-align: right; font-size: 0.72rem; color: var(--th-muted); margin-top: 4px; }
 
 .sf-modal-check {
@@ -147,7 +147,7 @@
   font-size: 0.84rem;
   color: var(--th-text);
 }
-.sf-modal-check input { accent-color: var(--th-gold); }
+.sf-modal-check input { accent-color: var(--th-gold-fill); }
 
 .sf-modal-error {
   margin: 10px 0 0;
@@ -179,8 +179,8 @@
 }
 .sf-modal-btn--cancel:hover { background: var(--th-raised); }
 .sf-modal-btn--primary {
-  background: var(--th-gold);
-  color: var(--th-on-gold);
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
 }
 .sf-modal-btn--primary:hover:not(:disabled) { filter: brightness(.9); }
 .sf-modal-btn--danger {
@@ -230,7 +230,7 @@
 .sf-collapsed-show {
   background: none;
   border: none;
-  color: var(--th-gold);
+  color: var(--th-gold-fill);
   font-weight: 600;
   cursor: pointer;
   padding: 0;

@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:theme": "node scripts/check-theme.mjs",
+    "check:light-regressions": "node scripts/check-light-regressions.mjs"
   },
   "dependencies": {
     "@sentry/react": "^11.8.0",

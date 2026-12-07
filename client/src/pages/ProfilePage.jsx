@@ -12,8 +12,12 @@ import { INTEREST_CATS } from '../data/interestTaxonomy.js';
 import HoneycombBg from '../components/HoneycombBg.jsx';
 import PersonalPosts from '../components/PersonalPosts.jsx';
 import { GENDER_OPTIONS, genderLabel, saveMyGender } from '../lib/genderPolicy.js';
+import { uploadProfileImage } from '../lib/uploadProfileImage.js';
 import '../styles/gender-policy.css';
 import '../styles/profile.css';
+
+const QUOTE_MAX_CHARS = 140;
+const QUOTE_MAX_LINES = 4;
 
 const LINK_LABELS = ['LinkedIn', 'Portfolio', 'GitHub', 'Website', 'Other'];
 
@@ -189,6 +193,14 @@ function EditIcon() {
     </svg>
   );
 }
+function CameraIcon({ size = 13 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+  );
+}
 
 // Curved SVG divider between cover and card body
 function CurveDivider() {
@@ -292,6 +304,16 @@ export default function ProfilePage() {
   const [saveError,   setSaveError]   = useState(null);
   const [nameInvalid, setNameInvalid] = useState(false);
   const bioRef = useRef(null);
+  const quoteRef = useRef(null);
+  const photoInputRef = useRef(null);
+  const coverInputRef = useRef(null);
+
+  // ── Photo / cover / quote (Prompt 103) ──────────────────────────────────
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState(null);
+  const [coverUploadError, setCoverUploadError] = useState(null);
+  const [focusQuoteOnEdit, setFocusQuoteOnEdit] = useState(false);
 
   function startEdit() {
     setDraft({
@@ -303,10 +325,75 @@ export default function ProfilePage() {
       connection_purposes: arr(profile.connection_purposes),
       headline:            profile.headline || '',
       links:               arr(profile.links).map(l => ({ label: l.label, url: l.url })),
+      profile_photo_url:   profile.profile_photo_url ?? null,
+      cover_photo_url:     profile.cover_photo_url ?? null,
+      profile_quote:       profile.profile_quote ?? '',
     });
     setSaveError(null);
     setNameInvalid(false);
+    setPhotoUploadError(null);
+    setCoverUploadError(null);
     setEditing(true);
+  }
+
+  useEffect(() => {
+    if (editing && focusQuoteOnEdit) {
+      quoteRef.current?.focus();
+      setFocusQuoteOnEdit(false);
+    }
+  }, [editing, focusQuoteOnEdit]);
+
+  function startEditAndFocusQuote() {
+    setFocusQuoteOnEdit(true);
+    startEdit();
+  }
+
+  async function handlePhotoPick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoUploadError(null);
+    setPhotoUploading(true);
+    try {
+      const url = await uploadProfileImage(file, 'photo');
+      setDraft(d => ({ ...d, profile_photo_url: url }));
+    } catch (err) {
+      setPhotoUploadError(err.message || 'Upload failed — please try again.');
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
+  function removePhoto() {
+    setDraft(d => ({ ...d, profile_photo_url: null }));
+    setPhotoUploadError(null);
+  }
+
+  async function handleCoverPick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setCoverUploadError(null);
+    setCoverUploading(true);
+    try {
+      const url = await uploadProfileImage(file, 'cover');
+      setDraft(d => ({ ...d, cover_photo_url: url }));
+    } catch (err) {
+      setCoverUploadError(err.message || 'Upload failed — please try again.');
+    } finally {
+      setCoverUploading(false);
+    }
+  }
+
+  function removeCover() {
+    setDraft(d => ({ ...d, cover_photo_url: null }));
+    setCoverUploadError(null);
+  }
+
+  function updateQuote(value) {
+    const lines = value.split('\n');
+    if (lines.length > QUOTE_MAX_LINES) return;
+    setDraft(d => ({ ...d, profile_quote: value }));
   }
 
   function updateLink(idx, patch) {
@@ -323,6 +410,8 @@ export default function ProfilePage() {
     setDraft(null);
     setSaveError(null);
     setNameInvalid(false);
+    setPhotoUploadError(null);
+    setCoverUploadError(null);
     setEditing(false);
   }
 
@@ -342,6 +431,9 @@ export default function ProfilePage() {
     if (!trimmedName) { setNameInvalid(true); return; }
     setNameInvalid(false);
     if (Object.keys(computeLinkErrors(draft.links)).length) return; // already shown inline
+    if (photoUploading || coverUploading) return;
+    const trimmedQuote = draft.profile_quote.trim();
+    if (trimmedQuote.length > QUOTE_MAX_CHARS) return; // counter already shown inline
     setSaving(true);
     setSaveError(null);
 
@@ -351,6 +443,9 @@ export default function ProfilePage() {
     // the profile already loaded on this page, exactly as received. Headline
     // and links are NOT in this payload — profile/setup never touches the
     // payment handles or collab fields, so they go through profile/collab.
+    // profile_photo_url is kept in sync with whatever the appearance call
+    // below is about to save, so the two writes can never race each other
+    // and leave the photo pointing at a stale value.
     const payload = {
       full_name:             trimmedName,
       location:              draft.location.trim() || null,
@@ -358,7 +453,7 @@ export default function ProfilePage() {
       bio:                   draft.bio.trim() || null,
       connection_purposes:   draft.connection_purposes,
       age:                    profile.age,
-      profile_photo_url:      profile.profile_photo_url,
+      profile_photo_url:      draft.profile_photo_url,
       interests:               profile.interests,
       skills:                  profile.skills,
       goals:                   profile.goals,
@@ -377,13 +472,22 @@ export default function ProfilePage() {
     const nextGender = draft.gender || null;
     const genderChanged = nextGender !== (profile.gender ?? null);
 
+    // Photo, cover and quote (Prompt 103) — only the fields actually changed
+    // go to the appearance endpoint.
+    const appearancePayload = {};
+    if (draft.profile_photo_url !== (profile.profile_photo_url ?? null)) appearancePayload.profile_photo_url = draft.profile_photo_url;
+    if (draft.cover_photo_url !== (profile.cover_photo_url ?? null)) appearancePayload.cover_photo_url = draft.cover_photo_url;
+    if ((trimmedQuote || null) !== (profile.profile_quote ?? null)) appearancePayload.profile_quote = trimmedQuote || null;
+    const appearanceChanged = Object.keys(appearancePayload).length > 0;
+
     try {
-      await Promise.all([
+      const [, , , appearanceResult] = await Promise.all([
         api.post('/api/users/profile/setup', payload),
         api.patch('/api/users/profile/collab', { headline: trimmedHeadline, links: cleanedLinks }),
         genderChanged ? saveMyGender(api, nextGender) : Promise.resolve(),
+        appearanceChanged ? api.patch('/api/users/profile/appearance', appearancePayload) : Promise.resolve(null),
       ]);
-      setProfile(prev => ({ ...prev, ...payload, headline: trimmedHeadline || null, links: cleanedLinks, gender: nextGender }));
+      setProfile(prev => ({ ...prev, ...payload, headline: trimmedHeadline || null, links: cleanedLinks, gender: nextGender, ...(appearanceResult ?? {}) }));
       await refreshUser();
       setDraft(null);
       setEditing(false);
@@ -533,23 +637,67 @@ export default function ProfilePage() {
 
               {/* Cover */}
               <div className="prof-cover">
-                <HoneycombBg />
+                {(editing ? draft.cover_photo_url : profile.cover_photo_url) ? (
+                  <>
+                    <img
+                      src={editing ? draft.cover_photo_url : profile.cover_photo_url}
+                      alt=""
+                      className="prof-cover-img"
+                    />
+                    <div className="prof-cover-scrim" aria-hidden="true" />
+                  </>
+                ) : (
+                  <HoneycombBg />
+                )}
                 {!editing ? (
                   <button type="button" className="prof-edit-btn" aria-label="Edit Profile" onClick={startEdit}>
                     <EditIcon /> Edit Profile
                   </button>
                 ) : (
-                  <div className="prof-edit-actions-wrap">
-                    <div className="prof-edit-actions">
-                      <button type="button" className="prof-edit-pill prof-edit-pill--cancel" onClick={cancelEdit} disabled={saving}>
-                        Cancel
-                      </button>
-                      <button type="button" className="prof-edit-pill prof-edit-pill--save" onClick={handleSave} disabled={saving}>
-                        {saving ? 'Saving…' : 'Save changes'}
-                      </button>
+                  <>
+                    <div className="prof-edit-actions-wrap">
+                      <div className="prof-edit-actions">
+                        <button type="button" className="prof-edit-pill prof-edit-pill--cancel" onClick={cancelEdit} disabled={saving}>
+                          Cancel
+                        </button>
+                        <button type="button" className="prof-edit-pill prof-edit-pill--save" onClick={handleSave} disabled={saving || photoUploading || coverUploading}>
+                          {saving ? 'Saving…' : 'Save changes'}
+                        </button>
+                      </div>
+                      {saveError && <div className="prof-edit-save-error">{saveError}</div>}
                     </div>
-                    {saveError && <div className="prof-edit-save-error">{saveError}</div>}
-                  </div>
+
+                    <div className="prof-cover-edit-wrap">
+                      <div className="prof-cover-edit-actions">
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          ref={coverInputRef}
+                          style={{ display: 'none' }}
+                          onChange={handleCoverPick}
+                        />
+                        <button
+                          type="button"
+                          className="prof-edit-pill prof-edit-pill--cancel"
+                          onClick={() => coverInputRef.current?.click()}
+                          disabled={coverUploading}
+                        >
+                          {coverUploading
+                            ? <span className="prof-pill-spinner" aria-hidden="true" />
+                            : <CameraIcon />
+                          }
+                          Change cover
+                        </button>
+                        {draft.cover_photo_url && (
+                          <button type="button" className="prof-edit-pill prof-edit-pill--cancel" onClick={removeCover} disabled={coverUploading}>
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      {coverUploadError && <div className="prof-edit-save-error">{coverUploadError}</div>}
+                      <p className="prof-cover-hint">Best at 1500 × 500. JPG, PNG or WebP, up to 10 MB.</p>
+                    </div>
+                  </>
                 )}
                 <CurveDivider />
               </div>
@@ -559,11 +707,44 @@ export default function ProfilePage() {
                 <Avatar
                   name={fullName}
                   email={user?.email}
-                  src={profile.profile_photo_url}
+                  src={editing ? draft.profile_photo_url : profile.profile_photo_url}
                   size={122}
                   style={{ borderRadius: '50%' }}
                 />
+                {editing && (
+                  <>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      ref={photoInputRef}
+                      style={{ display: 'none' }}
+                      onChange={handlePhotoPick}
+                    />
+                    <button
+                      type="button"
+                      className="prof-avatar-overlay"
+                      aria-label="Change profile photo"
+                      onClick={() => photoInputRef.current?.click()}
+                      disabled={photoUploading}
+                    >
+                      {photoUploading
+                        ? <span className="prof-pill-spinner" aria-hidden="true" />
+                        : <CameraIcon size={20} />
+                      }
+                    </button>
+                  </>
+                )}
               </div>
+              {editing && (
+                <div className="prof-photo-remove-wrap">
+                  {draft.profile_photo_url && (
+                    <button type="button" className="prof-photo-remove" onClick={removePhoto} disabled={photoUploading}>
+                      Remove photo
+                    </button>
+                  )}
+                  {photoUploadError && <div className="prof-edit-save-error prof-edit-save-error--photo">{photoUploadError}</div>}
+                </div>
+              )}
 
               {/* Card body */}
               <div className="prof-hero-body">
@@ -802,9 +983,38 @@ export default function ProfilePage() {
                   </div>
 
                   {/* Pull-quote (right column) */}
-                  <aside className="prof-quote" aria-label="TrueHive tagline">
-                    <p className="prof-quote-text">"Good people.<br/>Bold ideas.<br/>Brighter together."</p>
-                    <div className="prof-quote-rule" aria-hidden="true" />
+                  <aside className="prof-quote" aria-label="Personal quote">
+                    {editing ? (
+                      <>
+                        <textarea
+                          ref={quoteRef}
+                          className="prof-quote-input prof-edit-underline prof-edit-underline--block"
+                          value={draft.profile_quote}
+                          onChange={e => updateQuote(e.target.value)}
+                          placeholder="A line that sums you up"
+                          aria-label="Personal quote"
+                          rows={4}
+                        />
+                        <div className={`prof-quote-counter${draft.profile_quote.trim().length > QUOTE_MAX_CHARS ? ' prof-quote-counter--over' : ''}`}>
+                          {draft.profile_quote.trim().length}/{QUOTE_MAX_CHARS}
+                        </div>
+                        {draft.profile_quote && (
+                          <button type="button" className="prof-quote-remove" onClick={() => setDraft(d => ({ ...d, profile_quote: '' }))}>
+                            Remove quote
+                          </button>
+                        )}
+                        <div className="prof-quote-rule" aria-hidden="true" />
+                      </>
+                    ) : profile.profile_quote ? (
+                      <>
+                        <p className="prof-quote-text">&ldquo;{profile.profile_quote}&rdquo;</p>
+                        <div className="prof-quote-rule" aria-hidden="true" />
+                      </>
+                    ) : (
+                      <button type="button" className="prof-quote-add" onClick={startEditAndFocusQuote}>
+                        + Add a quote
+                      </button>
+                    )}
                   </aside>
                 </div>
               </div>

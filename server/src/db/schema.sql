@@ -2044,6 +2044,11 @@ BEGIN
   END IF;
 END $$;
 
+-- Cover photo + personal quote (Prompt 103). Both start NULL — no backfill:
+-- the TrueHive tagline a profile showed before this was never the user's own.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cover_photo_url TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS profile_quote   TEXT;
+
 -- Who may join a Hive. Every existing Hive (and every seed) is 'open'.
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS gender_policy TEXT NOT NULL DEFAULT 'open';
 DO $$

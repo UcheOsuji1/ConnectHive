@@ -37,8 +37,8 @@ export default function MissionPage() {
             visibility.
           </p>
           <p style={{ color: 'rgba(248,244,234,.65)', lineHeight: '1.8' }}>
-            That's the bet TrueHive is making. Structure community around shared purpose. Keep groups
-            small enough to be real. Give people tools that serve connection, not engagement metrics.
+            That's the bet TrueHive is making. Structure community around shared purpose. Let every Hive
+            find the size that fits it. Give people tools that serve connection, not engagement metrics.
             And stay honest about what we're building.
           </p>
         </div>

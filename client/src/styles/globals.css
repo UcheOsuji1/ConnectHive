@@ -46,6 +46,18 @@
   --th-chip-bg:#f1eadb;
   --th-success:#22c55e; --th-danger:#c0392b;
   --th-on-gold:#261c0c;
+  /* Prompt 102b Part 0: --th-gold is a muted *text/accent* gold (matches
+     Home's own link/icon gold) — it is NOT the brighter, saturated gold
+     every solid gold button/badge/fill used pre-102. Reusing --th-gold for
+     those fills darkened them (c49a28 -> 876117), which is the exact bug
+     class Uche found on .prof-badge-id. --th-gold-fill is that separate
+     fill role; --th-on-gold-fill is its paired text color for buttons/chips
+     whose original text was white (as opposed to --th-on-gold, for the
+     ones whose original text was dark). Never reuse one of these for two
+     different roles (fill vs. text, text vs. border) on the same element —
+     that's the .prof-badge-ok bug (background and color both --th-success). */
+  --th-gold-fill:#c49a28; --th-on-gold-fill:#fff;
+  --th-success-bg:#ecfcf0; --th-success-text:#2a7048; --th-success-border:#b0e4c4;
 }
 :root[data-theme="dark"] {
   --th-bg:#0d0d0d; --th-card:#1c1a18; --th-raised:#25211d; --th-text:#f8f4ea; --th-muted:#b8b0a3; --th-border:#51412b; --th-gold:#f0c66b; --th-highlight:#c9a24a; --th-shadow:0 8px 28px #0003;
@@ -54,6 +66,14 @@
   --th-overlay:rgba(0,0,0,.6);
   --th-chip-bg:#25211d;
   --th-success:#4ade80; --th-danger:#f87171;
+  /* Fills stay the same light, vivid gold Home's own dark gold already
+     uses, so buttons keep popping against the dark page; text flips to
+     dark to keep reading on it (13:1), same pairing --th-on-gold already
+     proved out everywhere else in dark mode. */
+  --th-gold-fill:#f0c66b; --th-on-gold-fill:#261c0c;
+  /* Dark success chip: bg/text/border chosen as a set — 4ade80 on 16281f
+     is ~8.7:1. */
+  --th-success-bg:#16281f; --th-success-text:#4ade80; --th-success-border:#2f6b49;
 }
 
 /* Prompt 102: Navbar and NotificationBell render on every signed-in page,
@@ -451,8 +471,8 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   color: var(--text-muted); margin-top: 4px;
 }
 .nav-user-menu-plan-pill {
-  font-weight: 700; border: 1px solid var(--beige); border-radius: 999px;
-  padding: 1px 9px; color: var(--text-main);
+  font-weight: 700; border: 1px solid var(--th-border); border-radius: 999px;
+  padding: 1px 9px; color: var(--th-text);
 }
 
 /* Prompt 92 — "Get Plus" nav pill (Free users) */

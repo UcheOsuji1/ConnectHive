@@ -446,8 +446,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  background: color-mix(in srgb, var(--th-gold) 12%, var(--th-card));
-  border: 1.5px solid color-mix(in srgb, var(--th-gold) 30%, transparent);
+  background: color-mix(in srgb, var(--th-gold-fill) 12%, var(--th-card));
+  border: 1.5px solid color-mix(in srgb, var(--th-gold-fill) 30%, transparent);
   border-radius: 12px;
   padding: 14px 18px;
   margin-bottom: 22px;
@@ -460,7 +460,7 @@
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--th-on-gold);
-  background: var(--th-gold);
+  background: var(--th-gold-fill);
   border-radius: 8px;
   padding: 8px 16px;
   text-decoration: none;

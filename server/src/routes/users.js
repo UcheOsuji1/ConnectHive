@@ -20,6 +20,8 @@ import {
   getMyConnections,
   getMyNetwork,
   getPersonalUploadSignature,
+  getProfileUploadSignature,
+  updateProfileAppearance,
   updateGender,
 } from '../controllers/usersController.js';
 import { getUserPosts } from '../controllers/postsController.js';
@@ -47,10 +49,19 @@ const profileCollabLimiter = rateLimit({
   message: { error: 'Too many profile updates — slow down and try again later.' },
 });
 
+const profileAppearanceLimiter = rateLimit({
+  ...LIMITS.profileAppearance,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.userId,
+  message: { error: 'Too many profile updates — slow down and try again later.' },
+});
+
 router.get('/profile',               requireAuth, getProfile);
 router.put('/profile',               requireAuth, updateProfile);
 router.put('/profile/gender',        requireAuth, updateGender);
 router.patch('/profile/collab',      requireAuth, profileCollabLimiter, updateCollabProfile);
+router.patch('/profile/appearance',  requireAuth, profileAppearanceLimiter, updateProfileAppearance);
 router.post('/profile/setup',        requireAuth, setupProfile);
 router.post('/location',             requireAuth, setLocationFromCoords);
 router.put('/max-distance',          requireAuth, setMaxDistance);
@@ -60,6 +71,7 @@ router.get('/suggestions',           requireAuth, getSuggestions);
 router.get('/me/network',            requireAuth, getMyNetwork);
 router.get('/me/connections',        requireAuth, getMyConnections);
 router.get('/me/upload-signature',   requireAuth, getPersonalUploadSignature);
+router.get('/me/profile-upload-signature', requireAuth, getProfileUploadSignature);
 // Static paths above must stay ahead of these parameterised ones.
 router.get('/:id/profile',           requireAuth, getMemberProfile);
 router.get('/:id/activity',          requireAuth, getMemberActivity);

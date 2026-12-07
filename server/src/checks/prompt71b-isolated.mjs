@@ -25,7 +25,7 @@ for (const name of ['Social Groups', 'Professional Networking', 'Travel Buddies'
 const { pool } = await import('../db/index.js');
 const query = async (sql, params) => {
   const result = await db.query(sql, params);
-  return { ...result, rowCount: result.affectedRows ?? result.rows.length };
+  return { ...result, rowCount: result.rows.length || result.affectedRows };
 };
 pool.query = query;
 pool.connect = async () => ({ query, release() {} });
