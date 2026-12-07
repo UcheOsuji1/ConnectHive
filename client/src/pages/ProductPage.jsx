@@ -134,7 +134,7 @@ const MATCH_FACTORS = {
 function money(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
 
 export default function ProductPage() {
-  usePageMeta('Product', 'TrueHive matches you with Hives — small, purpose-based groups with the chat, plans and tools to make it happen.');
+  usePageMeta('Product', 'TrueHive matches you with Hives — purpose-based groups of any size, with the chat, plans and tools to make it happen.');
 
   const { user, siteStatus } = useAuth();
   const earlyAccess = siteStatus?.earlyAccess === true;
@@ -190,7 +190,7 @@ export default function ProductPage() {
             <div>
               <div className="eyebrow">The product</div>
               <h1>Find your people.<br /><em>Then do something together.</em></h1>
-              <p className="lead" style={{ maxWidth: 540 }}>TrueHive matches you with Hives: small, purpose-based groups built around what you actually want to do. Then it gives every Hive the chat, plans and tools to make it happen.</p>
+              <p className="lead" style={{ maxWidth: 540 }}>TrueHive matches you with Hives: purpose-based groups built around what you actually want to do. Then it gives every Hive the chat, plans and tools to make it happen.</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 36 }}>
                 <button type="button" className="btn-gold" onClick={() => goToFindYourHive({ user, navigate, label: findHiveLabel, source: 'product' })}>
                   {findHiveLabel} <span aria-hidden="true">→</span>
@@ -227,7 +227,7 @@ export default function ProductPage() {
                 <div className="eyebrow">How a Hive works</div>
                 <h2>From “I wish I knew people who…” <em>to plans on the calendar.</em></h2>
               </div>
-              <p className="lead">No endless feeds and no strangers in a giant server. Just a short path from who you are to a small group worth showing up for.</p>
+              <p className="lead">No endless feeds to scroll. Just a short path from who you are to a Hive worth showing up for.</p>
             </div>
             <div className="steps">
               <div className="step"><span className="step-no">01</span><h3>Tell us what you’re looking for</h3><p>Your interests, what you want out of a group, and where you are. It takes a few minutes and shapes everything after.</p></div>
@@ -559,7 +559,7 @@ export default function ProductPage() {
             <div className="sec-head">
               <div>
                 <div className="eyebrow">Safety &amp; control</div>
-                <h2>Small groups, <em>clear rules.</em></h2>
+                <h2>Your Hive, <em>clear rules.</em></h2>
               </div>
               <p className="lead">Every Hive has an owner who decides who joins and how it runs, and everyone has the tools to step away from anyone, anytime.</p>
             </div>

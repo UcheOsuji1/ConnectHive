@@ -31,7 +31,7 @@ export default function EarlyAccessBar() {
   return (
     <div className="early-access-bar" role="status">
       <span className="eab-desktop">
-        Early access · Now letting people in from {joinNames(names)} in small groups ·{' '}
+        Early access · Now letting people in from {joinNames(names)} a few at a time ·{' '}
       </span>
       <span className="eab-mobile">
         Early access in {shortAreaNames(names)} ·{' '}

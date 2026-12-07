@@ -237,7 +237,7 @@ export default function WaitlistPage() {
 
           <p style={{ margin: 0, maxWidth: 620, fontSize: isMobile ? 15 : 18, lineHeight: 1.6, color: '#4a443b' }}>
             {view.region === 'open' && (
-              <>We let people {isMobile ? 'in' : 'into TrueHive'} in small groups so we can welcome each one personally. Invite friends to move up.</>
+              <>We let people {isMobile ? 'in' : 'into TrueHive'} a few at a time so we can welcome each one personally. Invite friends to move up.</>
             )}
             {view.region === 'california' && (
               <>We're starting in {joinNames(view.openAreaNames)}. {view.areaWaitingCount} {pluralPerson(view.areaWaitingCount)} in {view.areaName} {pluralIs(view.areaWaitingCount)} waiting. Invite friends nearby to bring TrueHive there sooner.</>

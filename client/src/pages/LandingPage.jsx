@@ -12,6 +12,11 @@ import '../styles/landing-sections.css';
 
 // New landing page (Nov 2026). The previous page is kept in
 // LegacyLandingPage.jsx — point the "/" route back at it to roll back.
+const SR_ONLY = {
+  position: 'absolute', width: 1, height: 1, padding: 0, margin: -1,
+  overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0,
+};
+
 export default function LandingPage() {
   const { user, loading, siteStatus } = useAuth();
   const navigate = useNavigate();
@@ -46,6 +51,12 @@ export default function LandingPage() {
       <main id="truehive-landing" style={earlyAccess ? { marginTop: EARLY_ACCESS_BAR_HEIGHT } : undefined}>
         {/* The site header, laid over the hero (the hero's own copy is hidden). */}
         <PublicHeader overlay />
+        {/* The hero's visible copy lives inside an iframe, which search engines and
+            screen readers can miss. This states the same thing in the page itself. */}
+        <div style={SR_ONLY}>
+          <h1>TrueHive: Find Your Hive. Build Meaningful Connections.</h1>
+          <p>TrueHive matches you with groups in LA built around what you want to do: friends, projects, travel and events. Join one or start your own. Free.</p>
+        </div>
         {/* Prompt 98: src stays constant across the whole component's life —
             reloading it mid-flight to carry ?ea=1 is what broke sections 01/10
             after Prompt 95. earlyAccess is applied to the already-live
