@@ -105,7 +105,7 @@ export async function verifyHiveLiveApp({ appBase, apiBase, hiveId, channelId, u
     await owner.panel.screenshot({ path: join(tmpdir(), 'truehive-increment5-live.png') });
     await evict();
     await expect(admin.panel.getByRole('status')).toContainText('disconnected');
-    await expect(owner.panel.getByRole('status')).toContainText('1 participants');
+    await expect(owner.panel.getByRole('status')).toContainText('1 participant');
     assert.equal(await verifyDenied(), 403);
     await owner.panel.getByRole('button', { name: 'Leave call' }).click();
     await expect(owner.panel).toHaveCount(0);
@@ -185,10 +185,21 @@ export async function verifyDirectCallApp({ appBase, apiBase, hiveId, conversati
       await expect(media(caller)).toHaveCount(0);
       await expect(media(recipient)).toHaveCount(0);
     }
-    await caller.getByRole('button', { name: /Voice call/ }).click();
+    const profile = caller.waitForResponse(response => response.url().endsWith('/api/users/' + users[1].id + '/profile'));
+    await caller.goto(appBase + '/profile/' + users[1].id);
+    const profileResponse = await profile;
+    assert.equal(profileResponse.status(), 200);
+    assert.equal((await profileResponse.json()).shares_active_hive, true);
+    const profileCall = caller.getByRole('button', { name: 'Voice call', exact: true });
+    await expect(profileCall).toBeVisible();
+    await profileCall.click();
     await incoming.getByRole('button', { name: 'Decline call' }).click();
     await expect(outgoing.getByRole('status')).toContainText('Declined');
-    await caller.getByRole('button', { name: /Video call/ }).click();
+    await caller.goto(appBase + '/hive/' + hiveId + '/members');
+    const memberCard = caller.locator('.hmv2-member-card').filter({ hasText: 'Fixture Member' });
+    await memberCard.getByRole('button', { name: 'Member actions' }).press('Enter');
+    await memberCard.getByRole('button', { name: /^Video call/ }).click();
+    console.log('PASS authenticated call initiation from the member profile and Members action menu');
     await expect(incoming.getByRole('button', { name: 'Accept call' })).toBeVisible();
     await outgoing.getByRole('button', { name: 'Cancel call' }).click();
     await expect(incoming.getByRole('button', { name: 'Accept call' })).toHaveCount(0);
@@ -210,7 +221,7 @@ export async function verifyDirectCallApp({ appBase, apiBase, hiveId, conversati
     await recipient.waitForFunction(() => document.querySelector('.hl-panel audio')?.readyState >= 2);
     const commands = await checkHosted();
     const actions = group.locator('details').filter({ hasText: 'Actions for Fixture Member' });
-    await actions.locator('summary').click();
+    await actions.locator('summary').press('Enter');
     await group.screenshot({ path: join(tmpdir(), 'truehive-5f2-host-transfer.png') });
     caller.once('dialog', dialog => dialog.accept());
     await actions.getByRole('button', { name: 'Transfer host' }).click();
@@ -257,6 +268,18 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
   };
   try {
     const [owner, member] = await Promise.all(users.map(open));
+    let signal;
+    let signalCount = 0;
+    let signalBlockedUntil = 0;
+    await owner.routeWebSocket(url => url.hostname === '127.0.0.1' && url.port === '7880', socket => {
+      signalCount++;
+      if (Date.now() < signalBlockedUntil) {
+        socket.close({ code: 1011, reason: 'Fixture signaling unavailable' });
+        return;
+      }
+      signal = { client: socket, upstream: socket.connectToServer() };
+    });
+
     await owner.goto(base + '/chat/' + privateImageFixture.channelId);
     await expect(owner.getByRole('heading', { name: 'Private Images' })).toBeVisible();
     await owner.locator('input.hc-file-input[accept]').setInputFiles({
@@ -295,6 +318,21 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     await verifyVoice(voiceUrl.split('/').at(-1));
     await expect(owner.locator('.hl-panel')).toHaveCount(0);
     const voiceOwner = await joinConversation(owner);
+    const admission = owner.waitForResponse(response => response.url().endsWith('/live-access') && response.ok());
+    const originalSignal = signal;
+    assert.ok(originalSignal);
+    signalBlockedUntil = Date.now() + 1500;
+    await Promise.all([
+      originalSignal.client.close({ code: 1011, reason: 'Fixture signaling interruption' }),
+      originalSignal.upstream.close({ code: 1011, reason: 'Fixture signaling interruption' }),
+    ]);
+    await expect(voiceOwner.getByRole('status')).toContainText(/^reconnecting/);
+    await voiceOwner.screenshot({ path: join(tmpdir(), 'truehive-5g-reconnecting.png') });
+    await expect.poll(() => signalCount, { timeout: 15_000 }).toBeGreaterThan(1);
+    await admission;
+    await expect(voiceOwner.getByRole('status')).toContainText(/^connected\b.*1 participant/, { timeout: 15_000 });
+    await expect(voiceOwner.getByRole('button', { name: 'Turn on microphone' })).toBeVisible();
+    console.log('PASS deliberate LiveKit signaling interruption reconnects and rechecks authorization with capture off');
     await expect(voiceOwner.getByRole('button', { name: 'Turn on camera' })).toHaveCount(0);
     await expect(voiceOwner.getByRole('button', { name: 'Turn on microphone' })).toBeVisible();
     await voiceOwner.getByRole('button', { name: 'Turn on microphone' }).press('Enter');
@@ -431,7 +469,7 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
     console.log('PASS host removal disconnects the targeted guest and denies a fresh grant without ending the call');
     await revokeVideo(videoUrl.split('/').at(-1), async count => {
       await expect(videoMember.getByRole('status')).toContainText('disconnected');
-      if (count) await expect(videoOwner.getByRole('status')).toContainText('1 participants');
+      if (count) await expect(videoOwner.getByRole('status')).toContainText('1 participant');
       else await expect(videoOwner.getByRole('status')).toContainText('disconnected');
     });
     console.log('PASS dedicated Video creation, media, screen sharing, devices, conflict handling and live revocation');
@@ -442,4 +480,29 @@ export async function verifyDedicatedLiveRooms({ appBase, apiBase, hiveId, users
 
 function joinPath(name) {
   return join(tmpdir(), 'truehive-increment5e-' + name + '.png');
+}
+
+export async function verifyHiveMembershipLifecycle({ appBase, apiBase, hiveId, channelId, users, leave, removeHive }) {
+  const browser = await chromium.launch();
+  try {
+    const panels = await Promise.all(users.map(async user => {
+      const context = await fixtureContext(browser, apiBase, user);
+      const page = await context.newPage();
+      await page.goto(appBase + '/hive/' + hiveId + '/chat/' + channelId);
+      await page.getByRole('button', { name: 'Join conversation' }).click();
+      const panel = page.getByRole('region', { name: 'Hive Live', exact: true });
+      await expect(panel.getByRole('status')).toContainText(/^connected\b/);
+      return panel;
+    }));
+    await leave();
+    await expect(panels[1].getByRole('status')).toContainText('disconnected');
+    await expect(panels[0].getByRole('status')).toContainText('2 participants');
+    await removeHive();
+    for (const panel of [panels[0], panels[2]]) {
+      await expect(panel.getByRole('status')).toContainText('disconnected');
+    }
+    console.log('PASS voluntary Hive leave and fixture Hive deletion evict connected media, revoke sockets and deny grants');
+  } finally {
+    await browser.close();
+  }
 }

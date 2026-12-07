@@ -256,6 +256,10 @@ export function initSocket(httpServer, allowedOrigins) {
       try {
         if (!hiveId) throw Object.assign(new Error('hiveId is required.'), { status: 400 });
         await requireMembership(hiveId, userId);
+        const { rowCount: visibleHive } = await query(
+          "SELECT 1 FROM hives WHERE hive_id = $1 AND hive_status <> 'deleted'", [hiveId],
+        );
+        if (!visibleHive) throw Object.assign(new Error('Hive not found.'), { status: 404 });
         // A socket must stop receiving paid content at its entitlement boundary,
         // even if it stays connected and never makes another HTTP request.
         const armPaidExpiry = async () => {
@@ -298,7 +302,7 @@ export function initSocket(httpServer, allowedOrigins) {
             ? { error: err.message }
             : { error: 'Something went wrong. Please try again.' });
         }
-        if (err.status !== 400 && err.status !== 403) {
+        if (err.status !== 400 && err.status !== 403 && err.status !== 404) {
           Sentry.captureException(err, { tags: { socketEvent: 'join_hive_room' } });
         }
       }

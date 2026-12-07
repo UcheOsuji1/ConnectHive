@@ -160,6 +160,8 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
   }, [call.channelId, call.kind, call.tokenPath, hiveId, room]);
 
   const connected = status === 'connected';
+  const signalingInterrupted = status === 'signalReconnecting';
+  const hasMedia = connected || signalingInterrupted;
   useEffect(() => {
     if (!connected) return;
     startedAt.current ??= Date.now();
@@ -237,7 +239,8 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
   return <section className="hl-panel" aria-label="Hive Live">
     <header>
       <strong>{call.name}</strong>
-      <span role="status">{status} · {connected ? participants.length : 0} participants</span>
+      <span role="status">{signalingInterrupted ? 'reconnecting' : status}
+        {hasMedia && ' · ' + participants.length + (participants.length === 1 ? ' participant' : ' participants')}</span>
       {connected && <span aria-label="Call duration">{duration}</span>}
       <button type="button" onClick={() => setMinimized(value => !value)}>{minimized ? 'Expand call' : 'Minimize call'}</button>
     </header>
@@ -248,12 +251,12 @@ export default function HiveLivePanel({ hiveId, call, onLeave, onGroupInvite }) 
         setReportTarget(null);
         setModerationMessage('Report submitted.');
       }} />}
-    {connected && participants.map(person => {
+    {hasMedia && participants.map(person => {
       if (person === local) return null;
       const audio = person.getTrackPublication(Track.Source.Microphone)?.track;
       return audio ? <Media key={person.identity} audio track={audio} /> : null;
     })}
-    {connected && !minimized && <div className={speakerLayout ? 'hl-grid hl-speaker-layout' : 'hl-grid'}>
+    {hasMedia && !minimized && <div className={speakerLayout ? 'hl-grid hl-speaker-layout' : 'hl-grid'}>
       {orderedParticipants.map(person => {
         const camera = person.getTrackPublication(Track.Source.Camera);
         const screen = person.getTrackPublication(Track.Source.ScreenShare);

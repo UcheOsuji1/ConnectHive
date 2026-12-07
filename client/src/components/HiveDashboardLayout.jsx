@@ -959,7 +959,7 @@ export default function HiveDashboardLayout() {
   const catConfig = categoryConfig[hive.category_name] ?? null;
   const hiveToolsOn = (hiveTools ?? []).some(t => t.enabled && (t.scope === 'hive' || t.scope === 'both'));
 
-  const liveEnabled = Boolean(HiveLivePanel);
+  const liveEnabled = Boolean(HiveLivePanel && direct?.available);
   const outletCtx = {
     liveEnabled,
     liveCall,
@@ -997,7 +997,7 @@ export default function HiveDashboardLayout() {
     <>
       <Navbar />
 
-      {liveEnabled && liveCall?.hiveId === hiveId && (
+      {HiveLivePanel && liveCall?.hiveId === hiveId && (
         <Suspense fallback={<p role="status">Loading Hive Live…</p>}>
           <HiveLivePanel key={liveCall.channelId} hiveId={hiveId} call={liveCall} onLeave={() => setLiveCall(null)}
             onGroupInvite={liveCall.kind ? null : direct?.inviteToGroup} />

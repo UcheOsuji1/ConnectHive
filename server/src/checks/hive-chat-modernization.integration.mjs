@@ -13,6 +13,7 @@ process.env.BILLING_ENABLED = 'off';
 const { pool } = await import('../db/index.js');
 const { default: hives } = await import('../routes/hives.js');
 const { default: dm } = await import('../routes/dm.js');
+const { default: users } = await import('../routes/users.js');
 const { initSocket } = await import('../realtime/socket.js');
 const clientRequire = createRequire(new URL('../../../client/package.json', import.meta.url));
 const { io: connect } = clientRequire('socket.io-client');
@@ -20,6 +21,7 @@ const app = express();
 app.use(express.json(), cookieParser());
 app.use('/api/hives', hives);
 app.use('/api/dm', dm);
+app.use('/api/users', users);
 const server = app.listen(0, '127.0.0.1');
 await new Promise(resolve => server.once('listening', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
@@ -428,6 +430,16 @@ try {
     process.env.HIVE_LIVE_DEV = '0';
     console.log('PASS active role-restricted media is removed on role loss and fresh credentials resume after restoration');
   }
+  const previousNodeEnv = process.env.NODE_ENV;
+  const rtcSettings = ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'];
+  const previousRtc = rtcSettings.map(key => process.env[key]);
+  process.env.NODE_ENV = 'production';
+  process.env.HIVE_LIVE_DEV = '1';
+  rtcSettings.forEach(key => { delete process.env[key]; });
+  assert.equal((await call('owner', livePath(general), {})).status, 404);
+  assert.equal((await call('owner', '/live-room-activity')).status, 404);
+  assert.equal((await fetch(base + '/api/dm/calls', { headers: { cookie: cookie('owner') } })).status, 404);
+  assert.equal((await call('owner', '/messages?channel_id=' + general.channel_id)).status, 200);
   const privateRoom = await createRestricted('Private Images', selected);
   const imagesPath = '/api/hives/' + id + '/channels/' + privateRoom.data.channel_id + '/private-images';
   const pngBytes = await sharp({ create: { width: 3, height: 3, channels: 3, background: 'gold' } }).png().toBuffer();
@@ -489,8 +501,25 @@ try {
   assert.equal((await upload('owner', pngBytes, 'audio/wav')).status, 400);
   assert.equal((await upload('owner', Buffer.from('invalid'), 'application/zip')).status, 415);
   console.log('PASS private TXT, CSV and WAV delivery, authenticated ranges and unsupported file rejection');
+  for (const type of ['jpeg', 'webp']) {
+    const encoded = await sharp(pngBytes).toFormat(type).toBuffer();
+    const staged = await upload('owner', encoded, 'image/' + type);
+    assert.equal(staged.status, 201);
+    const reference = await staged.json();
+    assert.equal((await call('owner', '/messages', { channel_id: privateRoom.data.channel_id, attachments: [reference] })).status, 201);
+    const delivered = await image('owner', imagesPath + '/' + reference.private_image_id);
+    assert.equal(delivered.headers.get('content-type'), 'image/webp');
+  }
+  console.log('PASS production RTC disabled with no credentials while Chat and protected JPEG, PNG, WebP, TXT, CSV and WAV work');
+  if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = previousNodeEnv;
+  rtcSettings.forEach((key, i) => {
+    if (previousRtc[i] !== undefined) process.env[key] = previousRtc[i];
+  });
+  process.env.HIVE_LIVE_DEV = '0';
+
   if (process.env.HIVE_LIVE_APP_BASE) {
-    const { verifyDedicatedLiveRooms, verifyDirectCallApp, verifyHiveLiveApp } = await import('./hive-live-app.mjs');
+    const { verifyDedicatedLiveRooms, verifyDirectCallApp, verifyHiveLiveApp, verifyHiveMembershipLifecycle } = await import('./hive-live-app.mjs');
     process.env.HIVE_LIVE_DEV = '1';
     process.env.LIVEKIT_URL = 'ws://127.0.0.1:7880';
     process.env.LIVEKIT_API_KEY = 'devkey';
@@ -627,6 +656,24 @@ try {
         );
         const endpoint = '/channels/' + general.channel_id + '/live-groups/' + session.session_id;
         assert.equal((await call('member', endpoint, { action: 'end' }, 'PATCH')).status, 403);
+        const channel = { channel_id: general.channel_id };
+        const joining = await Promise.all([
+          call('admin', livePath(channel), { hosted: true, keepReservation: true }),
+          call('admin', livePath(channel), { hosted: true, keepReservation: true }),
+          call('unselected', livePath(channel), { hosted: true, keepReservation: true }),
+        ]);
+        assert.deepEqual(joining.slice(0, 2).map(result => result.status).sort(), [200, 409]);
+        assert.equal(joining[2].status, 200);
+        for (const [roleName, result] of [['admin', joining.slice(0, 2).find(item => item.status === 200)], ['unselected', joining[2]]]) {
+          assert.equal(result.data.hostedGroup.id, session.session_id);
+          assert.equal(result.data.hostedGroup.hostId, people.owner.user_id);
+          const release = await fetch(base + '/api/hives/' + id + livePath(channel).replace(/live-dev-token$/, 'live-release'), {
+            method: 'POST', headers: { cookie: cookie(roleName), 'content-type': 'application/json' },
+            body: JSON.stringify({ reservationId: result.data.reservationId }),
+          });
+          assert.equal(release.status, 204);
+        }
+        console.log('PASS concurrent temporary group grants share one host and generation and reject a duplicate user');
         return {
           async beforeEnd() {
             assert.equal((await call('owner', endpoint, { action: 'end' }, 'PATCH')).status, 403);
@@ -645,8 +692,21 @@ try {
             assert.ok(state.ended_at && state.cleanup_attempts === 1);
             process.env.LIVEKIT_API_SECRET = 'secret';
             await pool.query('UPDATE hive_live_group_sessions SET cleanup_due_at = NOW() WHERE session_id = $1', [session.session_id]);
-            const { runHostedGroupMaintenance } = await import('../lib/hiveLiveGroups.js');
-            assert.equal(await runHostedGroupMaintenance(mediaService(), session.session_id), true);
+            const { execFile } = await import('node:child_process');
+            const { fileURLToPath } = await import('node:url');
+            const { promisify } = await import('node:util');
+            await promisify(execFile)(process.execPath, ['--input-type=module', '-e', `
+              import assert from 'node:assert/strict';
+              import { runHostedGroupMaintenance } from './lib/hiveLiveGroups.js';
+              import { mediaService } from './lib/hiveLiveRevocation.js';
+              import { pool } from './db/index.js';
+              try { assert.equal(await runHostedGroupMaintenance(mediaService(), process.argv[1]), true); }
+              finally { await pool.end(); }
+            `, session.session_id], {
+              cwd: fileURLToPath(new URL('../', import.meta.url)),
+              env: { ...process.env, PGOPTIONS: pool.options.options }, timeout: 10_000,
+            });
+            console.log('PASS hosted termination resumes from PostgreSQL in a fresh worker process');
             assert.equal((await call('owner', endpoint)).status, 404);
             assert.equal((await call('owner', '/messages?channel_id=' + general.channel_id)).status, 200);
           },
@@ -741,6 +801,22 @@ try {
       appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: id, channelId: general.channel_id,
       users: ['owner', 'admin'].map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
       async evict() {
+        const { groupMediaRoom, runHostedGroupMaintenance } = await import('../lib/hiveLiveGroups.js');
+        const { rows: [currentGroup] } = await pool.query(
+          'SELECT session_id FROM hive_live_group_sessions WHERE channel_id = $1 AND ended_at IS NULL', [general.channel_id],
+        );
+        const { rows: [retiredGroup] } = await pool.query(
+          `UPDATE hive_live_group_sessions SET cleanup_due_at = NOW()
+            WHERE session_id = (SELECT session_id FROM hive_live_group_sessions
+              WHERE channel_id = $1 AND ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT 1)
+            RETURNING session_id`, [general.channel_id],
+        );
+        assert.notEqual(currentGroup.session_id, retiredGroup.session_id);
+        assert.equal(await runHostedGroupMaintenance(mediaService(), retiredGroup.session_id), true);
+        const currentRoom = groupMediaRoom(id, general.channel_id, currentGroup.session_id);
+        assert.ok(await mediaService().getParticipant(currentRoom, people.owner.user_id));
+        assert.ok(await mediaService().getParticipant(currentRoom, people.admin.user_id));
+        console.log('PASS obsolete hosted cleanup leaves both replacement participants connected');
         const { execFile } = await import('node:child_process');
         const { setTimeout: wait } = await import('node:timers/promises');
         const { fileURLToPath } = await import('node:url');
@@ -782,6 +858,54 @@ try {
       },
       async verifyDenied() { return (await call('admin', livePath(general), {})).status; },
     });
+    const fixtureHiveId = secondHive.hive_id;
+    await pool.query(
+      `INSERT INTO hive_members (hive_id, user_id, role, onboarding_status, welcome_seen_at)
+        VALUES ($1, $2, 'member', 'completed', NOW()), ($1, $3, 'member', 'completed', NOW())`,
+      [fixtureHiveId, people.member.user_id, people.unselected.user_id],
+    );
+    await pool.query('UPDATE hive_members SET welcome_seen_at = NOW() WHERE hive_id = $1', [fixtureHiveId]);
+    const lifecycleCall = (roleName, path, method, body) =>
+      fetch(base + '/api/hives/' + fixtureHiveId + path, {
+        method, headers: { cookie: cookie(roleName), 'content-type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    const created = await lifecycleCall('outsider', '/channels', 'POST', { name: 'Lifecycle Voice', channel_type: 'voice' });
+    assert.equal(created.status, 201);
+    const lifecycleRoom = await created.json();
+    const joinPayload = { hiveId: fixtureHiveId, channelId: lifecycleRoom.channel_id };
+    const lifecycleRoles = ['outsider', 'member', 'unselected'];
+    const lifecycleSockets = await Promise.all(lifecycleRoles.map(openSocket));
+    for (const socket of lifecycleSockets) {
+      assert.equal((await socket.timeout(2000).emitWithAck('join_hive_room', { hiveId: fixtureHiveId })).ok, true);
+      assert.equal((await socket.timeout(2000).emitWithAck('join_channel', joinPayload)).ok, true);
+    }
+    await verifyHiveMembershipLifecycle({
+      appBase: process.env.HIVE_LIVE_APP_BASE, apiBase: base, hiveId: fixtureHiveId,
+      channelId: lifecycleRoom.channel_id,
+      users: lifecycleRoles.map(role => ({ role, id: people[role].user_id, cookie: cookie(role) })),
+      async leave() {
+        const revoked = receive(lifecycleSockets[1], 'hive_access_revoked');
+        assert.equal((await lifecycleCall('member', '/leave', 'POST', {})).status, 200);
+        assert.equal((await revoked).hive_id, fixtureHiveId);
+        await runHiveLiveRevocationJob(fixtureHiveId, people.member.user_id);
+        assert.equal((await lifecycleCall('member', livePath(lifecycleRoom), 'POST', {})).status, 403);
+        assert.equal((await lifecycleSockets[1].timeout(2000).emitWithAck('join_channel', joinPayload)).ok, undefined);
+        assert.equal((await call('member', '/messages?channel_id=' + general.channel_id)).status, 200);
+      },
+      async removeHive() {
+        const revoked = receive(lifecycleSockets[2], 'hive_access_revoked');
+        assert.equal((await lifecycleCall('outsider', '', 'DELETE', { confirmName: 'Other Fixture' })).status, 200);
+        assert.equal((await revoked).hive_id, fixtureHiveId);
+        await runHiveLiveRevocationJob(fixtureHiveId, people.unselected.user_id);
+        await runHiveLiveRevocationJob(fixtureHiveId, people.outsider.user_id);
+        assert.equal((await lifecycleCall('unselected', livePath(lifecycleRoom), 'POST', {})).status, 404);
+        assert.equal((await lifecycleSockets[2].timeout(2000).emitWithAck('join_channel', joinPayload)).ok, undefined);
+        assert.equal((await lifecycleSockets[2].timeout(2000).emitWithAck('join_hive_room', { hiveId: fixtureHiveId })).ok,
+          undefined);
+      },
+    });
+
   }
 } finally {
   clients.forEach(client => client.disconnect());

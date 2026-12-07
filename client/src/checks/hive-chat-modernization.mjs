@@ -15,6 +15,8 @@ try {
     ['dark', 850, 'admin'], ['dark', 390, 'member'], ['light', 390, null],
   ]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: mode, reducedMotion: 'reduce' });
+    const rtcRequests = [];
+    const rtcSocketOrigins = [];
     let saved = false;
     let roomPostingPolicy = {};
     let wallpaper = true;
@@ -23,6 +25,7 @@ try {
     await context.route('**/api/**', async route => {
       const url = new URL(route.request().url());
       const path = url.pathname;
+      if (/\/dm\/calls|\/live-(?:dev-token|room-activity|access|groups)/.test(path)) rtcRequests.push(path);
       const isOtherHive = path.startsWith('/api/hives/other-sample');
       if (path.endsWith('/channels/general-id') && route.request().method() === 'PATCH') {
         roomPostingPolicy = route.request().postDataJSON();
@@ -76,6 +79,10 @@ try {
       await route.fulfill(data === undefined ? { status: 404, json: { error: 'Unavailable in this fixture.' } } : { json: data });
     });
     const page = await context.newPage();
+    page.on('websocket', socket => {
+      const url = new URL(socket.url());
+      if (!url.pathname.startsWith('/socket.io')) rtcSocketOrigins.push(url.origin);
+    });
     if (process.env.HIVE_THEME_MATRIX === '1') page.on('console', entry => {
       if (entry.type() === 'error' && !entry.text().startsWith('Failed to load resource')) console.error(page.url(), entry.text().slice(0, 400));
     });
@@ -84,6 +91,10 @@ try {
     if (role) {
       const composer = page.getByRole('textbox', { name: 'Message input' });
       await expect(composer).toBeVisible();
+      if (process.env.HIVE_CHAT_ASSERT_RTC_DISABLED === '1') {
+        await expect(page.getByRole('button', { name: 'Join live room' })).toHaveCount(0);
+        await expect(page.getByRole('region', { name: 'Hive Live' })).toHaveCount(0);
+      }
       await expect(page.getByText('See everyone Sunday! #workshop')).toBeVisible();
       if (!before) await expect(composer).toHaveAttribute('placeholder', 'Message General…');
       if (!before && role === 'owner') {
@@ -256,6 +267,10 @@ try {
       }
     } else {
       await expect(page.getByRole('textbox', { name: 'Message input' })).toHaveCount(0);
+    }
+    if (process.env.HIVE_CHAT_ASSERT_RTC_DISABLED === '1') {
+      expect(rtcRequests).toEqual([]);
+      expect(rtcSocketOrigins).toEqual([]);
     }
     await context.close();
     console.log('PASS ' + prefix);

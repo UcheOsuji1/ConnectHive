@@ -267,7 +267,6 @@ function ProfileMenu({ userId, name, connected, onBlocked, onConnectionRemoved }
 // answers 400 for yourself, so this has to be decided before any fetch —
 // which is why it's a wrapper and not an early return inside the page.
 export default function MemberProfilePage() {
-  const calling = useDirectCalls();
   const { id } = useParams();
   const { user, loading } = useAuth();
   if (loading) {
@@ -312,6 +311,7 @@ function PublicHives({ firstName, hives }) {
 
 
 function MemberProfileView({ id }) {
+  const calling = useDirectCalls();
   const navigate = useNavigate();
   const [data,     setData]     = useState(undefined);
   const [activity, setActivity] = useState([]);

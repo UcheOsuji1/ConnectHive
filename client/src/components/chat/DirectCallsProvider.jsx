@@ -23,8 +23,9 @@ function Calls({ userId, children }) {
     try {
       const data = await api.get('/api/dm/calls');
       if (version !== requestVersion.current) return;
-      setCalls(data.calls);
-      setAvailable(true);
+      const enabled = Array.isArray(data.calls);
+      setCalls(enabled ? data.calls : []);
+      setAvailable(enabled);
     } catch (error) {
       if (version === requestVersion.current && [401, 404].includes(error.status)) {
         setAvailable(false);
@@ -71,6 +72,7 @@ function Calls({ userId, children }) {
   }
 
   const value = {
+    available,
     directActive: Boolean(call),
     setGroupActive,
     callHistory: conversationId => calls.filter(item => item.conversation_id === conversationId && outcome[item.status])
