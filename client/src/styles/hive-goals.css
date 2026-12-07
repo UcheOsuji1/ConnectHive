@@ -9,11 +9,11 @@
 .gl-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .gl-empty { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--hdl-muted); }
 .gl-skel { height: 160px; border-radius: 12px; background: var(--hdl-ivory); }
-.gl-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: #c0392b; margin: 0; }
+.gl-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--th-danger); margin: 0; }
 .gl-section-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; color: var(--hdl-ink); margin: 8px 0 0; }
 
 .gl-btn-gold {
-  background: var(--hdl-gold); color: #1e1b18; border: none; border-radius: 100px;
+  background: var(--hdl-gold); color: var(--th-on-gold); border: none; border-radius: 100px;
   font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.82rem; padding: 10px 18px;
   cursor: pointer; min-height: 44px;
 }
@@ -27,7 +27,7 @@
   background: none; border: none; font-family: 'DM Sans', sans-serif; font-size: 0.76rem; font-weight: 600;
   color: var(--hdl-muted); cursor: pointer; padding: 4px;
 }
-.gl-btn-text--danger { color: #c0392b; }
+.gl-btn-text--danger { color: var(--th-danger); }
 
 /* ── Goal list / card ── */
 .gl-list { display: flex; flex-direction: column; gap: 12px; }
@@ -56,10 +56,10 @@
 }
 
 /* ── Modal (create/edit, manual progress) ── */
-.gl-scrim { position: fixed; inset: 0; background: rgba(23,18,10,.55); z-index: 90; }
+.gl-scrim { position: fixed; inset: 0; background: var(--th-overlay); z-index: 90; }
 .gl-modal {
   position: fixed; top: 50%; left: 50%; translate: -50% -50%; z-index: 91;
-  background: #fff; border-radius: 14px; width: min(560px, calc(100vw - 32px));
+  background: var(--th-card); border-radius: 14px; width: min(560px, calc(100vw - 32px));
   max-height: 85vh; overflow-y: auto; padding: 0;
 }
 .gl-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--hdl-border2); }
@@ -78,10 +78,10 @@
 
 .gl-metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gl-metric-btn {
-  text-align: left; border: 1.5px solid var(--hdl-border2); border-radius: 8px; background: #fff; padding: 8px 10px;
+  text-align: left; border: 1.5px solid var(--hdl-border2); border-radius: 8px; background: var(--th-card); padding: 8px 10px;
   cursor: pointer; display: flex; flex-direction: column; gap: 2px;
 }
-.gl-metric-btn--on { border-color: var(--hdl-gold); background: rgba(196,154,40,0.08); }
+.gl-metric-btn--on { border-color: var(--hdl-gold); background: color-mix(in srgb, var(--th-gold-fill) 8%, transparent); }
 .gl-metric-label { font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.8rem; color: var(--hdl-ink); }
 .gl-metric-explain { font-family: 'DM Sans', sans-serif; font-size: 0.7rem; color: var(--hdl-muted); }
 @media (max-width: 500px) {

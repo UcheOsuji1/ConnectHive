@@ -1,6 +1,6 @@
 /* Ride board (Prompt 66 Part 2). Prefix: rd- */
 
-.rd-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: #c0392b; margin: 2px 0; }
+.rd-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--th-danger); margin: 2px 0; }
 
 /* ── Plan-page block (inline, inside .pd-tool-block) ── */
 .rd-block { display: flex; flex-direction: column; gap: 10px; }
@@ -10,13 +10,13 @@
 .rd-offer-driver { font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.84rem; color: var(--hdl-ink); }
 .rd-offer-meta { font-family: 'DM Sans', sans-serif; font-size: 0.74rem; color: var(--hdl-muted); }
 .rd-offer-note { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--hdl-ink); margin: 0; }
-.rd-status-chip { font-family: 'DM Sans', sans-serif; font-size: 0.7rem; font-weight: 700; color: var(--hdl-muted); background: #fff; border-radius: 100px; padding: 3px 10px; flex-shrink: 0; }
-.rd-status-chip--on { color: #1e1b18; background: var(--hdl-gold); }
+.rd-status-chip { font-family: 'DM Sans', sans-serif; font-size: 0.7rem; font-weight: 700; color: var(--hdl-muted); background: var(--th-card); border-radius: 100px; padding: 3px 10px; flex-shrink: 0; }
+.rd-status-chip--on { color: var(--th-on-gold); background: var(--hdl-gold); }
 
 .rd-rider-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .rd-rider-chip {
   display: inline-flex; align-items: center; gap: 4px; font-family: 'DM Sans', sans-serif; font-size: 0.72rem;
-  color: var(--hdl-ink); background: #fff; border-radius: 100px; padding: 2px 10px 2px 2px;
+  color: var(--hdl-ink); background: var(--th-card); border-radius: 100px; padding: 2px 10px 2px 2px;
 }
 .rd-requested-list { display: flex; flex-direction: column; gap: 6px; }
 .rd-requested-row { display: flex; align-items: center; gap: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--hdl-ink); }
@@ -28,7 +28,7 @@
 .rd-request-text { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--hdl-ink); flex: 1; }
 
 .rd-cta-row { display: flex; gap: 8px; }
-.rd-form { display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 10px; }
+.rd-form { display: flex; flex-direction: column; gap: 8px; background: var(--th-card); border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 10px; }
 .rd-form-row { display: flex; gap: 8px; }
 .rd-field { display: flex; flex-direction: column; gap: 3px; font-family: 'DM Sans', sans-serif; font-size: 0.76rem; font-weight: 600; color: var(--hdl-ink); flex: 1; }
 .rd-field input, .rd-field textarea {
@@ -46,7 +46,7 @@
 .rd-plan-group { display: flex; flex-direction: column; gap: 10px; }
 .rd-plan-head {
   display: flex; align-items: center; justify-content: space-between; text-decoration: none; color: inherit;
-  background: #fff; border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 12px 16px;
+  background: var(--th-card); border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 12px 16px;
 }
 .rd-plan-head:hover { border-color: var(--hdl-gold); }
 .rd-plan-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }

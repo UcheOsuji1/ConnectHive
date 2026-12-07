@@ -34,6 +34,19 @@ const CONVERTED_FILES = [
   'client/src/styles/hive-tasks.css',
   'client/src/styles/create-hive.css',
   'client/src/styles/admin-reports.css',
+  // Prompt 102d.
+  'client/src/styles/hive-docs.css',
+  'client/src/styles/hive-checkins.css',
+  'client/src/styles/hive-find-time.css',
+  'client/src/styles/hive-goals.css',
+  'client/src/styles/hive-ideas.css',
+  'client/src/styles/hive-itinerary.css',
+  'client/src/styles/hive-mentorship.css',
+  'client/src/styles/hive-opportunities.css',
+  'client/src/styles/hive-rides.css',
+  'client/src/styles/hive-signup-lists.css',
+  'client/src/styles/hive-split-costs.css',
+  'client/src/styles/gender-policy.css',
 ];
 
 // Shadows/filters are ambient depth cues, not surface/text/border color —

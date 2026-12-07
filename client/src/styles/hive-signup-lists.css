@@ -14,10 +14,10 @@
 .sul-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .sul-empty { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--hdl-muted); }
 .sul-skel { height: 160px; border-radius: 12px; background: var(--hdl-ivory); }
-.sul-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: #c0392b; margin: 0; }
+.sul-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--th-danger); margin: 0; }
 
 .sul-btn-gold {
-  background: var(--hdl-gold); color: #1e1b18; border: none; border-radius: 100px;
+  background: var(--hdl-gold); color: var(--th-on-gold); border: none; border-radius: 100px;
   font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.82rem; padding: 10px 18px;
   cursor: pointer; min-height: 44px;
 }
@@ -31,13 +31,13 @@
   background: none; border: none; font-family: 'DM Sans', sans-serif; font-size: 0.76rem; font-weight: 600;
   color: var(--hdl-muted); cursor: pointer; padding: 4px;
 }
-.sul-btn-text--danger { color: #c0392b; }
+.sul-btn-text--danger { color: var(--th-danger); }
 
 .sul-status {
   font-family: 'DM Sans', sans-serif; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em;
   text-transform: uppercase; padding: 4px 10px; border-radius: 100px; white-space: nowrap; height: fit-content;
 }
-.sul-status--closed { background: rgba(140,127,108,.15); color: var(--hdl-muted); }
+.sul-status--closed { background: color-mix(in srgb, var(--th-muted) 15%, transparent); color: var(--hdl-muted); }
 
 /* ── Hub: standalone + grouped-by-plan ── */
 .sul-group { display: flex; flex-direction: column; gap: 8px; }
@@ -73,10 +73,10 @@
 .sul-full { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--hdl-muted); }
 
 /* ── Modal (create list / add item) ── */
-.sul-scrim { position: fixed; inset: 0; background: rgba(23,18,10,.55); z-index: 90; }
+.sul-scrim { position: fixed; inset: 0; background: var(--th-overlay); z-index: 90; }
 .sul-modal {
   position: fixed; top: 50%; left: 50%; translate: -50% -50%; z-index: 91;
-  background: #fff; border-radius: 14px; width: min(520px, calc(100vw - 32px));
+  background: var(--th-card); border-radius: 14px; width: min(520px, calc(100vw - 32px));
   max-height: 85vh; overflow-y: auto; padding: 0;
 }
 .sul-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--hdl-border2); }

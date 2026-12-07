@@ -6,7 +6,7 @@
 .it-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .it-empty { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); }
 .it-skel { height: 260px; border-radius: 12px; background: var(--hdl-ivory); }
-.it-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: #c0392b; margin: 0; }
+.it-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--th-danger); margin: 0; }
 .it-section-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0 0 8px; }
 .it-back { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-muted); text-decoration: none; }
 .it-back:hover { color: var(--hdl-ink); }
@@ -17,7 +17,7 @@
 }
 
 .it-btn-gold {
-  background: var(--hdl-gold); color: #1e1b18; border: none; border-radius: 100px;
+  background: var(--hdl-gold); color: var(--th-on-gold); border: none; border-radius: 100px;
   font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.8rem; padding: 9px 16px;
   cursor: pointer; min-height: 40px;
 }
@@ -31,14 +31,14 @@
   background: none; border: none; font-family: 'DM Sans', sans-serif; font-size: 0.76rem; font-weight: 600;
   color: var(--hdl-muted); cursor: pointer; padding: 4px;
 }
-.it-btn-text--danger { color: #c0392b; }
+.it-btn-text--danger { color: var(--th-danger); }
 
 /* ── Trips hub ── */
 .it-trip-section { display: flex; flex-direction: column; }
 .it-trip-list { display: flex; flex-direction: column; gap: 10px; }
 .it-trip-card {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: #fff; border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 14px 16px;
+  background: var(--th-card); border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 14px 16px;
   text-decoration: none; color: inherit;
 }
 .it-trip-card:hover { border-color: var(--hdl-gold); }
@@ -49,23 +49,23 @@
 /* ── Trip header ── */
 .it-trip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .it-trip-head-actions { display: flex; gap: 8px; align-items: center; }
-.it-day-badge { font-family: 'DM Sans', sans-serif; font-size: 0.72rem; font-weight: 700; color: #1e1b18; background: var(--hdl-gold); border-radius: 100px; padding: 2px 10px; margin-left: 8px; }
+.it-day-badge { font-family: 'DM Sans', sans-serif; font-size: 0.72rem; font-weight: 700; color: var(--th-on-gold); background: var(--hdl-gold); border-radius: 100px; padding: 2px 10px; margin-left: 8px; }
 .it-cost-link { display: inline-block; margin-top: 6px; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-gold); text-decoration: none; }
 .it-cost-link:hover { text-decoration: underline; }
-.it-plan-msg { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-ink); background: rgba(196,154,40,0.12); border-radius: 8px; padding: 8px 12px; margin: 0; }
+.it-plan-msg { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-ink); background: color-mix(in srgb, var(--th-gold-fill) 12%, transparent); border-radius: 8px; padding: 8px 12px; margin: 0; }
 
 /* ── Days ── */
 .it-days { display: flex; flex-direction: column; gap: 20px; }
 .it-day-section { display: flex; flex-direction: column; gap: 10px; }
 .it-day-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--hdl-border2); padding-bottom: 6px; }
 .it-day-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
-.it-today-chip { font-family: 'DM Sans', sans-serif; font-size: 0.68rem; font-weight: 700; color: #1e1b18; background: var(--hdl-gold); border-radius: 100px; padding: 1px 8px; margin-left: 8px; }
+.it-today-chip { font-family: 'DM Sans', sans-serif; font-size: 0.68rem; font-weight: 700; color: var(--th-on-gold); background: var(--hdl-gold); border-radius: 100px; padding: 1px 8px; margin-left: 8px; }
 .it-day-empty { padding: 4px 0; }
 .it-item-list { display: flex; flex-direction: column; gap: 8px; min-height: 10px; }
 
 /* ── Item card ── */
 .it-item {
-  display: flex; gap: 12px; background: #fff; border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 10px 14px;
+  display: flex; gap: 12px; background: var(--th-card); border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 10px 14px;
 }
 .it-item:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 .it-item--grabbed { outline: 2px solid var(--hdl-gold); box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
@@ -80,10 +80,10 @@
 .it-item-actions { display: flex; gap: 10px; margin-top: 4px; }
 
 /* ── Modals ── */
-.it-scrim { position: fixed; inset: 0; background: rgba(30,27,24,0.4); z-index: 60; }
+.it-scrim { position: fixed; inset: 0; background: var(--th-overlay); z-index: 60; }
 .it-modal {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 61;
-  background: #fff; border-radius: 14px; padding: 20px 22px; width: min(480px, 92vw);
+  background: var(--th-card); border-radius: 14px; padding: 20px 22px; width: min(480px, 92vw);
   max-height: 86vh; overflow-y: auto;
 }
 .it-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -108,6 +108,6 @@
 /* ── Print-friendly trip view ── */
 @media print {
   .it-back, .it-trip-head-actions, .it-item-actions, .it-day-head .it-btn-text { display: none !important; }
-  .it-item { border: none; border-bottom: 1px solid #ccc; border-radius: 0; break-inside: avoid; }
+  .it-item { border: none; border-bottom: 1px solid var(--th-border); border-radius: 0; break-inside: avoid; }
   .it-page { gap: 10px; }
 }

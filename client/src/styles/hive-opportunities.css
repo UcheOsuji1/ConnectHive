@@ -9,26 +9,26 @@
 .op-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .op-empty { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--hdl-muted); }
 .op-skel { height: 160px; border-radius: 12px; background: var(--hdl-ivory); }
-.op-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: #c0392b; margin: 0; }
+.op-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--th-danger); margin: 0; }
 
 .op-btn-gold {
-  background: var(--hdl-gold); color: #1e1b18; border: none; border-radius: 100px;
+  background: var(--hdl-gold); color: var(--th-on-gold); border: none; border-radius: 100px;
   font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.8rem; padding: 9px 16px;
   cursor: pointer; min-height: 40px;
 }
 .op-btn-gold:disabled { opacity: 0.6; cursor: default; }
-.op-btn-gold--on { background: #1a7a44; color: #fff; }
+.op-btn-gold--on { background: #1a7a44; color: #fff; } /* dm-fixed: vivid "interested" status fill, no --th-success token resolves as a true fill role paired with white text within tolerance; same precedent as hive-plans.css's .plans-sugg-votebtn--on pair */
 .op-btn-ghost {
   background: none; border: 1px solid var(--hdl-border2); border-radius: 100px; color: var(--hdl-ink);
   font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 0.78rem; padding: 8px 14px;
   cursor: pointer; min-height: 38px; text-decoration: none; display: inline-flex; align-items: center;
 }
-.op-btn-ghost--on { background: var(--hdl-ivory); border-color: var(--hdl-gold); color: #6b5311; }
+.op-btn-ghost--on { background: var(--hdl-ivory); border-color: var(--hdl-gold); color: var(--th-gold); }
 .op-btn-text {
   background: none; border: none; font-family: 'DM Sans', sans-serif; font-size: 0.76rem; font-weight: 600;
   color: var(--hdl-muted); cursor: pointer; padding: 4px;
 }
-.op-btn-text--danger { color: #c0392b; }
+.op-btn-text--danger { color: var(--th-danger); }
 
 /* ── Tabs / filters ── */
 .op-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--hdl-border2); }
@@ -40,10 +40,10 @@
 .op-filters { display: flex; flex-direction: column; gap: 10px; }
 .op-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .op-chip {
-  background: #fff; border: 1px solid var(--hdl-border2); border-radius: 100px; padding: 6px 14px;
+  background: var(--th-card); border: 1px solid var(--hdl-border2); border-radius: 100px; padding: 6px 14px;
   font-family: 'DM Sans', sans-serif; font-size: 0.76rem; font-weight: 600; color: var(--hdl-muted); cursor: pointer; min-height: 32px;
 }
-.op-chip--on { background: var(--hdl-gold); border-color: var(--hdl-gold); color: #1e1b18; }
+.op-chip--on { background: var(--hdl-gold); border-color: var(--hdl-gold); color: var(--th-on-gold); }
 .op-search {
   border: 1px solid var(--hdl-border2); border-radius: 8px; padding: 9px 12px; font-family: 'DM Sans', sans-serif;
   font-size: 0.85rem; min-height: 40px; max-width: 360px;
@@ -61,7 +61,7 @@
   font-family: 'DM Sans', sans-serif; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.03em; background: var(--hdl-ivory); color: var(--hdl-ink); padding: 3px 9px; border-radius: 100px;
 }
-.op-deadline { font-family: 'DM Sans', sans-serif; font-size: 0.74rem; font-weight: 600; color: #a97f16; }
+.op-deadline { font-family: 'DM Sans', sans-serif; font-size: 0.74rem; font-weight: 600; color: color-mix(in srgb, var(--th-gold) 50%, var(--th-gold-fill) 50%); }
 .op-deadline--closed { color: var(--hdl-muted); }
 .op-card-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; color: var(--hdl-ink); margin: 0; }
 .op-card-sub { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-muted); margin: 0; }
@@ -78,10 +78,10 @@
 .op-interested-note { color: var(--hdl-muted); font-size: 0.72rem; }
 
 /* ── Modal (post / report) ── */
-.op-scrim { position: fixed; inset: 0; background: rgba(23,18,10,.55); z-index: 90; }
+.op-scrim { position: fixed; inset: 0; background: var(--th-overlay); z-index: 90; }
 .op-modal {
   position: fixed; top: 50%; left: 50%; translate: -50% -50%; z-index: 91;
-  background: #fff; border-radius: 14px; width: min(600px, calc(100vw - 32px));
+  background: var(--th-card); border-radius: 14px; width: min(600px, calc(100vw - 32px));
   max-height: 85vh; overflow-y: auto; padding: 0;
 }
 .op-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--hdl-border2); }
@@ -104,7 +104,7 @@
 
 .op-kind-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .op-kind-btn {
-  background: #fff; border: 1.5px solid var(--hdl-border2); border-radius: 100px; padding: 6px 14px;
+  background: var(--th-card); border: 1.5px solid var(--hdl-border2); border-radius: 100px; padding: 6px 14px;
   font-family: 'DM Sans', sans-serif; font-size: 0.78rem; font-weight: 600; color: var(--hdl-ink); cursor: pointer; min-height: 36px;
 }
-.op-kind-btn--on { background: var(--hdl-gold); border-color: var(--hdl-gold); color: #1e1b18; }
+.op-kind-btn--on { background: var(--hdl-gold); border-color: var(--hdl-gold); color: var(--th-on-gold); }
