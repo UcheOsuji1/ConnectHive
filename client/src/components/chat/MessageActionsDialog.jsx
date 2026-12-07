@@ -13,7 +13,7 @@ function calendarAhead(days) {
   return localTime(date);
 }
 
-export default function MessageActionsDialog({ hiveId, channelId, conversationId, kind, sourceId, draft, markdown, attachments = [], onScheduled, onClose }) {
+export default function MessageActionsDialog({ hiveId, channelId, conversationId, kind, sourceId, draft, markdown, attachments = [], prepareAttachment, onScheduled, onClose }) {
   const [actions, setActions] = useState([]);
   const [editing, setEditing] = useState(null);
   const [time, setTime] = useState(() => ahead(30));
@@ -53,6 +53,7 @@ export default function MessageActionsDialog({ hiveId, channelId, conversationId
       details.message_format = markdown ? 'markdown' : 'plain';
     }
     try {
+      if (!editing && formKind === 'schedule' && prepareAttachment) details.attachment_ids = [await prepareAttachment()];
       const result = editing ? await api.patch(path + '/' + editing, details) : await api.post(path, details);
       setActions(items => [...items.filter(item => item.action_id !== result.action_id), result]);
       if (!editing && formKind === 'schedule') onScheduled?.();
@@ -92,7 +93,7 @@ export default function MessageActionsDialog({ hiveId, channelId, conversationId
       <div className="hc-modal-body">
         {formKind && <form onSubmit={save}>
           {formKind === 'schedule' && <label>Message<textarea value={text} onChange={event => setText(event.target.value)}
-            maxLength={2000} required={!editing && !attachments.length} /></label>}
+            maxLength={2000} required={!editing && !attachments.length && !prepareAttachment} /></label>}
           {formKind === 'schedule' && !editing && attachments.length > 0 &&
             <p>{attachments.length} protected {attachments.length === 1 ? 'attachment' : 'attachments'} will be sent at delivery.</p>}
           {formKind === 'reminder' && <div className="hc-format-controls">

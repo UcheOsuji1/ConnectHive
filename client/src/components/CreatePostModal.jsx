@@ -10,7 +10,7 @@ const PERSONAL_MAX = 3000;
 // profile: body and an optional photo, nothing else); a Hive you own or
 // admin is exactly the Hive composer as it was. defaultHiveId (from a Hive
 // page) still preselects that Hive, and the Event button still needs one.
-export default function CreatePostModal({ hives: allHives, defaultHiveId, initialPostType = 'update', onClose, onCreated }) {
+export default function CreatePostModal({ hives: allHives, defaultHiveId, initialPostType = 'update', memoryOnly = false, onClose, onCreated }) {
   const modalRef = useRef(null);
   useEffect(() => {
     const previous = document.activeElement;
@@ -62,7 +62,7 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
   const selectedHive = hives.find(h => h.hive_id === hiveId);
   const canSetPublic = selectedHive?.role === 'owner' || selectedHive?.role === 'admin';
   // Event with no Hive to post to: today's "owner or admin" message, unchanged.
-  const noHiveForEvent = !personal && hives.length === 0;
+  const noHiveForEvent = !memoryOnly && !personal && hives.length === 0;
 
   async function uploadPhoto() {
     const sig = personal
@@ -173,7 +173,7 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
           ) : (
             <>
               {/* Post type */}
-              <div className="cpm-field">
+              {!memoryOnly && <div className="cpm-field">
                 <label className="cpm-label">Type</label>
                 <div className="cpm-type-row">
                   <button
@@ -191,7 +191,7 @@ export default function CreatePostModal({ hives: allHives, defaultHiveId, initia
                     🗓 Event
                   </button>
                 </div>
-              </div>
+              </div>}
 
               {/* Headline */}
               <div className="cpm-field">

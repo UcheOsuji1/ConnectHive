@@ -959,6 +959,42 @@ try {
   assert.equal((await call('outsider', '/posts?kind=memory')).status, 403);
   console.log('PASS Hive-only Memory reuses Posts and rejects unscoped media');
 
+  const dmBase = '/conversations/' + conversationId;
+  const history = await (await direct('member', dmBase + '/messages')).json();
+  const sourceDm = history.messages.find(item => item.body && !item.deleted);
+  assert.ok(sourceDm);
+  const reply = await direct('member', dmBase + '/messages', {
+    body: '**Private full-history fixture**', message_format: 'markdown', reply_to_id: sourceDm.message_id,
+  });
+  assert.equal(reply.status, 201, await reply.clone().text());
+  const privateReply = (await reply.json()).message;
+  assert.equal(privateReply.reply_to_id, sourceDm.message_id);
+  assert.ok(privateReply.reply_excerpt);
+  const mark = dmBase + '/messages/' + privateReply.message_id + '/marks/';
+  assert.equal((await direct('member', mark + 'saved', {}, 'PUT')).status, 200);
+  assert.equal((await direct('owner', mark + 'reaction', { emoji: '👍' }, 'PUT')).status, 200);
+  const found = await (await direct('member', dmBase + '/message-results?q=full-history')).json();
+  assert.equal(found.results[0].excerpt, 'Private full-history fixture');
+  assert.equal((await (await direct('owner', dmBase + '/message-results?saved=1')).json()).results.length, 0);
+  assert.equal((await direct('admin', dmBase + '/message-results?q=full-history')).status, 404);
+  assert.equal((await direct('admin', mark + 'reaction', { emoji: '👍' }, 'PUT')).status, 404);
+  console.log('PASS private replies, reactions, bookmarks and full-history search are conversation-scoped');
+
+  const pendingUpload = await direct('member', dmBase + '/recordings?pending=1', recorded);
+  assert.equal(pendingUpload.status, 201, await pendingUpload.clone().text());
+  const pendingId = (await pendingUpload.json()).private_image_id;
+  const recordingPath = dmBase + '/recordings/' + pendingId;
+  assert.equal((await direct('owner', recordingPath)).status, 404);
+  const pendingJob = await direct('member', dmBase + '/message-actions', {
+    kind: 'schedule', due_at: due, attachment_ids: [pendingId],
+  });
+  assert.equal(pendingJob.status, 201, await pendingJob.clone().text());
+  await forceDue((await pendingJob.json()).action_id);
+  await Promise.all([worker(), worker()]);
+  assert.equal((await direct('owner', recordingPath)).status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM dm_messages WHERE recording_id = $1', [pendingId])).rowCount, 1);
+  console.log('PASS scheduled private WAV remains private until publication and delivers once');
+
   if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = previousNodeEnv;
   rtcSettings.forEach((key, i) => {

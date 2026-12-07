@@ -62,7 +62,7 @@ const REQUIRED = {
   hive_time_polls: ['pending_suggestion_id'],
   hive_notification_prefs: ['costs', 'matches', 'opportunities', 'tasks', 'posts'],
   hive_goals: ['is_challenge'],
-  hive_goal_participants: ['goal_id', 'user_id'],
+  hive_goal_participants: ['goal_id', 'user_id', 'personal_progress'],
   hive_channels: ['kind', 'created_for', 'room_section', 'background_preset', 'staff_posts_only', 'attachments_disabled', 'access_mode', 'access_member_ids', 'access_role_ids'],
   notifications: ['group_key', 'group_count', 'updated_at'],
   // New tables (Prompt 69/70) — an empty column list still catches the
@@ -113,7 +113,9 @@ const REQUIRED = {
   app_flags: [],
   dm_conversations: [],
   dm_members: [],
-  dm_messages: ['message_format', 'recording_id'],
+  dm_messages: ['message_format', 'recording_id', 'reply_to_id'],
+  dm_saved_messages: ['user_id', 'message_id'],
+  dm_message_reactions: ['user_id', 'message_id', 'emoji'],
   // Prompt 87 — follows.
   user_follows: [],
   site_settings: [],

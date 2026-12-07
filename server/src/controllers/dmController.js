@@ -1,3 +1,4 @@
+import { messageExcerpt } from '../lib/messageExcerpt.js';
 import { firstMessageLink, lookupLinkPreview } from '../lib/chatLinkPreview.js';
 /**
  * Direct Messages (Prompt 86).
@@ -90,6 +91,12 @@ export async function pushDmUnread(userId) {
   }
 }
 
+const dmReplyJoin = `LEFT JOIN dm_messages parent ON parent.message_id = m.reply_to_id
+  AND parent.conversation_id = m.conversation_id AND parent.deleted_at IS NULL`;
+const dmReadableFields = `m.*, parent.body AS reply_body, parent.message_format AS reply_format,
+  parent.message_id AS visible_reply,
+  COALESCE((SELECT json_agg(reaction) FROM dm_message_reactions reaction WHERE reaction.message_id = m.message_id), '[]') AS reactions`;
+
 function shapeMessage(m) {
   const deleted = !!m.deleted_at;
   return {
@@ -100,6 +107,9 @@ function shapeMessage(m) {
     body:            deleted ? null : m.body,
     image_url:       deleted ? null : m.image_url,
     recording_id:    deleted ? null : m.recording_id,
+    reply_to_id:     deleted ? null : m.reply_to_id,
+    reply_excerpt:   !deleted && m.reply_to_id ? m.reply_excerpt ?? (m.visible_reply ? messageExcerpt(m.reply_body, m.reply_format, 100) || 'Attachment' : null) : null,
+    reactions:      deleted ? [] : m.reactions ?? [],
     created_at:      m.created_at,
     edited_at:       m.edited_at,
     deleted,
@@ -109,7 +119,7 @@ function shapeMessage(m) {
 function previewOf(r, me) {
   if (r.last_deleted) return 'Message deleted';
   const mine = r.last_sender === me;
-  const text = r.last_recording ? 'Voice message' : r.last_body ? r.last_body.replace(/\s+/g, ' ').slice(0, 140) : 'Photo';
+  const text = r.last_recording ? 'Voice message' : r.last_body ? messageExcerpt(r.last_body, r.last_format) : 'Photo';
   return mine ? `You: ${text}` : text;
 }
 
@@ -187,7 +197,7 @@ export const listConversations = async (req, res) => {
       `SELECT c.conversation_id, c.status, c.requested_by, c.last_message_at,
               o.other_id, m.muted,
               p.full_name, p.profile_photo_url, p.headline,
-              lm.body AS last_body, lm.image_url AS last_image, lm.recording_id AS last_recording, lm.sender_id AS last_sender,
+              lm.message_format AS last_format, lm.body AS last_body, lm.image_url AS last_image, lm.recording_id AS last_recording, lm.sender_id AS last_sender,
               (lm.deleted_at IS NOT NULL) AS last_deleted,
               (SELECT COUNT(*)::int FROM dm_messages x
                 WHERE x.conversation_id = c.conversation_id AND x.sender_id <> $1 AND x.deleted_at IS NULL
@@ -197,7 +207,7 @@ export const listConversations = async (req, res) => {
          CROSS JOIN LATERAL (SELECT CASE WHEN c.user_a = $1 THEN c.user_b ELSE c.user_a END AS other_id) o
          LEFT JOIN profiles p ON p.user_id = o.other_id
          LEFT JOIN LATERAL (
-           SELECT body, image_url, sender_id, deleted_at, recording_id
+           SELECT body, image_url, sender_id, deleted_at, recording_id, message_format
              FROM dm_messages WHERE conversation_id = c.conversation_id
             ORDER BY created_at DESC LIMIT 1
          ) lm ON TRUE
@@ -316,11 +326,9 @@ export const getMessages = async (req, res) => {
       before = d.toISOString();
     }
     const { rows } = await query(
-      `SELECT message_id, conversation_id, sender_id, body, image_url, message_format, recording_id, created_at, edited_at, deleted_at
-         FROM dm_messages
-        WHERE conversation_id = $1 AND ($2::timestamptz IS NULL OR created_at < $2::timestamptz)
-        ORDER BY created_at DESC
-        LIMIT ${PAGE_SIZE + 1}`,
+      `SELECT ${dmReadableFields} FROM dm_messages m ${dmReplyJoin}
+        WHERE m.conversation_id = $1 AND ($2::timestamptz IS NULL OR m.created_at < $2::timestamptz)
+        ORDER BY m.created_at DESC, m.message_id DESC LIMIT ${PAGE_SIZE + 1}`,
       [conv.conversation_id, before],
     );
     const hasMore = rows.length > PAGE_SIZE;
@@ -359,7 +367,7 @@ function cleanImageUrl(raw, me) {
 // ── Send ─────────────────────────────────────────────────────────────────────
 // POST /api/dm/messages { toUserId, body, image_url }
 // POST /api/dm/conversations/:id/messages { body, image_url }
-async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: rawImage, messageFormat }) {
+async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: rawImage, messageFormat, replyTo }) {
   const body = cleanBody(rawBody);
   const imageUrl = cleanImageUrl(rawImage, me);
   if (!body && !imageUrl) throw httpError(400, 'Write a message or add a photo.');
@@ -446,7 +454,7 @@ async function send(me, { conversationId, toUserId, body: rawBody, imageUrl: raw
       }
     }
 
-    message = await persistDmMessage(client, conv, me, { body, imageUrl, messageFormat });
+    message = await persistDmMessage(client, conv, me, { body, imageUrl, messageFormat, replyTo });
 
     await client.query('COMMIT');
   } catch (err) {
@@ -472,11 +480,20 @@ export function announceDmMessage(conv, me, otherId, message) {
   return payload;
 }
 
-export async function persistDmMessage(client, conv, me, { body, imageUrl = null, messageFormat, recordingId = null }) {
+export async function persistDmMessage(client, conv, me, { body, imageUrl = null, messageFormat, recordingId = null, replyTo = null }) {
+  let source;
+  if (replyTo) {
+    if (!isUuid(replyTo)) throw httpError(400, 'Choose a valid reply target.');
+    ({ rows: [source] } = await client.query(
+      'SELECT body, message_format FROM dm_messages WHERE message_id = $1 AND conversation_id = $2 AND deleted_at IS NULL FOR SHARE',
+      [replyTo, conv.conversation_id],
+    ));
+    if (!source || conv.status !== 'active') throw httpError(404, 'Reply target unavailable.');
+  }
   const { rows: [message] } = await client.query(
-    `INSERT INTO dm_messages (conversation_id, sender_id, body, image_url, message_format, recording_id)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-    [conv.conversation_id, me, body, imageUrl, messageFormat === 'markdown' ? 'markdown' : 'plain', recordingId],
+    `INSERT INTO dm_messages (conversation_id, sender_id, body, image_url, message_format, recording_id, reply_to_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+    [conv.conversation_id, me, body, imageUrl, messageFormat === 'markdown' ? 'markdown' : 'plain', recordingId, replyTo],
   );
   await client.query(
     `UPDATE dm_conversations SET last_message_at = $2 WHERE conversation_id = $1`,
@@ -493,6 +510,7 @@ export async function persistDmMessage(client, conv, me, { body, imageUrl = null
     [conv.conversation_id, me, message.created_at],
   );
 
+  if (source) message.reply_excerpt = messageExcerpt(source.body, source.message_format, 100) || 'Attachment';
   return message;
 }
 
@@ -522,7 +540,7 @@ export const sendToUser = async (req, res) => {
 export const sendToConversation = async (req, res) => {
   try {
     const out = await send(req.userId, {
-      conversationId: req.params.id, body: req.body?.body, imageUrl: req.body?.image_url, messageFormat: req.body?.message_format,
+      conversationId: req.params.id, replyTo: req.body?.reply_to_id, body: req.body?.body, imageUrl: req.body?.image_url, messageFormat: req.body?.message_format,
     });
     res.status(201).json(out);
   } catch (err) {
@@ -750,6 +768,10 @@ export async function sendDmRecording(req, res) {
         [conv.conversation_id, req.userId, audio],
       );
       if (!file) throw httpError(413, 'Your protected attachment storage is full.');
+      if (req.query.pending === '1') {
+        await client.query('COMMIT');
+        return res.status(201).json({ private_image_id: file.image_id });
+      }
       message = await persistDmMessage(client, conv, req.userId, { body: null, recordingId: file.image_id });
       await client.query('COMMIT');
     } catch (error) {
@@ -777,4 +799,59 @@ export async function getDmRecording(req, res) {
   } catch (error) {
     return fail(res, error, 'getDmRecording', 'Failed to load the recording.');
   }
+}
+
+
+export async function getDmMessageResults(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const conv = await requireConversation(req.params.id, req.userId);
+    const saved = req.query.saved === '1';
+    const term = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if ((!saved && term.length < 2) || term.length > 120) throw httpError(400, 'Enter 2 to 120 characters.');
+    const { rows } = await query(
+      `SELECT ${dmReadableFields} FROM dm_messages m ${dmReplyJoin}
+       WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
+         AND ($2 = '' OR strpos(lower(m.body), lower($2)) > 0)
+         AND (NOT $3::boolean OR EXISTS (
+           SELECT 1 FROM dm_saved_messages saved WHERE saved.message_id = m.message_id AND saved.user_id = $4
+         ))
+       ORDER BY m.created_at DESC, m.message_id DESC LIMIT 51`,
+      [conv.conversation_id, term, saved, req.userId],
+    );
+    return res.json({ results: rows.slice(0, 50).map(row => ({
+      ...shapeMessage(row), excerpt: messageExcerpt(row.body, row.message_format, 160),
+    })), truncated: rows.length > 50 });
+  } catch (error) { return fail(res, error, 'getDmMessageResults', 'Could not load messages.'); }
+}
+
+export async function changeDmMessageMark(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const conv = await requireConversation(req.params.id, req.userId);
+    const { messageId, mark } = req.params;
+    const add = req.method === 'PUT';
+    if (conv.status !== 'active' || !['saved','reaction'].includes(mark)) throw httpError(404, 'Message unavailable.');
+    const emoji = req.body?.emoji;
+    if (mark === 'reaction' && !['👍','❤️','😂','🎉','🔥','🙌'].includes(emoji)) throw httpError(400, 'Choose a supported reaction.');
+    const { rowCount } = await query(
+      'SELECT 1 FROM dm_messages WHERE message_id = $1 AND conversation_id = $2 AND deleted_at IS NULL',
+      [messageId, conv.conversation_id],
+    );
+    if (!rowCount) throw httpError(404, 'Message unavailable.');
+    if (mark === 'saved') {
+      await query(add
+        ? 'INSERT INTO dm_saved_messages (message_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING'
+        : 'DELETE FROM dm_saved_messages WHERE message_id=$1 AND user_id=$2', [messageId, req.userId]);
+      return res.json({ saved: add });
+    }
+    await query(add
+      ? 'INSERT INTO dm_message_reactions (message_id,user_id,emoji) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING'
+      : 'DELETE FROM dm_message_reactions WHERE message_id=$1 AND user_id=$2 AND emoji=$3', [messageId, req.userId, emoji]);
+    const { rows: reactions } = await query('SELECT user_id, emoji FROM dm_message_reactions WHERE message_id=$1', [messageId]);
+    const payload = { conversation_id: conv.conversation_id, message_id: messageId, reactions };
+    emitTo(req.userId, 'dm_reactions_updated', payload);
+    emitTo(conv.other_id, 'dm_reactions_updated', payload);
+    return res.json(payload);
+  } catch (error) { return fail(res, error, 'changeDmMessageMark', 'Could not update the message.'); }
 }

@@ -1,3 +1,4 @@
+import { requireCanPost } from '../lib/hiveMembership.js';
 import { isUuid } from '../lib/isUuid.js';
 import { query } from '../db/index.js';
 import { createNotification } from './notificationsController.js';
@@ -282,10 +283,11 @@ export const createPost = async (req, res) => {
       `SELECT role FROM hive_members WHERE hive_id=$1 AND user_id=$2 AND membership_status='active'`,
       [hiveId, req.userId],
     );
-    if (!member || !['owner', 'admin'].includes(member.role)) {
+    const isMemory = postType === 'memory';
+    if (isMemory) await requireCanPost(hiveId, req.userId);
+    else if (!member || !['owner', 'admin'].includes(member.role)) {
       return res.status(403).json({ error: 'Only Hive owners and admins can post.' });
     }
-    const isMemory = postType === 'memory';
     let includePlanPhoto = false;
     if (isMemory) {
       const date = typeof memoryDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(memoryDate)
@@ -334,6 +336,7 @@ export const createPost = async (req, res) => {
     notifyNewPost(post, post.author_name ?? 'Someone', post.hive_name)
       .catch(e => console.error('[posts/createPost] notify failed', e));
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
     console.error('[posts/createPost]', err);
     res.status(500).json({ error: 'Failed to create post.' });
   }

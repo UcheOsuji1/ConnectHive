@@ -206,6 +206,7 @@ function GoalRow({ goal, isOwner, onEdit, onArchive, onUpdateProgress }) {
       <ProgressBar pct={goal.progress_pct} />
       {goal.is_challenge && !archived && <div>
         <small>{goal.participants} participating in this challenge</small>
+        {isJoined && <p>Your private progress is {goal.personal_progress ?? 0}/{goal.target}.</p>}
         {(!done || isJoined) && <button type="button" disabled={working} className="gl-btn-text"
           onClick={participate}>{isJoined ? 'Leave challenge' : 'Join challenge'}</button>}
         {joinError && <p role="alert">{joinError}</p>}

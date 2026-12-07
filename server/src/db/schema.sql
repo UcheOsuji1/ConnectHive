@@ -373,7 +373,7 @@ CREATE INDEX IF NOT EXISTS idx_comments_post             ON post_comments(post_i
 -- ─── Allow milestone + welcome posts (idempotent — drop old constraint, add new) ─
 ALTER TABLE hive_posts DROP CONSTRAINT IF EXISTS hive_posts_post_type_check;
 ALTER TABLE hive_posts ADD CONSTRAINT hive_posts_post_type_check
-  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome'));
+  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome', 'completion', 'memory'));
 
 -- ─── Notifications ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS notifications (
@@ -464,7 +464,7 @@ ALTER TABLE hive_members ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMEST
 -- Allow completion-celebration posts
 ALTER TABLE hive_posts DROP CONSTRAINT IF EXISTS hive_posts_post_type_check;
 ALTER TABLE hive_posts ADD CONSTRAINT hive_posts_post_type_check
-  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome', 'completion'));
+  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome', 'completion', 'memory'));
 
 -- ─── Onboarding settings v2: expand join_experience + new toggle/rules columns ─
 -- Drop old 3-value constraint and replace with 4-value (idempotent)
@@ -2704,3 +2704,20 @@ CREATE TABLE IF NOT EXISTS hive_goal_participants (
 );
 
 ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS memory_use_plan_photo BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS reply_to_id UUID REFERENCES dm_messages(message_id) ON DELETE SET NULL;
+CREATE TABLE IF NOT EXISTS dm_saved_messages (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  message_id UUID NOT NULL REFERENCES dm_messages(message_id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, message_id)
+);
+CREATE TABLE IF NOT EXISTS dm_message_reactions (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  message_id UUID NOT NULL REFERENCES dm_messages(message_id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL CHECK (char_length(emoji) BETWEEN 1 AND 16),
+  PRIMARY KEY (message_id, user_id, emoji)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_dm_message_recording ON dm_messages(recording_id) WHERE recording_id IS NOT NULL;
+
+ALTER TABLE hive_goal_participants ADD COLUMN IF NOT EXISTS personal_progress INT NOT NULL DEFAULT 0 CHECK (personal_progress >= 0);

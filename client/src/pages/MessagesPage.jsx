@@ -111,7 +111,7 @@ function NewMessageModal({ onClose, onPick }) {
 }
 
 // ── One message bubble ───────────────────────────────────────────────────────
-function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, seen }) {
+function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark, me, seen }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.body ?? '');
@@ -143,6 +143,7 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, seen }) {
           <div className={`dm-bubble${m.deleted ? ' dm-bubble--deleted' : ''}${m.image_url && !m.body ? ' dm-bubble--image' : ''}`}>
             {m.deleted ? 'Message deleted' : (
               <>
+                {m.reply_to_id && <blockquote className="dm-reply">{m.reply_excerpt ?? 'Original message unavailable'}</blockquote>}
                 {m.recording_id && <audio controls preload="metadata" onPlay={pauseOtherRecordings}
                   className="hc-att-audio" aria-label="Voice message"
                   src={apiUrl('/api/dm/conversations/' + m.conversation_id + '/recordings/' + m.recording_id)} />}
@@ -158,12 +159,24 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, seen }) {
           <div className={`dm-msg-actions${menu ? ' open' : ''}`}>
             {canEdit && m.body !== null && <button type="button" onClick={() => { setMenu(false); setDraft(m.body ?? ''); setEditing(true); }}>Edit</button>}
             {mine && <button type="button" onClick={() => { setMenu(false); onDelete(m); }}>Delete</button>}
+            {onReply && <>
+              <button type="button" onClick={() => { setMenu(false); onReply(m); }}>Reply</button>
+              <button type="button" onClick={() => onMark(m, 'saved', true)}>Bookmark</button>
+              {['👍','❤️','😂','🎉','🔥','🙌'].map(emoji => {
+                const selected = m.reactions?.some(reaction => reaction.emoji === emoji && reaction.user_id === me);
+                return <button key={emoji} type="button" aria-pressed={Boolean(selected)}
+                  onClick={() => onMark(m, 'reaction', !selected, emoji)}>{emoji}</button>;
+              })}
+            </>}
             {onRemind && !m.deleted && <button type="button" onClick={() => { setMenu(false); onRemind(); }}>Remind me</button>}
             {!mine && <button type="button" onClick={() => { setMenu(false); onReport(m); }}>Report</button>}
             {menu && <button type="button" onClick={() => setMenu(false)} aria-label="Close">×</button>}
           </div>
         )}
       </div>
+      {!m.deleted && m.reactions?.length > 0 && <div aria-label="Message reactions">
+        {m.reactions.map(reaction => <span key={reaction.user_id + reaction.emoji}>{reaction.emoji} </span>)}
+      </div>}
       {seen && <div className="dm-seen">Seen</div>}
     </div>
   );
@@ -188,6 +201,10 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   const [report, setReport] = useState(null); // { targetType, targetId }
   const [recordingOpen, setRecordingOpen] = useState(false);
   const [recording, setRecording] = useState(null);
+  const [reply, setReply] = useState(null);
+  const [lookup, setLookup] = useState(null);
+  const [lookupText, setLookupText] = useState('');
+  const [results, setResults] = useState(null);
   const [actions, setActions] = useState(null);
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef(null);
@@ -253,6 +270,11 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
     function onVisible() { if (document.visibilityState === 'visible') markRead(); }
     function onRevoked(payload) { if (payload.user_id === otherId) onGone(); }
     socket.on('dm_access_revoked', onRevoked);
+    function onReactions(event) {
+      if (event.conversation_id === convId) setMessages(items => items.map(item =>
+        item.message_id === event.message_id ? { ...item, reactions: event.reactions } : item));
+    }
+    socket.on('dm_reactions_updated', onReactions);
     socket.on('dm_message', onMessage);
     socket.on('dm_message_updated', onUpdated);
     socket.on('dm_read', onRead);
@@ -260,6 +282,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       socket.off('dm_access_revoked', onRevoked);
+      socket.off('dm_reactions_updated', onReactions);
       socket.off('dm_message', onMessage);
       socket.off('dm_message_updated', onUpdated);
       socket.off('dm_read', onRead);
@@ -281,7 +304,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
     try {
       const message_format = markdown ? 'markdown' : 'plain';
       const out = convId
-        ? await api.post(`/api/dm/conversations/${convId}/messages`, { body, image_url, message_format })
+        ? await api.post(`/api/dm/conversations/${convId}/messages`, { body, image_url, message_format, reply_to_id: reply?.message_id })
         : await api.post('/api/dm/messages', { toUserId: otherId, body, image_url, message_format });
       setMessages(prev => prev.some(x => x.message_id === out.message.message_id) ? prev : [...prev, out.message]);
       if (!convId) {
@@ -291,6 +314,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
         api.get(`/api/dm/conversations/${convId}`).then(d => setView(d.conversation)).catch(() => {});
       }
       onChanged();
+      setReply(null);
       return true;
     } catch (e) {
       setError(e?.data?.error ?? 'Message not sent. Try again.');
@@ -298,6 +322,25 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
     } finally {
       setSending(false);
     }
+  }
+
+  async function findMessages(mode = lookup) {
+    try {
+      const params = new URLSearchParams(mode === 'saved' ? { saved: '1' } : { q: lookupText.trim() });
+      setResults(await api.get('/api/dm/conversations/' + convId + '/message-results?' + params));
+    } catch (failure) { setError(failure.message); }
+  }
+
+  async function markMessage(message, mark, add, emoji) {
+    try {
+      const path = '/api/dm/conversations/' + convId + '/messages/' + message.message_id + '/marks/' + mark;
+      const result = await (add ? api.put(path, { emoji }) : api.delete(path, { emoji }));
+      if (mark === 'saved') {
+        if (lookup === 'saved') await findMessages();
+        else setError(null);
+      } else setMessages(items => items.map(item =>
+        item.message_id === message.message_id ? { ...item, reactions: result.reactions } : item));
+    } catch (failure) { setError(failure.message); }
   }
 
   async function sendRecording() {
@@ -439,6 +482,26 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
         )}
       </header>
 
+      {convId && <div className="hc-format-controls">
+        <button type="button" onClick={() => { setLookup('search'); setResults(null); }}>Search conversation</button>
+        <button type="button" onClick={() => { setLookup('saved'); setResults(null); void findMessages('saved'); }}>Bookmarked messages</button>
+      </div>}
+      {lookup && <section className="hc-lookup" aria-label={lookup === 'saved' ? 'Bookmarked messages' : 'Search conversation'}>
+        <button type="button" onClick={() => setLookup(null)}>Close</button>
+        {lookup === 'search' && <form onSubmit={event => { event.preventDefault(); void findMessages(); }}>
+          <label>Search messages <input type="search" required minLength={2} maxLength={120} value={lookupText}
+            onChange={event => setLookupText(event.target.value)} /></label>
+          <button type="submit">Search</button>
+        </form>}
+        {results && <ul className="hc-lookup-results">
+          {results.results.map(item => <li key={item.message_id}>
+            <span>{item.excerpt || 'Attachment'}</span>
+            {lookup === 'saved' && <button type="button" onClick={() => markMessage(item, 'saved', false)}>Remove bookmark</button>}
+          </li>)}
+        </ul>}
+        {results?.results.length === 0 && <p>No messages found.</p>}
+        {results?.truncated && <p>Showing the 50 most recent matches.</p>}
+      </section>}
       <div className="dm-thread" ref={scrollRef}>
         {hasMore && <button type="button" className="dm-earlier" onClick={loadEarlier}>Load earlier messages</button>}
         {loading ? <p className="dm-muted dm-center">Loading…</p> : null}
@@ -457,6 +520,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
             divider,
             <Bubble key={m.message_id} m={m} mine={m.sender_id === me}
                     seen={m.message_id === seenId}
+                    me={me} onMark={markMessage} onReply={view.status === 'active' ? setReply : null}
                     onRemind={view.status === 'active' ? () => setActions({ kind: 'reminder', sourceId: m.message_id }) : null} onEdit={editMessage} onDelete={deleteMessage}
                     onReport={(msg) => setReport({ targetType: 'dm_message', targetId: msg.message_id })} />,
           ];
@@ -493,8 +557,13 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
         <button type="button" disabled={uploading} onClick={() => setRecording(null)}>Discard recording</button>
         {uploading && <span role="status">Uploading voice message?</span>}
       </div>}
+      {reply && <div className="hc-format-controls"><span>Replying to a message</span>
+        <button type="button" onClick={() => setReply(null)}>Cancel reply</button></div>}
       {actions && <MessageActionsDialog conversationId={convId} kind={actions.kind} sourceId={actions.sourceId}
-        draft={text} markdown={markdown} onScheduled={() => { setText(''); setMarkdown(false); }}
+        draft={text} markdown={markdown} prepareAttachment={recording && actions.kind === 'schedule' ? async () => {
+          const file = await api.post('/api/dm/conversations/' + convId + '/recordings?pending=1', recording);
+          return file.private_image_id;
+        } : null} onScheduled={() => { setText(''); setMarkdown(false); setRecording(null); }}
         onClose={() => setActions(null)} />}
       {formatting && <MessageFormatTools field={formatField} value={text} onChange={setText} onFormat={() => setMarkdown(true)} />}
       <form className="dm-composer" onSubmit={e => { e.preventDefault(); submit(); }}>

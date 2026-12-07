@@ -25,12 +25,6 @@ export async function runHiveMessageAction() {
     }
     outcome = 'completed';
     if (job.kind === 'schedule') {
-      if (job.conversation_id) {
-        conversation = await eligibleDmConversation(client, job.conversation_id, job.user_id);
-        if (conversation) directMessage = await persistDmMessage(client, conversation, job.user_id, {
-          body: job.message_text, messageFormat: job.message_format,
-        });
-      }
       const room = job.conversation_id ? null : await scheduledRoom(client, job.hive_id, job.channel_id, job.user_id);
       let assetsAvailable = true;
       if (room) {
@@ -38,9 +32,22 @@ export async function runHiveMessageAction() {
         catch (error) { if (!error.status) throw error; assetsAvailable = false; }
       }
       const { rows: attachments } = await client.query(
-        'SELECT image_id, is_recording FROM hive_private_images WHERE scheduled_action_id = $1 ORDER BY created_at, image_id FOR UPDATE',
+        'SELECT image_id, is_recording, dm_conversation_id, uploader_id, mime_type FROM hive_private_images WHERE scheduled_action_id = $1 ORDER BY created_at, image_id FOR UPDATE',
         [job.action_id],
       );
+      if (job.conversation_id && attachments.length === job.attachment_count &&
+          attachments.every(file => file.dm_conversation_id === job.conversation_id &&
+            file.uploader_id === job.user_id && file.is_recording && file.mime_type === 'audio/wav')) {
+        conversation = await eligibleDmConversation(client, job.conversation_id, job.user_id);
+        if (conversation) {
+          directMessage = await persistDmMessage(client, conversation, job.user_id, {
+            body: job.message_text, messageFormat: job.message_format, recordingId: attachments[0]?.image_id,
+          });
+          if (attachments.length) await client.query(
+            'UPDATE hive_private_images SET scheduled_action_id = NULL WHERE scheduled_action_id = $1', [job.action_id],
+          );
+        }
+      }
       if (room && assetsAvailable && !(room.attachments_disabled && /:hive-sticker-/i.test(job.message_text ?? '')) &&
           attachments.length === job.attachment_count && (!attachments.length ||
           (!room.attachments_disabled && attachments.every(file => file.is_recording || (room.kind === 'room' && room.access_mode !== 'all'))))) {
@@ -137,9 +144,10 @@ export function startHiveMessageActionsJob() {
         await query(
           `DELETE FROM hive_private_images WHERE image_id IN (
            SELECT f.image_id FROM hive_private_images f
-            WHERE f.channel_id IS NOT NULL AND f.scheduled_action_id IS NULL
+            WHERE f.scheduled_action_id IS NULL
               AND f.created_at <= NOW() - INTERVAL '30 minutes'
               AND NOT EXISTS (SELECT 1 FROM message_attachments a WHERE a.private_image_id = f.image_id)
+              AND NOT EXISTS (SELECT 1 FROM dm_messages dm WHERE dm.recording_id = f.image_id)
             LIMIT 50 FOR UPDATE OF f SKIP LOCKED)`,
         );
       }

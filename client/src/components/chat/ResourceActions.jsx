@@ -7,6 +7,7 @@ export default function ResourceActions({ kind, card, path, onSaved }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
+  const [personal, setPersonal] = useState('');
   const closed = card.closed || (card.deadline && ['poll', 'signup'].includes(kind) && Date.parse(card.deadline) <= Date.now());
   const planEnd = card.end ? Date.parse(card.end) : Date.parse(card.date) + 3 * 3600000;
   async function act(action, value, slotId) {
@@ -15,6 +16,7 @@ export default function ResourceActions({ kind, card, path, onSaved }) {
     try {
       await api.post(path, { action, value, slotId });
       setProgress('');
+      setPersonal('');
       onSaved();
     } catch (failure) { setError(failure.message); }
     finally { setPending(false); }
@@ -61,6 +63,14 @@ export default function ResourceActions({ kind, card, path, onSaved }) {
       <small>{card.progress}% complete</small>
       {card.challenge && <>
         <small>{card.participants} participating</small>
+        {card.joined && <small>Your private progress is {card.personal ?? 0}/{card.target}.</small>}
+        {card.joined && !closed && <form onSubmit={event => {
+          event.preventDefault(); act('personal', Number(personal));
+        }}>
+          <label>Your progress <input type="number" min="0" max={card.target} step="1" required
+            value={personal} onChange={event => setPersonal(event.target.value)} /></label>
+          <button type="submit" disabled={pending}>Save private progress</button>
+        </form>}
         {(!closed || card.joined) && <button type="button" disabled={pending}
           onClick={() => act(card.joined ? 'leave' : 'join')}>{card.joined ? 'Leave challenge' : 'Join challenge'}</button>}
       </>}

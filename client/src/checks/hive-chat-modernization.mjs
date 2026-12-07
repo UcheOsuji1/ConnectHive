@@ -12,7 +12,7 @@ const browser = await chromium.launch();
 try {
   for (const [mode, width, role] of [
     ['light', 1440, 'owner'], ['dark', 1440, 'owner'],
-    ['dark', 850, 'admin'], ['dark', 390, 'member'], ['light', 390, null],
+    ['dark', 1024, 'admin'], ['light', 768, 'admin'], ['dark', 850, 'admin'], ['dark', 390, 'member'], ['light', 390, null],
   ]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: mode, reducedMotion: 'reduce' });
     const rtcRequests = [];
@@ -91,6 +91,18 @@ try {
     if (role) {
       const composer = page.getByRole('textbox', { name: 'Message input' });
       await expect(composer).toBeVisible();
+      if (!before && width <= 768) {
+        const navigation = page.locator('.hdl-nav-group').first();
+        await expect.poll(() => navigation.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+        const tabs = navigation.getByRole('link');
+        for (const tab of await tabs.all()) {
+          await tab.focus();
+          await expect(tab).toBeFocused();
+          const box = await tab.boundingBox();
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+        }
+      }
       if (process.env.HIVE_CHAT_ASSERT_RTC_DISABLED === '1') {
         await expect(page.getByRole('button', { name: 'Join live room' })).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Hive Live' })).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext.jsx';
 import { ChatAssetContext, assetToken, assetUrl } from './chat/ChatAssets.jsx';
 import { useState, useRef, useEffect, useContext } from 'react';
 
@@ -31,6 +32,22 @@ function nearestScrollParent(el) {
 
 export default function EmojiPicker({ onSelect, stickers = false, onSticker }) {
   const collection = useContext(ChatAssetContext);
+  const { user } = useAuth() ?? {};
+  const historyKey = user?.userId ? 'truehive-emoji-history:' + user.userId : null;
+  const [recent, setRecent] = useState([]);
+  const available = value => EMOJIS.includes(value) || collection?.assets.some(asset =>
+    asset.kind === 'emoji' && asset.enabled && assetToken(asset) === value);
+  function select(value) {
+    if (historyKey) {
+      setRecent(items => {
+        const next = [value, ...items.filter(item => item !== value)].slice(0, 12);
+        try { localStorage.setItem(historyKey, JSON.stringify(next)); } catch { /* Session state remains available. */ }
+        return next;
+      });
+    }
+    onSelect(value);
+    setOpen(false);
+  }
   const [search, setSearch] = useState('');
   const [selectedSticker, setSelectedSticker] = useState(null);
   const [open, setOpen]   = useState(false);
@@ -53,7 +70,14 @@ export default function EmojiPicker({ onSelect, stickers = false, onSticker }) {
       const topBoundary = scrollParent ? scrollParent.getBoundingClientRect().top : 0;
       setDropDown(rect.top - topBoundary < PICKER_HEIGHT_PX);
     }
-    if (!open) { setSearch(''); setSelectedSticker(null); }
+    if (!open) {
+      setSearch('');
+      setSelectedSticker(null);
+      let stored;
+      try { stored = historyKey && JSON.parse(localStorage.getItem(historyKey) ?? '[]'); }
+      catch { stored = []; }
+      setRecent(Array.isArray(stored) ? stored.filter(item => typeof item === 'string').slice(0, 12) : []);
+    }
     setOpen(v => !v);
   }
 
@@ -78,13 +102,23 @@ export default function EmojiPicker({ onSelect, stickers = false, onSticker }) {
         }}>
           {collection && <input className="ep-search" aria-label="Search Hive emojis and stickers"
             value={search} onChange={event => setSearch(event.target.value)} placeholder="Search Hive assets" />}
+          {!search && recent.some(available) && <div className="ep-custom">
+            <strong>Recently used</strong>
+            <div>{recent.filter(available).map(value => {
+              const asset = collection?.assets.find(item => assetToken(item) === value);
+              return <button key={value} type="button" className="ep-emoji" onClick={() => select(value)}
+                aria-label={(asset?.name ?? value) + ' recent emoji'}>
+                {asset ? <img src={assetUrl(collection.hiveId, asset)} alt="" /> : value}
+              </button>;
+            })}</div>
+          </div>}
           {collection && <strong className="ep-custom">Standard emojis</strong>}
           {EMOJIS.map(emoji => (
             <button
               key={emoji}
               type="button"
               className="ep-emoji"
-              onClick={() => { onSelect(emoji); setOpen(false); }}
+              onClick={() => select(emoji)}
               aria-label={emoji}
             >
               {emoji}
@@ -99,7 +133,7 @@ export default function EmojiPicker({ onSelect, stickers = false, onSticker }) {
               <div>{choices.map(asset => <button type="button" key={asset.asset_id} className="ep-emoji"
                 aria-label={asset.name + ' ' + kind} onClick={() => {
                   if (kind === 'sticker') setSelectedSticker(asset);
-                  else { onSelect(assetToken(asset)); setOpen(false); }
+                  else select(assetToken(asset));
                 }}><img src={assetUrl(collection.hiveId, asset)} alt="" /></button>)}</div>
             </div>;
           })}

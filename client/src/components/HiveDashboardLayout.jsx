@@ -139,11 +139,10 @@ function HiveSidebar({
 }) {
   const { pathname } = useLocation();
 
-  // Mobile's nav row scrolls horizontally (see hive-dashboard-layout.css's
-  // ≤768px block) — on load/navigation, bring whichever item is active into
-  // view within it, same as desktop always shows it. `inline` only, so this
-  // never fights the page's own vertical scroll position.
+  // On desktop, keep the selected destination visible in the scrollable rail.
+  // Mobile destinations wrap and do not need automatic scrolling.
   useEffect(() => {
+    if (window.matchMedia('(max-width: 768px)').matches) return;
     const activeLink = document.querySelector('.hdl-sidebar .hdl-nav-active');
     activeLink?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [pathname]);
@@ -977,7 +976,8 @@ export default function HiveDashboardLayout() {
     setReportCount,
     refreshHive,
     onMemberAccepted: setCelebrationMember,
-    openPostModal: isOwner ? () => setPostModalOpen(true) : null,
+    openPostModal: isOwner ? () => setPostModalOpen('update') : null,
+    openMemoryModal: hive.my_role && canPost ? () => setPostModalOpen('memory') : null,
     newPost,
     accessMode,
     canPost,
@@ -1103,6 +1103,8 @@ export default function HiveDashboardLayout() {
         <CreatePostModal
           hives={isOwner ? [{ hive_id: hive.hive_id, hive_name: hive.hive_name, role: hive.my_role }] : []}
           defaultHiveId={hive.hive_id}
+          initialPostType={postModalOpen === 'memory' ? 'memory' : 'update'}
+          memoryOnly={postModalOpen === 'memory'}
           onClose={() => setPostModalOpen(false)}
           onCreated={post => {
             setNewPost(post);

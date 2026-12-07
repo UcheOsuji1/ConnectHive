@@ -29,7 +29,7 @@ function Skeleton() {
 }
 
 export default function HiveHomePage() {
-  const { hive, hiveId, isOwner, openPostModal, newPost, catConfig, hiveTools } = useOutletContext();
+  const { hive, hiveId, isOwner, openPostModal, openMemoryModal, newPost, catConfig, hiveTools } = useOutletContext();
   const checkinsOn = (hiveTools ?? []).some(t => t.key === 'checkins' && t.enabled);
   const coffeeChatsOn = (hiveTools ?? []).some(t => t.key === 'coffee_chats' && t.enabled);
   const labels = catConfig?.labels ?? { nextPlan: 'Upcoming Plan', goal: 'Hive Goal' };
@@ -258,6 +258,7 @@ export default function HiveHomePage() {
         <div className="hc-format-controls" aria-label="Hive post filters">
           <button type="button" aria-pressed={!onlyMemories} onClick={() => showMemories(false)}>All updates</button>
           <button type="button" aria-pressed={onlyMemories} onClick={() => showMemories(true)}>Memories</button>
+          {openMemoryModal && <button type="button" onClick={openMemoryModal}>Create a memory</button>}
         </div>
         {postsLoading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

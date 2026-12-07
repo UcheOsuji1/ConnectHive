@@ -86,7 +86,7 @@ export const createMessageAction = route(async (req, res, hiveId, channelId, con
   const body = typeof value === 'string' ? value.trim() : '';
   if (!Array.isArray(attachments) || attachments.length > 6 || !attachments.every(isUuid) ||
       new Set(attachments.map(id => id.toLowerCase())).size !== attachments.length ||
-      (attachments.length && (conversationId || kind !== 'schedule'))) {
+      (attachments.length && (kind !== 'schedule' || (conversationId && attachments.length > 1)))) {
     return res.status(400).json({ error: 'Choose supported protected attachments from this room.' });
   }
   if (!date || !['schedule','reminder'].includes(kind) ||
@@ -120,10 +120,12 @@ export const createMessageAction = route(async (req, res, hiveId, channelId, con
     if (item && attachments.length) {
       const { rowCount } = await client.query(
         `UPDATE hive_private_images f SET scheduled_action_id = $1
-         WHERE f.image_id = ANY($2::uuid[]) AND f.channel_id = $3 AND f.uploader_id = $4
+         WHERE f.image_id = ANY($2::uuid[]) AND f.uploader_id = $4
+           AND (f.channel_id = $3 OR (f.dm_conversation_id = $5 AND f.is_recording AND f.mime_type = 'audio/wav'))
            AND f.scheduled_action_id IS NULL AND f.created_at > NOW() - INTERVAL '30 minutes'
-           AND NOT EXISTS (SELECT 1 FROM message_attachments a WHERE a.private_image_id = f.image_id)`,
-        [item.action_id, attachments, channelId, req.userId],
+           AND NOT EXISTS (SELECT 1 FROM message_attachments a WHERE a.private_image_id = f.image_id)
+           AND NOT EXISTS (SELECT 1 FROM dm_messages dm WHERE dm.recording_id = f.image_id)`,
+        [item.action_id, attachments, channelId, req.userId, conversationId],
       );
       if (rowCount !== attachments.length) return res.status(409).json({ error: 'A protected attachment is unavailable. Upload it again.' });
     }

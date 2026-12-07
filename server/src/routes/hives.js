@@ -521,6 +521,7 @@ router.get('/:id/tools/docs/docs/:docId/revisions',          requireAuth, requir
 router.post('/:id/tools/docs/docs/:docId/revisions/:revisionId/restore', requireAuth, requireTool('docs'), restoreRevision);
 
 router.post('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
+router.patch('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
 router.delete('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
 router.get('/:id/tools/goals/goals',                requireAuth, requireTool('goals'), listGoals);
 router.post('/:id/tools/goals/goals',               requireAuth, requireTool('goals'), createGoal);

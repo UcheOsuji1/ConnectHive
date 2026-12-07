@@ -27,10 +27,10 @@ const types = {
     const idea = [...data.ideas, ...data.done].find(item => item.idea_id === id);
     return idea && { title: idea.title, description: idea.note, count: idea.vote_count, mine: idea.my_vote, closed: Boolean(idea.done_at) };
   } },
-  goals: { read: listGoals, write: { progress: updateManualProgress, join: changeChallengeParticipation, leave: changeChallengeParticipation }, summarize: (data, id) => {
+  goals: { read: listGoals, write: { progress: updateManualProgress, join: changeChallengeParticipation, leave: changeChallengeParticipation, personal: changeChallengeParticipation }, summarize: (data, id) => {
     const goal = data.goals.find(item => item.goal_id === id && !item.archived_at);
     return goal && { title: goal.title, description: goal.description, progress: goal.progress_pct,
-      challenge: goal.is_challenge, joined: goal.joined, participants: goal.participants, value: goal.manual_value, target: goal.target, manual: goal.metric === 'manual', deadline: goal.period_end, closed: Boolean(goal.completed_at) };
+      challenge: goal.is_challenge, joined: goal.joined, personal: goal.personal_progress, participants: goal.participants, value: goal.manual_value, target: goal.target, manual: goal.metric === 'manual', deadline: goal.period_end, closed: Boolean(goal.completed_at) };
   } },
   docs: { param: 'docId', read: getDoc, summarize: ({ doc }) => doc && !doc.archived_at && ({
     title: doc.title, updated: doc.updated_at,
@@ -136,7 +136,7 @@ export function chatResource(direct = false) {
         return res.status(409).json({ error: 'This resource is closed.' });
       }
       if (card.slots && !card.slots.some(slot => slot.id === slotId)) return unavailable();
-      canonical.method = action === 'leave' ? 'DELETE' : 'POST';
+      canonical.method = action === 'leave' ? 'DELETE' : action === 'personal' ? 'PATCH' : 'POST';
       canonical.params.itemId = slotId;
       canonical.body = { status: value, answer: value, slotId, value, quantity: 1 };
       const result = await capture(type.write[action], canonical);

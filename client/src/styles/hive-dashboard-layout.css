@@ -544,21 +544,17 @@
   }
   .hdl-ident-error { grid-column: 1 / -1; margin: 0; }
 
-  /* Nav becomes a scrollable tab row. */
+  /* Keep every destination visible and keyboard-reachable on narrow screens. */
   .hdl-nav-group {
-    flex-direction: row;
+    flex-flow: row wrap;
     gap: 4px;
     margin-bottom: 0;
     padding: 0 12px 10px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    border-bottom: 1px solid rgba(255,255,255,.1);
+    border-bottom: 1px solid var(--th-border);
   }
-  .hdl-nav-group::-webkit-scrollbar { display: none; }
   .hdl-nav-section-label { display: none; }
-  .hdl-nav-item { flex-shrink: 0; padding: 8px 13px; border-radius: 999px; }
-  .hdl-nav-label { flex: 0 0 auto; white-space: nowrap; }
+  .hdl-nav-item { max-width: 100%; min-height: 36px; padding: 8px 13px; border-radius: 999px; }
+  .hdl-nav-label { flex: 0 1 auto; overflow-wrap: anywhere; }
   .hdl-nav-active::before { display: none; }
 
   /* Manage Hive stays a disclosure, below the tabs. */

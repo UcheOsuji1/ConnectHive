@@ -6,7 +6,7 @@ import {
   listConversations,
   openConversation,
   getConversation,
-  getMessages, getDmLinkPreview,
+  getMessages, getDmLinkPreview, getDmMessageResults, changeDmMessageMark,
   sendToUser,
   sendToConversation,
   editMessage,
@@ -73,6 +73,9 @@ router.get('/conversations/:id/message-actions', listMessageActions);
 router.post('/conversations/:id/message-actions', sendLimiter, createMessageAction);
 router.patch('/conversations/:id/message-actions/:actionId', changeMessageAction);
 router.delete('/conversations/:id/message-actions/:actionId', changeMessageAction);
+router.get('/conversations/:id/message-results', getDmMessageResults);
+router.put('/conversations/:id/messages/:messageId/marks/:mark', changeDmMessageMark);
+router.delete('/conversations/:id/messages/:messageId/marks/:mark', changeDmMessageMark);
 router.get('/conversations/:id/messages',   getMessages);
 router.post('/conversations/:id/messages',  sendLimiter, sendToConversation);
 router.post('/conversations/:id/read',      markRead);
