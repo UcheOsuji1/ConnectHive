@@ -93,7 +93,13 @@ function findViolations(relPath, cssRaw) {
   const violations = [];
   for (const { selector, body, bodyStartLine } of extractRules(cssRaw)) {
     if (/^:root\b/.test(selector)) continue; // token definitions live here
+    let searchPos = 0;
     for (const raw of body.split(';')) {
+      // Track raw's real start position in body (not indexOf(raw) in
+      // isolation, which can match an earlier identical declaration) so the
+      // line number below is always this specific occurrence's line.
+      const startPos = body.indexOf(raw, searchPos);
+      searchPos = startPos + raw.length + 1; // +1 for the ';' this split ate
       const decl = raw.trim();
       if (!decl) continue;
       const colonIdx = decl.indexOf(':');
@@ -103,10 +109,11 @@ function findViolations(relPath, cssRaw) {
       const value = decl.slice(colonIdx + 1).trim();
       const matches = [...value.matchAll(COLOR_RE)];
       if (matches.length === 0) continue;
-      // Locate the declaration's line by counting newlines up to its offset
-      // within body, then offsetting by bodyStartLine.
-      const offsetInBody = raw === body.split(';')[0] ? 0 : body.indexOf(raw);
-      const declLine = bodyStartLine + (body.slice(0, Math.max(offsetInBody, 0)).match(/\n/g) || []).length;
+      // Locate the declaration's line by counting newlines up to where its
+      // trimmed content actually starts (skipping raw's own leading
+      // whitespace/newline, which otherwise undercounts by one line).
+      const declContentStart = startPos + (raw.length - raw.trimStart().length);
+      const declLine = bodyStartLine + (body.slice(0, declContentStart).match(/\n/g) || []).length;
       const thisLine = lines[declLine - 1] ?? '';
       const prevLine = lines[declLine - 2] ?? '';
       const exempt = /\/\*\s*dm-fixed\b[^*]*\*\//.test(thisLine) || /\/\*\s*dm-fixed\b[^*]*\*\//.test(prevLine);
