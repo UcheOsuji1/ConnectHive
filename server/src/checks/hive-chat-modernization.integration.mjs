@@ -993,7 +993,30 @@ try {
   await Promise.all([worker(), worker()]);
   assert.equal((await direct('owner', recordingPath)).status, 200);
   assert.equal((await pool.query('SELECT 1 FROM dm_messages WHERE recording_id = $1', [pendingId])).rowCount, 1);
-  console.log('PASS scheduled private WAV remains private until publication and delivers once');
+  async function setupPrivateWavJob() {
+    const upload = await direct('member', dmBase + '/recordings?pending=1', recorded);
+    assert.equal(upload.status, 201);
+    const fileId = (await upload.json()).private_image_id;
+    const request = await direct('member', dmBase + '/message-actions', {
+      kind: 'schedule', due_at: due, attachment_ids: [fileId],
+    });
+    assert.equal(request.status, 201);
+    return { fileId, actionId: (await request.json()).action_id };
+  }
+  const canceledWav = await setupPrivateWavJob();
+  assert.equal((await direct('member', dmBase + '/message-actions/' + canceledWav.actionId, undefined, 'DELETE')).status, 200);
+  assert.equal((await pool.query('SELECT 1 FROM hive_private_images WHERE image_id = $1', [canceledWav.fileId])).rowCount, 0);
+  const blockedWav = await setupPrivateWavJob();
+  await pool.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1,$2)', [people.owner.user_id, people.member.user_id]);
+  try {
+    await forceDue(blockedWav.actionId);
+    await runHiveMessageAction();
+    assert.equal((await pool.query('SELECT 1 FROM hive_private_images WHERE image_id = $1', [blockedWav.fileId])).rowCount, 0);
+    assert.equal((await pool.query('SELECT state FROM hive_message_actions WHERE action_id = $1', [blockedWav.actionId])).rows[0].state, 'failed');
+  } finally {
+    await pool.query('DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [people.owner.user_id, people.member.user_id]);
+  }
+  console.log('PASS scheduled private WAV gated until single delivery and cleaned up on cancellation and blocks');
 
   if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = previousNodeEnv;
