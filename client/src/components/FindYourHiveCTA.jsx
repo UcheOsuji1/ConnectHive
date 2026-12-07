@@ -4,9 +4,13 @@ import { track } from '../lib/analytics.js';
 
 // Where "Find Your Hive" sends someone, shared by this button and the
 // buttons inside the landing page sections (pages/LandingPage.jsx).
-export function goToFindYourHive({ user, navigate, label = 'Find Your Hive', category, source }) {
+// earlyAccess: while the site is in early access, a logged-out visitor goes
+// to the email-only /early-access page instead of the full sign-up form.
+export function goToFindYourHive({ user, navigate, label = 'Find Your Hive', category, source, earlyAccess = false }) {
   let destination;
-  if (!user) {
+  if (!user && earlyAccess && !category) {
+    destination = `/early-access${source ? `?from=${encodeURIComponent(source)}` : ''}`;
+  } else if (!user) {
     const next = '/find-your-hive' + (category ? `?cat=${category}` : '');
     destination = `/signup?next=${encodeURIComponent(next)}`;
   } else if (!user.hasProfile) {

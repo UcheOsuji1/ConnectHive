@@ -16,6 +16,7 @@ import { financialBlockers, assertNoFinancialBlockers, hasPlus } from '../lib/bi
 import { BILLING_DELETE_MESSAGE } from '../lib/billingPolicy.js';
 import { POLICY_VERSION, MIN_AGE, ageFromDob } from '../lib/policy.js';
 import { isWaitlistOn, createEntry, recordReferral, creditReferral, checkReferralTiers, letIn } from '../lib/siteWaitlist.js';
+import { claimLead } from '../lib/earlyAccess.js';
 import { resolveCode as resolveHiveInviteCode, trySkipSpot, getPendingInvite } from '../lib/hiveInvites.js';
 import { siteAdminEmails } from '../lib/siteAdmin.js';
 
@@ -200,8 +201,13 @@ export async function register(req, res) {
       );
       user = rows[0];
 
+      // Joined early access by email first? Keep their place and their ref.
+      const lead = await claimLead(client, user.user_id, user.email);
+      const entryRef = ref || lead?.refCode || undefined;
+      const entryOpts = { refCode: entryRef, joinedSeq: lead?.joinedSeq };
+
       if (toWaitlist) {
-        await createEntry(client, user.user_id, { refCode: ref });
+        await createEntry(client, user.user_id, entryOpts);
       } else if (skippedLine) {
         // Same shape a normal waitlist→let-in takes (site_waitlist row,
         // then flipped), so this person shows up in the admin "recently
@@ -209,11 +215,11 @@ export async function register(req, res) {
         // one request instead of two. No verified email yet, hence the
         // explicit opt-out; no "You're in" screen/email either, since
         // letIn() itself never sends one (only its admin-batch callers do).
-        await createEntry(client, user.user_id, { refCode: ref });
+        await createEntry(client, user.user_id, entryOpts);
         await letIn(client, [user.user_id], { reason: 'hive_invite', batchId: null, requireVerifiedEmail: false });
         await client.query(`UPDATE site_waitlist SET youre_in_seen_at = NOW() WHERE user_id = $1`, [user.user_id]);
-      } else if (ref) {
-        await recordReferral(client, user.user_id, ref);
+      } else if (entryRef) {
+        await recordReferral(client, user.user_id, entryRef);
       }
 
       if (inviteHive) {
@@ -606,14 +612,19 @@ export async function googleCallback(req, res) {
         );
       }
 
+      // Joined early access by email first? Keep their place and their ref.
+      const lead = await claimLead(client, userId, email);
+      const entryRef = oauthRef || lead?.refCode || undefined;
+      const entryOpts = { refCode: entryRef, joinedSeq: lead?.joinedSeq };
+
       if (toWaitlist) {
-        await createEntry(client, userId, { refCode: oauthRef });
+        await createEntry(client, userId, entryOpts);
       } else if (skippedLine) {
-        await createEntry(client, userId, { refCode: oauthRef });
+        await createEntry(client, userId, entryOpts);
         await letIn(client, [userId], { reason: 'hive_invite', batchId: null, requireVerifiedEmail: false });
         await client.query(`UPDATE site_waitlist SET youre_in_seen_at = NOW() WHERE user_id = $1`, [userId]);
-      } else if (oauthRef) {
-        await recordReferral(client, userId, oauthRef);
+      } else if (entryRef) {
+        await recordReferral(client, userId, entryRef);
       }
       // Google emails are verified at creation, so a credited friend
       // counts immediately regardless of waitlist status — no separate

@@ -93,7 +93,7 @@ export default function PublicHeader({ overlay = false }) {
           <button
             type="button"
             className="btn btn-primary btn-sm th-ph-cta"
-            onClick={() => goToFindYourHive({ user, navigate, label: ctaLabel, source: 'header' })}
+            onClick={() => goToFindYourHive({ user, navigate, label: ctaLabel, source: 'header', earlyAccess })}
           >
             {ctaLabel}
           </button>

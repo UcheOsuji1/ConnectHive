@@ -171,6 +171,53 @@ export async function sendVerificationEmail(to, rawToken) {
   await _getResend()?.emails.send({ from: FROM, to, subject: 'Verify your TrueHive email', html, text });
 }
 
+// ── Early access (email only) confirmation ─────────────────────────────────────
+// Sent once, right after someone joins early access with just their email.
+// One transactional confirmation, not marketing: no further email goes to a
+// lead unless they create an account and opt in.
+
+export async function sendEarlyAccessEmail(to) {
+  const link = `${CLIENT_URL}/signup?email=${encodeURIComponent(to)}`;
+
+  const html = _htmlWrap(`
+    <tr>
+      <td style="padding:36px 40px 24px;">
+        <h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;
+                   font-size:24px;font-weight:700;color:#1E1B18;line-height:1.2;">
+          You're on the TrueHive early access list
+        </h1>
+        <p style="margin:0 0 12px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+                  font-size:15px;color:#3a2e1a;line-height:1.6;">
+          Thanks for joining. We're opening TrueHive a few people at a time, starting in the
+          LA area, and your place in line is saved.
+        </p>
+        <p style="margin:0 0 12px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+                  font-size:15px;color:#3a2e1a;line-height:1.6;">
+          Want to be ready when it's your turn? Create your account now. You'll keep your
+          place, tell us what kind of Hives you're looking for, and you can invite friends
+          to move up the line.
+        </p>
+        <p style="margin:0;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+                  font-size:14px;color:#7a6a4a;line-height:1.6;">
+          If you didn't sign up for TrueHive, you can safely ignore this email.
+        </p>
+      </td>
+    </tr>
+    ${_ctaButton(link, 'Finish my account')}`);
+
+  const text =
+    `You're on the TrueHive early access list\n\n` +
+    `Thanks for joining. We're opening TrueHive a few people at a time, starting in the ` +
+    `LA area, and your place in line is saved.\n\n` +
+    `Want to be ready when it's your turn? Create your account now. You'll keep your place, ` +
+    `tell us what kind of Hives you're looking for, and you can invite friends to move up the line.\n\n` +
+    `${link}\n\n` +
+    `If you didn't sign up for TrueHive, you can safely ignore this email.\n\n` +
+    `— TrueHive (${CLIENT_URL})`;
+
+  await _getResend()?.emails.send({ from: FROM, to, subject: "You're on the TrueHive early access list", html, text });
+}
+
 // ── Password reset email ───────────────────────────────────────────────────────
 
 export async function sendPasswordResetEmail(to, rawToken) {

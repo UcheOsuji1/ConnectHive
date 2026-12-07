@@ -184,14 +184,19 @@ export async function recordReferral(client, newUserId, refCode) {
 // client is a pg client already inside the caller's transaction (the same one
 // that just inserted the new user row). Never throws on a bad/missing refCode
 // — an invalid code is ignored silently, per spec.
-export async function createEntry(client, userId, { refCode } = {}) {
+//
+// joinedSeq: set when this person first joined by email only (an
+// early_access_leads row claimed in the same transaction — see
+// lib/earlyAccess.js). Reusing that number keeps their original place in
+// line; without it the column default takes the next number as before.
+export async function createEntry(client, userId, { refCode, joinedSeq } = {}) {
   const referralCode = await getOrCreateReferralCode((...a) => client.query(...a), userId);
   const referral = await recordReferral(client, userId, refCode);
 
   await client.query(
-    `INSERT INTO site_waitlist (user_id, referral_code, referred_by)
-     VALUES ($1, $2, $3)`,
-    [userId, referralCode, referral?.referrerUserId ?? null],
+    `INSERT INTO site_waitlist (user_id, referral_code, referred_by, joined_seq)
+     VALUES ($1, $2, $3, COALESCE($4::bigint, nextval('site_waitlist_seq')))`,
+    [userId, referralCode, referral?.referrerUserId ?? null, joinedSeq ?? null],
   );
 
   return { referralCode, referrerUserId: referral?.referrerUserId ?? null };

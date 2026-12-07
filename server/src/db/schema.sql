@@ -2137,6 +2137,30 @@ CREATE TABLE IF NOT EXISTS site_referrals (
 );
 CREATE INDEX IF NOT EXISTS idx_site_referrals_referrer ON site_referrals(referrer_user_id, credited_at);
 
+-- ── Email-only early access (2026-12-07) ───────────────────────────────────
+-- A visitor can join early access with just an email, no account. joined_seq
+-- takes from the SAME sequence as site_waitlist.joined_seq, so when they
+-- create an account later (lib/earlyAccess.js claimLead), their site_waitlist
+-- row reuses this number and they keep their original place in line.
+-- email is stored trimmed + lowercased (same rule as users.email).
+-- claimed_user_id CASCADEs: deleting the account deletes the lead too, so a
+-- purged account leaves no email behind here.
+CREATE TABLE IF NOT EXISTS early_access_leads (
+  lead_id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  email                TEXT        NOT NULL UNIQUE,
+  joined_seq           BIGINT      NOT NULL DEFAULT nextval('site_waitlist_seq'),
+  ref_code             TEXT,
+  source               TEXT,
+  claimed_user_id      UUID        UNIQUE REFERENCES users(user_id) ON DELETE CASCADE,
+  claimed_at           TIMESTAMPTZ,
+  confirmation_sent_at TIMESTAMPTZ,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (email = lower(btrim(email))),
+  CHECK ((claimed_user_id IS NULL) = (claimed_at IS NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_early_access_leads_unclaimed
+  ON early_access_leads(created_at) WHERE claimed_user_id IS NULL;
+
 -- ── Prompt 90 — Hive invite links, personal invite links for everyone ──────
 -- site_waitlist.let_in_reason also admits 'hive_invite' now.
 ALTER TABLE site_waitlist DROP CONSTRAINT IF EXISTS site_waitlist_let_in_reason_check;

@@ -32,7 +32,7 @@ export default function LandingPage() {
   // Buttons inside the sections that are marked data-th-action="…".
   const handleAction = useCallback((action, link) => {
     if (action === 'find-your-hive') {
-      goToFindYourHive({ user, navigate, label: earlyAccess ? 'Get early access' : 'Find Your Hive', source: 'landing' });
+      goToFindYourHive({ user, navigate, label: earlyAccess ? 'Get early access' : 'Find Your Hive', source: 'landing', earlyAccess });
     } else if (action.startsWith('scroll-to:')) {
       const id = action.slice('scroll-to:'.length);
       document.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

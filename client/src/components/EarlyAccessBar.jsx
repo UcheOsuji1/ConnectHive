@@ -36,7 +36,7 @@ export default function EarlyAccessBar() {
       <span className="eab-mobile">
         Early access in {shortAreaNames(names)} ·{' '}
       </span>
-      <Link to="/signup" onClick={() => isPostHogEnabled && posthog.capture('early_access_bar_clicked')}>Get early access →</Link>
+      <Link to="/early-access?from=bar" onClick={() => isPostHogEnabled && posthog.capture('early_access_bar_clicked')}>Get early access →</Link>
     </div>
   );
 }

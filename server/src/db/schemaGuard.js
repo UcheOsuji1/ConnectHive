@@ -104,6 +104,9 @@ const REQUIRED = {
                   'wants', 'city', 'meet_pref', 'show_on_leaderboard', 'free_month_earned_at',
                   'metro_key', 'state_code', 'outside_us', 'place_label', 'location_set_at'],
   site_referrals: [],
+  // Email-only early access (2026-12-07).
+  early_access_leads: ['email', 'joined_seq', 'ref_code', 'source', 'claimed_user_id', 'claimed_at',
+                       'confirmation_sent_at'],
   // Prompt 91 — founder dashboard, 7-day check-in, sign-in history.
   sign_in_events: [],
   user_active_days: [],
@@ -228,6 +231,7 @@ const IMPACT = {
   'site_waitlist.place_label':           'the waitlist page and admin screen — area names fail to display',
   'site_waitlist.location_set_at':       'the required-city step — every waiting user is asked for their city on every visit',
   'site_referrals (table absent)':       'the waitlist — friend credits and reward tiers fail',
+  'early_access_leads (table absent)':  'EARLY ACCESS — the email-only "Get early access" form returns 500, and people who joined by email lose their place when they sign up',
   'users.exclude_from_stats':            'the founder dashboard and funnel — marking/unmarking test and seed accounts fails',
   'sign_in_events (table absent)':       'sign-in history — every sign-in write fails silently, and the dashboard\'s Signed in number and People drawer history fail',
   'user_active_days (table absent)':     'the founder dashboard — the Signed in number, Signed-in-this-week tab and Came back measure fail',

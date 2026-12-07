@@ -8,7 +8,7 @@ import { useLocation } from 'react-router-dom';
 // RequireAuth lookup, so a logged-out visit to a signed-in URL still renders
 // light before the redirect — matching what the route tree calls public.
 const PUBLIC_PATHS = new Set([
-  '/', '/product', '/subscriptions', '/signup', '/login', '/forgot-password',
+  '/', '/product', '/subscriptions', '/signup', '/early-access', '/login', '/forgot-password',
   '/reset-password', '/verify-email', '/goodbye',
   '/about', '/mission', '/careers', '/blog', '/press', '/safety', '/privacy', '/terms', '/contact',
 ]);

@@ -4,6 +4,7 @@ import { getSetting, setSetting, letInNext, letIn, rankedCte, getOpenMetros, set
 import { sendLetInEmail } from '../lib/email.js';
 import { invalidateAccessStatus } from '../middleware/access.js';
 import { reportProblem } from '../lib/reportProblem.js';
+import { leadCounts } from '../lib/earlyAccess.js';
 
 const PAGE_SIZE = 50;
 
@@ -112,7 +113,15 @@ export async function getWaitlistQueue(req, res) {
       letInAt: r.let_in_at,
     }));
 
+    // Email-only early access sign-ups (no account yet). Null, not a 500, if
+    // the table is missing: the schema guard already reports that loudly and
+    // the rest of this page should still load.
+    let leads = null;
+    try { leads = await leadCounts(); }
+    catch (e) { console.error('[adminWaitlist/getWaitlistQueue] early_access_leads count failed:', e.message); }
+
     res.json({
+      leads,
       settings: { waitlistEnabled: waitlistEnabled === true, nextGroupSize },
       counts: { waiting: counts.waiting, letIn: counts.let_in, joinedThisWeek: counts.joined_this_week, byRegion },
       matchCount,

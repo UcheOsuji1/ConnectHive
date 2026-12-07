@@ -29,7 +29,10 @@ function ageFromDob(dob) {
 
 export default function SignUpPage() {
   const [showPw,     setShowPw]     = useState(false);
-  const [email,      setEmail]      = useState('');
+  // Prefilled when arriving from /early-access or its confirmation email.
+  const [email,      setEmail]      = useState(() => {
+    try { return new URLSearchParams(window.location.search).get('email') || ''; } catch { return ''; }
+  });
   const [password,   setPassword]   = useState('');
   const [dob,        setDob]        = useState('');
   const [agreed,     setAgreed]     = useState(false);

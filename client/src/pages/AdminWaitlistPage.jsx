@@ -140,6 +140,12 @@ export default function AdminWaitlistPage() {
                 <p style={{ margin: '4px 0 0', fontSize: 13, color: '#5c554a' }}>
                   {data.counts.byRegion.open.toLocaleString()} open · {data.counts.byRegion.california.toLocaleString()} California · {data.counts.byRegion.elsewhere.toLocaleString()} elsewhere · {data.counts.byRegion.unknown.toLocaleString()} no location
                 </p>
+                {data.leads && (
+                  <p style={{ margin: '4px 0 0', fontSize: 13, color: '#5c554a' }}
+                     title="People who joined early access with just their email. They join the queue above once they create an account, keeping their original place.">
+                    Email only: {data.leads.total.toLocaleString()} joined · {data.leads.unclaimed.toLocaleString()} still without an account · {data.leads.last7.toLocaleString()} this week
+                  </p>
+                )}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #e4d9c3', borderRadius: 999, padding: '8px 8px 8px 16px' }}>
                 <span id="wl-toggle-label" style={{ fontSize: 14, fontWeight: 600 }}>New sign-ups go to the waitlist</span>

@@ -23,6 +23,7 @@ import dmRoutes           from './routes/dm.js';
 import reportRoutes       from './routes/reports.js';
 import adminRoutes        from './routes/admin.js';
 import emailRoutes        from './routes/email.js';
+import earlyAccessRoutes from './routes/earlyAccess.js';
 import metroRoutes        from './routes/metros.js';
 import billingRoutes from './routes/billing.js';
 import connectCallbacks from './routes/connectCallbacks.js';
@@ -188,6 +189,9 @@ app.use('/api/auth',          authRoutes);
 // No login needed — same reasoning as /api/auth, so it sits ahead of
 // requireConsent too, not behind it.
 app.use('/api/email',         emailRoutes);
+// Email-only early access: public, no login, so it sits ahead of
+// requireConsent/requireAccess like /api/auth.
+app.use('/api/early-access',  earlyAccessRoutes);
 // Stripe callbacks use scoped expiring state, independently of browser login/consent.
 app.use('/api/billing/connect/callback', connectCallbacks);
 app.use('/api',               requireConsent);

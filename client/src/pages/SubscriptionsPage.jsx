@@ -63,7 +63,7 @@ export default function SubscriptionsPage() {
   // object — no billing code involved) can't check out at all, so the
   // button is disabled rather than silently failing at Checkout.
   function PlusCta({ className = 'subs-cta subs-cta--primary' }) {
-    if (!user) return <Link to="/signup?next=%2Fsubscriptions" className={className}>{earlyAccess ? 'Get early access' : trial.available ? 'Start 7-day free trial' : 'Get Plus'}</Link>;
+    if (!user) return <Link to={earlyAccess ? '/early-access?from=subscriptions' : '/signup?next=%2Fsubscriptions'} className={className}>{earlyAccess ? 'Get early access' : trial.available ? 'Start 7-day free trial' : 'Get Plus'}</Link>;
     if (plan?.plan === 'plus') return <Link to="/settings/billing" className={className}>You're on Plus</Link>;
     if (earlyAccess && user.accessStatus === 'waiting') {
       return <button type="button" className={className} disabled>Available once you're in</button>;

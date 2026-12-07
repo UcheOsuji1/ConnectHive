@@ -6,6 +6,7 @@ import LandingPage from './pages/LandingPage';
 import ProductPage from './pages/ProductPage.jsx';
 import SubscriptionsPage from './pages/SubscriptionsPage.jsx';
 import SignUpPage from './pages/SignUpPage';
+import EarlyAccessPage from './pages/EarlyAccessPage';
 import LoginPage from './pages/LoginPage';
 import ProfileSetupPage from './pages/ProfileSetupPage';
 import HomePage from './pages/HomePage';
@@ -93,6 +94,7 @@ export default function App() {
       <Route path="/product" element={<ProductPage />} />
       <Route path="/subscriptions" element={<SubscriptionsPage />} />
       <Route path="/signup" element={<SignUpPage />} />
+      <Route path="/early-access" element={<EarlyAccessPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
