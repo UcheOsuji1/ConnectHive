@@ -54,6 +54,8 @@ const CONVERTED_FILES = [
   'client/src/styles/hive-manage-tools.css',
   'client/src/styles/hive-coffee-chats.css',
   'client/src/styles/apply-role-sheet.css',
+  'client/src/styles/hive-requests.css',
+  'client/src/styles/hive-media.css',
 ];
 
 // Shadows/filters are ambient depth cues, not surface/text/border color —
