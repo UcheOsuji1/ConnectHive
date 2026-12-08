@@ -7,7 +7,7 @@
 /* ── PostCard ─────────────────────────────────────────────────────────────────── */
 .post-card {
   padding: 20px 22px;
-  border-bottom: 1px solid rgba(51, 41, 21, 0.35);
+  border-bottom: 1px solid color-mix(in srgb, var(--th-text) 35%, transparent);
 }
 .post-card:last-child {
   border-bottom: none;
@@ -59,14 +59,14 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #c49a28, #8a6a14);
+  background: linear-gradient(135deg, #c49a28, #8a6a14); /* dm-fixed: fixed gold-gradient avatar-initials placeholder + dark text for contrast — decorative brand fill, not theme-dependent */
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.72rem;
   font-weight: 700;
-  color: #1a1508;
+  color: #1a1508; /* dm-fixed: fixed gold-gradient avatar-initials placeholder + dark text for contrast — decorative brand fill, not theme-dependent */
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -108,15 +108,15 @@
   border-radius: 4px;
   opacity: 0.75;
 }
-.post-author-block-btn:hover { opacity: 1; background: rgba(185, 54, 54, 0.12); }
+.post-author-block-btn:hover { opacity: 1; background: color-mix(in srgb, var(--th-danger) 12%, transparent); }
 
 /* Post type badge */
 .post-event-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(232, 200, 74, 0.12);
-  border: 1px solid rgba(196, 154, 40, 0.4);
+  background: color-mix(in srgb, var(--th-highlight) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 40%, transparent);
   border-radius: 6px;
   padding: 3px 9px;
   font-family: 'DM Sans', sans-serif;
@@ -178,7 +178,7 @@
   gap: 16px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(51, 41, 21, 0.3);
+  border-top: 1px solid color-mix(in srgb, var(--th-text) 30%, transparent);
 }
 
 .post-react-btn {
@@ -221,8 +221,8 @@
 .post-top-comment {
   margin-top: 10px;
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border-left: 2px solid rgba(196, 154, 40, 0.3);
+  background: color-mix(in srgb, var(--th-card) 3%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--th-gold-fill) 30%, transparent);
   border-radius: 0 6px 6px 0;
 }
 
@@ -258,14 +258,14 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #c49a28, #8a6a14);
+  background: linear-gradient(135deg, #c49a28, #8a6a14); /* dm-fixed: fixed gold-gradient avatar-initials placeholder + dark text for contrast — decorative brand fill, not theme-dependent */
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.62rem;
   font-weight: 700;
-  color: #1a1508;
+  color: #1a1508; /* dm-fixed: fixed gold-gradient avatar-initials placeholder + dark text for contrast — decorative brand fill, not theme-dependent */
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -273,7 +273,7 @@
 
 .post-comment-bubble {
   flex: 1;
-  background: rgba(255,255,255,0.04);
+  background: color-mix(in srgb, var(--th-card) 4%, transparent);
   border-radius: 0 8px 8px 8px;
   padding: 6px 10px;
 }
@@ -303,8 +303,8 @@
 
 .post-comment-input {
   flex: 1;
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(51, 41, 21, 0.5);
+  background: color-mix(in srgb, var(--th-input-bg) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-text) 50%, transparent);
   border-radius: 8px;
   padding: 7px 12px;
   font-family: 'DM Sans', sans-serif;
@@ -316,17 +316,17 @@
   max-height: 100px;
 }
 .post-comment-input::placeholder { color: var(--th-muted); }
-.post-comment-input:focus { border-color: rgba(196, 154, 40, 0.4); }
+.post-comment-input:focus { border-color: color-mix(in srgb, var(--th-gold-fill) 40%, transparent); }
 
 .post-comment-send-btn {
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold-gradient CTA button + dark text — fixed chrome regardless of theme */
   border: none;
   border-radius: 8px;
   padding: 7px 14px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #1a1508;
+  color: #1a1508; /* dm-fixed: brand gold-gradient CTA button + dark text — fixed chrome regardless of theme */
   cursor: pointer;
   transition: opacity 0.15s;
   flex-shrink: 0;
@@ -337,7 +337,7 @@
 /* Feed skeleton */
 .post-skeleton {
   padding: 20px 22px;
-  border-bottom: 1px solid rgba(51, 41, 21, 0.35);
+  border-bottom: 1px solid color-mix(in srgb, var(--th-text) 35%, transparent);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -360,7 +360,7 @@
 .cpm-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 8, 4, 0.78);
+  background: rgba(10, 8, 4, 0.78); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -369,8 +369,8 @@
 }
 
 .cpm-modal {
-  background: #1f1910;
-  border: 1px solid rgba(51, 41, 21, 0.6);
+  background: #1f1910; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
+  border: 1px solid rgba(51, 41, 21, 0.6); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   border-radius: 18px;
   width: 100%;
   max-width: 520px;
@@ -391,20 +391,20 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.3rem;
   font-weight: 600;
-  color: #f3ecdd;
+  color: #f3ecdd; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 
 .cpm-close {
   background: none;
   border: none;
   font-size: 1.3rem;
-  color: #8f8576;
+  color: #8f8576; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   cursor: pointer;
   padding: 2px 6px;
   line-height: 1;
   transition: color 0.15s;
 }
-.cpm-close:hover { color: #f3ecdd; }
+.cpm-close:hover { color: #f3ecdd; } /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 
 .cpm-field {
   margin-bottom: 16px;
@@ -417,7 +417,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #c49a28;
+  color: #c49a28; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   margin-bottom: 7px;
 }
 
@@ -425,22 +425,22 @@
 .cpm-input,
 .cpm-textarea {
   width: 100%;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(51, 41, 21, 0.55);
+  background: rgba(255,255,255,0.04); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
+  border: 1px solid rgba(51, 41, 21, 0.55); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   border-radius: 10px;
   padding: 10px 14px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
-  color: #f3ecdd;
+  color: #f3ecdd; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   outline: none;
   box-sizing: border-box;
 }
-.cpm-select option { background: #1f1910; color: #f3ecdd; }
+.cpm-select option { background: #1f1910; color: #f3ecdd; } /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 .cpm-input::placeholder,
-.cpm-textarea::placeholder { color: #6b6057; }
+.cpm-textarea::placeholder { color: #6b6057; } /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 .cpm-input:focus,
 .cpm-textarea:focus,
-.cpm-select:focus { border-color: rgba(196, 154, 40, 0.5); }
+.cpm-select:focus { border-color: rgba(196, 154, 40, 0.5); } /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 
 .cpm-textarea {
   min-height: 100px;
@@ -461,14 +461,14 @@
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(51, 41, 21, 0.55);
-  color: #8f8576;
+  background: rgba(255,255,255,0.04); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
+  border: 1px solid rgba(51, 41, 21, 0.55); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
+  color: #8f8576; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 .cpm-type-btn.active {
-  background: rgba(196, 154, 40, 0.14);
-  border-color: rgba(196, 154, 40, 0.5);
-  color: #c49a28;
+  background: rgba(196, 154, 40, 0.14); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
+  border-color: rgba(196, 154, 40, 0.5); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
+  color: #c49a28; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 
 /* Visibility radio group */
@@ -484,17 +484,17 @@
   cursor: pointer;
   padding: 8px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(51, 41, 21, 0.45);
+  border: 1px solid rgba(51, 41, 21, 0.45); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   transition: border-color 0.15s;
 }
 .cpm-visibility-opt:has(input:checked) {
-  border-color: rgba(196, 154, 40, 0.55);
-  background: rgba(196, 154, 40, 0.06);
+  border-color: rgba(196, 154, 40, 0.55); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
+  background: rgba(196, 154, 40, 0.06); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 .cpm-visibility-opt input[type="radio"] {
   margin-top: 3px;
   flex-shrink: 0;
-  accent-color: #c49a28;
+  accent-color: #c49a28; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 .cpm-visibility-label {
   display: flex;
@@ -502,21 +502,21 @@
   gap: 1px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
-  color: #d4c9b2;
+  color: #d4c9b2; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 .cpm-visibility-label strong {
   font-weight: 600;
-  color: #f3ecdd;
+  color: #f3ecdd; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 .cpm-visibility-sub {
   font-size: 0.77rem;
-  color: #8f8576;
+  color: #8f8576; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 }
 
 .cpm-error {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
-  color: #e07070;
+  color: #e07070; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   margin-bottom: 12px;
 }
 
@@ -529,26 +529,26 @@
 
 .cpm-cancel-btn {
   background: none;
-  border: 1px solid rgba(51, 41, 21, 0.55);
+  border: 1px solid rgba(51, 41, 21, 0.55); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   border-radius: 10px;
   padding: 10px 22px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.85rem;
-  color: #8f8576;
+  color: #8f8576; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s;
 }
-.cpm-cancel-btn:hover { border-color: #8f8576; color: #d4c9b2; }
+.cpm-cancel-btn:hover { border-color: #8f8576; color: #d4c9b2; } /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
 
 .cpm-submit-btn {
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   border: none;
   border-radius: 10px;
   padding: 10px 24px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #1a1508;
+  color: #1a1508; /* dm-fixed: CreatePostModal (cpm-prefixed classes) is pre-approved fixed-dark modal chrome, not theme-dependent */
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -565,8 +565,8 @@
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  background: #1f1910;
-  border: 1px solid rgba(51, 41, 21, 0.6);
+  background: #1f1910; /* dm-fixed: home-create-dropdown is pre-approved fixed-dark floating menu chrome, not theme-dependent */
+  border: 1px solid rgba(51, 41, 21, 0.6); /* dm-fixed: home-create-dropdown is pre-approved fixed-dark floating menu chrome, not theme-dependent */
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 8px 28px rgba(0,0,0,0.35);
@@ -585,15 +585,15 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.85rem;
   font-weight: 500;
-  color: #d4c9b2;
+  color: #d4c9b2; /* dm-fixed: home-create-dropdown is pre-approved fixed-dark floating menu chrome, not theme-dependent */
   cursor: pointer;
   text-align: left;
   text-decoration: none;
   transition: background 0.12s;
 }
-.home-create-option:hover { background: rgba(196, 154, 40, 0.1); color: #f3ecdd; }
+.home-create-option:hover { background: rgba(196, 154, 40, 0.1); color: #f3ecdd; } /* dm-fixed: home-create-dropdown is pre-approved fixed-dark floating menu chrome, not theme-dependent */
 .home-create-option + .home-create-option {
-  border-top: 1px solid rgba(51, 41, 21, 0.4);
+  border-top: 1px solid rgba(51, 41, 21, 0.4); /* dm-fixed: home-create-dropdown is pre-approved fixed-dark floating menu chrome, not theme-dependent */
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -612,8 +612,8 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  background: #1e180d;
-  border: 1px solid rgba(51, 41, 21, 0.6);
+  background: #1e180d; /* dm-fixed: reaction-picker (rp-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
+  border: 1px solid rgba(51, 41, 21, 0.6); /* dm-fixed: reaction-picker (rp-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   border-radius: 999px;
   padding: 5px 8px;
   box-shadow: 0 6px 24px rgba(0,0,0,0.45);
@@ -634,8 +634,8 @@
   align-items: center;
   justify-content: center;
 }
-.rp-btn:hover { transform: scale(1.35); background: rgba(255,255,255,0.07); }
-.rp-btn-active { background: rgba(196, 154, 40, 0.2); }
+.rp-btn:hover { transform: scale(1.35); background: rgba(255,255,255,0.07); } /* dm-fixed: reaction-picker (rp-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
+.rp-btn-active { background: rgba(196, 154, 40, 0.2); } /* dm-fixed: reaction-picker (rp-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
 
 /* ══════════════════════════════════════════════════════════════════════════════
    REACTION SUMMARY ROW
@@ -667,13 +667,13 @@
   cursor: pointer;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
-  color: #665e53;
+  color: var(--th-muted);
   padding: 0 4px;
   margin-left: 5px;
   transition: color 0.15s;
   line-height: 1;
 }
-.post-summary-count:hover { color: #c49a28; text-decoration: underline; }
+.post-summary-count:hover { color: var(--th-gold-fill); text-decoration: underline; }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    REACTORS MODAL
@@ -682,7 +682,7 @@
 .post-reactors-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 8, 4, 0.72);
+  background: rgba(10, 8, 4, 0.72); /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -691,8 +691,8 @@
 }
 
 .post-reactors-modal {
-  background: #1e180d;
-  border: 1px solid rgba(51, 41, 21, 0.6);
+  background: #1e180d; /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
+  border: 1px solid rgba(51, 41, 21, 0.6); /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   border-radius: 16px;
   width: 100%;
   max-width: 340px;
@@ -708,7 +708,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 16px 18px 12px;
-  border-bottom: 1px solid rgba(51, 41, 21, 0.4);
+  border-bottom: 1px solid rgba(51, 41, 21, 0.4); /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   flex-shrink: 0;
 }
 
@@ -716,20 +716,20 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.05rem;
   font-weight: 600;
-  color: #f3ecdd;
+  color: #f3ecdd; /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
 }
 
 .post-reactors-close {
   background: none;
   border: none;
   font-size: 1.2rem;
-  color: #6b6057;
+  color: #6b6057; /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   cursor: pointer;
   padding: 2px 6px;
   line-height: 1;
   transition: color 0.15s;
 }
-.post-reactors-close:hover { color: #f3ecdd; }
+.post-reactors-close:hover { color: #f3ecdd; } /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
 
 .post-reactors-list {
   overflow-y: auto;
@@ -743,14 +743,14 @@
   padding: 9px 18px;
   transition: background 0.12s;
 }
-.post-reactor-row:hover { background: rgba(255,255,255,0.03); }
+.post-reactor-row:hover { background: rgba(255,255,255,0.03); } /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
 
 .post-reactor-name {
   flex: 1;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.86rem;
   font-weight: 500;
-  color: #d4c9b2;
+  color: #d4c9b2; /* dm-fixed: reactors modal (post-reactors-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -774,7 +774,7 @@
   margin-top: 4px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.72rem;
-  color: #6b6057;
+  color: var(--th-muted);
 }
 
 .post-reply-trigger {
@@ -784,7 +784,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #c49a28;
+  color: var(--th-gold-fill);
   padding: 0;
   line-height: 1;
   transition: opacity 0.15s;
@@ -798,14 +798,14 @@
   cursor: pointer;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.68rem;
-  color: #6b4040;
+  color: color-mix(in srgb, var(--th-danger) 25%, var(--th-muted) 75%);
   padding: 0 0 0 8px;
   line-height: 1;
   opacity: 0;
   transition: opacity 0.15s, color 0.15s;
 }
 .post-comment-bubble:hover .post-comment-delete { opacity: 1; }
-.post-comment-delete:hover { color: #e07070; }
+.post-comment-delete:hover { color: color-mix(in srgb, var(--th-danger) 70%, var(--th-card) 30%); }
 
 /* Indented replies */
 .post-reply-indent {
@@ -823,7 +823,7 @@
   top: -8px;
   bottom: 12px;
   width: 1.5px;
-  background: rgba(51, 41, 21, 0.5);
+  background: color-mix(in srgb, var(--th-text) 50%, transparent);
   border-radius: 999px;
 }
 
@@ -852,20 +852,20 @@
   cursor: pointer;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
-  color: #6b6057;
+  color: var(--th-muted);
   padding: 6px 4px;
   line-height: 1;
   flex-shrink: 0;
   transition: color 0.15s;
 }
-.post-reply-cancel:hover { color: #d4c9b2; }
+.post-reply-cancel:hover { color: var(--th-border); }
 
 /* Public-post comment notice */
 .post-public-comment-notice {
   margin: 8px 0 4px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
-  color: #665e53;
+  color: var(--th-muted);
   font-style: italic;
 }
 
@@ -893,20 +893,20 @@
   font-size: 1.05rem;
   line-height: 1;
   padding: 6px 4px;
-  color: #6b6057;
+  color: #6b6057; /* dm-fixed: emoji-picker (ep-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   transition: color 0.15s;
   display: flex;
   align-items: center;
 }
-.ep-trigger:hover { color: #c49a28; }
+.ep-trigger:hover { color: #c49a28; } /* dm-fixed: emoji-picker (ep-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
 
 .ep-grid {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
-  background: #1e180d;
-  border: 1px solid rgba(51, 41, 21, 0.6);
+  background: #1e180d; /* dm-fixed: emoji-picker (ep-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
+  border: 1px solid rgba(51, 41, 21, 0.6); /* dm-fixed: emoji-picker (ep-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
   border-radius: 12px;
   padding: 8px;
   display: grid;
@@ -937,7 +937,7 @@
   align-items: center;
   justify-content: center;
 }
-.ep-emoji:hover { background: rgba(255,255,255,0.07); transform: scale(1.2); }
+.ep-emoji:hover { background: rgba(255,255,255,0.07); transform: scale(1.2); } /* dm-fixed: emoji-picker (ep-prefixed classes) is pre-approved fixed-dark floating chrome, not theme-dependent */
 
 /* ══════════════════════════════════════════════════════════════════════════════
    LIGHT VARIANT  (variant="light" — Home feed only)
@@ -951,43 +951,43 @@
 }
 /* Restore bottom border that :last-child strips */
 .post-card--light:last-child {
-  border-bottom: 1px solid #e4dccb;
+  border-bottom: 1px solid #e4dccb; /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 }
 
 /* Hive / category labels */
-.post-card--light .post-cat-badge   { color: #70654c; }
+.post-card--light .post-cat-badge   { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Author row */
-.post-card--light .post-author-name { color: #2f2a1c; }
-.post-card--light .post-time        { color: #70654c; }
+.post-card--light .post-author-name { color: #2f2a1c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-time        { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Content */
-.post-card--light .post-headline    { color: #17120a; }
-.post-card--light .post-body        { color: #2f2a1c; }
-.post-card--light .post-event-meta  { color: #70654c; }
+.post-card--light .post-headline    { color: #17120a; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-body        { color: #2f2a1c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-event-meta  { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Footer divider */
-.post-card--light .post-footer      { border-top-color: #efe8d8; }
+.post-card--light .post-footer      { border-top-color: #efe8d8; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Reaction / comment buttons */
-.post-card--light .post-react-btn               { color: #70654c; }
+.post-card--light .post-react-btn               { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 .post-card--light .post-react-btn:hover,
-.post-card--light .post-react-btn.reacted       { color: #c49a28; }
-.post-card--light .post-comment-btn             { color: #70654c; }
-.post-card--light .post-comment-btn:hover       { color: #17120a; }
+.post-card--light .post-react-btn.reacted       { color: #c49a28; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-btn             { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-btn:hover       { color: #17120a; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Reaction summary */
-.post-card--light .post-summary-count           { color: #70654c; }
+.post-card--light .post-summary-count           { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Top-comment preview */
-.post-card--light .post-top-comment             { background: rgba(0, 0, 0, 0.03); }
-.post-card--light .post-top-comment-body        { color: #5a5244; }
+.post-card--light .post-top-comment             { background: rgba(0, 0, 0, 0.03); } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-top-comment-body        { color: #5a5244; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Comment bubbles */
-.post-card--light .post-comment-bubble          { background: #f0e8d8; }
-.post-card--light .post-comment-bubble-author   { color: #c49a28; }
-.post-card--light .post-comment-bubble-body     { color: #3a3428; }
-.post-card--light .post-comment-meta            { color: #70654c; }
+.post-card--light .post-comment-bubble          { background: #f0e8d8; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-bubble-author   { color: #c49a28; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-bubble-body     { color: #3a3428; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-meta            { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Comment input */
 .post-card--light .post-comment-input {
@@ -995,15 +995,15 @@
   border-color: var(--th-border);
   color: var(--th-on-gold);
 }
-.post-card--light .post-comment-input::placeholder { color: #6c6756; }
-.post-card--light .post-comment-input:focus        { border-color: rgba(196, 154, 40, 0.5); }
+.post-card--light .post-comment-input::placeholder { color: #6c6756; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-input:focus        { border-color: rgba(196, 154, 40, 0.5); } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Reply affordances */
-.post-card--light .post-reply-cancel           { color: #70654c; }
-.post-card--light .post-reply-cancel:hover     { color: #17120a; }
-.post-card--light .post-reply-thread-line      { background: #e4dccb; }
-.post-card--light .post-comment-delete         { color: #6f644e; }
-.post-card--light .post-comment-delete:hover   { color: #c06050; }
+.post-card--light .post-reply-cancel           { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-reply-cancel:hover     { color: #17120a; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-reply-thread-line      { background: #e4dccb; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-delete         { color: #6f644e; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+.post-card--light .post-comment-delete:hover   { color: #c06050; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* Light feed: gaps between cards (no merged-border-list look) */
 .post-feed--light {
@@ -1022,14 +1022,14 @@
 
 /* Light milestone: ivory bg, amber border, gold left accent */
 .post-card--milestone.post-card--light {
-  background: #fffdf9;
-  border: 1px solid #ecd9a0;
-  border-left: 3px solid #c49a28;
+  background: #fffdf9; /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+  border: 1px solid #ecd9a0; /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
+  border-left: 3px solid #c49a28; /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
   border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 .post-card--milestone.post-card--light:last-child {
-  border-bottom: 1px solid #ecd9a0;
+  border-bottom: 1px solid #ecd9a0; /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 }
 
 .pc-ms-header {
@@ -1052,7 +1052,7 @@
 
 /* Dark context: dim chip bg */
 .post-card--milestone:not(.post-card--light) .pc-ms-chip {
-  background: rgba(250, 243, 221, 0.1);
+  background: color-mix(in srgb, var(--th-chip-bg) 10%, transparent);
 }
 
 .pc-ms-label {
@@ -1070,7 +1070,7 @@
   color: var(--th-muted);
   margin-left: auto;
 }
-.post-card--light .pc-ms-meta { color: #70654c; }
+.post-card--light .pc-ms-meta { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-ms-headline {
   font-family: 'Cormorant Garamond', serif;
@@ -1080,7 +1080,7 @@
   line-height: 1.35;
   margin-bottom: 8px;
 }
-.post-card--light .pc-ms-headline { color: #17120a; }
+.post-card--light .pc-ms-headline { color: #17120a; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-ms-count {
   color: var(--th-gold-fill);
@@ -1093,7 +1093,7 @@
   color: var(--th-muted);
   line-height: 1.6;
 }
-.post-card--light .pc-ms-body { color: #5a5244; }
+.post-card--light .pc-ms-body { color: #5a5244; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 /* ══════════════════════════════════════════════════════════════════════════════
    NEW-MEMBER CARD  (post_type === 'member_joined')
@@ -1118,7 +1118,7 @@
 }
 
 .post-card--new-member:not(.post-card--light) .pc-nm-chip {
-  background: rgba(238, 242, 230, 0.12);
+  background: color-mix(in srgb, var(--th-chip-bg) 12%, transparent);
 }
 
 .pc-nm-label {
@@ -1136,7 +1136,7 @@
   color: var(--th-muted);
   margin-left: auto;
 }
-.post-card--light .pc-nm-meta { color: #70654c; }
+.post-card--light .pc-nm-meta { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-nm-body-row {
   display: flex;
@@ -1153,10 +1153,10 @@
   min-width: 0;
   line-height: 1.4;
 }
-.post-card--light .pc-nm-text { color: #2f2a1c; }
+.post-card--light .pc-nm-text { color: #2f2a1c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-nm-name { color: var(--th-gold-fill); font-weight: 700; }
-.post-card--light .pc-nm-name { color: #17120a; }
+.post-card--light .pc-nm-name { color: #17120a; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-nm-hive { color: var(--th-gold-fill); font-weight: 700; }
 
@@ -1174,7 +1174,7 @@
   flex-shrink: 0;
   transition: background 0.15s;
 }
-.pc-nm-say-hi:hover { background: rgba(99, 153, 34, 0.1); }
+.pc-nm-say-hi:hover { background: rgba(99, 153, 34, 0.1); } /* dm-fixed: vivid olive-green hover tint for the say-hi pill, no single or two-token mix lands within tolerance of this exact hue */
 
 /* ── Welcome post card ───────────────────────────────────────────────────── */
 .post-card--welcome {
@@ -1208,7 +1208,7 @@
   color: var(--th-muted);
   margin-left: auto;
 }
-.post-card--light .pc-wl-meta { color: #70654c; }
+.post-card--light .pc-wl-meta { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-wl-body-row {
   display: flex;
@@ -1225,10 +1225,10 @@
   min-width: 0;
   line-height: 1.45;
 }
-.post-card--light .pc-wl-text { color: #2f2a1c; }
+.post-card--light .pc-wl-text { color: #2f2a1c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-wl-name  { color: var(--th-gold-fill); font-weight: 700; }
-.post-card--light .pc-wl-name { color: #17120a; }
+.post-card--light .pc-wl-name { color: #17120a; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 .pc-wl-hive  { color: var(--th-gold-fill); font-weight: 700; }
 
 .pc-wl-caption {
@@ -1236,7 +1236,7 @@
   color: var(--th-muted);
   margin-top: 4px;
 }
-.post-card--light .pc-wl-caption { color: #5a5244; }
+.post-card--light .pc-wl-caption { color: #5a5244; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 
 .pc-wl-actions {
   display: flex;
@@ -1248,8 +1248,8 @@
 .pc-wl-wave-btn {
   padding: 6px 14px;
   border-radius: 7px;
-  background: rgba(196, 154, 40, 0.14);
-  border: 1.5px solid rgba(196, 154, 40, 0.35);
+  background: color-mix(in srgb, var(--th-gold-fill) 14%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
   color: var(--th-gold-fill);
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
@@ -1257,14 +1257,14 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-.pc-wl-wave-btn:hover:not(:disabled) { background: rgba(196, 154, 40, 0.22); }
+.pc-wl-wave-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--th-gold-fill) 22%, transparent); }
 .pc-wl-wave-btn:disabled { opacity: 0.55; cursor: default; }
 .pc-wl-wave-btn--done { opacity: 0.7; }
 
 .pc-wl-wave-count {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
-  color: rgba(196, 154, 40, 0.75);
+  color: color-mix(in srgb, var(--th-gold-fill) 75%, transparent);
 }
 
 .pc-wl-profile-link {
@@ -1275,7 +1275,7 @@
   text-decoration: none;
   transition: color 0.15s;
 }
-.post-card--light .pc-wl-profile-link { color: #70654c; }
+.post-card--light .pc-wl-profile-link { color: #70654c; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
 .pc-wl-profile-link:hover { color: var(--th-gold-fill); }
 
 /* Light skeleton cards */

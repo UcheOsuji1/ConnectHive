@@ -75,6 +75,7 @@ const CONVERTED_FILES = [
   'client/src/styles/admin-newsletter.css',
   'client/src/styles/billing.css',
   'client/src/styles/hive.css',
+  'client/src/styles/post.css',
 ];
 
 // Shadows/filters are ambient depth cues, not surface/text/border color —

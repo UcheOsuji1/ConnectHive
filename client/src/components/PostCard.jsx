@@ -726,7 +726,7 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
       {showComments && (
         <div className="post-comments-panel">
           {commentsLoading ? (
-            <div style={{ color: '#6b6057', fontSize: '0.8rem', fontFamily: "'DM Sans',sans-serif", padding: '4px 0' }}>
+            <div style={{ color: 'var(--th-muted)', fontSize: '0.8rem', fontFamily: "'DM Sans',sans-serif", padding: '4px 0' }}>
               Loading…
             </div>
           ) : (
