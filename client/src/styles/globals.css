@@ -65,6 +65,10 @@
      different roles (fill vs. text, text vs. border) on the same element —
      that's the .prof-badge-ok bug (background and color both --th-success). */
   --th-gold-fill:#c49a28; --th-on-gold-fill:#fff;
+  /* Pre-102 find-your-hive.css used the old legacy --gold (#C9A24A), a hair
+     brighter than --th-gold-fill's #c49a28 — kept as its own token instead
+     of changing --th-gold-fill sitewide. */
+  --th-gold-fill-soft:#c9a24a;
   --th-success-bg:#ecfcf0; --th-success-text:#2a7048; --th-success-border:#b0e4c4;
   /* Prompt 102d: pale-yellow "verify your email" strip (.verify-strip) —
      no existing surface token is close to this hue, and it shows on every
@@ -129,6 +133,7 @@
      dark to keep reading on it (13:1), same pairing --th-on-gold already
      proved out everywhere else in dark mode. */
   --th-gold-fill:#f0c66b; --th-on-gold-fill:#261c0c;
+  --th-gold-fill-soft:#f0c66b;
   /* Dark success chip: bg/text/border chosen as a set — 4ade80 on 16281f
      is ~8.7:1. */
   --th-success-bg:#16281f; --th-success-text:#4ade80; --th-success-border:#2f6b49;
