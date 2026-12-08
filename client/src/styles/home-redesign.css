@@ -11,8 +11,8 @@
 .th-panel,.th-home .home-card-shell { background:linear-gradient(130deg,color-mix(in srgb,var(--th-raised) 45%,var(--th-card)),var(--th-card)); border:1px solid var(--th-border); border-radius:15px; padding:18px; box-shadow:var(--th-shadow); margin:0 0 16px; overflow:hidden; }
 .th-panel h2,.th-home .home-card-label { font-family:'Cormorant Garamond',serif; font-size:24px; font-weight:700; line-height:1.15; margin:0 0 15px; color:var(--th-text); text-transform:none; letter-spacing:-.4px; }
 .th-profile.th-panel { padding:0 0 18px; text-align:center; }
-.th-profile-cover { height:132px; background:linear-gradient(125deg,#5a431e,#b48b46 45%,#27251f); color:#edc978; display:grid; place-items:center; position:relative; }
-.th-profile-cover:before { content:''; position:absolute; inset:0; background:repeating-linear-gradient(60deg,transparent 0 36px,#e9bd5c15 37px 38px,transparent 39px 74px); }
+.th-profile-cover { height:132px; background:linear-gradient(125deg,#5a431e,#b48b46 45%,#27251f); /* dm-fixed: decorative placeholder-cover gradient, dead — fully overridden by the later token-based .th-profile-cover background further down */ color:#edc978; /* dm-fixed: text sits on the decorative cover art, stays a fixed warm cream in both themes like the hero/cover-scrim text elsewhere */ display:grid; place-items:center; position:relative; }
+.th-profile-cover:before { content:''; position:absolute; inset:0; background:repeating-linear-gradient(60deg,transparent 0 36px,#e9bd5c15 37px 38px,transparent 39px 74px); /* dm-fixed: decorative stripe overlay, dead — fully overridden by the later token-based .th-profile-cover::before further down */ }
 .th-profile-avatar { width:96px; height:96px; border-radius:50%; padding:3px; border:2px solid var(--th-highlight); background:var(--th-card); margin:-49px auto 10px; position:relative; }
 .th-profile h2 { margin:8px 12px 2px; font-size:27px; }
 .th-profile p { margin:0 16px 8px; }
@@ -31,7 +31,7 @@
 .th-shortcuts a { display:flex; gap:17px; align-items:center; padding:9px 11px; border:1px solid transparent; border-radius:8px; font-size:14px; min-height:44px; }
 .th-shortcuts a.active { background:color-mix(in srgb,var(--th-highlight) 25%,transparent); border-color:var(--th-highlight); }
 .th-shortcuts svg { color:var(--th-gold); }
-.th-shortcuts b { margin-left:auto; font-size:11px; border-radius:50%; padding:2px 7px; color:#241c0d; background:#efc46a; }
+.th-shortcuts b { margin-left:auto; font-size:11px; border-radius:50%; padding:2px 7px; color:#241c0d; /* dm-fixed: dead — fully overridden by the later token-based .th-shortcuts b rule (color:var(--th-on-gold)) further down */ background:#efc46a; /* dm-fixed: dead — fully overridden by the later token-based .th-shortcuts b rule (background:var(--th-highlight)) further down */ }
 .th-network { margin-top:15px; border-top:1px solid var(--th-border); padding-top:16px; }
 .th-network h3 { font-size:21px; margin-bottom:8px; }.th-network a { display:block; color:var(--th-gold); font-size:12px; margin-top:9px; }
 .th-mine-row { display:flex; gap:10px; align-items:center; padding:10px 0; font-size:13px; }.th-mine-row svg { color:var(--th-gold); flex-shrink:0; }.th-mine-row small { display:block; color:var(--th-muted); }
@@ -43,7 +43,7 @@
 .th-tabs { display:flex; border-bottom:1px solid var(--th-border); margin-bottom:15px; }.th-tabs button { background:transparent; color:var(--th-text); border:0; border-bottom:3px solid transparent; padding:12px 15px; font-size:14px; min-height:46px; }.th-tabs button.active { color:var(--th-gold); border-color:var(--th-highlight); }
 .th-pulse { display:grid; grid-template-columns:1fr 1fr; gap:8px; }.th-pulse a { display:flex; align-items:center; gap:12px; border:1px solid var(--th-border); background:var(--th-raised); border-radius:10px; padding:10px; }.th-pulse svg { color:var(--th-gold); flex-shrink:0; }.th-pulse strong { font-size:20px; line-height:1; }.th-pulse span { display:block; font-size:11px; line-height:1.3; margin-top:3px; }
 .th-home .shc-header-row { display:flex; align-items:start; justify-content:space-between; gap:10px; }.th-home .shc-discover-link { color:var(--th-gold); font-size:11px; white-space:nowrap; }.th-home .shc-row { padding:11px 0; border-color:var(--th-border); }.th-home .shc-hive-name { color:var(--th-text); font-size:14px; }.th-home .shc-meta { color:var(--th-muted); font-size:11px; }.th-home .shc-avatar-img,.th-home .shc-avatar-fallback { width:55px; height:55px; border-radius:9px; object-fit:cover; }.th-home .shc-join-btn { border:1px solid var(--th-highlight); border-radius:10px; background:var(--th-raised); color:var(--th-gold); min-height:38px; }.th-home .shc-avatar-fallback { background:var(--th-raised); color:var(--th-gold); }
-.th-home .uec-headline { color:var(--th-text); font-size:13px; }.th-home .uec-meta,.th-home .uec-empty,.th-home .uec-empty-inline,.th-home .uec-reason { color:var(--th-muted); }.th-home .uec-date-tile { background:var(--th-raised); border:1px solid var(--th-border); color:var(--th-text); }.th-home .uec-date-month,.th-home .uec-group-label { color:var(--th-gold); }.th-home .uec-date-day { color:var(--th-text); }.th-home .uec-going-btn { min-height:36px; background:linear-gradient(120deg,#f9dc90,#d6a641); color:#241b09; }.th-home .uec-row { border-color:var(--th-border); }
+.th-home .uec-headline { color:var(--th-text); font-size:13px; }.th-home .uec-meta,.th-home .uec-empty,.th-home .uec-empty-inline,.th-home .uec-reason { color:var(--th-muted); }.th-home .uec-date-tile { background:var(--th-raised); border:1px solid var(--th-border); color:var(--th-text); }.th-home .uec-date-month,.th-home .uec-group-label { color:var(--th-gold); }.th-home .uec-date-day { color:var(--th-text); }.th-home .uec-going-btn { min-height:36px; background:linear-gradient(120deg,color-mix(in srgb,var(--th-highlight) 60%,var(--th-card)),var(--th-highlight)); color:var(--th-on-gold); }.th-home .uec-row { border-color:var(--th-border); }
 #upcoming { scroll-margin-top:100px; }.th-location { display:flex; align-items:center; gap:6px; margin:-5px 0 13px; }.th-location a { margin-left:auto; color:var(--th-gold); }.th-activities { display:flex; overflow-x:auto; gap:10px; padding-bottom:5px; }.th-activity { flex:0 0 132px; border:1px solid var(--th-border); border-radius:10px; overflow:hidden; }.th-activity img,.th-activity-art { width:100%; height:85px; object-fit:cover; background:var(--th-raised); color:var(--th-gold); display:grid; place-items:center; }.th-activity strong,.th-activity small { display:block; padding:4px 8px; font-size:12px; line-height:1.35; }.th-activity small { font-size:10px; color:var(--th-muted); }
 .th-empty { text-align:center; padding:42px 25px; }.th-empty>svg { color:var(--th-gold); margin-bottom:18px; }.th-empty h2 { font-size:29px; }.th-empty p { margin-bottom:20px; }.th-feedback { padding:12px; border:1px solid var(--th-border); border-radius:10px; margin-bottom:12px; }.th-load-more { width:100%; }.th-skeleton i { display:block; height:14px; background:var(--th-raised); margin:15px 0; border-radius:8px; }.th-skeleton i:nth-child(2) { width:70%; }.th-skeleton { min-height:170px; }
 /* Scope legacy post styles to the Home palette without changing Hive workspaces. */
@@ -200,20 +200,20 @@
 
 /* Messages unread count (Prompt 86): gold pill beside the label, desktop and mobile menu. */
 .app-nav-label { display:inline-flex; align-items:center; gap:5px; }
-.app-nav-count { display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 5px; border-radius:99px; background:#c89b2c; color:#fff; font-size:10.5px; font-weight:700; line-height:1; }
+.app-nav-count { display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 5px; border-radius:99px; background:var(--th-gold-fill); color:var(--th-on-gold-fill); font-size:10.5px; font-weight:700; line-height:1; }
 .app-mobile-menu .app-nav-count { margin-left:8px; }
 
 /* ── Prompt 87: follow people, personal posts, Your Network ─────────────────── */
 /* Follow a person (FollowPersonButton): gold "Follow", gold-outline "✓ Following". */
-.fpb { display:inline-flex; align-items:center; justify-content:center; border-radius:999px; border:1px solid #c49a28; background:linear-gradient(115deg,#e8c84a,#c49a28); color:#241a07; font:600 13px 'DM Sans',sans-serif; cursor:pointer; white-space:nowrap; flex:none; }
+.fpb { display:inline-flex; align-items:center; justify-content:center; border-radius:999px; border:1px solid var(--th-gold-fill); background:linear-gradient(115deg,#e8c84a,#c49a28); /* dm-fixed: brand gold gradient button, dark text stays fixed in both themes */ color:var(--th-on-gold); font:600 13px 'DM Sans',sans-serif; cursor:pointer; white-space:nowrap; flex:none; }
 .fpb--sm { height:30px; padding:0 14px; font-size:12px; }
 .fpb--md { height:36px; padding:0 18px; }
 .fpb--lg { min-height:44px; padding:0 26px; font-size:.88rem; }
-.fpb--on { background:var(--th-card,#fffdf8); color:#8a6510; }
+.fpb--on { background:var(--th-card); color:var(--th-gold); }
 :root[data-theme="dark"] .fpb--on { color:var(--th-gold); }
-.fpb--on:hover, .fpb--on:focus-visible { border-color:#b93636; color:#b93636; }
+.fpb--on:hover, .fpb--on:focus-visible { border-color:var(--th-danger); color:var(--th-danger); }
 .fpb:disabled { opacity:.7; cursor:default; }
-.fpb:focus-visible { outline:2px solid #c49a28; outline-offset:2px; }
+.fpb:focus-visible { outline:2px solid var(--th-gold-fill); outline-offset:2px; }
 
 /* Your Network panel (th-left, under the profile card). Prompt 101: one
    full-width connection-count tile, then up to 4 recent connections. */
@@ -236,5 +236,5 @@
 .th-post-sub { font-size:12px; color:var(--th-muted); }
 .th-post-body--personal { white-space:pre-wrap; overflow-wrap:anywhere; }
 /* The small Follow in the Network panel is the mockup's gold outline. */
-.fpb--outline:not(.fpb--on) { background:transparent; color:#8a6510; }
+.fpb--outline:not(.fpb--on) { background:transparent; color:var(--th-gold); }
 :root[data-theme="dark"] .fpb--outline:not(.fpb--on) { color:var(--th-gold); }

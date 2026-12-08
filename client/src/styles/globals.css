@@ -58,6 +58,32 @@
      that's the .prof-badge-ok bug (background and color both --th-success). */
   --th-gold-fill:#c49a28; --th-on-gold-fill:#fff;
   --th-success-bg:#ecfcf0; --th-success-text:#2a7048; --th-success-border:#b0e4c4;
+  /* Prompt 102d: pale-yellow "verify your email" strip (.verify-strip) —
+     no existing surface token is close to this hue, and it shows on every
+     logged-in page until the user verifies, so it gets its own set. */
+  --th-warn-bg:#fffbea; --th-warn-border:#e8d87a; --th-warn-text:#5a4800;
+  /* Prompt 102d: the Plus trial-ending strip (.trial-strip) was always a
+     fixed dark-amber banner regardless of site theme (pre-dates dark mode
+     entirely) — kept intentionally identical in both blocks below rather
+     than following the page theme, same spirit as the gold-gradient
+     buttons and toast chrome this pass leaves alone. */
+  --th-trial-bg:#2d2416; --th-trial-border:#4a3a1e; --th-trial-text:#f5f0e8;
+  /* Prompt 102d: shared bright-gold-on-dark-surface accent/muted text pair,
+     reused by .trial-strip-link/.trial-strip-close and the nav-user-menu's
+     Plus upsell card text. */
+  --th-amber-accent:#e8c84a; --th-amber-muted:#cfc6b6;
+  /* Prompt 102d: the dark Plus-upsell card gradient (.nav-user-menu-upsell)
+     — signed-in free users see this in the account menu on every page. */
+  --th-amber-surface-1:#1e160b; --th-amber-surface-2:#3a2a10;
+  /* Prompt 102d: label/count text on home.css's fixed-dark .home-dark-card/
+     .home-jrc family — stays the same pale ivory in both themes, like
+     --th-on-gold stays the same dark ink in both themes, since the card
+     itself never changes color. */
+  --th-on-deep:#f3ecdd;
+  /* Prompt 102d: .home-req-status-rejected's dusty-rose status accent — no
+     existing earthy/gold/danger token or two-token mix lands within
+     tolerance of this hue. */
+  --th-rejected:#a05060;
 }
 :root[data-theme="dark"] {
   --th-bg:#0d0d0d; --th-card:#1c1a18; --th-raised:#25211d; --th-text:#f8f4ea; --th-muted:#b8b0a3; --th-border:#51412b; --th-gold:#f0c66b; --th-highlight:#c9a24a; --th-shadow:0 8px 28px #0003;
@@ -74,6 +100,17 @@
   /* Dark success chip: bg/text/border chosen as a set — 4ade80 on 16281f
      is ~8.7:1. */
   --th-success-bg:#16281f; --th-success-text:#4ade80; --th-success-border:#2f6b49;
+  /* Dark warn strip: e8d9a0 on 2a2412 is ~11:1. */
+  --th-warn-bg:#2a2412; --th-warn-border:#5a4a1e; --th-warn-text:#e8d9a0;
+  /* Theme-invariant on purpose — see the light block's comment. */
+  --th-trial-bg:#2d2416; --th-trial-border:#4a3a1e; --th-trial-text:#f5f0e8;
+  --th-amber-accent:#f0c66b; --th-amber-muted:#b8b0a3;
+  /* Richer/lighter than --th-card (#1c1a18) so the upsell card still reads
+     as its own surface against the dark dropdown, not just more of it. */
+  --th-amber-surface-1:#2e2112; --th-amber-surface-2:#4a3615;
+  /* Theme-invariant on purpose — see the light block's comment. */
+  --th-on-deep:#f3ecdd;
+  --th-rejected:#e08a9a;
 }
 
 /* Prompt 102: Navbar and NotificationBell render on every signed-in page,
@@ -205,10 +242,10 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
 
 .btn-ghost {
   background: transparent; color: var(--charcoal);
-  border: 1.5px solid rgba(30,27,24,.25);
+  border: 1.5px solid var(--th-border);
 }
 .btn-ghost:hover {
-  background: rgba(30,27,24,.05); border-color: var(--charcoal);
+  background: var(--th-hover); border-color: var(--charcoal);
   transform: translateY(-1px);
 }
 
@@ -252,7 +289,7 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
 }
 .navbar.scrolled {
-  border-color: rgba(232,221,199,.7);
+  border-color: var(--th-edge);
   box-shadow: 0 2px 20px rgba(30,27,24,.08);
 }
 .navbar-inner {
@@ -279,7 +316,7 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   transition: color var(--transition), background var(--transition);
   cursor: pointer;
 }
-.nav-links a:hover { color: var(--charcoal); background: rgba(30,27,24,.05); }
+.nav-links a:hover { color: var(--charcoal); background: var(--th-hover); }
 
 .nav-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .nav-signin {
@@ -352,21 +389,21 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
 .verify-strip {
   position: sticky; top: var(--nav-h); margin-top: var(--nav-h); z-index: 49;
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
-  background: #fffbea; border-bottom: 1px solid #e8d87a;
-  padding: 10px 20px; font-size: .82rem; color: #5a4800;
+  background: var(--th-warn-bg); border-bottom: 1px solid var(--th-warn-border);
+  padding: 10px 20px; font-size: .82rem; color: var(--th-warn-text);
 }
 .verify-strip-text { flex: 1 1 auto; min-width: 200px; }
 .verify-strip-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .verify-strip-btn {
-  background: none; border: 1px solid #c49a28; border-radius: 6px;
-  padding: 4px 12px; font-size: .78rem; color: #8a6510; cursor: pointer;
+  background: none; border: 1px solid var(--th-gold-fill); border-radius: 6px;
+  padding: 4px 12px; font-size: .78rem; color: var(--th-gold); cursor: pointer;
   white-space: nowrap;
 }
 .verify-strip-btn:disabled { opacity: .6; cursor: default; }
-.verify-strip-sent { font-size: .78rem; color: #3a7a3a; font-weight: 500; white-space: nowrap; }
+.verify-strip-sent { font-size: .78rem; color: var(--th-success-text); font-weight: 500; white-space: nowrap; }
 .verify-strip-close {
   background: none; border: none; cursor: pointer; font-size: 16px;
-  color: #8a7a54; line-height: 1; padding: 0 2px;
+  color: var(--th-muted); line-height: 1; padding: 0 2px;
 }
 @media (max-width: 480px) {
   .verify-strip { padding: 10px 16px; }
@@ -398,14 +435,14 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
 .trial-strip {
   position: sticky; top: var(--nav-h); margin-top: var(--nav-h); z-index: 48;
   display: flex; align-items: center; justify-content: center; gap: 16px;
-  background: #2d2416; color: #f5f0e8; border-bottom: 1px solid #4a3a1e;
+  background: var(--th-trial-bg); color: var(--th-trial-text); border-bottom: 1px solid var(--th-trial-border);
   padding: 12px 20px; font-size: .82rem;
 }
 .trial-strip-text { text-align: center; }
-.trial-strip-link { color: #e8c84a; font-weight: 700; text-decoration: none; }
+.trial-strip-link { color: var(--th-amber-accent); font-weight: 700; text-decoration: none; }
 .trial-strip-close {
   background: none; border: none; cursor: pointer; font-size: 16px;
-  color: #cfc6b6; line-height: 1; padding: 0 2px;
+  color: var(--th-amber-muted); line-height: 1; padding: 0 2px;
 }
 @media (max-width: 480px) {
   .trial-strip { padding: 10px 16px; }
@@ -478,7 +515,9 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
 /* Prompt 92 — "Get Plus" nav pill (Free users) */
 .nav-plus-pill {
   font-size: .8rem; font-weight: 700; text-decoration: none;
+  /* dm-fixed: brand gold gradient button, pre-approved always-dark-text chrome */
   background: linear-gradient(135deg, #e8c84a, #c49a28);
+  /* dm-fixed: brand gold gradient button, pre-approved always-dark-text chrome */
   color: #17120a; padding: 8px 14px; border-radius: 999px;
   white-space: nowrap;
 }
@@ -486,13 +525,13 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
 /* Prompt 92 — the dark Plus upsell card in the account menu */
 .nav-user-menu-upsell {
   display: block; margin: 12px; padding: 14px 16px; border-radius: 14px;
-  text-decoration: none; background: linear-gradient(135deg, #1e160b, #3a2a10);
+  text-decoration: none; background: linear-gradient(135deg, var(--th-amber-surface-1), var(--th-amber-surface-2));
 }
 .nav-user-menu-upsell b {
-  display: block; color: #e8c84a; font-family: 'DM Sans', sans-serif; font-size: .88rem;
+  display: block; color: var(--th-amber-accent); font-family: 'DM Sans', sans-serif; font-size: .88rem;
 }
 .nav-user-menu-upsell span {
-  display: block; font-size: .76rem; color: #cfc6b6; margin-top: 3px;
+  display: block; font-size: .76rem; color: var(--th-amber-muted); margin-top: 3px;
 }
 
 .nav-user-menu-divider { height: 1px; background: var(--beige); margin: 6px 0; }
@@ -1218,7 +1257,7 @@ svg { display: block; }
   border-radius: 50%;
   transition: background 0.15s;
 }
-.nb-bell:hover::before { background: rgba(0,0,0,0.06); }
+.nb-bell:hover::before { background: color-mix(in srgb, var(--th-text) 6%, transparent); }
 /* Lift the icon above the ::before disc. Scoped to the svg so .nb-badge keeps
    its own position:absolute. */
 .nb-bell > svg { position: relative; }
@@ -1233,8 +1272,8 @@ svg { display: block; }
   height: 16px;
   padding: 0 4px;
   border-radius: 99px;
-  background: #C89B2C;
-  color: #fff;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
   font-size: 0.62rem;
   font-weight: 700;
   line-height: 16px;
@@ -1249,8 +1288,12 @@ svg { display: block; }
   right: 0;
   z-index: 300;
   width: 320px;
-  background: #1A1610;
-  border: 1px solid rgba(200,155,44,0.25);
+  /* NotificationBell only ever renders inside .navbar.app-navbar (signed-in
+     only), whose own stylesheet further up already overrides this panel's
+     background/border-color to --th-card/--th-border — matched here so the
+     base rule agrees with the live value instead of a stale literal. */
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0,0,0,0.28);
   overflow: hidden;
@@ -1273,17 +1316,17 @@ svg { display: block; }
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(255,255,255,0.08);
+  border-bottom: 1px solid var(--th-border);
 }
 .nb-panel-title {
   font-size: 0.86rem;
   font-weight: 700;
-  color: #f0e8d8;
+  color: var(--th-text);
   letter-spacing: 0.01em;
 }
 .nb-mark-all {
   font-size: 0.75rem;
-  color: #C89B2C;
+  color: var(--th-gold-fill);
   background: none;
   border: none;
   cursor: pointer;
@@ -1296,7 +1339,7 @@ svg { display: block; }
   padding: 24px 16px;
   text-align: center;
   font-size: 0.84rem;
-  color: rgba(200,185,155,0.5);
+  color: var(--th-muted);
 }
 
 .nb-list {
@@ -1312,16 +1355,16 @@ svg { display: block; }
   padding: 12px 16px;
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(255,255,255,0.05);
+  border-bottom: 1px solid var(--th-border);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
   transition: background 0.1s;
 }
 .nb-row:last-child { border-bottom: none; }
-.nb-row:hover { background: rgba(255,255,255,0.04); }
-.nb-row.nb-unread { background: rgba(200,155,44,0.07); }
-.nb-row.nb-unread:hover { background: rgba(200,155,44,0.12); }
+.nb-row:hover { background: var(--th-hover); }
+.nb-row.nb-unread { background: color-mix(in srgb, var(--th-gold-fill) 7%, transparent); }
+.nb-row.nb-unread:hover { background: color-mix(in srgb, var(--th-gold-fill) 12%, transparent); }
 
 .nb-icon {
   font-size: 1rem;
@@ -1330,17 +1373,17 @@ svg { display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(200,155,44,0.15);
+  background: color-mix(in srgb, var(--th-gold-fill) 15%, transparent);
   border-radius: 50%;
   flex-shrink: 0;
-  color: #C89B2C;
+  color: var(--th-gold-fill);
 }
 
 .nb-content { flex: 1; min-width: 0; }
 .nb-title {
   font-size: 0.82rem;
   font-weight: 500;
-  color: #e8ddc8;
+  color: var(--th-text);
   line-height: 1.35;
 }
 .nb-count-chip {
@@ -1352,20 +1395,20 @@ svg { display: block; }
   padding: 0 4px;
   margin-left: 6px;
   border-radius: 999px;
-  background: #C89B2C;
-  color: #1a1508;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold);
   font-size: 0.68rem;
   font-weight: 700;
   vertical-align: middle;
 }
 .nb-body {
   font-size: 0.76rem;
-  color: rgba(200,185,155,0.6);
+  color: var(--th-muted);
   margin-top: 2px;
 }
 .nb-time {
   font-size: 0.71rem;
-  color: rgba(200,185,155,0.4);
+  color: var(--th-muted);
   margin-top: 3px;
 }
 
@@ -1373,7 +1416,7 @@ svg { display: block; }
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #C89B2C;
+  background: var(--th-gold-fill);
   flex-shrink: 0;
   margin-top: 5px;
 }
@@ -1394,8 +1437,8 @@ svg { display: block; }
 }
 .page-placeholder-icon {
   width: 64px; height: 64px; border-radius: 18px;
-  background: linear-gradient(135deg, rgba(201,162,74,.15), rgba(201,162,74,.05));
-  border: 1px solid rgba(201,162,74,.25);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--th-highlight) 15%, transparent), color-mix(in srgb, var(--th-highlight) 5%, transparent));
+  border: 1px solid color-mix(in srgb, var(--th-highlight) 25%, transparent);
   display: flex; align-items: center; justify-content: center;
   margin: 0 auto 24px;
 }
