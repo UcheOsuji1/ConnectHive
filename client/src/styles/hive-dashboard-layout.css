@@ -569,3 +569,29 @@
 
   .hdl-content { padding: 20px 16px 100px; }
 }
+
+/* Keep the Hive rail compact while leaving the global navigation intact. */
+@media (min-width: 1025px) {
+  .hdl-wrapper:has(.hc-root) { --hdl-rail-w: clamp(190px, 16vw, 230px); }
+  .hdl-wrapper:has(.hc-root) .hdl-ident-cover { height: 104px; }
+  .hdl-wrapper:has(.hc-root) .hdl-nav-item { min-height: 34px; }
+}
+.hdl-wrapper:has(.hc-root) .hdl-ident-name { overflow-wrap: anywhere; }
+.hdl-chat-nav-toggle { display: none; }
+
+@media (max-width: 768px) {
+  .hdl-chat-nav-toggle {
+    display: block; align-self: flex-start; order: 1;
+    margin: 0 14px 8px; padding: 5px 8px;
+    color: #f2deb5; background: transparent; border: 1px solid #826a42;
+    border-radius: 6px; font: inherit; font-size: .76rem;
+  }
+  .hdl-sidebar--chat-collapsed > :is(.hdl-nav-group,.hdl-finish-setup) { display: none; }
+  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed):has(.hc-root) { height: 100dvh; min-height: 0; }
+  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed) .hdl-content:has(.hc-root) {
+    display: flex; flex-direction: column; min-height: 0; padding: 6px 8px;
+  }
+  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed) .hc-root {
+    flex: 1; height: auto; min-height: 0; margin: 0;
+  }
+}

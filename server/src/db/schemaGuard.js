@@ -309,7 +309,16 @@ export async function checkHiveChannels() {
 
 // `schema` is overridable so the guard can be exercised against a scratch
 // schema in tests without touching production tables.
-export async function checkSchema({ schema = 'public' } = {}) {
+export async function checkSchema({ schema } = {}) {
+  if (schema == null) {
+    const { rows } = await query(
+      'SELECT current_schema() AS schema'
+    );
+    schema = rows[0]?.schema;
+    if (!schema) {
+      throw new Error('Unable to determine active database schema');
+    }
+  }
   const tables = Object.keys(REQUIRED);
   const { rows } = await query(
     `SELECT table_name, column_name

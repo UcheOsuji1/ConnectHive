@@ -1,8 +1,10 @@
+import { compactResourceHtml } from './MessageLinkPreview.jsx';
 import { useFormattedChatAssets } from './ChatAssets.jsx';
 ﻿import { renderMarkdown } from '../../lib/safeMarkdown.js';
 
-export function FormattedMessage({ text }) {
-  const html = useFormattedChatAssets(renderMarkdown(text, { chat: true }));
+export function FormattedMessage({ text, compactResources = false }) {
+  const rendered = renderMarkdown(text, { chat: true });
+  const html = useFormattedChatAssets(compactResources ? compactResourceHtml(rendered) : rendered);
   return <div className="hc-formatted-message" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

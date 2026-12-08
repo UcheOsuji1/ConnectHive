@@ -1384,3 +1384,10 @@
 .hc-resource-actions li button, .hc-resource-actions select { margin-inline-start: .5rem; }
 .hc-resource-actions input[type='number'] { width: 6rem; }
 .hc-resource-actions progress { max-width: 100%; }
+
+.ep-custom .ep-emoji { inline-size: 32px; block-size: 32px; padding: 3px; }
+.ep-custom .ep-emoji:hover { transform: none; }
+.ep-asset-frame { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; }
+.ep-asset-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ep-asset-placeholder { position: absolute; inset: 0; border-radius: 5px; background: var(--th-raised); }
+.ep-asset-frame.ep-sticker-preview { width: min(112px, 100%); height: 88px; }

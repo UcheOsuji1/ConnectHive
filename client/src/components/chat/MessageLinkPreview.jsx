@@ -1,5 +1,5 @@
 import ResourceActions from './ResourceActions.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { socket } from '../../lib/socket.js';
 
@@ -14,36 +14,72 @@ const resources = [
   ['/tools/signups/', 'Sign-up list', 'signup', 'signup_updated'],
 ];
 
-function messageLink(text) {
-  const value = text?.match(/https?:\/\/[^\s<>"']{1,1000}|(?:^|\s)(\/hive\/[^\s<>"']{1,220})/i);
-  if (!value) return null;
+function parseLink(source) {
   try {
-    const url = new URL((value[1] ?? value[0]).replace(/[.,;!?)]*$/, ''), window.location.origin);
-    if (url.origin === window.location.origin) {
-      for (const [page, type, kind, event, useAnchor] of resources) {
-        const anchor = url.pathname + '/' + url.hash.slice(1);
-        const pattern = new RegExp('^/hive/(' + uuid + ')' + page + '(' + uuid + ')/?$', 'i');
-        const hashMatch = url.hash && useAnchor ? pattern.exec(anchor) : null;
-        const match = hashMatch || pattern.exec(url.pathname);
-        if (match) return {
-          path: url.pathname + url.hash, href: useAnchor && !hashMatch ? url.pathname.replace(/\/$/, '').replace('/' + match[2], '#' + match[2]) : url.pathname + url.hash,
-          type, kind, event, hiveId: match[1].toLowerCase(), id: match[2].toLowerCase(),
-        };
-      }
-      return null;
+    const url = new URL(source, window.location.origin);
+    if (url.origin !== window.location.origin) return url.protocol.startsWith('http') ? { path: url.href } : null;
+    if (url.username || url.password) return null;
+    for (const [page, type, kind, event, useAnchor] of resources) {
+      const path = url.pathname.replace(/\/$/, '');
+      const pattern = new RegExp('^/hive/(' + uuid + ')' + page + '(' + uuid + ')$', 'i');
+      const match = pattern.exec(path) || pattern.exec(path + '/' + url.hash.slice(1));
+      if (!match) continue;
+      const href = useAnchor ? path.split(page)[0] + page.slice(0, -1) + '#' + match[2] : path + url.hash;
+      return { path: path + url.hash, href, source, type, kind, event,
+        hiveId: match[1].toLowerCase(), id: match[2].toLowerCase() };
     }
-    return { path: url.href };
-  } catch { return null; }
+  } catch { /* Malformed text stays in the message. */ }
+  return null;
+}
+
+function messageLinks(text) {
+  return Array.from((text ?? '').matchAll(/https?:\/\/[^\s<>"'\x60]{1,1000}|(?<![\w/])\/hive\/[^\s<>"'\x60]{1,220}/gi),
+    match => {
+      const link = parseLink(match[0].replace(/[.,;!?)*~_\]]+$/, ''));
+      return link && { ...link, index: match.index };
+    });
+}
+
+export function compactResourceText(text) {
+  return messageLinks(text).filter(link => link?.kind).reverse().reduce(
+    (body, { index, source, type }) => body.slice(0, index) + type + body.slice(index + source.length), text);
+}
+
+export function compactResourceHtml(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node.parentElement?.closest('code, pre')) node.data = compactResourceText(node.data);
+  }
+  return template.innerHTML;
 }
 
 export default function MessageLinkPreview({ message }) {
-  const target = messageLink(message.message_text);
+  const links = messageLinks(message.message_text);
+  const internal = new Map(links.filter(link => link?.kind).map(link => [link.href, link]));
+  const targets = [...internal.values()];
+  // The existing external endpoint authorizes and fetches only the first link.
+  if (links[0] && !links[0].kind) targets.push(links[0]);
+  return targets.map(target => <ResourcePreview key={target.href ?? target.path} message={message} target={target} />);
+}
+
+function ResourcePreview({ message, target }) {
   const previewPath = message.hive_id
     ? '/api/hives/' + message.hive_id + '/messages/' + message.message_id + '/link-preview'
     : '/api/dm/conversations/' + message.conversation_id + '/messages/' + message.message_id + '/link-preview';
   const [status, setStatus] = useState(null);
+  const [copyStatus, setCopyStatus] = useState('');
   const [show, setShow] = useState(false);
   const [revision, setRevision] = useState(0);
+  const toggleRef = useRef(null);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    toggleRef.current?.focus({ preventScroll: true });
+  }, [show]);
   const resourcePath = previewPath.replace('/link-preview', '/resource') + '?' +
     new URLSearchParams({ path: target?.path ?? '' });
   useEffect(() => {
@@ -52,6 +88,7 @@ export default function MessageLinkPreview({ message }) {
       const resourceId = update?.post_id ?? update?.poll_id ?? update?.list_id ??
         update?.goal_id ?? update?.idea_id ?? update?.doc_id ?? update?.group_id;
       if (!update || (update.hive_id === target.hiveId && (!resourceId || resourceId === target.id))) {
+        setStatus('loading');
         setRevision(value => value + 1);
       }
     };
@@ -69,7 +106,7 @@ export default function MessageLinkPreview({ message }) {
   }, [show, target?.event, target?.hiveId, target?.id]);
 
   useEffect(() => {
-    const clear = () => setShow(false);
+    const clear = () => { setStatus(null); setShow(false); setCopyStatus(''); };
     socket.on('hive_access_revoked', clear);
     socket.on('room_access_changed', clear);
     return () => {
@@ -86,23 +123,47 @@ export default function MessageLinkPreview({ message }) {
       : api.get(previewPath)
         .then(data => data.preview && { ...data.preview, label: data.preview.domain });
     read.then(data => { if (active) setStatus(data ?? 'unavailable'); })
-      .catch(() => { if (active) setStatus('unavailable'); });
+      .catch(error => { if (active) setStatus(!error.status || error.status >= 500 ? 'error' : 'unavailable'); });
     return () => { active = false; };
   }, [show, target?.path, previewPath, revision]);
 
   if (!target) return null;
-  if (!show) return <button type="button" className="hc-link-preview-toggle" onClick={() => { setStatus('loading'); setShow(true); }}>
+  if (!show) return <button type="button" className="hc-link-preview-toggle" data-resource-kind={target.kind} ref={toggleRef} onClick={() => {
+    restoreFocus.current = true;
+    setStatus('loading');
+    setCopyStatus('');
+    setShow(true);
+  }}>
     {target.type ? 'Preview ' + target.type.toLowerCase() : 'Preview external link'}
   </button>;
-  return <aside className="hc-link-preview" aria-label="Link preview">
-    <button type="button" className="hc-link-preview-toggle" onClick={() => setShow(false)}>Hide preview</button>
+  return <aside className="hc-link-preview" data-resource-kind={target.kind} aria-label="Link preview">
+    <button type="button" className="hc-link-preview-toggle" ref={toggleRef} onClick={() => {
+      restoreFocus.current = true;
+      setShow(false);
+    }}>Hide preview</button>
     {status === 'loading' && <span role="status">Loading preview</span>}
+    {status === 'error' && <div><span role="status">Preview could not load.</span> <button type="button" onClick={() => {
+      toggleRef.current?.focus({ preventScroll: true });
+      setStatus('loading');
+      setRevision(value => value + 1);
+    }}>Retry preview</button></div>}
     {status === 'unavailable' && <span role="status">Preview unavailable</span>}
     {status && typeof status === 'object' && <>
-      <small>{status.label}</small>
+      <small>{status.challenge ? 'Challenge' : status.label}</small>
       <a href={status.url} target="_blank" rel="noopener noreferrer">{status.title}</a>
       {status.thumbnail && <img src={status.thumbnail} alt="" className="hc-link-thumbnail" />}
       {status.description && <p>{status.description}</p>}
+      {target.kind && <div className="hc-resource-links">
+        <button type="button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(new URL(status.url, window.location.origin).href);
+            setCopyStatus('Link copied');
+          } catch {
+            setCopyStatus('Could not copy link');
+          }
+        }}>Copy link</button>
+        <span role="status">{copyStatus}</span>
+      </div>}
       {target.kind && <ResourceActions kind={target.kind} card={status} path={resourcePath}
         onSaved={() => setRevision(value => value + 1)} />}
     </>}

@@ -92,6 +92,7 @@ try {
       const composer = page.getByRole('textbox', { name: 'Message input' });
       await expect(composer).toBeVisible();
       if (!before && width <= 768) {
+        await page.getByRole('button', { name: 'Show Hive navigation' }).click();
         const navigation = page.locator('.hdl-nav-group').first();
         await expect.poll(() => navigation.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
         const roomHeading = await page.locator('.hc-header-room').boundingBox();
@@ -106,6 +107,7 @@ try {
           expect(box.x).toBeGreaterThanOrEqual(0);
           expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
         }
+        await page.getByRole('button', { name: 'Hide Hive navigation' }).click();
       }
       if (process.env.HIVE_CHAT_ASSERT_RTC_DISABLED === '1') {
         await expect(page.getByRole('button', { name: 'Join live room' })).toHaveCount(0);
@@ -115,14 +117,18 @@ try {
       if (!before) await expect(composer).toHaveAttribute('placeholder', 'Message General…');
       if (!before && role === 'owner') {
         await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-background', 'gold-glow');
+        const openAppearance = () => page.getByRole('button', { name: 'Chat appearance', exact: true }).click();
+        await openAppearance();
         await page.getByRole('checkbox', { name: 'Use the classic background' }).check();
         await page.reload();
+        await openAppearance();
         await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-background', 'classic');
         await page.getByRole('checkbox', { name: 'Use the classic background' }).uncheck();
         await expect(page.locator('.hc-root')).toHaveAttribute('data-chat-wallpaper', 'visible');
         await page.getByRole('checkbox', { name: 'Hide uploaded wallpapers' }).check();
         await expect(page.locator('.hc-root')).not.toHaveAttribute('data-chat-wallpaper', 'visible');
         await page.reload();
+        await openAppearance();
         await expect(page.getByRole('checkbox', { name: 'Hide uploaded wallpapers' })).toBeChecked();
         await page.getByRole('checkbox', { name: 'Hide uploaded wallpapers' }).uncheck();
         await page.getByLabel('Message text').selectOption('large');
@@ -133,7 +139,8 @@ try {
         await page.getByRole('searchbox', { name: 'Filter members' }).fill('Jordan');
         await expect(page.getByRole('link', { name: /Jordan Chen/ })).toBeVisible();
         await page.getByRole('searchbox', { name: 'Filter members' }).clear();
-        await page.getByText('See everyone Sunday! #workshop').hover();
+        await page.locator('.hc-msg-row').filter({ hasText: 'See everyone Sunday! #workshop' })
+          .getByLabel('More message actions').click();
         await page.getByRole('button', { name: 'Save message', exact: true }).click();
         await page.getByRole('button', { name: 'Find messages' }).click();
         await page.getByRole('searchbox', { name: 'Search message text' }).fill('workshop');
@@ -147,12 +154,12 @@ try {
         await expect(page).toHaveURL(/message=message-fixture$/);
         await expect(page.locator('#hive-message-message-fixture')).toBeFocused();
         await page.getByRole('link', { name: 'Return to latest messages' }).click();
-        await page.getByText('See everyone Sunday! #workshop').hover();
         await page.getByRole('button', { name: 'View thread' }).click();
         const thread = page.getByRole('region', { name: 'Message thread' });
         await expect(thread.getByText('Thread', { exact: true })).toBeVisible();
         await thread.getByRole('button', { name: 'Close' }).click();
-        await page.getByText('See everyone Sunday! #workshop').hover();
+        await page.locator('.hc-msg-row').filter({ hasText: 'See everyone Sunday! #workshop' })
+          .getByLabel('More message actions').click();
         await page.getByRole('button', { name: 'Draft a plan' }).click();
         await expect(page.locator('.plans-form textarea').first()).toHaveValue('See everyone Sunday! #workshop');
         await page.getByRole('dialog', { name: 'Create a Plan' }).getByRole('button', { name: 'Cancel', exact: true }).click();

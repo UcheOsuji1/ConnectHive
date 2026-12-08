@@ -1,6 +1,6 @@
 import VoiceRecorder, { pauseOtherRecordings } from '../components/chat/VoiceRecorder.jsx';
 import MessageActionsDialog from '../components/chat/MessageActionsDialog.jsx';
-import MessageLinkPreview from '../components/chat/MessageLinkPreview.jsx';
+import MessageLinkPreview, { compactResourceText } from '../components/chat/MessageLinkPreview.jsx';
 import { FormattedMessage, MessageFormatTools } from '../components/chat/MessageFormatting.jsx';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -115,12 +115,18 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.body ?? '');
-  const pressRef = useRef(null);
+  const actionRef = useRef(null);
+  const triggerRef = useRef(null);
   const canEdit = mine && !m.deleted && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
 
-  // Long-press on touch opens the same actions hover shows on desktop.
-  function onTouchStart() { pressRef.current = setTimeout(() => setMenu(true), 450); }
-  function onTouchEnd() { clearTimeout(pressRef.current); }
+  useEffect(() => {
+    if (!menu) return;
+    function dismiss(event) {
+      if (!actionRef.current?.contains(event.target)) setMenu(false);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [menu]);
 
   async function save() {
     const ok = await onEdit(m, draft);
@@ -129,7 +135,7 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark
 
   return (
     <div id={'dm-message-' + m.message_id} className={`dm-msg${mine ? ' dm-msg--mine' : ''}`}>
-      <div className="dm-msg-row" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchMove={onTouchEnd}>
+      <div className="dm-msg-row">
         {editing ? (
           <div className="dm-edit">
             <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={2} autoFocus
@@ -148,15 +154,24 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark
                   className="hc-att-audio" aria-label="Voice message"
                   src={apiUrl('/api/dm/conversations/' + m.conversation_id + '/recordings/' + m.recording_id)} />}
                 {m.image_url && <a href={m.image_url} target="_blank" rel="noreferrer"><img src={m.image_url} alt="Photo" className="dm-img" /></a>}
-                {m.body && (m.message_format === 'markdown' ? <FormattedMessage text={m.body} /> : <span className="dm-text">{m.body}</span>)}
+                {m.body && (m.message_format === 'markdown' ? <FormattedMessage text={m.body} compactResources /> : <span className="dm-text">{compactResourceText(m.body)}</span>)}
                 {m.body && <MessageLinkPreview key={m.body} message={{ ...m, message_text: m.body }} />}
                 {m.edited_at && <span className="dm-edited"> (edited)</span>}
               </>
             )}
           </div>
         )}
-        {!m.deleted && !editing && (
-          <div className={`dm-msg-actions${menu ? ' open' : ''}`}>
+      </div>
+      {!m.deleted && !editing && (
+        <div className="dm-msg-controls" ref={actionRef} onKeyDown={event => {
+          if (event.key !== 'Escape' || !menu) return;
+          event.stopPropagation();
+          setMenu(false);
+          triggerRef.current?.focus();
+        }}>
+          <button ref={triggerRef} className="dm-action-trigger" type="button" aria-label="Message actions"
+            aria-expanded={menu} onClick={() => setMenu(open => !open)}>...</button>
+          {menu && <div className="dm-msg-actions" role="group" aria-label="Message actions">
             {canEdit && m.body !== null && <button type="button" onClick={() => { setMenu(false); setDraft(m.body ?? ''); setEditing(true); }}>Edit</button>}
             {mine && <button type="button" onClick={() => { setMenu(false); onDelete(m); }}>Delete</button>}
             {onReply && <>
@@ -170,10 +185,9 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark
             </>}
             {onRemind && !m.deleted && <button type="button" onClick={() => { setMenu(false); onRemind(); }}>Remind me</button>}
             {!mine && <button type="button" onClick={() => { setMenu(false); onReport(m); }}>Report</button>}
-            {menu && <button type="button" onClick={() => setMenu(false)} aria-label="Close">×</button>}
-          </div>
-        )}
-      </div>
+          </div>}
+        </div>
+      )}
       {!m.deleted && m.reactions?.length > 0 && <div aria-label="Message reactions">
         {m.reactions.map(reaction => <span key={reaction.user_id + reaction.emoji}>{reaction.emoji} </span>)}
       </div>}
