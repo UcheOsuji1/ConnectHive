@@ -47,6 +47,7 @@ const CONVERTED_FILES = [
   'client/src/styles/hive-signup-lists.css',
   'client/src/styles/hive-split-costs.css',
   'client/src/styles/gender-policy.css',
+  'client/src/styles/hive-chat-redesign.css',
 ];
 
 // Shadows/filters are ambient depth cues, not surface/text/border color —
