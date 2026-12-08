@@ -97,6 +97,7 @@ const CSS_FILES = [
   'client/src/styles/profile-setup.css',
   'client/src/styles/area-location-input.css',
   'client/src/styles/category-deep-dive.css',
+  'client/src/styles/hive-tools-hub.css',
 ];
 
 // Token-defining files: their *light* (:root, not :root[data-theme="dark"])

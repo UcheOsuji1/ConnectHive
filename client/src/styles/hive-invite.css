@@ -97,8 +97,8 @@
   padding: 13px 20px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(135deg, #e8c84a, #c49a28);
-  color: #1e1b18;
+  background: linear-gradient(135deg, #e8c84a, #c49a28); /* dm-fixed: brand gold gradient button */
+  color: #1e1b18; /* dm-fixed: brand gold gradient button */
   cursor: pointer;
   min-height: 44px;
 }
