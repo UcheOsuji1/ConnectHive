@@ -690,6 +690,8 @@ export const getSuggestions = async (req, res) => {
       results.push({
         hive_id:       hive.hive_id,
         hive_name:     hive.hive_name,
+        banner_url:    hive.banner_url,
+        logo_url:      hive.logo_url,
         hive_code:     hive.hive_code,
         category_name: hive.category_name,
         tags:          hive.tags,

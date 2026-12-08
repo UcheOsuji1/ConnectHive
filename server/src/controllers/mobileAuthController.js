@@ -1,5 +1,7 @@
+import { createSocialChallenge, verifySocialCredential } from '../lib/mobileSocialProviders.js';
+import { authorizeSocialAccount } from '../lib/mobileSocialAccounts.js';
 import { registerAccount, authenticateAccount, AccountError } from '../lib/authAccounts.js';
-import { createSession, rotateSession, revokeSession, SessionError } from '../lib/mobileSessions.js';
+import { createSession, rotateSession, revokeSession, mobileIdentity, SessionError } from '../lib/mobileSessions.js';
 
 export function handler(action) {
   return async (req, res) => {
@@ -31,3 +33,20 @@ export const register = handler(async (req, res) => {
 });
 export const refresh = handler(async (req, res) => res.json(await rotateSession(req.body?.refreshToken, req.body?.rotationId)));
 export const logout = handler(async (req, res) => { await revokeSession(req.body?.refreshToken); return res.json({ ok: true }); });
+
+export const socialChallenge = handler(async (req, res) => {
+  const actor = req.headers.authorization ? await mobileIdentity(req) : null;
+  return res.json(createSocialChallenge(req.body?.provider, actor?.userId ?? null));
+});
+export const socialSignIn = handler(async (req, res) => {
+  const identity = await verifySocialCredential(req.body);
+  const user = await authorizeSocialAccount(identity, req.body);
+  return res.json(await createSession(user));
+});
+export const socialLink = handler(async (req, res) => {
+  const actor = await mobileIdentity(req);
+  if (!actor) throw new SessionError();
+  const identity = await verifySocialCredential(req.body, actor.userId);
+  await authorizeSocialAccount(identity, req.body, actor);
+  return res.json({ ok: true });
+});

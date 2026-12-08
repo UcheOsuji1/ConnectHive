@@ -1,3 +1,4 @@
+import { allowsMobileCommunityRoute } from './mobileCommunityScope.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { query, getClient } from '../db/index.js';
@@ -92,11 +93,12 @@ export async function revokeSession(raw) {
     WHERE id=(SELECT session_id FROM mobile_auth_sessions WHERE refresh_hash=$1)`, [hashToken(raw)]);
 }
 
-const allowed = new Set(['GET /api/auth/me', 'POST /api/auth/consent', 'POST /api/auth/resend-verification', 'GET /api/users/profile', 'POST /api/users/profile/setup']);
+const allowed = new Set(['GET /api/auth/me', 'POST /api/auth/consent', 'POST /api/auth/mobile/social/link', 'POST /api/auth/mobile/social/challenge', 'POST /api/auth/resend-verification', 'GET /api/users/profile', 'POST /api/users/profile/setup']);
 export async function mobileIdentity(req) {
   if (!req.headers.authorization) return null;
   if (!enabled()) throw new SessionError();
-  if (req.cookies?.token || !allowed.has(`${req.method} ${req.originalUrl.split('?')[0]}`)) throw new SessionError(403, 'mobile_scope');
+  if (req.cookies?.token || (!allowed.has(`${req.method} ${req.originalUrl.split('?')[0]}`) &&
+    !allowsMobileCommunityRoute(req.method, req.originalUrl))) throw new SessionError(403, 'mobile_scope');
   if (req.mobileIdentity) return req.mobileIdentity;
   const match = /^Bearer ([^\s]+)$/.exec(req.headers.authorization);
   if (!match) throw new SessionError();
@@ -110,6 +112,6 @@ export async function mobileIdentity(req) {
   [payload.sid, payload.userId, payload.tokenVersion]);
   if (!row || row.account_status !== 'active' || row.token_version !== payload.tokenVersion) throw new SessionError();
   if (row.date_of_birth && (!Number.isFinite(ageFromDob(row.date_of_birth)) || ageFromDob(row.date_of_birth) < MIN_AGE)) throw new SessionError(403, 'age_restricted');
-  req.mobileIdentity = { userId: row.user_id, tokenVersion: row.token_version, needsConsent: row.date_of_birth == null || row.terms_policy_version !== POLICY_VERSION };
+  req.mobileIdentity = { sessionId: payload.sid, userId: row.user_id, tokenVersion: row.token_version, needsConsent: row.date_of_birth == null || row.terms_policy_version !== POLICY_VERSION };
   return req.mobileIdentity;
 }

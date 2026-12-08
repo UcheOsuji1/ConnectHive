@@ -62,6 +62,10 @@ router.post('/mobile/login', loginLimiter, mobile.login);
 router.post('/mobile/register', registerLimiter, mobile.register);
 router.post('/mobile/refresh', refreshLimiter, mobile.refresh);
 router.post('/mobile/logout', refreshLimiter, mobile.logout);
+const socialLimiter = rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, legacyHeaders: false });
+router.post('/mobile/social/challenge', socialLimiter, mobile.socialChallenge);
+router.post('/mobile/social/sign-in', socialLimiter, mobile.socialSignIn);
+router.post('/mobile/social/link', socialLimiter, mobile.socialLink);
 
 router.post('/register', registerLimiter, register);
 router.post('/login',    loginLimiter,    login);
