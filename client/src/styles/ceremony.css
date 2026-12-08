@@ -16,7 +16,7 @@
 .wt-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(23, 18, 10, 0.86);
+  background: rgba(23, 18, 10, 0.86); /* dm-fixed: full-screen ceremony backdrop, stays dark drama in both themes */
   z-index: -1;
 }
 
@@ -25,12 +25,12 @@
   position: relative;
   width: 100%;
   max-width: 900px;
-  background-color: #fffdf9;
-  background-image:
+  background-color: var(--th-card);
+  background-image: /* dm-fixed: decorative gold glow + crest watermark, stays fixed over the card surface above in both themes */
     radial-gradient(ellipse 80% 28% at 50% 0%,  rgba(232,200,74,0.12) 0%, transparent 65%),
     radial-gradient(ellipse 70% 20% at 50% 100%, rgba(196,154,40,0.07) 0%, transparent 55%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='37'%3E%3Cpath d='M16 2 L30 10 L30 26 L16 34 L2 26 L2 10 Z' fill='none' stroke='%23c49a28' stroke-width='0.65' stroke-opacity='0.06'/%3E%3C/svg%3E");
-  border: 1px solid rgba(196, 154, 40, 0.3);
+  border: 1px solid rgba(196, 154, 40, 0.3); /* dm-fixed: decorative gold frame, stays fixed in both themes */
   border-radius: 20px;
   padding: 40px 44px 36px;
   display: flex;
@@ -61,12 +61,13 @@
   opacity: 0.7;
 }
 
-.wt-r1 { background: #e8c84a; left:  6%;  top: 10%; transform: rotate(-28deg); }
-.wt-r2 { background: #c49a28; left: 14%;  top:  5%; transform: rotate(17deg); height: 14px; opacity: 0.6; }
-.wt-r3 { background: #f0d060; left:  3%;  top: 28%; transform: rotate(-13deg); width: 4px; height: 13px; opacity: 0.5; }
-.wt-r4 { background: #e8c84a; right: 6%;  top: 10%; transform: rotate(28deg); }
-.wt-r5 { background: #c49a28; right: 14%; top:  5%; transform: rotate(-17deg); height: 14px; opacity: 0.6; }
-.wt-r6 { background: #f0d060; right: 3%;  top: 28%; transform: rotate(13deg);  width: 4px; height: 13px; opacity: 0.5; }
+/* dm-fixed: decorative confetti ribbons — festive brand-gold accent colors, stay fixed in both themes like the brand gold gradient (applies to all six .wt-r* rules below) */
+.wt-r1 { background: #e8c84a; left:  6%;  top: 10%; transform: rotate(-28deg); } /* dm-fixed: confetti */
+.wt-r2 { background: #c49a28; left: 14%;  top:  5%; transform: rotate(17deg); height: 14px; opacity: 0.6; } /* dm-fixed: confetti */
+.wt-r3 { background: #f0d060; left:  3%;  top: 28%; transform: rotate(-13deg); width: 4px; height: 13px; opacity: 0.5; } /* dm-fixed: confetti */
+.wt-r4 { background: #e8c84a; right: 6%;  top: 10%; transform: rotate(28deg); } /* dm-fixed: confetti */
+.wt-r5 { background: #c49a28; right: 14%; top:  5%; transform: rotate(-17deg); height: 14px; opacity: 0.6; } /* dm-fixed: confetti */
+.wt-r6 { background: #f0d060; right: 3%;  top: 28%; transform: rotate(13deg);  width: 4px; height: 13px; opacity: 0.5; } /* dm-fixed: confetti */
 
 .wt-hf  { position: absolute; }
 .wt-hfl { left:  21%; top: 3%; }
@@ -119,7 +120,7 @@
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #c49a28;
+  color: var(--th-gold-fill);
   margin-top: 6px;
 }
 
@@ -127,18 +128,18 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 2.1rem;
   font-weight: 600;
-  color: #17120a;
+  color: var(--th-text);
   line-height: 1.2;
   text-align: center;
   margin: 0;
 }
 
-.wt-hn-gold { color: #c49a28; }
+.wt-hn-gold { color: var(--th-gold-fill); }
 
 .wt-sub {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
-  color: #5a5244;
+  color: var(--th-muted);
   text-align: center;
   margin: 0;
   line-height: 1.5;
@@ -165,9 +166,13 @@
 }
 
 /* ── Membership card ────────────────────────────────────────────────────────── */
+/* dm-fixed, whole component: styled as a physical membership/ID card (dark
+   charcoal body, gold foil hairlines and avatar gradient, cream text) — a
+   deliberately always-dark ceremonial scene, same reasoning as the brand gold
+   gradient and photo-scrim exceptions, not --th-card page chrome. */
 .wt-mem-card {
   position: relative;
-  background: #17120a;
+  background: #17120a; /* dm-fixed: membership card, see note above */
   border-radius: 14px;
   overflow: hidden;
 }
@@ -178,15 +183,15 @@
   right: 13px;
   z-index: 1;
   padding: 2px 9px;
-  background: rgba(196, 154, 40, 0.16);
-  border: 1px solid rgba(196, 154, 40, 0.3);
+  background: rgba(196, 154, 40, 0.16); /* dm-fixed: membership card, see note above */
+  border: 1px solid rgba(196, 154, 40, 0.3); /* dm-fixed: membership card, see note above */
   border-radius: 4px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: #c49a28;
+  color: #c49a28; /* dm-fixed: membership card, see note above */
 }
 
 .wt-mc-top {
@@ -194,22 +199,22 @@
   align-items: center;
   gap: 13px;
   padding: 16px 16px 13px;
-  border-bottom: 1px solid rgba(196, 154, 40, 0.15);
+  border-bottom: 1px solid rgba(196, 154, 40, 0.15); /* dm-fixed: membership card, see note above */
 }
 
 .wt-mc-avatar {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 100%);
-  border: 2px solid rgba(196, 154, 40, 0.45);
+  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: membership card, see note above */
+  border: 2px solid rgba(196, 154, 40, 0.45); /* dm-fixed: membership card, see note above */
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #1a1508;
+  color: #1a1508; /* dm-fixed: membership card, see note above */
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -225,7 +230,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.08rem;
   font-weight: 600;
-  color: #f3ecdd;
+  color: #f3ecdd; /* dm-fixed: membership card, see note above */
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -235,7 +240,7 @@
 .wt-mc-hive {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.73rem;
-  color: #c49a28;
+  color: #c49a28; /* dm-fixed: membership card, see note above */
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -256,7 +261,7 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(196, 154, 40, 0.55);
+  color: rgba(196, 154, 40, 0.55); /* dm-fixed: membership card, see note above */
   margin-bottom: 4px;
 }
 
@@ -264,7 +269,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.74rem;
   font-weight: 600;
-  color: #e8dcc8;
+  color: #e8dcc8; /* dm-fixed: membership card, see note above */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -278,7 +283,7 @@
 
 .wt-mc-divider {
   width: 1px;
-  background: rgba(196, 154, 40, 0.13);
+  background: rgba(196, 154, 40, 0.13); /* dm-fixed: membership card, see note above */
   margin: 0 12px;
   align-self: stretch;
 }
@@ -293,8 +298,8 @@
 /* ── Owner note ─────────────────────────────────────────────────────────────── */
 .wt-owner-note {
   position: relative;
-  background: #f5f0e8;
-  border: 1px solid #e4dccb;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
   border-radius: 12px;
   padding: 18px 16px 15px;
 }
@@ -306,7 +311,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 4.5rem;
   line-height: 0.65;
-  color: #c49a28;
+  color: var(--th-gold-fill);
   opacity: 0.3;
   pointer-events: none;
   font-style: normal;
@@ -317,7 +322,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 0.95rem;
   font-style: italic;
-  color: #3a3228;
+  color: var(--th-text);
   line-height: 1.6;
   margin: 0 0 13px;
   padding-left: 18px;
@@ -338,26 +343,26 @@
 }
 
 .wt-owner-initials {
-  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 100%);
+  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient avatar fill */
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.6rem;
   font-weight: 700;
-  color: #1a1508;
+  color: #1a1508; /* dm-fixed: dark text paired with the fixed brand gold gradient above */
 }
 
 .wt-owner-name {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.77rem;
-  color: #5a5244;
+  color: var(--th-muted);
 }
 
 /* ── Steps panel ────────────────────────────────────────────────────────────── */
 .wt-steps-panel {
-  background: #fffdf9;
-  border: 1px solid #e4dccb;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 14px;
   padding: 18px 16px 14px;
 }
@@ -375,13 +380,13 @@
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #8a7d5e;
+  color: var(--th-muted);
 }
 
 .wt-steps-progress {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.71rem;
-  color: #c49a28;
+  color: var(--th-gold-fill);
   font-weight: 600;
 }
 
@@ -395,8 +400,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #f5f0e8;
-  border: 1px solid #e4dccb;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
   border-radius: 10px;
   padding: 12px 13px;
 }
@@ -416,14 +421,14 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
   font-weight: 600;
-  color: #2a2016;
+  color: var(--th-text);
   line-height: 1.3;
 }
 
 .wt-step-desc {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.72rem;
-  color: #8a7d5e;
+  color: var(--th-muted);
   margin-top: 2px;
   line-height: 1.3;
 }
@@ -432,15 +437,15 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #fff;
-  border: 1.5px solid #e4dccb;
+  background: var(--th-card);
+  border: 1.5px solid var(--th-border);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.7rem;
   font-weight: 700;
-  color: #8a7d5e;
+  color: var(--th-muted);
   flex-shrink: 0;
 }
 
@@ -462,9 +467,9 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.94rem;
   font-weight: 700;
-  border-radius: 10px;
+  border-radius: 10px; /* dm-fixed: brand gold gradient CTA */
   background: linear-gradient(120deg, #e8c84a 0%, #c49a28 60%, #8a6510 100%);
-  color: #17120a;
+  color: var(--th-on-gold);
   border: none;
   cursor: pointer;
   letter-spacing: 0.02em;
@@ -482,12 +487,12 @@
   font-size: 0.86rem;
   font-weight: 600;
   border-radius: 10px;
-  border: 1.5px solid #e4dccb;
-  color: #5a4e3c;
+  border: 1.5px solid var(--th-border);
+  color: var(--th-muted);
   text-decoration: none;
   transition: border-color 0.15s, color 0.15s;
 }
-.wt-btn-secondary:hover { border-color: #c49a28; color: #c49a28; }
+.wt-btn-secondary:hover { border-color: var(--th-gold-fill); color: var(--th-gold-fill); }
 
 /* ── Owner celebration takeover — quick setup actions (oct-) ────────────────── */
 .oct-action-card {
@@ -504,11 +509,11 @@
   max-width: 160px;
   padding: 5px 8px;
   border-radius: 7px;
-  border: 1.5px solid #e4dccb;
-  background: #fff;
+  border: 1.5px solid var(--th-border);
+  background: var(--th-card);
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
-  color: #2a2016;
+  color: var(--th-text);
   cursor: pointer;
   appearance: auto;
 }
@@ -521,9 +526,9 @@
   white-space: nowrap;
   padding-top: 2px;
 }
-.oct-status-saving { color: #8a7d5e; }
-.oct-status-saved  { color: #639922; font-weight: 600; }
-.oct-status-error  { color: #c0392b; }
+.oct-status-saving { color: var(--th-muted); }
+.oct-status-saved  { color: #639922; font-weight: 600; } /* dm-fixed: olive-green status accent — outside --th-success tolerance, kept fixed like the hive-about.css "have this skill" tag precedent */
+.oct-status-error  { color: var(--th-danger); }
 
 .oct-msg-card { flex-wrap: wrap; }
 
@@ -539,22 +544,22 @@
   min-width: 0;
   padding: 6px 10px;
   border-radius: 7px;
-  border: 1.5px solid #e4dccb;
-  background: #fff;
+  border: 1.5px solid var(--th-border);
+  background: var(--th-card);
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
-  color: #2a2016;
+  color: var(--th-text);
 }
-.oct-input:focus { outline: none; border-color: #c49a28; }
-.oct-input::placeholder { color: #b0a08a; }
+.oct-input:focus { outline: none; border-color: var(--th-gold-fill); }
+.oct-input::placeholder { color: color-mix(in srgb, var(--th-muted) 55%, var(--th-card) 45%); }
 
 .oct-send-btn {
   flex-shrink: 0;
   padding: 6px 14px;
-  border-radius: 7px;
+  border-radius: 7px; /* dm-fixed: brand gold gradient CTA */
   background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
   border: none;
-  color: #17120a;
+  color: var(--th-on-gold);
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
   font-weight: 700;
@@ -568,7 +573,7 @@
   margin-top: 6px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
-  color: #639922;
+  color: #639922; /* dm-fixed: olive-green status accent — same fixed precedent as .oct-status-saved above */
   font-weight: 600;
 }
 
@@ -577,7 +582,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #c49a28;
+  color: var(--th-gold-fill);
   text-decoration: none;
   padding: 4px 0;
   transition: opacity 0.15s;

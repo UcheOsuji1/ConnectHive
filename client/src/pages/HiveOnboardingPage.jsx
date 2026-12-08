@@ -344,7 +344,7 @@ export default function HiveOnboardingPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: 40, color: '#665e53', fontSize: '0.9rem' }}>Loading onboarding settings…</div>
+      <div style={{ padding: 40, color: 'var(--th-muted)', fontSize: '0.9rem' }}>Loading onboarding settings…</div>
     );
   }
   if (!draft) return null;

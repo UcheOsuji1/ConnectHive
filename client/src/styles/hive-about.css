@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: 18px;
   font-family: 'DM Sans', system-ui, sans-serif;
-  color: #17120a;
+  color: var(--th-text);
   padding-bottom: 60px;
 }
 
@@ -20,14 +20,14 @@
   padding: 26px 28px;
   background-size: cover;
   background-position: center;
-  background-color: #241a08;
+  background-color: #241a08; /* dm-fixed: hero photo backdrop base color, part of the photo-placeholder family */
 }
 .hab-hero--fallback {
-  background-image: linear-gradient(135deg, #17120a 0%, #2d200a 55%, #c49a28 190%);
+  background-image: linear-gradient(135deg, #17120a 0%, #2d200a 55%, #c49a28 190%); /* dm-fixed: photo-placeholder gradient */
 }
 .hab-hero-scrim {
   position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(20,15,8,.92) 0%, rgba(20,15,8,.7) 45%, rgba(20,15,8,.15) 100%);
+  background: linear-gradient(90deg, rgba(20,15,8,.92) 0%, rgba(20,15,8,.7) 45%, rgba(20,15,8,.15) 100%); /* dm-fixed: dark scrim over photo */
 }
 .hab-hero-inner {
   position: relative; z-index: 1;
@@ -37,20 +37,20 @@
 .hab-hero-text { min-width: 0; flex: 1 1 340px; }
 .hab-eyebrow {
   font-size: .66rem; font-weight: 700; letter-spacing: .18em;
-  text-transform: uppercase; color: rgba(243,234,213,.66); margin-bottom: 6px;
+  text-transform: uppercase; color: rgba(243,234,213,.66); margin-bottom: 6px; /* dm-fixed: text on photo */
 }
 .hab-hero-title {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 2.8rem; font-weight: 600; line-height: 1.05;
-  color: #fff; margin: 0 0 6px;
+  color: #fff; margin: 0 0 6px; /* dm-fixed: white text on photo */
 }
-.hab-hero-desc { font-size: .92rem; color: rgba(243,234,213,.8); margin: 0 0 14px; }
+.hab-hero-desc { font-size: .92rem; color: rgba(243,234,213,.8); margin: 0 0 14px; } /* dm-fixed: text on photo */
 .hab-hero-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .hab-herochip {
   display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(255,255,255,.12);
-  border: 1px solid rgba(255,255,255,.16);
-  color: #f3ead5; border-radius: 999px;
+  background: rgba(255,255,255,.12); /* dm-fixed: translucent chip over hero photo */
+  border: 1px solid rgba(255,255,255,.16); /* dm-fixed: translucent chip over hero photo */
+  color: #f3ead5; border-radius: 999px; /* dm-fixed: light text over hero photo */
   padding: 6px 13px; font-size: .78rem;
   backdrop-filter: blur(4px);
 }
@@ -58,17 +58,17 @@
 
 .hab-invite {
   display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; padding: 0 20px; border: none; border-radius: 999px;
+  min-height: 44px; padding: 0 20px; border: none; border-radius: 999px; /* dm-fixed: brand gold gradient CTA */
   background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #17120a; font-family: inherit; font-size: .88rem; font-weight: 700;
+  color: var(--th-on-gold); font-family: inherit; font-size: .88rem; font-weight: 700;
   cursor: pointer; flex-shrink: 0;
 }
 .hab-invite:hover { opacity: .9; }
 
 .hab-toast {
   padding: 10px 16px;
-  background: #17120a;
-  color: #f3ecdd;
+  background: var(--th-text);
+  color: var(--th-bg);
   border-radius: 10px;
   font-size: 0.84rem;
   align-self: flex-start;
@@ -79,17 +79,17 @@
   display: inline-block;
   font-size: 0.86rem;
   font-weight: 600;
-  color: #78580f;
+  color: var(--th-gold);
   text-decoration: none;
-  border-bottom: 1px dashed #d9b654;
+  border-bottom: 1px dashed var(--th-highlight);
   padding-bottom: 1px;
 }
-.hab-placeholder:hover { color: #8a6510; }
+.hab-placeholder:hover { color: var(--th-gold); }
 
 /* ── Cards ──────────────────────────────────────────────────────────────── */
 .hab-card {
-  background: #fffdf8;
-  border: 1.5px solid #e9dfcf;
+  background: var(--th-card);
+  border: 1.5px solid var(--th-border);
   border-radius: 14px;
   padding: 18px 20px;
   display: flex;
@@ -111,11 +111,11 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #665e53;
+  color: var(--th-muted);
 }
 .hab-card-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.hab-card-body { font-size: 0.88rem; color: #3a3028; line-height: 1.55; margin: 0; }
-.hab-edit-link { font-size: 0.78rem; font-weight: 600; color: #78580f; text-decoration: none; }
+.hab-card-body { font-size: 0.88rem; color: var(--th-text); line-height: 1.55; margin: 0; }
+.hab-edit-link { font-size: 0.78rem; font-weight: 600; color: var(--th-gold); text-decoration: none; }
 .hab-edit-link:hover { text-decoration: underline; }
 
 .hab-goal-bar { height: 7px; border-radius: 100px; background: var(--hdl-ivory); overflow: hidden; margin: 10px 0 6px; }
@@ -130,8 +130,8 @@
 .hab-note-card { gap: 12px; }
 .hab-note-body { display: flex; gap: 16px; align-items: flex-start; }
 .hab-note-text { display: flex; flex-direction: column; gap: 8px; }
-.hab-note-text p { margin: 0; font-size: 0.9rem; color: #3a3028; line-height: 1.6; }
-.hab-note-sign { font-style: italic; color: #6b5c3e; margin-top: 4px !important; }
+.hab-note-text p { margin: 0; font-size: 0.9rem; color: var(--th-text); line-height: 1.6; }
+.hab-note-sign { font-style: italic; color: var(--th-muted); margin-top: 4px !important; }
 
 /* Grids */
 .hab-grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
@@ -144,56 +144,62 @@
   justify-content: flex-end;
   background-size: cover;
   background-position: center;
-  color: #fff;
+  color: #fff; /* dm-fixed: white text on photo */
   overflow: hidden;
 }
-.hab-card--photo-fallback { background-image: linear-gradient(135deg, #17120a 0%, #2d200a 100%); }
-.hab-card-photo-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(20,15,8,.85) 0%, rgba(20,15,8,.2) 70%); }
+.hab-card--photo-fallback { background-image: linear-gradient(135deg, #17120a 0%, #2d200a 100%); } /* dm-fixed: photo-placeholder gradient */
+.hab-card-photo-scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(20,15,8,.85) 0%, rgba(20,15,8,.2) 70%); } /* dm-fixed: dark scrim over photo */
 .hab-card-photo-content { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; }
-.hab-card-label--onphoto { color: rgba(243,234,213,.8); }
-.hab-card-body--onphoto { color: #fff; }
+.hab-card-label--onphoto { color: rgba(243,234,213,.8); } /* dm-fixed: text on photo */
+.hab-card-body--onphoto { color: #fff; } /* dm-fixed: white text on photo */
 
 /* Tags */
 .hab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .hab-chip {
   padding: 4px 12px;
   border-radius: 20px;
-  background: #f5f0e8;
-  border: 1px solid #e9dfcf;
+  background: var(--th-chip-bg);
+  border: 1px solid var(--th-border);
   font-size: 0.78rem;
   font-weight: 500;
-  color: #6b5c3e;
+  color: var(--th-muted);
 }
-.hab-chip--have { background: #eaf3e3; border-color: #a9c98f; color: #2f5317; }
+/* dm-fixed: "have this skill" status tag — this forest/olive-green trio has no
+   coherent --th-success match (border #a9c98f and text #2f5317 fall well
+   outside the light-regression tolerance even though the bg alone is close);
+   shifting only the bg while leaving border/text fixed would look broken in
+   dark mode, so the whole chip stays one fixed unit, same spirit as
+   hive-plans.css's fixed teal "approved" badge. */
+.hab-chip--have { background: #eaf3e3; /* dm-fixed: see note above */ border-color: #a9c98f; /* dm-fixed: see note above */ color: #2f5317; /* dm-fixed: see note above */ }
 
 /* ── Open roles (Prompt 82) ──────────────────────────────────────────── */
-.hab-edit-link--dashed { border: 1px dashed #d8c080; border-radius: 20px; padding: 3px 10px; }
-.hab-role-row { padding: 10px 0; border-bottom: 1px solid #f0e8d8; }
+.hab-edit-link--dashed { border: 1px dashed color-mix(in srgb, var(--th-highlight) 56%, var(--th-border) 44%); border-radius: 20px; padding: 3px 10px; }
+.hab-role-row { padding: 10px 0; border-bottom: 1px solid var(--th-border); }
 .hab-role-row:last-child { border-bottom: none; padding-bottom: 0; }
 .hab-role-row-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 0.88rem; }
-.hab-role-row-meta { font-size: 0.76rem; color: #8a8070; }
+.hab-role-row-meta { font-size: 0.76rem; color: var(--th-muted); }
 
 /* Rules */
 .hab-rules-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
-.hab-rules-list li { font-size: 0.86rem; color: #3a3028; line-height: 1.5; }
+.hab-rules-list li { font-size: 0.86rem; color: var(--th-text); line-height: 1.5; }
 
 /* Glance */
 .hab-glance-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 4px; }
 .hab-glance-stat { display: flex; flex-direction: column; gap: 2px; }
-.hab-glance-num { font-size: 1.4rem; font-weight: 700; color: #17120a; }
+.hab-glance-num { font-size: 1.4rem; font-weight: 700; color: var(--th-text); }
 .hab-glance-num--sm { font-size: 0.92rem; }
-.hab-glance-label { font-size: 0.74rem; color: #665e53; }
+.hab-glance-label { font-size: 0.74rem; color: var(--th-muted); }
 
 /* Owners & admins */
 .hab-leaders-list { display: flex; flex-direction: column; gap: 10px; }
 .hab-leader {
   display: flex; align-items: center; gap: 10px;
-  text-decoration: none; color: #17120a; font-size: 0.86rem; font-weight: 600;
+  text-decoration: none; color: var(--th-text); font-size: 0.86rem; font-weight: 600;
 }
 .hab-leader:hover { text-decoration: underline; }
-.hab-leader-role { margin-left: auto; font-size: 0.72rem; font-weight: 600; color: #78580f; text-transform: uppercase; letter-spacing: 0.04em; }
+.hab-leader-role { margin-left: auto; font-size: 0.72rem; font-weight: 600; color: var(--th-gold); text-transform: uppercase; letter-spacing: 0.04em; }
 
-.hab-icebreaker-card { background: #f6ecd1; border-color: #d9b654; }
+.hab-icebreaker-card { background: var(--th-chip-bg); border-color: var(--th-highlight); }
 
 /* ── Responsive ─────────────────────────────────────────────────────────── */
 @media (max-width: 700px) {
