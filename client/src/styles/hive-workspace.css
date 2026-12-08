@@ -1,21 +1,21 @@
 /* ─── Palette tokens ─────────────────────────────────────────────────────── */
 :root {
-  --hw-ivory-50:    #FBF8F1;
-  --hw-ivory-100:   #F5EFE3;
-  --hw-sand-200:    #E6DCC9;
-  --hw-taupe:       #756a5a;
-  --hw-charcoal:    #191510;
-  --hw-gold:        #C89B2C;
-  --hw-gold-dim:    rgba(200, 155, 44, 0.18);
+  --hw-ivory-50:    var(--th-bg);
+  --hw-ivory-100:   var(--th-raised);
+  --hw-sand-200:    var(--th-border);
+  --hw-taupe:       var(--th-muted);
+  --hw-charcoal:    var(--th-dark-surface);
+  --hw-gold:        var(--th-gold-fill);
+  --hw-gold-dim:    color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
   /* --hw-gold fails AA as text on every background it's used over (2.2–2.6:1) —
      fine as a border/fill color, not as text. Pure color: declarations use
      this darker value instead; background/border-color: declarations don't. */
-  --hw-gold-text:   #8a6510;
-  --hw-border:      rgba(140, 127, 108, 0.25);
-  --hw-dark-header: #191510;
-  --hw-text-primary:   #1A1610;
-  --hw-text-secondary: #5c5347;
-  --hw-text-muted:     #756a5a;
+  --hw-gold-text:   var(--th-gold);
+  --hw-border:      color-mix(in srgb, var(--th-muted) 25%, transparent);
+  --hw-dark-header: var(--th-dark-surface);
+  --hw-text-primary:   var(--th-text);
+  --hw-text-secondary: var(--th-muted);
+  --hw-text-muted:     var(--th-muted);
 }
 
 /* ─── Shell layout ───────────────────────────────────────────────────────── */
@@ -47,13 +47,13 @@
 .hw-crumb-current { color: var(--hw-text-secondary); font-weight: 500; }
 
 /* ─── Dark header bar ────────────────────────────────────────────────────── */
-.hw-header {
+.hw-header { /* dm-fixed: header bar stays a fixed dark surface regardless of theme (see --hw-charcoal NEEDS-TOKEN above); its children below are calibrated for that dark backdrop and stay fixed-light with it */
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 14px 24px;
   background: var(--hw-charcoal);
-  border-bottom: 1px solid rgba(51, 41, 21, 0.6);
+  border-bottom: 1px solid rgba(51, 41, 21, 0.6); /* dm-fixed: hairline on the always-dark header bar */
   flex-wrap: wrap;
 }
 
@@ -66,13 +66,13 @@
 .hw-hive-name {
   font-size: 1.08rem;
   font-weight: 700;
-  color: #f0e8d8;
+  color: #f0e8d8; /* dm-fixed: light text on the always-dark header bar */
   letter-spacing: 0.01em;
 }
 
 .hw-header-meta {
   font-size: 0.78rem;
-  color: rgba(200, 185, 155, 0.6);
+  color: rgba(200, 185, 155, 0.6); /* dm-fixed: light text on the always-dark header bar */
 }
 
 .hw-header-spacer { flex: 1; }
@@ -94,26 +94,26 @@
 .hw-role-owner {
   background: var(--hw-gold-dim);
   color: var(--hw-gold-text);
-  border: 1px solid rgba(200, 155, 44, 0.35);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
 }
 .hw-role-admin {
-  background: rgba(93, 202, 165, 0.15);
-  color: #5dcaa5;
-  border: 1px solid rgba(93, 202, 165, 0.3);
+  background: rgba(93, 202, 165, 0.15); /* dm-fixed: admin-badge teal stays constant across themes, like the owner gold badge (see hive-chat.css) */
+  color: #5dcaa5; /* dm-fixed: admin-badge teal */
+  border: 1px solid rgba(93, 202, 165, 0.3); /* dm-fixed: admin-badge teal */
 }
 .hw-role-member {
-  background: rgba(255,255,255,0.08);
-  color: rgba(200, 185, 155, 0.7);
-  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.08); /* dm-fixed: translucent-white chip on the always-dark header bar */
+  color: rgba(200, 185, 155, 0.7); /* dm-fixed: light text on the always-dark header bar */
+  border: 1px solid rgba(255,255,255,0.12); /* dm-fixed: translucent-white chip on the always-dark header bar */
 }
 
 .hw-btn-invite {
   font-size: 0.8rem;
   padding: 6px 14px;
   border-radius: 6px;
-  border: 1px solid rgba(200, 185, 155, 0.25);
+  border: 1px solid rgba(200, 185, 155, 0.25); /* dm-fixed: light chrome on the always-dark header bar */
   background: transparent;
-  color: rgba(200, 185, 155, 0.45);
+  color: rgba(200, 185, 155, 0.45); /* dm-fixed: light text on the always-dark header bar */
   cursor: not-allowed;
 }
 
@@ -128,7 +128,7 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-.hw-btn-create:hover { background: rgba(200, 155, 44, 0.28); }
+.hw-btn-create:hover { background: color-mix(in srgb, var(--th-gold-fill) 28%, transparent); }
 
 /* ─── Body (sidebar + main) ──────────────────────────────────────────────── */
 .hw-body {
@@ -197,7 +197,7 @@
   font-size: 0.68rem;
   font-weight: 700;
   background: var(--hw-gold);
-  color: #fff;
+  color: var(--th-on-gold-fill);
   border-radius: 99px;
   padding: 1px 6px;
   min-width: 18px;
@@ -252,7 +252,7 @@
 }
 
 .hw-metric-card {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   padding: 16px 18px;
@@ -282,7 +282,7 @@
 
 /* Action Center */
 .hw-action-center {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   padding: 16px 20px;
@@ -319,7 +319,7 @@
 
 /* Shared card */
 .hw-overview-card {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   padding: 16px 20px;
@@ -377,7 +377,7 @@
 }
 .hw-org-field-value { font-size: 0.88rem; color: var(--hw-text-primary); line-height: 1.45; }
 .hw-org-empty { font-size: 0.85rem; color: var(--hw-text-muted); font-style: italic; }
-.hw-org-save-success { font-size: 0.8rem; color: #3aab78; font-weight: 500; }
+.hw-org-save-success { font-size: 0.8rem; color: var(--th-success); font-weight: 500; }
 
 /* Org edit form */
 .hw-org-edit-form { display: flex; flex-direction: column; gap: 12px; }
@@ -394,7 +394,7 @@
   box-sizing: border-box;
 }
 .hw-org-input:focus { outline: none; border-color: var(--hw-gold); }
-.hw-org-save-error { font-size: 0.8rem; color: #c0392b; }
+.hw-org-save-error { font-size: 0.8rem; color: var(--th-danger); }
 .hw-org-form-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .hw-org-cancel-btn {
   padding: 7px 16px;
@@ -418,7 +418,7 @@
   cursor: pointer;
   font-family: inherit;
 }
-.hw-org-save-btn:hover { background: rgba(200, 155, 44, 0.28); }
+.hw-org-save-btn:hover { background: color-mix(in srgb, var(--th-gold-fill) 28%, transparent); }
 .hw-org-save-btn:disabled, .hw-org-cancel-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ─── Feed view ──────────────────────────────────────────────────────────── */
@@ -429,7 +429,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   cursor: pointer;
@@ -446,7 +446,7 @@
   border-radius: 6px;
   background: var(--hw-gold-dim);
   color: var(--hw-gold-text);
-  border: 1px solid rgba(200, 155, 44, 0.3);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 30%, transparent);
 }
 
 /* ─── Members grid ───────────────────────────────────────────────────────── */
@@ -457,7 +457,7 @@
   max-width: 720px;
 }
 .hw-member-card {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   padding: 18px 12px;
@@ -482,7 +482,7 @@
   max-width: 720px;
 }
 .hw-about-card {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   padding: 16px 18px;
@@ -514,7 +514,7 @@
 }
 
 .hw-settings-card {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   padding: 18px 20px;
@@ -593,7 +593,7 @@
   color: var(--hw-text-muted);
   white-space: nowrap;
 }
-.hw-settings-charcount--over { color: #c0392b; }
+.hw-settings-charcount--over { color: var(--th-danger); }
 
 /* ── How plans get made (hpr-) ────────────────────────────────────────────── */
 .hpr-fieldset {
@@ -641,7 +641,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--th-card);
   transition: transform 0.2s;
   display: block;
   box-shadow: 0 1px 3px rgba(0,0,0,0.18);
@@ -656,26 +656,26 @@
   gap: 12px;
   padding-top: 4px;
 }
-.hw-settings-error { font-size: 0.82rem; color: #c0392b; flex: 1; }
-.hw-settings-success { font-size: 0.82rem; color: #3aab78; font-weight: 500; flex: 1; }
+.hw-settings-error { font-size: 0.82rem; color: var(--th-danger); flex: 1; }
+.hw-settings-success { font-size: 0.82rem; color: var(--th-success); font-weight: 500; flex: 1; }
 
 .hw-settings-save-btn {
   padding: 9px 22px;
   border-radius: 7px;
   border: 1px solid var(--hw-gold);
   background: var(--hw-gold);
-  color: #fff;
+  color: var(--th-on-gold-fill);
   font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
   transition: background 0.15s;
 }
-.hw-settings-save-btn:hover { background: #b5891f; border-color: #b5891f; }
+.hw-settings-save-btn:hover { background: color-mix(in srgb, var(--th-gold) 30%, var(--th-gold-fill) 70%); border-color: color-mix(in srgb, var(--th-gold) 30%, var(--th-gold-fill) 70%); }
 .hw-settings-save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ─── Leave / Danger Zone ────────────────────────────────────────────────── */
-.hw-settings-danger-card { border-color: #f2d0cc; }
+.hw-settings-danger-card { border-color: color-mix(in srgb, var(--th-card) 75%, var(--th-danger) 25%); }
 .hw-settings-danger-row {
   display: flex;
   align-items: center;
@@ -686,9 +686,9 @@
 .hw-settings-danger-btn {
   padding: 8px 18px;
   border-radius: 7px;
-  border: 1px solid #c0512a;
+  border: 1px solid color-mix(in srgb, var(--th-danger) 75%, var(--th-gold-fill) 25%);
   background: transparent;
-  color: #c0512a;
+  color: color-mix(in srgb, var(--th-danger) 75%, var(--th-gold-fill) 25%);
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
@@ -697,21 +697,21 @@
   transition: background 0.15s, color 0.15s;
   flex-shrink: 0;
 }
-.hw-settings-danger-btn:hover:not(:disabled) { background: #c0512a; color: #fff; }
+.hw-settings-danger-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--th-danger) 75%, var(--th-gold-fill) 25%); color: var(--th-on-gold-fill); }
 .hw-settings-danger-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .hw-leave-dialog { display: flex; flex-direction: column; gap: 12px; }
-.hw-leave-hint { margin: 0; font-size: 0.84rem; color: var(--hw-charcoal); line-height: 1.5; }
-.hw-leave-hint--warn { color: #8a3a18; background: #fdf2ee; border-radius: 6px; padding: 10px 12px; }
-.hw-settings-danger-divider { height: 1px; background: #f2d0cc; margin: 16px 0; }
-.hw-leave-error { margin: 0; font-size: 0.82rem; color: #c0392b; }
+.hw-leave-hint { margin: 0; font-size: 0.84rem; color: var(--th-text); line-height: 1.5; }
+.hw-leave-hint--warn { color: color-mix(in srgb, var(--th-danger) 70%, var(--th-on-gold) 30%); background: var(--th-bg); border-radius: 6px; padding: 10px 12px; }
+.hw-settings-danger-divider { height: 1px; background: color-mix(in srgb, var(--th-card) 75%, var(--th-danger) 25%); margin: 16px 0; }
+.hw-leave-error { margin: 0; font-size: 0.82rem; color: var(--th-danger); }
 .hw-leave-actions { display: flex; gap: 10px; justify-content: flex-end; }
 .hw-leave-cancel-btn {
   padding: 8px 16px;
   border-radius: 7px;
   border: 1px solid var(--hw-border);
   background: transparent;
-  color: var(--hw-charcoal);
+  color: var(--th-text);
   font-size: 0.84rem;
   font-weight: 500;
   cursor: pointer;
@@ -723,7 +723,7 @@
 /* ─── Skeletons ──────────────────────────────────────────────────────────── */
 .hw-feed-skel { display: flex; flex-direction: column; gap: 14px; }
 .hw-skel-card {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   padding: 20px;
@@ -794,23 +794,23 @@
   font-family: inherit;
   border: 1px solid var(--hw-sand-200);
   border-radius: 8px;
-  background: #fff;
+  background: var(--th-card);
   color: var(--hw-text-primary);
 }
 .hmv-search:focus { outline: none; border-color: var(--hw-gold); }
 
 .hmv-error {
   font-size: 0.82rem;
-  color: #c0392b;
-  background: #fff0ee;
-  border: 1px solid #f5c2be;
+  color: var(--th-danger);
+  background: var(--th-bg);
+  border: 1px solid color-mix(in srgb, var(--th-nav) 75%, var(--th-danger) 25%);
   border-radius: 6px;
   padding: 8px 12px;
 }
 
 /* Member list — overflow:visible so the absolute dropdown isn't clipped */
 .hmv-list {
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 10px;
   overflow: visible;
@@ -861,12 +861,12 @@
 .hmv-role-owner {
   background: var(--hw-gold-dim);
   color: var(--hw-gold-text);
-  border: 1px solid rgba(200, 155, 44, 0.35);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
 }
 .hmv-role-admin {
-  background: rgba(93, 202, 165, 0.12);
-  color: #2e9e74;
-  border: 1px solid rgba(93, 202, 165, 0.35);
+  background: rgba(93, 202, 165, 0.12); /* dm-fixed: admin-badge teal, same precedent as above */
+  color: #2e9e74; /* dm-fixed: admin-badge teal (AA-safe darker text variant) */
+  border: 1px solid rgba(93, 202, 165, 0.35); /* dm-fixed: admin-badge teal */
 }
 .hmv-role-member {
   background: var(--hw-sand-200);
@@ -880,9 +880,9 @@
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 99px;
-  background: rgba(217, 119, 6, 0.12);
-  color: #b45309;
-  border: 1px solid rgba(217, 119, 6, 0.3);
+  background: color-mix(in srgb, var(--th-warning) 12%, transparent);
+  color: var(--th-warning-text);
+  border: 1px solid color-mix(in srgb, var(--th-warning) 30%, transparent);
 }
 
 /* Right side */
@@ -921,7 +921,7 @@
   right: 0;
   top: calc(100% + 4px);
   z-index: 200;
-  background: #fff;
+  background: var(--th-card);
   border: 1px solid var(--hw-border);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.12);
@@ -946,22 +946,22 @@
   transition: background 0.1s;
 }
 .hmv-dropdown-item:hover { background: var(--hw-ivory-100); }
-.hmv-dropdown-danger { color: #c0392b; }
-.hmv-dropdown-danger:hover { background: #fff5f5; }
+.hmv-dropdown-danger { color: var(--th-danger); }
+.hmv-dropdown-danger:hover { background: var(--th-nav); }
 
 /* Inline confirm */
 .hmv-inline-confirm {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #fff5f5;
-  border: 1px solid #f5c2be;
+  background: var(--th-nav);
+  border: 1px solid color-mix(in srgb, var(--th-nav) 75%, var(--th-danger) 25%);
   border-radius: 7px;
   padding: 5px 10px;
 }
 .hmv-confirm-text {
   font-size: 0.82rem;
-  color: #7a2020;
+  color: color-mix(in srgb, var(--th-text) 50%, var(--th-danger) 50%);
   white-space: nowrap;
 }
 .hmv-confirm-cancel {
@@ -969,7 +969,7 @@
   padding: 3px 10px;
   border-radius: 5px;
   border: 1px solid var(--hw-border);
-  background: #fff;
+  background: var(--th-card);
   cursor: pointer;
   font-family: inherit;
   color: var(--hw-text-secondary);
@@ -979,16 +979,16 @@
   font-weight: 600;
   padding: 3px 10px;
   border-radius: 5px;
-  border: 1px solid #e05252;
-  background: #e05252;
-  color: #fff;
+  border: 1px solid #e05252; /* dm-fixed: fixed danger-action red button, not the small-accent --th-danger token (same precedent as hive-members.css) */
+  background: #e05252; /* dm-fixed: fixed danger-action red button */
+  color: #fff; /* dm-fixed: fixed danger-action red button */
   cursor: pointer;
   font-family: inherit;
 }
 
 /* ── Welcome banner (Part 3) ─────────────────────────────────────────────── */
 .hw-welcome-banner {
-  background: #17120a;
+  background: var(--th-dark-surface);
   border-radius: 14px;
   padding: 18px 20px 16px;
   display: flex;
@@ -1007,14 +1007,14 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 100%);
+  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient avatar, same pre-approved pattern as the gold gradient buttons (#e8c84a -> #c49a28) */
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #1a1508;
+  color: #1a1508; /* dm-fixed: dark text on the brand gold gradient avatar above */
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -1026,16 +1026,16 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.05rem;
   font-weight: 600;
-  color: #f3ecdd;
+  color: #f3ecdd; /* dm-fixed: light headline text pinned on the always-dark welcome banner, same scrim-text reasoning as hive-members.css hero text */
   line-height: 1.3;
 }
 
-.hw-wb-name { color: #c49a28; }
+.hw-wb-name { color: var(--th-gold-fill); }
 
 .hw-wb-sub {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
-  color: #8a7d5e;
+  color: var(--th-muted);
   margin-top: 3px;
 }
 
@@ -1048,9 +1048,9 @@
 .hw-wb-wave-btn {
   padding: 8px 18px;
   border-radius: 8px;
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient button */
   border: none;
-  color: #17120a;
+  color: #17120a; /* dm-fixed: dark text on the brand gold gradient button above */
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
   font-weight: 700;
@@ -1062,23 +1062,23 @@
 .hw-wb-wave-btn:disabled { opacity: 0.6; cursor: default; }
 
 .hw-wb-wave-btn--done {
-  background: rgba(196, 154, 40, 0.18);
-  color: #c49a28;
+  background: color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
+  color: var(--th-gold-fill);
 }
 
 .hw-wb-profile-btn {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
-  color: #8a7d5e;
+  color: var(--th-muted);
   text-decoration: none;
   transition: color 0.15s;
 }
-.hw-wb-profile-btn:hover { color: #c49a28; }
+.hw-wb-profile-btn:hover { color: var(--th-gold-fill); }
 
 .hw-wb-count {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
-  color: rgba(196, 154, 40, 0.7);
+  color: color-mix(in srgb, var(--th-gold-fill) 70%, transparent);
 }
 
 /* ─── Onboarding gate banner ─────────────────────────────────────────────── */
@@ -1086,8 +1086,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  background: linear-gradient(120deg, #fdf6dc 0%, #fdf9ee 100%);
-  border: 1.5px solid rgba(196,154,40,0.4);
+  background: linear-gradient(120deg, var(--th-raised) 0%, var(--th-bg) 100%);
+  border: 1.5px solid color-mix(in srgb, var(--th-gold-fill) 40%, transparent);
   border-radius: 12px;
   padding: 14px 18px;
   margin-bottom: 16px;
@@ -1097,19 +1097,19 @@
 .hw-ob-gate-title {
   font-size: 0.92rem;
   font-weight: 700;
-  color: #17120a;
+  color: var(--th-text);
 }
 .hw-ob-gate-sub {
   font-size: 0.8rem;
-  color: #6b5c3e;
+  color: var(--th-muted);
   margin-top: 2px;
 }
 .hw-ob-gate-btn {
   display: inline-block;
   padding: 7px 16px;
   border-radius: 8px;
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #17120a;
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient button */
+  color: #17120a; /* dm-fixed: dark text on the brand gold gradient button above */
   font-size: 0.82rem;
   font-weight: 700;
   text-decoration: none;

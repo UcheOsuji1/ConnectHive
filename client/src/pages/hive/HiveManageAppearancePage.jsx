@@ -62,6 +62,9 @@ export default function HiveManageAppearancePage() {
         <div className="hw-card-label">Cover Image</div>
         <div style={{
           height: 140, borderRadius: 10, backgroundSize: 'cover', backgroundPosition: 'center',
+          // dm-fixed: photo-placeholder background behind the cover image, same fixed
+          // dark-photo-placeholder family (#2d2415/#1e1b18/#3a2a10/#241a08/#17120a) used
+          // elsewhere for cover/logo placeholders — stays fixed regardless of theme.
           backgroundColor: '#241a08',
           backgroundImage: hive.banner_url ? `url(${hive.banner_url})` : undefined,
           display: 'flex', alignItems: 'flex-end', padding: 10,
@@ -75,6 +78,7 @@ export default function HiveManageAppearancePage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 56, height: 56, borderRadius: 14, backgroundSize: 'cover', backgroundPosition: 'center',
+            // dm-fixed: photo-placeholder background behind the logo image, same fixed family as above.
             backgroundColor: '#241a08', flexShrink: 0,
             backgroundImage: hive.logo_url ? `url(${hive.logo_url})` : undefined,
           }} />

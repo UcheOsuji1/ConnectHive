@@ -509,10 +509,10 @@ function MatchResults({ hives, waitingCount, categoryLabel, city, category, area
 }
 
 const ES_AVATARS = [
-  { init: 'M', bg: '#c49a28',  color: '#fff'    },
-  { init: 'J', bg: '#8a6510',  color: '#fff'    },
-  { init: 'A', bg: '#b8902a',  color: '#fff'    },
-  { init: '+', bg: '#e8d8a8',  color: '#8a6510' },
+  { init: 'M', bg: 'var(--th-gold-fill)', color: 'var(--th-on-gold-fill)' },
+  { init: 'J', bg: 'var(--th-gold)', color: 'var(--th-on-gold-fill)' },
+  { init: 'A', bg: 'color-mix(in srgb, var(--th-gold-fill) 90%, var(--th-text) 10%)', color: 'var(--th-on-gold-fill)' },
+  { init: '+', bg: 'color-mix(in srgb, var(--th-gold-fill) 40%, var(--th-card) 60%)', color: 'var(--th-gold)' },
 ];
 
 function FounderEmptyState({ categoryLabel, city, category, waitingCount: initialCount = 0, prefillData, onWaitlistJoined }) {

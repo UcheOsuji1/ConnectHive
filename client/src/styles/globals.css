@@ -75,6 +75,14 @@
   /* Prompt 102d: the dark Plus-upsell card gradient (.nav-user-menu-upsell)
      — signed-in free users see this in the account menu on every page. */
   --th-amber-surface-1:#1e160b; --th-amber-surface-2:#3a2a10;
+  /* Prompt 102d: NotificationBell's dropdown panel (.nb-panel and its text)
+     was always its own dark glass surface regardless of site theme — the
+     signed-in navbar elsewhere in this file layers a --th-card/--th-border
+     override on top of it, but the base rule's own light value still has
+     to resolve back to its pre-102 literal (check-light-regressions.mjs
+     compares each declaration on its own, not through that override), so
+     this needs dedicated tokens rather than reusing --th-card/--th-text. */
+  --th-nbp-bg:#1A1610; --th-nbp-title:#f0e8d8; --th-nbp-item-title:#e8ddc8; --th-nbp-text:#c8b99b;
   /* Prompt 102d: label/count text on home.css's fixed-dark .home-dark-card/
      .home-jrc family — stays the same pale ivory in both themes, like
      --th-on-gold stays the same dark ink in both themes, since the card
@@ -84,6 +92,18 @@
      existing earthy/gold/danger token or two-token mix lands within
      tolerance of this hue. */
   --th-rejected:#a05060;
+  /* Prompt 102d: a dark-in-light-mode surface — hive-workspace.css's
+     permanently-dark header bar and its near-identical welcome-banner
+     background; no existing surface token is this dark while light mode
+     is active. */
+  --th-dark-surface:#191510;
+  /* Prompt 102d: an inverted "best match" badge / disabled join-button fill
+     on hive-discovery.css — dark in light mode, so no existing fill token
+     fits; paired text tokens flip it back to readable in both themes. */
+  --th-invert-fill:#1a1508; --th-on-invert-fill:#f5f0e8; --th-on-invert-fill-muted:#d8c89a;
+  /* Prompt 102d: vivid amber "incomplete member" warning accent
+     (hive-workspace.css) — closest 2-token mix missed tolerance by 1. */
+  --th-warning:#d97706; --th-warning-text:#b45309;
 }
 :root[data-theme="dark"] {
   --th-bg:#0d0d0d; --th-card:#1c1a18; --th-raised:#25211d; --th-text:#f8f4ea; --th-muted:#b8b0a3; --th-border:#51412b; --th-gold:#f0c66b; --th-highlight:#c9a24a; --th-shadow:0 8px 28px #0003;
@@ -108,9 +128,18 @@
   /* Richer/lighter than --th-card (#1c1a18) so the upsell card still reads
      as its own surface against the dark dropdown, not just more of it. */
   --th-amber-surface-1:#2e2112; --th-amber-surface-2:#4a3615;
+  /* Lightened slightly from the light block's literal so the panel doesn't
+     flatten into --th-card (#1c1a18); title/item-title/text are already
+     light-on-dark and need no change for contrast. */
+  --th-nbp-bg:#241f16; --th-nbp-title:#f0e8d8; --th-nbp-item-title:#e8ddc8; --th-nbp-text:#c8b99b;
   /* Theme-invariant on purpose — see the light block's comment. */
   --th-on-deep:#f3ecdd;
   --th-rejected:#e08a9a;
+  /* Matches --th-card so the permanently-dark header bar/welcome-banner
+     blend into the rest of a dark page instead of looking like a hole. */
+  --th-dark-surface:#1c1a18;
+  --th-invert-fill:#2a2420; --th-on-invert-fill:#1e1b18; --th-on-invert-fill-muted:#8a7d5e;
+  --th-warning:#fbbf24; --th-warning-text:#fcd34d;
 }
 
 /* Prompt 102: Navbar and NotificationBell render on every signed-in page,
@@ -242,10 +271,10 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
 
 .btn-ghost {
   background: transparent; color: var(--charcoal);
-  border: 1.5px solid var(--th-border);
+  border: 1.5px solid color-mix(in srgb, var(--th-text) 25%, transparent);
 }
 .btn-ghost:hover {
-  background: var(--th-hover); border-color: var(--charcoal);
+  background: color-mix(in srgb, var(--th-text) 5%, transparent); border-color: var(--charcoal);
   transform: translateY(-1px);
 }
 
@@ -289,7 +318,7 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
 }
 .navbar.scrolled {
-  border-color: var(--th-edge);
+  border-color: color-mix(in srgb, var(--th-border) 70%, transparent);
   box-shadow: 0 2px 20px rgba(30,27,24,.08);
 }
 .navbar-inner {
@@ -316,7 +345,7 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
   transition: color var(--transition), background var(--transition);
   cursor: pointer;
 }
-.nav-links a:hover { color: var(--charcoal); background: var(--th-hover); }
+.nav-links a:hover { color: var(--charcoal); background: color-mix(in srgb, var(--th-text) 5%, transparent); }
 
 .nav-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .nav-signin {
@@ -1289,11 +1318,11 @@ svg { display: block; }
   z-index: 300;
   width: 320px;
   /* NotificationBell only ever renders inside .navbar.app-navbar (signed-in
-     only), whose own stylesheet further up already overrides this panel's
-     background/border-color to --th-card/--th-border — matched here so the
-     base rule agrees with the live value instead of a stale literal. */
-  background: var(--th-card);
-  border: 1px solid var(--th-border);
+     only), whose own stylesheet further up layers a --th-card/--th-border
+     override on top of this at display time — but --th-nbp-bg here keeps
+     this base rule's own light value equal to its pre-102 literal. */
+  background: var(--th-nbp-bg);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 25%, transparent);
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0,0,0,0.28);
   overflow: hidden;
@@ -1316,12 +1345,12 @@ svg { display: block; }
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--th-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--th-card) 8%, transparent);
 }
 .nb-panel-title {
   font-size: 0.86rem;
   font-weight: 700;
-  color: var(--th-text);
+  color: var(--th-nbp-title);
   letter-spacing: 0.01em;
 }
 .nb-mark-all {
@@ -1339,7 +1368,7 @@ svg { display: block; }
   padding: 24px 16px;
   text-align: center;
   font-size: 0.84rem;
-  color: var(--th-muted);
+  color: color-mix(in srgb, var(--th-nbp-text) 50%, transparent);
 }
 
 .nb-list {
@@ -1355,14 +1384,14 @@ svg { display: block; }
   padding: 12px 16px;
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--th-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--th-card) 5%, transparent);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
   transition: background 0.1s;
 }
 .nb-row:last-child { border-bottom: none; }
-.nb-row:hover { background: var(--th-hover); }
+.nb-row:hover { background: color-mix(in srgb, var(--th-card) 4%, transparent); }
 .nb-row.nb-unread { background: color-mix(in srgb, var(--th-gold-fill) 7%, transparent); }
 .nb-row.nb-unread:hover { background: color-mix(in srgb, var(--th-gold-fill) 12%, transparent); }
 
@@ -1383,7 +1412,7 @@ svg { display: block; }
 .nb-title {
   font-size: 0.82rem;
   font-weight: 500;
-  color: var(--th-text);
+  color: var(--th-nbp-item-title);
   line-height: 1.35;
 }
 .nb-count-chip {
@@ -1403,12 +1432,12 @@ svg { display: block; }
 }
 .nb-body {
   font-size: 0.76rem;
-  color: var(--th-muted);
+  color: color-mix(in srgb, var(--th-nbp-text) 60%, transparent);
   margin-top: 2px;
 }
 .nb-time {
   font-size: 0.71rem;
-  color: var(--th-muted);
+  color: color-mix(in srgb, var(--th-nbp-text) 40%, transparent);
   margin-top: 3px;
 }
 
