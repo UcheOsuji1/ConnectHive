@@ -9,6 +9,16 @@ const GOLD = 'var(--th-gold-fill)';
 const PAPER = 'var(--th-bg)';
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
+// dm-fixed: Tile's `dark` variant is pinned to its light-mode ink/cream look
+// in both themes (same "always-dark chrome" convention as AdminHeader and
+// .hrt-card) — INK/PAPER would flip the tile backwards (bright bg, dark
+// text) in dark mode, since --th-text/--th-bg swap between themes.
+const TILE_DARK_INK = '#1e1b18';
+const TILE_DARK_CREAM = '#f8f4ea';
+const TILE_DARK_MUTED = '#70675a';
+const TILE_DARK_HIGHLIGHT = '#d5aa48';
+const TILE_DARK_CARD_TINT = '#fff';
+
 const RANGES = [
   { key: 'today', label: 'Today' },
   { key: '7d',    label: '7 days' },
@@ -31,10 +41,10 @@ const h2Style = { margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize
 
 function Tile({ label, value, sub, dark }) {
   return (
-    <div style={{ background: dark ? INK : 'var(--th-card)', color: dark ? PAPER : INK, border: dark ? 'none' : '1px solid var(--th-border)', borderRadius: 16, padding: '16px 18px' }}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: dark ? 'color-mix(in srgb, var(--th-bg) 73%, var(--th-muted) 27%)' : 'var(--th-muted)' }}>{label}</div>
-      <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 40, fontWeight: 700, color: dark ? 'color-mix(in srgb, var(--th-highlight) 85%, var(--th-card) 15%)' : INK }}>{value}</div>
-      <div style={{ fontSize: 13, color: dark ? 'color-mix(in srgb, var(--th-bg) 73%, var(--th-muted) 27%)' : 'color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%)' }}>{sub}</div>
+    <div style={{ background: dark ? TILE_DARK_INK : 'var(--th-card)', color: dark ? TILE_DARK_CREAM : INK, border: dark ? 'none' : '1px solid var(--th-border)', borderRadius: 16, padding: '16px 18px' }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: dark ? `color-mix(in srgb, ${TILE_DARK_CREAM} 73%, ${TILE_DARK_MUTED} 27%)` : 'var(--th-muted)' }}>{label}</div>
+      <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 40, fontWeight: 700, color: dark ? `color-mix(in srgb, ${TILE_DARK_HIGHLIGHT} 85%, ${TILE_DARK_CARD_TINT} 15%)` : INK }}>{value}</div>
+      <div style={{ fontSize: 13, color: dark ? `color-mix(in srgb, ${TILE_DARK_CREAM} 73%, ${TILE_DARK_MUTED} 27%)` : 'color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%)' }}>{sub}</div>
     </div>
   );
 }

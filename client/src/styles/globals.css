@@ -232,7 +232,7 @@ body {
 }
 
 /* ─── Typography ────────────────────────────────────────────── */
-h1, h2, h3, h4 { font-family: 'Cormorant Garamond', serif; line-height: 1.15; color: var(--charcoal); }
+h1, h2, h3, h4 { font-family: 'Cormorant Garamond', serif; line-height: 1.15; color: var(--th-text); }
 h1 { font-size: clamp(2.6rem, 5vw, 4.5rem); font-weight: 700; }
 h2 { font-size: clamp(1.9rem, 3.5vw, 2.9rem); font-weight: 600; }
 h3 { font-size: clamp(1.1rem, 2vw, 1.35rem); font-weight: 600; }
