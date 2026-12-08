@@ -68,6 +68,12 @@ const CSS_FILES = [
   'client/src/styles/hive-split-costs.css',
   'client/src/styles/gender-policy.css',
   'client/src/styles/hive-chat-redesign.css',
+  'client/src/styles/hive-manage-reports.css',
+  'client/src/styles/hive-manage-rooms.css',
+  'client/src/styles/hive-analytics.css',
+  'client/src/styles/hive-manage-tools.css',
+  'client/src/styles/hive-coffee-chats.css',
+  'client/src/styles/apply-role-sheet.css',
 ];
 
 // Token-defining files: their *light* (:root, not :root[data-theme="dark"])

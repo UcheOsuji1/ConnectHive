@@ -9,7 +9,7 @@
 .mt-sub { font-family: 'DM Sans', sans-serif; font-size: 0.84rem; color: var(--hdl-muted); margin: 0; max-width: 560px; }
 .mt-back { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--hdl-gold); text-decoration: none; }
 .mt-back:hover { text-decoration: underline; }
-.mt-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: #c0392b; margin: 0; }
+.mt-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--th-danger); margin: 0; }
 .mt-skel { height: 200px; border-radius: 12px; background: var(--hdl-ivory); }
 
 .mt-grid {
@@ -48,6 +48,6 @@
 .mt-toggle:disabled { opacity: 0.6; cursor: default; }
 .mt-toggle-knob {
   position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; transition: translate .15s ease; box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  background: var(--th-input-bg); transition: translate .15s ease; box-shadow: 0 1px 2px rgba(0,0,0,.2);
 }
 .mt-toggle--on .mt-toggle-knob { translate: 18px 0; }

@@ -3,12 +3,12 @@
 
 .hmr-suggest-card {
   display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-  background: var(--hw-gold-dim); border: 1px solid rgba(200,155,44,0.35);
+  background: var(--hw-gold-dim); border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
   border-radius: 10px; padding: 14px 18px;
 }
 
 .hmr-list {
-  background: #fff; border: 1px solid var(--hw-border); border-radius: 10px; overflow: visible;
+  background: var(--th-card); border: 1px solid var(--hw-border); border-radius: 10px; overflow: visible;
 }
 .hmr-row {
   display: flex; align-items: center; gap: 10px;
@@ -23,7 +23,7 @@
 .hmr-move-btns { display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; }
 .hmr-move-btn {
   width: 20px; height: 16px; display: flex; align-items: center; justify-content: center;
-  border: 1px solid var(--hw-border); background: #fff; color: var(--hw-text-secondary);
+  border: 1px solid var(--hw-border); background: var(--th-card); color: var(--hw-text-secondary);
   font-size: 0.68rem; cursor: pointer; border-radius: 3px; padding: 0; font-family: inherit;
 }
 .hmr-move-btn:disabled { opacity: 0.35; cursor: default; }
@@ -45,7 +45,7 @@
 .hmr-edit-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
 .hmr-create-form {
-  background: #fff; border: 1px solid var(--hw-border); border-radius: 10px;
+  background: var(--th-card); border: 1px solid var(--hw-border); border-radius: 10px;
   padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
 }
 .hmr-create-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }

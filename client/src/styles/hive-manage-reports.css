@@ -8,7 +8,7 @@
 .hmrp-tabs {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid #ebe1cd;
+  border-bottom: 1px solid var(--th-border);
 }
 .hmrp-tab {
   padding: 8px 16px;
@@ -18,12 +18,12 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 0.86rem;
   font-weight: 600;
-  color: #8a8070;
+  color: var(--th-muted);
   cursor: pointer;
 }
 .hmrp-tab--active {
-  color: #1e1b18;
-  border-bottom-color: #c49a28;
+  color: var(--th-text);
+  border-bottom-color: var(--th-gold-fill);
 }
 
 .hmrp-empty {
@@ -31,9 +31,9 @@
   text-align: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
-  color: #8a8070;
-  background: #fffdf7;
-  border: 1px dashed #d9cfbf;
+  color: var(--th-muted);
+  background: var(--th-card);
+  border: 1px dashed var(--th-border);
   border-radius: 12px;
 }
 
@@ -44,8 +44,8 @@
 }
 
 .hmrp-card {
-  background: #fffdf7;
-  border: 1px solid #ebe1cd;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -64,23 +64,23 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #c49a28;
+  color: var(--th-gold-fill);
 }
 .hmrp-time {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
-  color: #9a8c72;
+  color: color-mix(in srgb, var(--th-muted) 75%, var(--th-bg) 25%);
 }
 
 .hmrp-quote {
   margin: 0;
   padding: 10px 14px;
-  background: #f8f4ea;
-  border-left: 3px solid #d9cfbf;
+  background: var(--th-bg);
+  border-left: 3px solid var(--th-border);
   border-radius: 6px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
-  color: #2d2416;
+  color: var(--th-text);
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -91,10 +91,10 @@
   justify-content: space-between;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
-  color: #685e54;
+  color: var(--th-muted);
 }
 .hmrp-context-link {
-  color: #c49a28;
+  color: var(--th-gold-fill);
   text-decoration: none;
   font-weight: 600;
 }
@@ -108,23 +108,23 @@
 .hmrp-reason-chip {
   display: inline-flex;
   padding: 3px 10px;
-  background: #fef2f2;
-  border: 1px solid #f5c9c9;
+  background: color-mix(in srgb, var(--th-danger) 6%, var(--th-card));
+  border: 1px solid color-mix(in srgb, var(--th-danger) 28%, var(--th-card));
   border-radius: 20px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
   font-weight: 600;
-  color: #8a2b2b;
+  color: color-mix(in srgb, var(--th-danger) 60%, var(--th-text));
 }
 .hmrp-auto-chip {
   display: inline-flex;
   padding: 3px 10px;
-  background: #f0ece4;
-  border: 1px solid #dfd0b0;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
   border-radius: 20px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
-  color: #685e54;
+  color: var(--th-muted);
 }
 
 .hmrp-actions {
@@ -132,7 +132,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding-top: 4px;
-  border-top: 1px solid #f0e8d4;
+  border-top: 1px solid var(--th-border);
 }
 .hmrp-btn {
   padding: 7px 14px;
@@ -141,17 +141,17 @@
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  border: 1px solid #d4c49a;
+  border: 1px solid color-mix(in srgb, var(--th-input-border) 85%, var(--th-gold-fill) 15%);
   background: transparent;
-  color: #3a3028;
+  color: var(--th-text);
 }
-.hmrp-btn:hover:not(:disabled) { background: #f0e8d4; }
+.hmrp-btn:hover:not(:disabled) { background: var(--th-chip-bg); }
 .hmrp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .hmrp-btn--danger {
-  border-color: rgba(185, 54, 54, 0.35);
-  color: #b93636;
+  border-color: color-mix(in srgb, var(--th-danger) 35%, transparent);
+  color: var(--th-danger);
 }
-.hmrp-btn--danger:hover:not(:disabled) { background: rgba(185, 54, 54, 0.08); }
+.hmrp-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--th-danger) 8%, transparent); }
 
 .hmrp-confirm {
   display: flex;
@@ -159,7 +159,7 @@
   gap: 10px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
-  color: #3a3028;
+  color: var(--th-text);
 }
 
 @media (max-width: 600px) {

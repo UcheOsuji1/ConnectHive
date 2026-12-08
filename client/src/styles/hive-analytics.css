@@ -11,11 +11,11 @@
   font-size: 0.8rem; font-weight: 600; padding: 6px 14px; border: none; border-radius: 6px;
   background: none; color: var(--hw-text-secondary); cursor: pointer; font-family: inherit;
 }
-.han-toggle-btn--on { background: #fff; color: var(--hw-gold-text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.han-toggle-btn--on { background: var(--th-card); color: var(--hw-gold-text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 .han-toggle-btn:focus-visible { outline: 2px solid var(--hw-gold); outline-offset: 1px; }
 
 .han-card {
-  background: #fff; border: 1px solid var(--hw-border); border-radius: 10px;
+  background: var(--th-card); border: 1px solid var(--hw-border); border-radius: 10px;
   padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;
 }
 .han-caption { font-size: 0.78rem; color: var(--hw-text-muted); margin: 0; line-height: 1.5; }
@@ -34,8 +34,8 @@
 .han-legend { display: flex; gap: 16px; font-size: 0.76rem; color: var(--hw-text-secondary); }
 .han-legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
 .han-legend-dot--plans { background: var(--hw-gold); }
-.han-legend-dot--rsvps { background: #5dcaa5; }
-.han-bar--rsvps { background: #5dcaa5; }
+.han-legend-dot--rsvps { background: #5dcaa5; } /* dm-fixed: second data-series color in the Plans/RSVPs dual chart — a vivid teal accent distinct from gold and from --th-success/--th-danger, no reasonable token match */
+.han-bar--rsvps { background: #5dcaa5; } /* dm-fixed: same RSVPs data-series color as .han-legend-dot--rsvps above */
 
 .han-room-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .han-room-row { display: flex; align-items: center; gap: 10px; }
