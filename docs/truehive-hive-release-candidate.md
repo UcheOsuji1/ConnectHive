@@ -27,3 +27,9 @@ The local release branch starts at acceptance commit 3fc880b, which already cont
 No approved staging snapshot or hosted staging target was available for this run. The local schema exercise verifies migration mechanics. It does not establish production data parity, backup restoration, provider identity or production entitlement health. The full sandbox-only billing matrix still requires its designated verified sandbox, and financial operations remain outside this preparation.
 
 The sanitizer dependency also passed 27 real-browser checks across Chromium, Firefox and WebKit.
+
+## Final recheck
+
+- Fetched main again and confirmed it is an ancestor of the candidate. All 18 local acceptance files match the release tree after line-ending normalization. Both npm audits still report zero vulnerabilities, the client build passes, and local acceptance health returns HTTP 200.
+- Seven additional isolated billing suites passed 110 checks across fees, concurrency, system exemptions, durable inbox, lifecycle, worker and Connect callbacks. Two fixtures needed corrections. The system-exemption test now checks the existing owner-facing approval error contract. The inbox child process explicitly inherits the isolated database schema. These corrections affect test code only.
+- A checksummed logical snapshot of synthetic historical account, Hive, post and billing-binding records restored into separate local migration and rollback schemas. The actual migration runner reapplied cleanly and all sampled records matched the original digest after migration. This was a selected-row exercise. The complete backup restore and migration rehearsal still require an approved sanitized snapshot and isolated staging target.

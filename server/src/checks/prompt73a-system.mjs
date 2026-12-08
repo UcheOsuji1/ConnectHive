@@ -39,7 +39,7 @@ try {
   await query('INSERT INTO join_requests(hive_id,user_id) VALUES($1,$2)', [approval.body.id, member]);
   const request = (await query('SELECT request_id FROM join_requests WHERE hive_id=$1 AND user_id=$2', [approval.body.id, member])).rows[0];
   const reviewed = await call(reviewRequest, { userId: system, params: { id: approval.body.id, requestId: request.request_id }, body: { action: 'accept' } });
-  pass(reviewed.code === 409 && /five free Hives/.test(reviewed.body.error), 'approval-based sixth join returns readable 409');
+  pass(reviewed.code === 409 && reviewed.body.code === 'plan_limit_joins' && /this person.*hive limit/i.test(reviewed.body.error), 'approval-based sixth join returns readable 409');
   pass((await query('SELECT status FROM join_requests WHERE request_id=$1', [request.request_id])).rows[0].status === 'pending', 'failed approval rolls back request status');
   for (const [hive, owner] of [[seed[0], system], [ordinary, free]]) {
     await query("INSERT INTO hive_monetization(hive_id,owner_id,monthly_price_cents,benefits,description,cancellation_policy) VALUES($1,$2,100,'fixture','fixture','fixture')", [hive, owner]);
