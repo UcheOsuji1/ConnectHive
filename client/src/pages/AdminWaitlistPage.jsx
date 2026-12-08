@@ -6,9 +6,9 @@ import AdminHeader from '../components/AdminHeader.jsx';
 import { GROUP_OPTIONS, MEET_OPTIONS, groupShortLabel, meetLabel } from '../lib/waitlistOptions.js';
 import { getCachedMetros } from '../lib/geo.js';
 
-const INK = '#1e1b18';
-const GOLD = '#c49a28';
-const PAPER = '#f5f0e8';
+const INK = 'var(--th-text)';
+const GOLD = 'var(--th-gold-fill)';
+const PAPER = 'var(--th-bg)';
 
 const WANTS_FILTER_OPTIONS = [{ key: '', label: 'Any group type' }, ...GROUP_OPTIONS];
 const MEET_FILTER_OPTIONS = [{ key: '', label: 'Any' }, ...MEET_OPTIONS];
@@ -23,12 +23,12 @@ const REGION_FILTER_OPTIONS = [
 ];
 const REGION_LABELS = { open: 'Open', california: 'California', elsewhere: 'Elsewhere', unknown: 'No location' };
 const REGION_PILL_COLORS = {
-  open: { bg: '#e6f2e7', color: '#2b6a35' }, california: { bg: '#fbf3dc', color: '#8a6510' },
-  elsewhere: { bg: '#ece4d3', color: '#5e5244' }, unknown: { bg: '#f1ece2', color: '#8b8070' },
+  open: { bg: 'var(--th-success-bg)', color: 'var(--th-success-text)' }, california: { bg: 'var(--th-chip-bg)', color: 'var(--th-gold)' },
+  elsewhere: { bg: 'var(--th-raised)', color: 'var(--th-muted)' }, unknown: { bg: 'var(--th-raised)', color: 'var(--th-muted)' },
 };
 
-const th = { padding: '12px 14px', textAlign: 'left', fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: '#5c554a', background: '#fbf8f2', borderBottom: '1px solid #efe6d3', whiteSpace: 'nowrap' };
-const td = { padding: '12px 14px', borderBottom: '1px solid #efe6d3', whiteSpace: 'nowrap' };
+const th = { padding: '12px 14px', textAlign: 'left', fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--th-muted)', background: 'var(--th-raised)', borderBottom: '1px solid var(--th-border)', whiteSpace: 'nowrap' };
+const td = { padding: '12px 14px', borderBottom: '1px solid var(--th-border)', whiteSpace: 'nowrap' };
 const srOnly = { position: 'absolute', left: -9999, top: 'auto', width: 1, height: 1, overflow: 'hidden' };
 const fieldLabel = { fontSize: 13, fontWeight: 600, color: INK };
 
@@ -126,7 +126,7 @@ export default function AdminWaitlistPage() {
       <AdminHeader active="waitlist" />
 
       <main style={{ maxWidth: 1280, margin: '0 auto', padding: '36px 24px 56px', display: 'flex', flexDirection: 'column', gap: 24 }}>
-        {error && <div style={{ color: '#c0512a' }}>{error}</div>}
+        {error && <div style={{ color: 'var(--th-danger)' }}>{error}</div>}
         {toast && <div style={{ background: INK, color: PAPER, padding: '10px 16px', borderRadius: 10, fontSize: 14 }}>{toast}</div>}
 
         {data && (
@@ -134,27 +134,27 @@ export default function AdminWaitlistPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
               <div>
                 <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 40, fontWeight: 700 }}>Waitlist</h1>
-                <p style={{ margin: '4px 0 0', fontSize: 15, color: '#4a443b' }}>
+                <p style={{ margin: '4px 0 0', fontSize: 15, color: 'color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%)' }}>
                   {data.counts.waiting.toLocaleString()} waiting · {data.counts.letIn.toLocaleString()} let in · {data.counts.joinedThisWeek.toLocaleString()} joined this week
                 </p>
-                <p style={{ margin: '4px 0 0', fontSize: 13, color: '#5c554a' }}>
+                <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--th-muted)' }}>
                   {data.counts.byRegion.open.toLocaleString()} open · {data.counts.byRegion.california.toLocaleString()} California · {data.counts.byRegion.elsewhere.toLocaleString()} elsewhere · {data.counts.byRegion.unknown.toLocaleString()} no location
                 </p>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #e4d9c3', borderRadius: 999, padding: '8px 8px 8px 16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--th-card)', border: '1px solid var(--th-border)', borderRadius: 999, padding: '8px 8px 8px 16px' }}>
                 <span id="wl-toggle-label" style={{ fontSize: 14, fontWeight: 600 }}>New sign-ups go to the waitlist</span>
                 <button type="button" role="switch" aria-checked={data.settings.waitlistEnabled} aria-labelledby="wl-toggle-label"
                   onClick={() => toggleWaitlist(!data.settings.waitlistEnabled)}
-                  style={{ width: 48, height: 28, borderRadius: 999, border: 'none', background: data.settings.waitlistEnabled ? GOLD : '#d6c8a8', position: 'relative', cursor: 'pointer' }}>
-                  <span style={{ position: 'absolute', top: 3, width: 22, height: 22, borderRadius: '50%', background: '#fff', left: data.settings.waitlistEnabled ? 23 : 3, transition: 'left .15s' }} />
+                  style={{ width: 48, height: 28, borderRadius: 999, border: 'none', background: data.settings.waitlistEnabled ? GOLD : 'var(--th-input-border)', position: 'relative', cursor: 'pointer' }}>
+                  <span style={{ position: 'absolute', top: 3, width: 22, height: 22, borderRadius: '50%', background: 'var(--th-card)', left: data.settings.waitlistEnabled ? 23 : 3, transition: 'left .15s' }} />
                 </button>
               </div>
             </div>
 
-            <section style={{ background: '#fff', border: '1px solid #e4d9c3', borderRadius: 18, padding: 24, display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center', justifyContent: 'space-between' }}>
+            <section style={{ background: 'var(--th-card)', border: '1px solid var(--th-border)', borderRadius: 18, padding: 24, display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ maxWidth: 560 }}>
                 <h2 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 24, fontWeight: 700 }}>Let in the next group</h2>
-                <p style={{ margin: 0, fontSize: 14, color: '#4a443b' }}>
+                <p style={{ margin: 0, fontSize: 14, color: 'color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%)' }}>
                   Takes people from the top of the line (Priority first), using the filters below. Each gets the "You're in" email.
                   The number you set is the "spots in the next group" everyone in line sees.
                 </p>
@@ -163,39 +163,39 @@ export default function AdminWaitlistPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <label htmlFor="wl-batch" style={fieldLabel}>How many</label>
                   <input id="wl-batch" type="number" min="1" value={batchSize} onChange={e => setBatchSize(parseInt(e.target.value, 10) || 1)}
-                    style={{ width: 96, font: 'inherit', fontSize: 16, padding: 12, border: '1px solid #d6c8a8', borderRadius: 12, background: '#fbf8f2' }} />
+                    style={{ width: 96, font: 'inherit', fontSize: 16, padding: 12, border: '1px solid var(--th-input-border)', borderRadius: 12, background: 'var(--th-raised)' }} />
                 </div>
-                <button type="button" onClick={saveGroupSize} style={{ font: 'inherit', fontWeight: 600, fontSize: 14, padding: '13px 16px', borderRadius: 12, border: '1px solid #d6c8a8', background: '#fff', cursor: 'pointer' }}>Save as next group size</button>
+                <button type="button" onClick={saveGroupSize} style={{ font: 'inherit', fontWeight: 600, fontSize: 14, padding: '13px 16px', borderRadius: 12, border: '1px solid var(--th-input-border)', background: 'var(--th-card)', cursor: 'pointer' }}>Save as next group size</button>
                 <button type="button" onClick={letInNext} disabled={data.counts.waiting === 0}
                   title={data.counts.waiting === 0 ? 'Nobody is waiting right now.' : undefined}
-                  style={{ font: 'inherit', fontWeight: 700, fontSize: 14, padding: '13px 20px', borderRadius: 12, border: 'none', background: data.counts.waiting === 0 ? '#d6c8a8' : `linear-gradient(135deg,#e8c84a,${GOLD})`, color: INK, cursor: data.counts.waiting === 0 ? 'not-allowed' : 'pointer' }}>Let in {batchSize} people</button>
+                  style={{ font: 'inherit', fontWeight: 700, fontSize: 14, padding: '13px 20px', borderRadius: 12, border: 'none', background: data.counts.waiting === 0 ? 'var(--th-input-border)' : `linear-gradient(135deg,#e8c84a,#c49a28)` /* dm-fixed: approved brand gold gradient button */, color: INK, cursor: data.counts.waiting === 0 ? 'not-allowed' : 'pointer' }}>Let in {batchSize} people</button>
               </div>
               {data.counts.waiting === 0 && (
-                <p style={{ margin: 0, fontSize: 13, color: '#5c554a', width: '100%' }}>Nobody is waiting right now.</p>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--th-muted)', width: '100%' }}>Nobody is waiting right now.</p>
               )}
             </section>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
-              <section style={{ flex: '1 1 320px', background: '#fff', border: '1px solid #e4d9c3', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <section style={{ flex: '1 1 320px', background: 'var(--th-card)', border: '1px solid var(--th-border)', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <h2 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 22, fontWeight: 700 }}>Open areas</h2>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {(data.openAreas ?? []).map(a => (
-                    <span key={a.metroKey} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, padding: '6px 6px 6px 14px', borderRadius: 999, background: '#e6f2e7', color: '#2b6a35' }}>
+                    <span key={a.metroKey} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, padding: '6px 6px 6px 14px', borderRadius: 999, background: 'var(--th-success-bg)', color: 'var(--th-success-text)' }}>
                       {a.name}
                       <button type="button" onClick={() => removeOpenArea(a.metroKey)} aria-label={`Remove ${a.name}`}
-                        style={{ width: 22, height: 22, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,.08)', color: '#2b6a35', cursor: 'pointer', fontSize: 13, lineHeight: 1 }}>×</button>
+                        style={{ width: 22, height: 22, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,.08)', color: 'var(--th-success-text)', cursor: 'pointer', fontSize: 13, lineHeight: 1 }}>×</button>
                     </span>
                   ))}
                 </div>
                 <div style={{ position: 'relative' }}>
                   <label htmlFor="wl-area-add" style={fieldLabel}>Add area</label>
                   <input id="wl-area-add" placeholder="Search metro areas…" value={areaQuery} onChange={e => setAreaQuery(e.target.value)}
-                    style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, width: '100%', boxSizing: 'border-box', marginTop: 6 }} />
+                    style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid var(--th-input-border)', borderRadius: 10, width: '100%', boxSizing: 'border-box', marginTop: 6 }} />
                   {areaResults.length > 0 && (
-                    <div style={{ position: 'absolute', zIndex: 5, top: '100%', left: 0, right: 0, background: '#fff', border: '1px solid #e4d9c3', borderRadius: 10, marginTop: 4, overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', zIndex: 5, top: '100%', left: 0, right: 0, background: 'var(--th-card)', border: '1px solid var(--th-border)', borderRadius: 10, marginTop: 4, overflow: 'hidden' }}>
                       {areaResults.map(m => (
                         <button key={m.metro_key} type="button" onClick={() => addOpenArea(m.metro_key)}
-                          style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', fontSize: 14, padding: '10px 14px', border: 'none', background: '#fff', cursor: 'pointer' }}>
+                          style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', fontSize: 14, padding: '10px 14px', border: 'none', background: 'var(--th-card)', cursor: 'pointer' }}>
                           {m.name}
                         </button>
                       ))}
@@ -204,14 +204,14 @@ export default function AdminWaitlistPage() {
                 </div>
               </section>
 
-              <section style={{ flex: '1 1 320px', background: '#fff', border: '1px solid #e4d9c3', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <section style={{ flex: '1 1 320px', background: 'var(--th-card)', border: '1px solid var(--th-border)', borderRadius: 18, padding: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <h2 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 22, fontWeight: 700 }}>Where people are waiting</h2>
                 {(data.topAreas ?? []).length === 0 ? (
-                  <p style={{ margin: 0, fontSize: 14, color: '#4a443b' }}>Nobody outside the open area yet.</p>
+                  <p style={{ margin: 0, fontSize: 14, color: 'color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%)' }}>Nobody outside the open area yet.</p>
                 ) : (
                   <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {data.topAreas.map(a => (
-                      <li key={`${a.metroKey ?? a.stateCode}-${a.areaName}`} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #efe6d3', fontSize: 14 }}>
+                      <li key={`${a.metroKey ?? a.stateCode}-${a.areaName}`} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--th-border)', fontSize: 14 }}>
                         <span>{a.areaName}</span>
                         <strong>{a.count}</strong>
                       </li>
@@ -225,38 +225,38 @@ export default function AdminWaitlistPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <label htmlFor="wl-region-filter" style={fieldLabel}>Region</label>
                 <select id="wl-region-filter" value={region} onChange={e => { setRegion(e.target.value); setPage(1); }}
-                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, minWidth: 150 }}>
+                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid var(--th-input-border)', borderRadius: 10, minWidth: 150 }}>
                   {REGION_FILTER_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
                 </select>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <label htmlFor="wl-city-filter" style={fieldLabel}>City</label>
                 <input id="wl-city-filter" placeholder="City" value={city} onChange={e => { setCity(e.target.value); setPage(1); }}
-                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, minWidth: 160 }} />
+                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid var(--th-input-border)', borderRadius: 10, minWidth: 160 }} />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <label htmlFor="wl-wants-filter" style={fieldLabel}>Wants</label>
                 <select id="wl-wants-filter" value={wants} onChange={e => { setWants(e.target.value); setPage(1); }}
-                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, minWidth: 200 }}>
+                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid var(--th-input-border)', borderRadius: 10, minWidth: 200 }}>
                   {WANTS_FILTER_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
                 </select>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <label htmlFor="wl-meet-filter" style={fieldLabel}>Meets</label>
                 <select id="wl-meet-filter" value={meet} onChange={e => { setMeet(e.target.value); setPage(1); }}
-                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10, minWidth: 140 }}>
+                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid var(--th-input-border)', borderRadius: 10, minWidth: 140 }}>
                   {MEET_FILTER_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
                 </select>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 220px' }}>
                 <label htmlFor="wl-q-filter" style={fieldLabel}>Search</label>
                 <input id="wl-q-filter" placeholder="Name or email" value={q} onChange={e => { setQ(e.target.value); setPage(1); }}
-                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid #d6c8a8', borderRadius: 10 }} />
+                  style={{ font: 'inherit', fontSize: 14, padding: '10px 12px', border: '1px solid var(--th-input-border)', borderRadius: 10 }} />
               </div>
-              <span style={{ fontSize: 14, color: '#4a443b', paddingBottom: 10 }}>{data.matchCount} match</span>
+              <span style={{ fontSize: 14, color: 'color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%)', paddingBottom: 10 }}>{data.matchCount} match</span>
             </div>
 
-            <div style={{ background: '#fff', border: '1px solid #e4d9c3', borderRadius: 18, overflowX: 'auto' }}>
+            <div style={{ background: 'var(--th-card)', border: '1px solid var(--th-border)', borderRadius: 18, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                 <thead>
                   <tr>
@@ -267,7 +267,7 @@ export default function AdminWaitlistPage() {
                 </thead>
                 <tbody>
                   {data.rows.length === 0 && (
-                    <tr><td colSpan={9} style={{ ...td, textAlign: 'center', color: '#5c554a' }}>
+                    <tr><td colSpan={9} style={{ ...td, textAlign: 'center', color: 'var(--th-muted)' }}>
                       {(city || wants || meet || q) ? 'Nobody matches these filters.' : 'Nobody in line yet.'}
                     </td></tr>
                   )}
@@ -275,11 +275,11 @@ export default function AdminWaitlistPage() {
                     <tr key={r.userId}>
                       <td style={td}><strong>{r.place ?? '—'}</strong></td>
                       <td style={td}>{r.name}{r.priority && (
-                        <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, background: '#fbf3dc', border: '1px solid #ecd9a0', color: '#8a6510', padding: '3px 8px', borderRadius: 999 }}>Priority</span>
+                        <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, background: 'var(--th-chip-bg)', border: '1px solid color-mix(in srgb, var(--th-chip-bg) 72%, var(--th-highlight) 28%)', color: 'var(--th-gold)', padding: '3px 8px', borderRadius: 999 }}>Priority</span>
                       )}</td>
                       <td style={td}>
                         <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: REGION_PILL_COLORS[r.region]?.bg, color: REGION_PILL_COLORS[r.region]?.color }}>{REGION_LABELS[r.region] ?? r.region}</span>
-                        {r.areaName && <span style={{ marginLeft: 6, color: '#5c554a' }}>{r.areaName}</span>}
+                        {r.areaName && <span style={{ marginLeft: 6, color: 'var(--th-muted)' }}>{r.areaName}</span>}
                       </td>
                       <td style={td}>{r.city || '—'}</td>
                       <td style={td}>{(r.wants || []).map(groupShortLabel).join(', ') || '—'}</td>
@@ -289,7 +289,7 @@ export default function AdminWaitlistPage() {
                       <td style={td}>
                         <button type="button" disabled={!r.emailVerified} onClick={() => letInOne(r)}
                           title={!r.emailVerified ? 'Not verified' : undefined}
-                          style={{ font: 'inherit', fontSize: 13, fontWeight: 600, padding: '8px 14px', borderRadius: 8, border: `1px solid ${r.emailVerified ? GOLD : '#d6c8a8'}`, background: '#fff', color: r.emailVerified ? INK : '#b0a890', cursor: r.emailVerified ? 'pointer' : 'not-allowed' }}>
+                          style={{ font: 'inherit', fontSize: 13, fontWeight: 600, padding: '8px 14px', borderRadius: 8, border: `1px solid ${r.emailVerified ? GOLD : 'var(--th-input-border)'}`, background: 'var(--th-card)', color: r.emailVerified ? INK : 'color-mix(in srgb, var(--th-muted) 48%, var(--th-border) 52%)', cursor: r.emailVerified ? 'pointer' : 'not-allowed' }}>
                           {r.emailVerified ? 'Let in' : 'Not verified'}
                         </button>
                       </td>
@@ -308,10 +308,10 @@ export default function AdminWaitlistPage() {
             <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <h2 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 22, fontWeight: 700 }}>Recently let in</h2>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                {data.recent.length === 0 && <span style={{ fontSize: 14, color: '#4a443b' }}>Nobody yet.</span>}
+                {data.recent.length === 0 && <span style={{ fontSize: 14, color: 'color-mix(in srgb, var(--th-text) 50%, var(--th-muted) 50%)' }}>Nobody yet.</span>}
                 {data.recent.map(r => (
-                  <span key={r.userId} style={{ background: '#fff', border: '1px solid #e4d9c3', borderRadius: 12, padding: '10px 14px', fontSize: 14 }}>
-                    {r.name} · <span style={{ color: '#5c554a' }}>{r.reasonText}</span>
+                  <span key={r.userId} style={{ background: 'var(--th-card)', border: '1px solid var(--th-border)', borderRadius: 12, padding: '10px 14px', fontSize: 14 }}>
+                    {r.name} · <span style={{ color: 'var(--th-muted)' }}>{r.reasonText}</span>
                   </span>
                 ))}
               </div>

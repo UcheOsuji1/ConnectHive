@@ -18,20 +18,20 @@ const NAV = [
 
 export default function AdminHeader({ active }) {
   return (
-    <header style={{ background: '#1e1b18', color: '#f5f0e8' }}>
+    <header style={{ background: 'var(--th-text)', color: 'var(--th-bg)' }}>
       <div style={{ maxWidth: 1280, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <TrueHiveMark size={26} />
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <TrueHiveWordmark variant="dark" size={22} />
-            <span style={{ fontSize: 13, color: '#d8cfbf', fontWeight: 500 }}>Admin</span>
+            <span style={{ fontSize: 13, color: 'color-mix(in srgb, var(--th-bg) 73%, var(--th-muted) 27%)', fontWeight: 500 }}>Admin</span>
           </span>
         </span>
         <nav style={{ display: 'flex', gap: 18, fontSize: 14, flexWrap: 'wrap' }}>
           {NAV.map(item => (
             item.key === active
-              ? <span key={item.key} style={{ color: '#e8c84a', fontWeight: 700 }}>{item.label}</span>
-              : <Link key={item.key} to={item.to} style={{ color: '#d8cfbf', textDecoration: 'none' }}>{item.label}</Link>
+              ? <span key={item.key} style={{ color: 'color-mix(in srgb, var(--th-highlight) 85%, var(--th-card) 15%)', fontWeight: 700 }}>{item.label}</span>
+              : <Link key={item.key} to={item.to} style={{ color: 'color-mix(in srgb, var(--th-bg) 73%, var(--th-muted) 27%)', textDecoration: 'none' }}>{item.label}</Link>
           ))}
         </nav>
       </div>

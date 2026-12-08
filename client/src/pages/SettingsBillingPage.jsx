@@ -76,11 +76,13 @@ export default function SettingsBillingPage() {
           <div className="setbill-plan-main">
             <div className="setbill-plan-eyebrow">
               Your plan
+              {/* dm-fixed: sits on the fixed dark premium plan-card (settings-billing.css .setbill-plan-card), stays fixed with it */}
               {stateCard && <span className="setbill-plan-pill" style={{ background: 'rgba(232,200,74,.18)', color: '#e8c84a' }}>{stateCard.label}</span>}
             </div>
             <h2 className="setbill-gold-text" style={{ fontFamily: "'Cormorant Garamond',Georgia,serif", fontSize: 44, fontWeight: 600, margin: '6px 0 4px' }}>
               {plan.plan === 'plus' ? 'TrueHive Plus' : 'Free'}
             </h2>
+            {/* dm-fixed: sits on the fixed dark premium plan-card (settings-billing.css .setbill-plan-card), stays fixed with it */}
             <p style={{ margin: 0, color: '#cfc6b6', fontSize: 15, lineHeight: 1.6 }}>
               {plan.plan === 'plus' && plusSub && ['active', 'trialing'].includes(plusSub.status)
                 ? plusSub.status === 'trialing'
