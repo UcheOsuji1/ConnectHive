@@ -889,7 +889,7 @@ export default function ProfileSetupPage() {
         <div className="ps-topbar">
           <Link to="/" className="ps-brand"><TrueHiveMark size={28} /><TrueHiveWordmark variant="dark" className="th-wordmark--compact" /></Link>
         </div>
-        <div className="ps-card" style={{ textAlign: 'center', padding: '60px 24px', color: '#8a7a5a' }}>
+        <div className="ps-card" style={{ textAlign: 'center', padding: '60px 24px', color: 'var(--th-muted)' }}>
           Loading your profile…
         </div>
       </div>
@@ -1248,7 +1248,7 @@ export default function ProfileSetupPage() {
                   onSave={() => handleSaveSection(6)}
                 />
               : <>
-                  {saveError && <p style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.5rem', textAlign: 'center' }}>{saveError}</p>}
+                  {saveError && <p style={{ color: 'var(--th-danger)', fontSize: '0.85rem', marginTop: '0.5rem', textAlign: 'center' }}>{saveError}</p>}
                   <NavButtons step={6} onBack={goBack} onNext={handleFinish} isLast saving={saving} editMode={isEdit} />
                 </>
             }

@@ -449,10 +449,10 @@ function SocialIntroCardGrid({ id, cards, selectedCard, onSelect }) {
             key={card.name}
             style={{
               gridColumn: i === cards.length - 1 ? 'span 2' : undefined,
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '14px 16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               cursor: 'pointer',
               transition: 'border-color 0.15s, background 0.15s',
@@ -462,10 +462,10 @@ function SocialIntroCardGrid({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <div style={{ fontSize: '20px', marginBottom: '7px' }}>{card.emoji}</div>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: '#1a1508', marginBottom: '4px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '4px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: '#a09880', lineHeight: 1.4 }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', lineHeight: 1.4 }}>
               {card.desc}
             </div>
           </div>
@@ -487,13 +487,13 @@ function SocialRelChipRow({ id, chips: relChips, selectedChip, onSelect }) {
             key={chip}
             style={{
               padding: '8px 16px',
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '20px',
-              background: sel ? '#c49a28' : '#fff',
+              background: sel ? 'var(--th-gold-fill)' : 'var(--th-card)',
               fontFamily: "'DM Sans', sans-serif",
               fontSize: '12.5px',
               fontWeight: sel ? 500 : 400,
-              color: sel ? '#0f0d07' : '#4a4030',
+              color: sel ? 'var(--th-on-gold)' : 'color-mix(in srgb, var(--th-muted) 55%, var(--th-text) 45%)',
               cursor: 'pointer',
               transition: 'border-color 0.15s, background 0.15s, color 0.15s',
             }}
@@ -522,10 +522,10 @@ function SpecReasonCardGrid({ id, cards, selectedCard, onSelect }) {
           <div
             key={card.name}
             style={{
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '14px 16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               cursor: 'pointer',
               transition: 'border-color 0.15s, background 0.15s',
@@ -535,10 +535,10 @@ function SpecReasonCardGrid({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <div style={{ fontSize: '20px', marginBottom: '7px' }}>{card.emoji}</div>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: '#1a1508', marginBottom: '4px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '4px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: '#a09880', lineHeight: 1.4 }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', lineHeight: 1.4 }}>
               {card.desc}
             </div>
           </div>
@@ -560,10 +560,10 @@ function SpecPrivacyCardRow({ id, cards, selectedCard, onSelect }) {
             key={card.name}
             style={{
               flex: 1,
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -574,10 +574,10 @@ function SpecPrivacyCardRow({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <span style={{ fontSize: '22px', display: 'block', marginBottom: '7px' }}>{card.emoji}</span>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: '#1a1508', marginBottom: '3px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '3px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: '#a09880', lineHeight: 1.35 }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', lineHeight: 1.35 }}>
               {card.desc}
             </div>
           </div>
@@ -599,10 +599,10 @@ function SpecSizeCardRow({ id, cards, selectedCard, onSelect }) {
             key={card.name}
             style={{
               flex: 1,
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '14px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -613,10 +613,10 @@ function SpecSizeCardRow({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <span style={{ fontSize: '20px', display: 'block', marginBottom: '6px' }}>{card.emoji}</span>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: '#1a1508', marginBottom: '2px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '2px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: '#a09880' }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))' }}>
               {card.desc}
             </div>
           </div>
@@ -871,10 +871,10 @@ function EventBudgetCardGrid({ id, cards, selectedCard, onSelect }) {
           <div
             key={card.name}
             style={{
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '14px 12px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -885,10 +885,10 @@ function EventBudgetCardGrid({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <div style={{ fontSize: '22px', marginBottom: '6px' }}>{card.emoji}</div>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: '#1a1508', marginBottom: '2px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '2px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 500, color: '#c49a28' }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 500, color: 'var(--th-gold-fill)' }}>
               {card.range}
             </div>
           </div>
@@ -915,17 +915,17 @@ function EventAgeChipRow({ id, chips: ageChips, selected, onToggle }) {
             style={{
               flex: 1,
               minWidth: '100px',
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '10px',
               padding: '10px 8px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
               fontFamily: "'Cormorant Garamond', serif",
               fontSize: '15px',
               fontWeight: 500,
-              color: sel || hov ? '#8a6510' : '#1a1508',
+              color: sel || hov ? 'var(--th-gold)' : 'var(--th-text)',
               transition: 'border-color 0.15s, background 0.15s, color 0.15s',
             }}
             onClick={() => onToggle(id, chip)}
@@ -951,10 +951,10 @@ function EventSizeCardGrid({ id, cards, selectedCard, onSelect }) {
           <div
             key={card.name}
             style={{
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '14px 12px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -965,10 +965,10 @@ function EventSizeCardGrid({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <div style={{ fontSize: '22px', display: 'block', marginBottom: '6px' }}>{card.emoji}</div>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: '#1a1508', marginBottom: '2px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '2px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: '#a09880' }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))' }}>
               {card.desc}
             </div>
           </div>
@@ -990,10 +990,10 @@ function EventIOCardRow({ id, cards, selectedCard, onSelect }) {
             key={card.name}
             style={{
               flex: 1,
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -1004,10 +1004,10 @@ function EventIOCardRow({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <div style={{ fontSize: '24px', display: 'block', marginBottom: '7px' }}>{card.emoji}</div>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: '#1a1508', marginBottom: '3px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '3px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: '#a09880' }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))' }}>
               {card.desc}
             </div>
           </div>
@@ -1030,10 +1030,10 @@ function WorkStyleCardGrid({ id, cards, selectedCard, onSelect }) {
           <div
             key={card.name}
             style={{
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '14px 16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               display: 'flex', alignItems: 'flex-start', gap: '12px',
               cursor: 'pointer',
@@ -1046,17 +1046,17 @@ function WorkStyleCardGrid({ id, cards, selectedCard, onSelect }) {
             <div style={{
               width: '38px', height: '38px', minWidth: '38px',
               borderRadius: '8px',
-              background: sel || hov ? '#fdf0d0' : '#f8f4ea',
+              background: sel || hov ? 'color-mix(in srgb, var(--th-gold-fill) 15%, var(--th-card))' : 'var(--th-bg)',
               fontSize: '20px',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
               {card.emoji}
             </div>
             <div>
-              <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: '#1a1508', marginBottom: '3px' }}>
+              <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '3px' }}>
                 {card.name}
               </div>
-              <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: '#a09880', lineHeight: 1.35 }}>
+              <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', lineHeight: 1.35 }}>
                 {card.desc}
               </div>
             </div>
@@ -1078,10 +1078,10 @@ function TimeCardGrid({ id, cards, selectedCard, onSelect }) {
           <div
             key={card.name}
             style={{
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '14px 16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -1092,13 +1092,13 @@ function TimeCardGrid({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <div style={{ fontSize: '22px', marginBottom: '6px' }}>{card.emoji}</div>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: '#1a1508', marginBottom: '3px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '3px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 500, color: '#c49a28', marginBottom: '3px' }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 500, color: 'var(--th-gold-fill)', marginBottom: '3px' }}>
               {card.hours}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: '#a09880' }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))' }}>
               {card.desc}
             </div>
           </div>
@@ -1121,10 +1121,10 @@ function FundingCardRow({ id, cards, selectedCard, onSelect }) {
             style={{
               flex: 1,
               minWidth: '130px',
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '10px',
               padding: '12px 10px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -1135,10 +1135,10 @@ function FundingCardRow({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <span style={{ fontSize: '20px', display: 'block', marginBottom: '5px' }}>{card.emoji}</span>
-            <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '13px', fontWeight: 500, color: '#1a1508', display: 'block', marginBottom: '2px' }}>
+            <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '13px', fontWeight: 500, color: 'var(--th-text)', display: 'block', marginBottom: '2px' }}>
               {card.name}
             </span>
-            <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10px', fontWeight: 300, color: '#a09880', lineHeight: 1.3, display: 'block' }}>
+            <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', lineHeight: 1.3, display: 'block' }}>
               {card.desc}
             </span>
           </div>
@@ -1161,9 +1161,9 @@ function BudgetCardRow({ id, cards, selectedCard, onSelect }) {
           <div
             key={card.amount}
             style={{
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '10px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               padding: '12px 8px',
               textAlign: 'center',
@@ -1175,10 +1175,10 @@ function BudgetCardRow({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <span style={{ fontSize: '18px', display: 'block', marginBottom: '4px' }}>{card.emoji}</span>
-            <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '16px', color: '#c49a28', display: 'block', marginBottom: '3px', lineHeight: 1.2 }}>
+            <span style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '16px', color: 'var(--th-gold-fill)', display: 'block', marginBottom: '3px', lineHeight: 1.2 }}>
               {card.amount}
             </span>
-            <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10px', color: '#8a8070', lineHeight: 1.3, display: 'block' }}>
+            <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10px', color: 'var(--th-muted)', lineHeight: 1.3, display: 'block' }}>
               {card.label}
             </span>
           </div>
@@ -1201,10 +1201,10 @@ function MentorCardGrid({ id, cards, selectedCard, onSelect }) {
           <div
             key={card.name}
             style={{
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               display: 'flex',
               alignItems: 'flex-start',
@@ -1219,17 +1219,17 @@ function MentorCardGrid({ id, cards, selectedCard, onSelect }) {
             <div style={{
               width: '40px', height: '40px', minWidth: '40px',
               borderRadius: '8px',
-              background: sel || hov ? '#fdf0d0' : '#f8f4ea',
+              background: sel || hov ? 'color-mix(in srgb, var(--th-gold-fill) 15%, var(--th-card))' : 'var(--th-bg)',
               fontSize: '22px',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
               {card.emoji}
             </div>
             <div>
-              <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: '#1a1508', marginBottom: '3px' }}>
+              <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '15px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '3px' }}>
                 {card.name}
               </div>
-              <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: '#a09880', lineHeight: 1.35 }}>
+              <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', lineHeight: 1.35 }}>
                 {card.desc}
               </div>
             </div>
@@ -1252,10 +1252,10 @@ function PrefCardRow({ id, cards, selectedCard, onSelect }) {
             key={card.name}
             style={{
               flex: 1,
-              border: `0.5px solid ${sel || hov ? '#c49a28' : '#d8d0bc'}`,
+              border: `0.5px solid ${sel || hov ? 'var(--th-gold-fill)' : 'var(--th-border)'}`,
               borderRadius: '12px',
               padding: '16px',
-              background: sel ? '#fffbf0' : hov ? '#fffdf7' : '#fff',
+              background: sel ? 'color-mix(in srgb, var(--th-gold-fill) 5%, var(--th-card))' : hov ? 'color-mix(in srgb, var(--th-gold-fill) 3%, var(--th-card))' : 'var(--th-card)',
               boxShadow: sel ? '0 0 0 1px #c49a28' : 'none',
               textAlign: 'center',
               cursor: 'pointer',
@@ -1266,10 +1266,10 @@ function PrefCardRow({ id, cards, selectedCard, onSelect }) {
             onMouseLeave={() => setHovered(null)}
           >
             <div style={{ fontSize: '22px', marginBottom: '6px' }}>{card.emoji}</div>
-            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: '#1a1508', marginBottom: '3px' }}>
+            <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: '14px', fontWeight: 500, color: 'var(--th-text)', marginBottom: '3px' }}>
               {card.name}
             </div>
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: '#a09880', lineHeight: 1.35 }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', lineHeight: 1.35 }}>
               {card.desc}
             </div>
           </div>
@@ -1330,13 +1330,13 @@ function CreateBtn({ text, onClick }) {
       style={{
         height: '42px',
         padding: '0 24px',
-        border: '0.5px solid #c49a28',
+        border: '0.5px solid var(--th-gold-fill)',
         borderRadius: '8px',
-        background: hov ? '#fdf5e0' : 'transparent',
+        background: hov ? 'color-mix(in srgb, var(--th-gold-fill) 15%, var(--th-card))' : 'transparent',
         fontFamily: "'DM Sans', sans-serif",
         fontSize: '12px',
         fontWeight: 500,
-        color: '#8a6510',
+        color: 'var(--th-gold)',
         cursor: 'pointer',
         letterSpacing: '0.1em',
         textTransform: 'uppercase',
@@ -1789,7 +1789,7 @@ export default function CategoryDeepDivePage() {
           <div className="cdd-section">
             <div className="cdd-section-label">
               Relationship context{' '}
-              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: '#b0a880' }}>
+              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-border) 50%, var(--th-muted) 50%)' }}>
                 (optional — helps with group fit)
               </span>
             </div>
@@ -1799,7 +1799,7 @@ export default function CategoryDeepDivePage() {
               selectedChip={cards['social-rel'] ?? null}
               onSelect={toggleCard}
             />
-            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', color: '#b0a880', fontStyle: 'italic', marginTop: '8px' }}>
+            <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '10.5px', color: 'color-mix(in srgb, var(--th-border) 50%, var(--th-muted) 50%)', fontStyle: 'italic', marginTop: '8px' }}>
               This is entirely optional and only used to suggest more relevant groups (e.g. couple-friendly or family-friendly Hives).
             </div>
           </div>
@@ -1807,7 +1807,7 @@ export default function CategoryDeepDivePage() {
           <div className="cdd-section">
             <div className="cdd-section-label">
               Anything specific you&apos;re looking for?{' '}
-              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: '#b0a880' }}>
+              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-border) 50%, var(--th-muted) 50%)' }}>
                 (optional)
               </span>
             </div>
@@ -1817,8 +1817,8 @@ export default function CategoryDeepDivePage() {
               placeholder="e.g. Looking for a laid-back group of creatives in their 20s who like trying new restaurants and occasional weekend trips..."
               value={textValues['social-notes'] || ''}
               onChange={e => setTextValues(prev => ({ ...prev, 'social-notes': e.target.value }))}
-              onFocus={e => { e.target.style.borderColor = '#c49a28'; }}
-              onBlur={e => { e.target.style.borderColor = '#d8d0bc'; }}
+              onFocus={e => { e.target.style.borderColor = 'var(--th-gold-fill)'; }}
+              onBlur={e => { e.target.style.borderColor = 'var(--th-input-border)'; }}
             />
           </div>
 
@@ -2133,7 +2133,7 @@ export default function CategoryDeepDivePage() {
           <div className="cdd-section">
             <div className="cdd-section-label">
               What&apos;s your typical budget per trip?{' '}
-              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: '#b0a880' }}>
+              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-border) 50%, var(--th-muted) 50%)' }}>
                 (per person, excluding flights)
               </span>
             </div>
@@ -2153,12 +2153,12 @@ export default function CategoryDeepDivePage() {
             <input
               type="text"
               className="cdd-text-input"
-              style={{ height: '40px', border: '0.5px solid #d8d0bc', borderRadius: '8px', background: '#fff', fontFamily: "'DM Sans', sans-serif", fontSize: '13px', color: '#1a1508', width: '100%', boxSizing: 'border-box', padding: '0 12px' }}
+              style={{ height: '40px', border: '0.5px solid var(--th-input-border)', borderRadius: '8px', background: 'var(--th-card)', fontFamily: "'DM Sans', sans-serif", fontSize: '13px', color: 'var(--th-text)', width: '100%', boxSizing: 'border-box', padding: '0 12px' }}
               placeholder="e.g. Japan, NYC, Paris, anywhere warm, open to suggestions..."
               value={textValues.destinations || ''}
               onChange={e => setTextValues(prev => ({ ...prev, destinations: e.target.value }))}
-              onFocus={e => { e.target.style.borderColor = '#c49a28'; }}
-              onBlur={e => { e.target.style.borderColor = '#d8d0bc'; }}
+              onFocus={e => { e.target.style.borderColor = 'var(--th-gold-fill)'; }}
+              onBlur={e => { e.target.style.borderColor = 'var(--th-input-border)'; }}
             />
           </div>
 
@@ -2573,7 +2573,7 @@ export default function CategoryDeepDivePage() {
           <div className="cdd-section">
             <div className="cdd-section-label">
               Any upcoming events or venues?{' '}
-              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: '#b0a880' }}>
+              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-border) 50%, var(--th-muted) 50%)' }}>
                 (optional)
               </span>
             </div>
@@ -2582,12 +2582,12 @@ export default function CategoryDeepDivePage() {
               style={{
                 width: '100%',
                 height: '40px',
-                border: '0.5px solid #d8d0bc',
+                border: '0.5px solid var(--th-input-border)',
                 borderRadius: '8px',
-                background: '#fff',
+                background: 'var(--th-card)',
                 fontFamily: "'DM Sans', sans-serif",
                 fontSize: '13px',
-                color: '#1a1508',
+                color: 'var(--th-text)',
                 boxSizing: 'border-box',
                 padding: '0 12px',
                 outline: 'none',
@@ -2595,8 +2595,8 @@ export default function CategoryDeepDivePage() {
               placeholder="e.g. Rolling Loud, Coachella, the local jazz bar every Thursday..."
               value={textValues['event-upcoming'] || ''}
               onChange={e => setTextValues(prev => ({ ...prev, 'event-upcoming': e.target.value }))}
-              onFocus={e => { e.target.style.borderColor = '#c49a28'; }}
-              onBlur={e => { e.target.style.borderColor = '#d8d0bc'; }}
+              onFocus={e => { e.target.style.borderColor = 'var(--th-gold-fill)'; }}
+              onBlur={e => { e.target.style.borderColor = 'var(--th-input-border)'; }}
             />
           </div>
 
@@ -2605,9 +2605,9 @@ export default function CategoryDeepDivePage() {
         {/* ══ Specialized sections ══ */}
         {category === 'specialized' && (<>
 
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', background: '#fdf8ec', border: '0.5px solid #e8d8a8', borderRadius: '10px', padding: '12px 14px', marginBottom: '24px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', background: 'var(--th-bg)', border: '0.5px solid color-mix(in srgb, var(--th-highlight) 20%, var(--th-border))', borderRadius: '10px', padding: '12px 14px', marginBottom: '24px' }}>
             <span style={{ fontSize: '16px', flexShrink: 0, marginTop: '1px' }}>🔒</span>
-            <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11.5px', color: '#8a7240', lineHeight: 1.5 }}>
+            <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '11.5px', color: 'color-mix(in srgb, var(--th-gold) 70%, var(--th-highlight) 30%)', lineHeight: 1.5 }}>
               Everything you share here is used only for matching. You&apos;re always in control of what you reveal to a group once you join.
             </span>
           </div>
@@ -2731,7 +2731,7 @@ export default function CategoryDeepDivePage() {
           <div className="cdd-section">
             <div className="cdd-section-label">
               Describe what you&apos;re looking for{' '}
-              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: '#b0a880' }}>
+              <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '9.5px', fontWeight: 300, color: 'color-mix(in srgb, var(--th-border) 50%, var(--th-muted) 50%)' }}>
                 (optional)
               </span>
             </div>
@@ -2741,8 +2741,8 @@ export default function CategoryDeepDivePage() {
               placeholder="e.g. Looking for a fitness accountability group that checks in daily, shares workouts, and keeps each other on track toward specific goals..."
               value={textValues['spec-notes'] || ''}
               onChange={e => setTextValues(prev => ({ ...prev, 'spec-notes': e.target.value }))}
-              onFocus={e => { e.target.style.borderColor = '#c49a28'; }}
-              onBlur={e => { e.target.style.borderColor = '#d8d0bc'; }}
+              onFocus={e => { e.target.style.borderColor = 'var(--th-gold-fill)'; }}
+              onBlur={e => { e.target.style.borderColor = 'var(--th-input-border)'; }}
             />
           </div>
 

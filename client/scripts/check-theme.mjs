@@ -84,6 +84,9 @@ const CONVERTED_FILES = [
   'client/src/styles/hive-home.css',
   'client/src/styles/hive-discovery.css',
   'client/src/styles/hive-workspace.css',
+  'client/src/styles/profile-setup.css',
+  'client/src/styles/area-location-input.css',
+  'client/src/styles/category-deep-dive.css',
 ];
 
 // Shadows/filters are ambient depth cues, not surface/text/border color —
