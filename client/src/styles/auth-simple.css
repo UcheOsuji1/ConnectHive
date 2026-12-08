@@ -3,13 +3,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f9f5e8;
+  background: var(--th-bg);
   padding: 24px 16px;
 }
 
 .as-card {
-  background: #fff;
-  border: 1px solid #e8dfc8;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 16px;
   padding: 40px 36px;
   width: 100%;
@@ -20,22 +20,22 @@
 .as-back {
   display: inline-block;
   font-size: 13px;
-  color: #8a7a54;
+  color: var(--th-muted);
   text-decoration: none;
   margin-bottom: 24px;
 }
-.as-back:hover { color: #c49a28; }
+.as-back:hover { color: var(--th-gold-fill); }
 
 .as-title {
   font-size: 22px;
   font-weight: 700;
-  color: #1a1508;
+  color: var(--th-text);
   margin: 0 0 16px;
 }
 
 .as-body {
   font-size: 14px;
-  color: #5a4f38;
+  color: color-mix(in srgb, var(--th-muted) 70%, var(--th-text) 30%);
   line-height: 1.6;
   margin: 0 0 20px;
 }
@@ -44,7 +44,7 @@
   display: block;
   font-size: 12px;
   font-weight: 600;
-  color: #1a1508;
+  color: var(--th-text);
   margin-bottom: 6px;
   margin-top: 16px;
 }
@@ -52,16 +52,16 @@
 .as-input {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #d8cfb0;
+  border: 1px solid var(--th-input-border);
   border-radius: 10px;
   font-size: 14px;
-  color: #1a1508;
-  background: #fdfaf2;
+  color: var(--th-text);
+  background: var(--th-input-bg);
   box-sizing: border-box;
   outline: none;
   transition: border-color 0.15s;
 }
-.as-input:focus { border-color: #c49a28; }
+.as-input:focus { border-color: var(--th-gold-fill); }
 
 .as-pw-wrap {
   position: relative;
@@ -77,17 +77,17 @@
   background: none;
   border: none;
   font-size: 12px;
-  color: #8a7a54;
+  color: var(--th-muted);
   cursor: pointer;
   padding: 0;
 }
-.as-pw-toggle:hover { color: #c49a28; }
+.as-pw-toggle:hover { color: var(--th-gold-fill); }
 
 .as-error {
   font-size: 13px;
-  color: #c0392b;
-  background: #fdf0ef;
-  border: 1px solid #f5c6c2;
+  color: var(--th-danger);
+  background: color-mix(in srgb, var(--th-danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-danger) 30%, transparent);
   border-radius: 8px;
   padding: 10px 14px;
   margin: 12px 0 4px;
@@ -98,8 +98,8 @@
   width: 100%;
   margin-top: 24px;
   padding: 12px;
-  background: linear-gradient(135deg, #e8c84a, #c49a28);
-  color: #1a1508;
+  background: linear-gradient(135deg, #e8c84a, #c49a28); /* dm-fixed: brand gold gradient CTA — same always-gold treatment as the wordmark/other gradient buttons, stays fixed regardless of theme */
+  color: #1a1508; /* dm-fixed: paired text for the fixed gold gradient CTA above */
   border: none;
   border-radius: 10px;
   font-size: 14px;

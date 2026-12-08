@@ -162,11 +162,11 @@
 .stn-theme-option { display: grid; gap: 8px; border: 1px solid var(--th-border); border-radius: 9px; padding: 8px; cursor: pointer; }
 .stn-theme-option:has(:checked) { border-color: var(--th-gold); background: color-mix(in srgb, var(--th-gold) 10%, var(--th-card)); }
 .stn-theme-option input { accent-color: var(--th-gold); }
-.stn-theme-preview { display: grid; align-content: center; gap: 6px; min-height: 55px; border: 1px solid var(--th-border); border-radius: 5px; padding: 8px; background: #f8f4ea; color: #514a40; }
+.stn-theme-preview { display: grid; align-content: center; gap: 6px; min-height: 55px; border: 1px solid var(--th-border); border-radius: 5px; padding: 8px; background: #f8f4ea; color: #514a40; } /* dm-fixed: theme-picker preview swatch, must show both themes regardless of current setting */
 .stn-theme-preview i { height: 4px; width: 54%; border-radius: 4px; background: currentColor; }
-.stn-theme-preview i + i { width: 80%; background: #a48136; }
-.stn-theme-dark { background: #27221d; color: #f8f4ea; }
-.stn-theme-system { background: linear-gradient(110deg, #f8f4ea 50%, #27221d 50%); color: #a48136; }
+.stn-theme-preview i + i { width: 80%; background: #a48136; } /* dm-fixed: theme-picker preview swatch, must show both themes regardless of current setting */
+.stn-theme-dark { background: #27221d; color: #f8f4ea; } /* dm-fixed: theme-picker preview swatch, must show both themes regardless of current setting */
+.stn-theme-system { background: linear-gradient(110deg, #f8f4ea 50%, #27221d 50%); color: #a48136; } /* dm-fixed: theme-picker preview swatch, must show both themes regardless of current setting */
 
 @media (max-width: 680px) {
   .stn-page { padding-top: calc(var(--nav-h, 64px) + 16px); }

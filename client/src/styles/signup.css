@@ -13,7 +13,7 @@
   position: relative;
   width: 52%;
   flex-shrink: 0;
-  background: #0f0d07;
+  background: #0f0d07; /* dm-fixed: left-rail brand showcase panel — decorative, deliberately always-dark; only rendered on the public /signup page (confirm-details doesn't use .su-left), so forced-light pixel-identity is the only requirement here */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -49,7 +49,7 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 40px;
   font-weight: 300;
-  color: #f5f0e8;
+  color: #f5f0e8; /* dm-fixed: light text over the always-dark left panel above */
   line-height: 1.15;
 }
 
@@ -57,20 +57,20 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 40px;
   font-weight: 300;
-  color: #f5f0e8;
+  color: #f5f0e8; /* dm-fixed: light text over the always-dark left panel above */
   line-height: 1.15;
 }
 
 .su-heading-line2 em {
   font-style: italic;
-  color: #c49a28;
+  color: #c49a28; /* dm-fixed: gold accent over the always-dark left panel above */
 }
 
 .su-subtext {
   font-family: 'DM Sans', sans-serif;
   font-weight: 300;
   font-size: 13px;
-  color: #7a7060;
+  color: #7a7060; /* dm-fixed: muted text over the always-dark left panel above */
   max-width: 270px;
   line-height: 1.7;
   margin: 0;
@@ -97,8 +97,8 @@
   height: 22px;
   min-width: 22px;
   border-radius: 50%;
-  border: 0.5px solid #c49a28;
-  color: #c49a28;
+  border: 0.5px solid #c49a28; /* dm-fixed: over the always-dark left panel above */
+  color: #c49a28; /* dm-fixed: over the always-dark left panel above */
   font-family: 'DM Sans', sans-serif;
   font-size: 10px;
   font-weight: 500;
@@ -113,12 +113,12 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 12.5px;
   font-weight: 300;
-  color: #7a7060;
+  color: #7a7060; /* dm-fixed: over the always-dark left panel above */
   line-height: 1.4;
 }
 
 .su-step-label {
-  color: #c0a870;
+  color: #c0a870; /* dm-fixed: over the always-dark left panel above */
   font-weight: 400;
 }
 
@@ -127,7 +127,7 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  border-top: 0.5px solid #2a2415;
+  border-top: 0.5px solid #2a2415; /* dm-fixed: over the always-dark left panel above */
   padding-top: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -137,7 +137,7 @@
 .su-value-list li {
   font-family: 'DM Sans', sans-serif;
   font-size: 13px;
-  color: #c0a870;
+  color: #c0a870; /* dm-fixed: over the always-dark left panel above */
   padding-left: 1.1em;
   position: relative;
 }
@@ -146,13 +146,13 @@
   content: '–';
   position: absolute;
   left: 0;
-  color: #c49a28;
+  color: #c49a28; /* dm-fixed: over the always-dark left panel above */
 }
 
 /* ── Right panel ─────────────────────────────────────────── */
 .su-right {
   flex: 1;
-  background: #faf8f4;
+  background: var(--th-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -172,7 +172,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: 12.5px;
   font-weight: 400;
-  color: #a09880;
+  color: color-mix(in srgb, var(--th-muted) 70%, var(--th-bg));
   background: none;
   border: none;
   cursor: pointer;
@@ -180,7 +180,7 @@
   transition: color 150ms ease, gap 150ms ease;
 }
 
-.su-back:hover { color: #c49a28; gap: 9px; }
+.su-back:hover { color: var(--th-gold-fill); gap: 9px; }
 .su-back:hover svg { transform: translateX(-2px); }
 .su-back svg { transition: transform 150ms ease; }
 
@@ -202,7 +202,7 @@
 .su-eyebrow-dash {
   width: 24px;
   height: 0.5px;
-  background: #c49a28;
+  background: var(--th-gold-fill);
   flex-shrink: 0;
 }
 
@@ -212,34 +212,34 @@
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: #c49a28;
+  color: var(--th-gold-fill);
 }
 
 .su-title {
   font-family: 'Cormorant Garamond', serif;
   font-size: 32px;
   font-weight: 400;
-  color: #1a1508;
+  color: var(--th-text);
   line-height: 1.15;
   margin: 0;
 }
 
 .su-title em {
   font-style: italic;
-  color: #8a6e1a;
+  color: var(--th-gold);
 }
 
 .su-subtitle {
   font-family: 'DM Sans', sans-serif;
   font-weight: 300;
   font-size: 13px;
-  color: #8a8070;
+  color: var(--th-muted);
   margin: 0;
   line-height: 1.5;
 }
 
 .su-gold-link {
-  color: #c49a28;
+  color: var(--th-gold-fill);
   text-decoration: none;
   font-weight: 500;
 }
@@ -258,20 +258,20 @@
   gap: 7px;
   flex: 1;
   height: 42px;
-  border: 0.5px solid #d8d0bc;
+  border: 0.5px solid var(--th-input-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--th-card);
   font-family: 'DM Sans', sans-serif;
   font-size: 12.5px;
-  color: #2a2010;
+  color: var(--th-text);
   cursor: pointer;
   transition: border-color 150ms ease, background 150ms ease;
   white-space: nowrap;
 }
 
 .su-oauth:hover {
-  border-color: #c49a28;
-  background: #fdf9f0;
+  border-color: var(--th-gold-fill);
+  background: var(--th-hover);
 }
 
 .su-oauth--full { font-weight: 500; }
@@ -286,14 +286,14 @@
 .su-or-line {
   flex: 1;
   height: 1px;
-  background: #e2dacb;
+  background: var(--th-border);
 }
 
 .su-or-text {
   font-family: 'DM Sans', sans-serif;
   font-size: 11px;
   text-transform: uppercase;
-  color: #b0a890;
+  color: color-mix(in srgb, var(--th-muted) 70%, var(--th-bg));
   letter-spacing: 0.06em;
   white-space: nowrap;
 }
@@ -318,7 +318,7 @@
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #4a4030;
+  color: color-mix(in srgb, var(--th-text) 75%, var(--th-gold) 25%);
 }
 
 .su-input-wrap { position: relative; }
@@ -326,21 +326,21 @@
 .su-input {
   width: 100%;
   height: 42px;
-  border: 0.5px solid #d8d0bc;
+  border: 0.5px solid var(--th-input-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--th-input-bg);
   padding: 0 14px;
   font-family: 'DM Sans', sans-serif;
   font-size: 13.5px;
-  color: #1a1508;
+  color: var(--th-text);
   box-sizing: border-box;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.su-input::placeholder { color: #c0b89a; }
+.su-input::placeholder { color: color-mix(in srgb, var(--th-muted) 50%, var(--th-card)); }
 
 .su-input:focus {
-  border-color: #c49a28;
+  border-color: var(--th-gold-fill);
   outline: none;
   box-shadow: 0 0 0 3px rgba(196, 154, 40, 0.10);
 }
@@ -369,7 +369,7 @@
 }
 
 .su-check {
-  accent-color: #c49a28;
+  accent-color: var(--th-gold-fill);
   width: 14px;
   height: 14px;
   margin-top: 2px;
@@ -380,7 +380,7 @@
 .su-terms-text {
   font-family: 'DM Sans', sans-serif;
   font-size: 12px;
-  color: #8a8070;
+  color: var(--th-muted);
   line-height: 1.5;
   cursor: pointer;
 }
@@ -389,7 +389,7 @@
 .su-cta {
   width: 100%;
   height: 48px;
-  background: #c49a28;
+  background: var(--th-gold-fill);
   border: none;
   border-radius: 8px;
   font-family: 'DM Sans', sans-serif;
@@ -397,13 +397,13 @@
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #0f0d07;
+  color: var(--th-on-gold);
   cursor: pointer;
   transition: background 150ms ease;
   margin-top: 0.15rem;
 }
 
-.su-cta:hover { background: #d4aa38; }
+.su-cta:hover { background: var(--th-highlight); }
 
 /* Journey trail */
 .su-trail {
@@ -421,13 +421,13 @@
 .su-trail-line {
   flex: 1;
   height: 1px;
-  background: #e2dacb;
+  background: var(--th-border);
 }
 
 .su-trail-label {
   font-family: 'DM Sans', sans-serif;
   font-size: 11px;
-  color: #b0a890;
+  color: color-mix(in srgb, var(--th-muted) 70%, var(--th-bg));
   white-space: nowrap;
 }
 
@@ -445,8 +445,8 @@
 }
 
 .su-pill {
-  background: #f0ead8;
-  color: #8a7850;
+  background: var(--th-raised);
+  color: var(--th-muted);
   font-family: 'DM Sans', sans-serif;
   font-size: 10.5px;
   border-radius: 20px;
@@ -454,7 +454,7 @@
 }
 
 .su-pill-arrow {
-  color: #c49a28;
+  color: var(--th-gold-fill);
   font-size: 11px;
 }
 
@@ -463,7 +463,7 @@
   text-align: center;
   font-family: 'DM Sans', sans-serif;
   font-size: 12.5px;
-  color: #8a8070;
+  color: var(--th-muted);
   margin: 0;
 }
 

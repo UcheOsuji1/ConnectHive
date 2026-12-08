@@ -66,12 +66,12 @@
 .hc--done, .hc--done .hc-content { animation: none; }
 
 /* ── Cover ───────────────────────────────────────────────────────────────── */
-.hc-media {
+.hc-media { /* dm-fixed: photo-placeholder gradient, fixed in both themes (cover art fallback) */
   position: relative;
   flex: 0 0 clamp(240px, 33%, 380px);
   overflow: hidden;
   min-height: 190px;
-  background: linear-gradient(135deg, #2d2415 0%, #1e1b18 55%, #3a2a10 100%);
+  background: linear-gradient(135deg, #2d2415 0%, #1e1b18 55%, #3a2a10 100%); /* dm-fixed: photo-placeholder gradient */
   /* Only the right chevron is needed here — the card's own hexagon already
      cuts the matching angle into this element's left edge. */
   clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 50%, calc(100% - 34px) 100%, 0 100%);
@@ -88,22 +88,22 @@
 }
 .hc-media-hc { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .12; }
 
-.hc-avatar {
+.hc-avatar { /* dm-fixed: photo-placeholder avatar — fixed dark-to-gold gradient + gold border/initials, fixed in both themes */
   position: absolute;
   left: 34px;
   bottom: 16px;
   width: 58px;
   height: 58px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #3a2a10, #2d2415);
-  border: 2px solid #c49a28;
+  background: linear-gradient(135deg, #3a2a10, #2d2415); /* dm-fixed: photo-placeholder gradient */
+  border: 2px solid #c49a28; /* dm-fixed: photo-placeholder gold border */
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'DM Sans', sans-serif;
   font-size: .8rem;
   font-weight: 700;
-  color: #e8c84a;
+  color: #e8c84a; /* dm-fixed: photo-placeholder gold initials */
   z-index: 2;
   overflow: hidden;
 }

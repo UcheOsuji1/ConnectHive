@@ -56,10 +56,10 @@
 }
 
 /* Cover strip */
-.prof-cover {
+.prof-cover { /* dm-fixed: photo-placeholder gradient, fixed in both themes (cover art fallback) */
   position: relative;
   height: 180px;
-  background: linear-gradient(135deg, #2d2415 0%, #1e1b18 55%, #3a2a10 100%);
+  background: linear-gradient(135deg, #2d2415 0%, #1e1b18 55%, #3a2a10 100%); /* dm-fixed: photo-placeholder gradient */
   border-radius: 18px 18px 0 0;
   overflow: hidden;
 }
@@ -115,7 +115,7 @@
   /* Darkens both ends — the Edit Profile pill (top-right) and the cover
      controls + hint text (bottom-left) sit over a user photo of any
      brightness, not just the fixed-dark honeycomb gradient. */
-  background: linear-gradient(to bottom, rgba(0, 0, 0, .45) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, .5) 100%);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .45) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, .5) 100%); /* dm-fixed: dark scrim over a user photo of unknown brightness */
   z-index: 2;
   pointer-events: none;
 }
@@ -137,10 +137,10 @@
   align-items: center;
   gap: 8px;
 }
-.prof-cover-hint {
+.prof-cover-hint { /* dm-fixed: text sits on the cover-photo scrim, stays light in both themes */
   font-family: 'DM Sans', sans-serif;
   font-size: 11.5px;
-  color: #f3ecdd;
+  color: #f3ecdd; /* dm-fixed: over cover-photo scrim, stays light */
   text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
   margin: 0;
 }
@@ -175,7 +175,7 @@
   height: 130px;
   border-radius: 50%;
   padding: 3px;
-  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 55%, #8a6510 100%);
+  background: linear-gradient(135deg, #e8c84a 0%, #c49a28 55%, #8a6510 100%); /* dm-fixed: brand gold avatar-ring gradient, fixed in both themes */
   box-shadow: 0 0 0 4px var(--th-card);
   flex-shrink: 0;
 }
@@ -188,8 +188,8 @@
   border-radius: 50%;
   border: none;
   cursor: pointer;
-  background: rgba(0, 0, 0, .45);
-  color: #fff;
+  background: rgba(0, 0, 0, .45); /* dm-fixed: dark scrim over a user photo of unknown brightness */
+  color: #fff; /* dm-fixed: white text/icon sitting directly on the photo scrim */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -197,7 +197,7 @@
 }
 .prof-avatar-overlay:hover:not(:disabled),
 .prof-avatar-overlay:focus-visible {
-  background: rgba(0, 0, 0, .6);
+  background: rgba(0, 0, 0, .6); /* dm-fixed: dark scrim over a user photo of unknown brightness */
 }
 .prof-avatar-overlay:disabled { cursor: default; }
 .prof-avatar-overlay .prof-pill-spinner { width: 18px; height: 18px; border-width: 2.5px; }
@@ -490,9 +490,9 @@
   height: 6px;
   margin-top: 2px;
 }
-.prof-badge-fill {
+.prof-badge-fill { /* dm-fixed: brand gold gradient fill, fixed in both themes */
   height: 100%;
-  background: linear-gradient(90deg, #e8c84a, #c49a28);
+  background: linear-gradient(90deg, #e8c84a, #c49a28); /* dm-fixed: brand gold gradient fill */
   border-radius: 50px;
   transition: width .4s ease;
 }
@@ -712,9 +712,9 @@
   background: var(--th-card);
 }
 
-.ic-img {
+.ic-img { /* dm-fixed: photo-placeholder gradient, fixed in both themes */
   height: 80px;
-  background: linear-gradient(135deg, #2d2415 0%, #1e1b18 100%);
+  background: linear-gradient(135deg, #2d2415 0%, #1e1b18 100%); /* dm-fixed: photo-placeholder gradient */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1051,11 +1051,11 @@
   gap: 10px;
 }
 
-.suggest-avatar {
+.suggest-avatar { /* dm-fixed: brand gold gradient avatar fallback, fixed in both themes */
   flex-shrink: 0;
   width: 42px; height: 42px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #e8c84a, #c49a28);
+  background: linear-gradient(135deg, #e8c84a, #c49a28); /* dm-fixed: brand gold gradient avatar fallback */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1315,7 +1315,7 @@
 .mp-ph-name { font-weight: 600; font-size: .9rem; color: var(--th-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp-ph-meta { font-size: .78rem; color: var(--th-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp-ph-status { font-family: 'DM Sans', sans-serif; font-size: .78rem; color: var(--th-muted); white-space: nowrap; }
-.mp-ph-join { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: 999px; background: linear-gradient(115deg, #e8c84a, #c49a28); color: #241a07; font: 600 .8rem 'DM Sans', sans-serif; text-decoration: none; flex: none; }
+.mp-ph-join { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: 999px; background: linear-gradient(115deg, #e8c84a, #c49a28); color: #241a07; font: 600 .8rem 'DM Sans', sans-serif; text-decoration: none; flex: none; } /* dm-fixed: brand gold gradient CTA, fixed in both themes */
 .mp-ph-join:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
 .mp-posts { margin-bottom: 20px; }
 .mp-post-list { display: flex; flex-direction: column; gap: 14px; }

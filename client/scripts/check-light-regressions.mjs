@@ -76,6 +76,11 @@ const CSS_FILES = [
   'client/src/styles/apply-role-sheet.css',
   'client/src/styles/hive-requests.css',
   'client/src/styles/hive-media.css',
+  'client/src/styles/signup.css',
+  'client/src/styles/auth-simple.css',
+  'client/src/styles/truehive-brand.css',
+  'client/src/styles/settings-nav.css',
+  'client/src/styles/settings-billing.css',
 ];
 
 // Token-defining files: their *light* (:root, not :root[data-theme="dark"])

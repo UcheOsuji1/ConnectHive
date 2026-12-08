@@ -185,7 +185,7 @@
 .sf-modal-btn--primary:hover:not(:disabled) { filter: brightness(.9); }
 .sf-modal-btn--danger {
   background: var(--th-danger);
-  color: #fff;
+  color: #fff; /* dm-fixed: fixed white text on the solid danger-fill, matches the fixed danger-action button text pattern elsewhere (myhives.css .mhp-restore-btn, hive-members.css) */
 }
 .sf-modal-btn--danger:hover:not(:disabled) { filter: brightness(.85); }
 .sf-modal-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -206,8 +206,8 @@
 }
 .sf-toast {
   padding: 10px 18px;
-  background: #17120a;
-  color: #f3ecdd;
+  background: var(--th-text);
+  color: var(--th-bg);
   border-radius: 10px;
   font-size: 0.84rem;
   font-family: 'DM Sans', system-ui, sans-serif;

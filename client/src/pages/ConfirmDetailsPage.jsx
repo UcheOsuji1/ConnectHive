@@ -77,13 +77,13 @@ export default function ConfirmDetailsPage() {
             onChange={e => setDob(e.target.value)}
             autoComplete="bday"
           />
-          <span style={{ fontSize: '11.5px', color: '#9a8c72', marginTop: '4px', display: 'block' }}>
+          <span style={{ fontSize: '11.5px', color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', marginTop: '4px', display: 'block' }}>
             You must be at least {MIN_AGE} years old to use TrueHive.
           </span>
         </div>
 
         {error && (
-          <p style={{ margin: '12px 0 0', fontSize: '12.5px', color: '#c0512a', textAlign: 'left' }}>
+          <p style={{ margin: '12px 0 0', fontSize: '12.5px', color: 'var(--th-danger)', textAlign: 'left' }}>
             {error}
           </p>
         )}

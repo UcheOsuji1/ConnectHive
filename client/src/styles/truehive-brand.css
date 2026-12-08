@@ -13,6 +13,7 @@
 
 /* ── "Hive" — gold gradient, both variants ────────────────────────────────── */
 .th-wordmark .th-hive {
+  /* dm-fixed: brand wordmark, stays the same regardless of theme */
   background: linear-gradient(135deg, #F2D89A 0%, #E8C56A 25%, #C9A24A 55%, #D4B267 80%, #9A7830 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -21,14 +22,14 @@
 
 /* ── dark variant: "True" in white with a gold outline ───────────────────── */
 .th-wordmark--dark .th-true {
-  color: #FFFFFF;
+  color: #FFFFFF; /* dm-fixed: brand wordmark, stays the same regardless of theme */
   -webkit-text-stroke: 0.6px var(--gold);
   paint-order: stroke fill;
 }
 
 /* ── light variant: "True" in charcoal with a gold outline ───────────────── */
 .th-wordmark--light .th-true {
-  color: var(--charcoal);
+  color: var(--charcoal); /* dm-fixed: brand wordmark, stays the same regardless of theme — public palette var, intentionally kept everywhere this mark appears */
   -webkit-text-stroke: 0.6px var(--gold);
   paint-order: stroke fill;
 }

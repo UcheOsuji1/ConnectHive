@@ -1,8 +1,8 @@
 /* Prompt 92 — /settings/billing */
 
-.setbill-plan-card {
-  background: linear-gradient(150deg, #2a1f0e, #17110a 70%);
-  color: #f5f0e8;
+.setbill-plan-card { /* dm-fixed: fixed dark-gold premium plan-card chrome, stays dark regardless of page theme (matches the brand's always-dark card treatment, e.g. hive.css .hive-dark-card) */
+  background: linear-gradient(150deg, #2a1f0e, #17110a 70%); /* dm-fixed: premium plan-card chrome */
+  color: #f5f0e8; /* dm-fixed: premium plan-card chrome */
   border-radius: 28px;
   padding: 32px 36px;
   display: grid;
@@ -20,7 +20,7 @@
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #e8c84a;
+  color: #e8c84a; /* dm-fixed: sits on the fixed dark premium plan-card above, stays fixed with it */
 }
 .setbill-plan-pill {
   font-size: 12px;
@@ -30,8 +30,8 @@
   text-transform: none;
   letter-spacing: normal;
 }
-.setbill-gold-text {
-  background: linear-gradient(100deg, #f3d77a, #c49a28 55%, #a67c1c);
+.setbill-gold-text { /* dm-fixed: brand gold gradient text, sits on the fixed dark premium plan-card above */
+  background: linear-gradient(100deg, #f3d77a, #c49a28 55%, #a67c1c); /* dm-fixed: brand gold gradient text */
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -50,13 +50,13 @@
   display: inline-flex;
   align-items: center;
 }
-.setbill-btn--gold { background: var(--th-highlight); color: #17120a; }
-.setbill-btn--outline { border: 1px solid rgba(245, 240, 232, 0.3); color: #f5f0e8; background: transparent; }
-.setbill-btn--text { color: #cfc6b6; background: transparent; padding: 13px 6px; }
+.setbill-btn--gold { background: var(--th-highlight); color: #17120a; } /* dm-fixed: fixed dark text pairs with the gold-fill CTA background regardless of theme, matches the brand gold CTA text convention */
+.setbill-btn--outline { border: 1px solid rgba(245, 240, 232, 0.3); color: #f5f0e8; background: transparent; } /* dm-fixed: sits on the fixed dark premium plan-card, stays fixed with it */
+.setbill-btn--text { color: #cfc6b6; background: transparent; padding: 13px 6px; } /* dm-fixed: sits on the fixed dark premium plan-card, stays fixed with it */
 .setbill-btn[disabled] { opacity: 0.6; cursor: default; }
 
-.setbill-plan-meters {
-  background: rgba(245, 240, 232, 0.06);
+.setbill-plan-meters { /* dm-fixed: sits on the fixed dark premium plan-card, stays fixed with it */
+  background: rgba(245, 240, 232, 0.06); /* dm-fixed: subtle tint on the fixed dark premium plan-card */
   border-radius: 20px;
   padding: 22px 24px;
   display: flex;
@@ -111,7 +111,7 @@
 .stn-billing .bill-root a { color: var(--th-gold); }
 .stn-billing .bill-price small { color: var(--th-muted); }
 .stn-billing .bill-btn.bill-secondary { color: var(--th-text); border-color: var(--th-input-border); }
-.stn-billing .bill-btn:not(.bill-secondary) { background: var(--th-highlight); color: #17120a; }
+.stn-billing .bill-btn:not(.bill-secondary) { background: var(--th-highlight); color: #17120a; } /* dm-fixed: fixed dark text pairs with the gold-fill CTA background regardless of theme, matches the brand gold CTA text convention */
 .stn-billing :is(.bill-btn.bill-secondary, .setbill-state-card button):hover:not(:disabled) {
   background: var(--th-hover);
 }

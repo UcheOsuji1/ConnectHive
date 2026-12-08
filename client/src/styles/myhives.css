@@ -81,13 +81,13 @@
   margin: 0;
 }
 
-.mhp-create-btn {
+.mhp-create-btn { /* dm-fixed: brand gold gradient CTA, fixed in both themes (see hive.css .mh-create-btn) */
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 11px 22px;
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #17120a;
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient CTA */
+  color: #17120a; /* dm-fixed: brand gold gradient CTA text */
   font-family: 'DM Sans', sans-serif;
   font-size: 0.875rem;
   font-weight: 700;
@@ -99,10 +99,10 @@
 }
 .mhp-create-btn:hover { opacity: 0.88; }
 
-.mhp-create-used {
+.mhp-create-used { /* dm-fixed: dark tint chip sits on the fixed gold CTA above, must stay fixed with it */
   font-size: 0.72rem;
   font-weight: 600;
-  background: rgba(23, 18, 10, 0.15);
+  background: rgba(23, 18, 10, 0.15); /* dm-fixed: tint over the fixed gold CTA */
   padding: 3px 8px;
   border-radius: 999px;
 }
@@ -360,13 +360,13 @@
   flex-wrap: wrap;
 }
 
-.mhp-empty-primary {
+.mhp-empty-primary { /* dm-fixed: brand gold gradient CTA, fixed in both themes (see hive.css .mh-create-btn) */
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 10px 22px;
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #17120a;
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient CTA */
+  color: #17120a; /* dm-fixed: brand gold gradient CTA text */
   font-family: 'DM Sans', sans-serif;
   font-size: 0.875rem;
   font-weight: 700;
@@ -429,13 +429,13 @@
   color: var(--th-muted);
 }
 
-.mhp-se-btn {
+.mhp-se-btn { /* dm-fixed: brand gold gradient CTA, fixed in both themes (see hive.css .mh-create-btn) */
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 7px 16px;
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #17120a;
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient CTA */
+  color: #17120a; /* dm-fixed: brand gold gradient CTA text */
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
   font-weight: 700;
@@ -502,7 +502,7 @@
   flex-shrink: 0;
   transition: background 0.15s, color 0.15s;
 }
-.mhp-restore-btn:hover:not(:disabled) { background: var(--th-danger); color: #fff; }
+.mhp-restore-btn:hover:not(:disabled) { background: var(--th-danger); color: #fff; } /* dm-fixed: fixed white text on the solid danger-fill hover, matches the fixed danger-action button text pattern elsewhere (hive-members.css) */
 .mhp-restore-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ── No-hive rail (zero state) ─────────────────────────────────────────────────── */
