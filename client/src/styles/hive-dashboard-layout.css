@@ -95,38 +95,38 @@
   border-radius: 12px;
   background-size: cover;
   background-position: center;
-  background-color: #241a08;
+  background-color: #241a08; /* dm-fixed: rail chrome — cover placeholder on the fixed charcoal identity rail, stays dark in both themes */
   position: relative;
 }
-.hdl-ident-cover--fallback {
+.hdl-ident-cover--fallback { /* dm-fixed: rail chrome — no-photo cover art is a fixed dark-to-gold gradient in both themes */
   background-image: linear-gradient(135deg, #17120a 0%, #2d200a 55%, #c49a28 190%);
 }
 
-.hdl-ident-edit {
+.hdl-ident-edit { /* dm-fixed: rail chrome — edit button sits on the cover photo/fixed charcoal rail, stays constant in both themes */
   position: absolute; top: 8px; right: 8px;
   width: 28px; height: 28px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  border: 1px solid rgba(255,255,255,.28);
-  background: rgba(23,18,10,.62);
-  color: #f3ead5; cursor: pointer; padding: 0;
+  border: 1px solid rgba(255,255,255,.28); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: rgba(23,18,10,.62); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: #f3ead5; cursor: pointer; padding: 0; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   backdrop-filter: blur(3px);
 }
-.hdl-ident-edit:hover:not(:disabled) { background: rgba(23,18,10,.85); border-color: var(--hdl-gold); }
+.hdl-ident-edit:hover:not(:disabled) { background: rgba(23,18,10,.85); border-color: var(--hdl-gold); } /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
 .hdl-ident-edit:disabled { opacity: .6; cursor: default; }
 .hdl-ident-edit:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
-.hdl-ident-edit-wait {
+.hdl-ident-edit-wait { /* dm-fixed: rail chrome — spinner on the fixed charcoal rail, stays constant in both themes */
   width: 12px; height: 12px; border-radius: 50%;
-  border: 2px solid rgba(243,234,213,.35); border-top-color: #f3ead5;
+  border: 2px solid rgba(243,234,213,.35); border-top-color: #f3ead5; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   animation: hdl-spin .8s linear infinite;
 }
 @keyframes hdl-spin { to { transform: rotate(360deg); } }
 
 /* Crest overlaps the cover's bottom-left corner, as in the concept. */
-.hdl-ident-crest {
+.hdl-ident-crest { /* dm-fixed: rail chrome — crest frame on the fixed charcoal rail, stays constant in both themes */
   position: absolute; left: 10px; bottom: -22px;
   width: 56px; height: 56px; border-radius: 14px;
-  background: #241a08; border: 2px solid rgba(196,154,40,.75);
+  background: #241a08; border: 2px solid rgba(196,154,40,.75); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   display: flex; align-items: center; justify-content: center;
   overflow: visible;
 }
@@ -135,41 +135,41 @@
 .hdl-ident-crest-img {
   width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block;
 }
-.hdl-ident-crest-edit {
+.hdl-ident-crest-edit { /* dm-fixed: rail chrome — gold badge + dark text, fixed in both themes like the gold-gradient buttons */
   position: absolute; right: -6px; bottom: -6px;
   width: 22px; height: 22px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: var(--hdl-gold); color: #17120a;
+  background: var(--hdl-gold); color: #17120a; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   border: 2px solid var(--hdl-charcoal);
 }
 
-.hdl-ident-error {
-  background: rgba(192,81,42,.18); border: 1px solid rgba(192,81,42,.4);
-  color: #f0b9a4; border-radius: 8px; padding: 7px 9px;
+.hdl-ident-error { /* dm-fixed: rail chrome — error banner on the fixed charcoal rail, stays constant in both themes */
+  background: rgba(192,81,42,.18); border: 1px solid rgba(192,81,42,.4); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: #f0b9a4; border-radius: 8px; padding: 7px 9px; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   font-size: .72rem; margin-bottom: 10px;
 }
 
-.hdl-ident-name {
+.hdl-ident-name { /* dm-fixed: rail chrome — ivory text on the fixed charcoal rail, stays constant in both themes */
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 1.45rem; font-weight: 600; line-height: 1.15;
-  color: #f3ead5; margin: 0 0 9px;
+  color: #f3ead5; margin: 0 0 9px; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
 }
 
 .hdl-ident-meta { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
-.hdl-ident-meta-row {
+.hdl-ident-meta-row { /* dm-fixed: rail chrome — muted ivory text on the fixed charcoal rail, stays constant in both themes */
   display: flex; align-items: center; gap: 7px;
-  font-size: .76rem; color: rgba(212,198,168,.72);
+  font-size: .76rem; color: rgba(212,198,168,.72); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   font-family: 'DM Sans', system-ui, sans-serif;
 }
-.hdl-ident-meta-row svg { flex-shrink: 0; color: rgba(196,154,40,.85); }
+.hdl-ident-meta-row svg { flex-shrink: 0; color: rgba(196,154,40,.85); } /* dm-fixed: rail chrome — fixed gold accent on the charcoal rail */
 .hdl-ident-meta-row span {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.hdl-ident-chips {
+.hdl-ident-chips { /* dm-fixed: rail chrome — divider on the fixed charcoal rail, stays constant in both themes */
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
   padding-bottom: 14px; margin-bottom: 4px;
-  border-bottom: 1px solid rgba(255,255,255,.08);
+  border-bottom: 1px solid rgba(255,255,255,.08); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
 }
 
 /* ── Role badge + Hive code, restyled for the dark rail ──────────────────── */
@@ -180,39 +180,39 @@
   text-transform: uppercase;
   font-family: 'DM Sans', system-ui, sans-serif;
 }
-.hdl-badge-owner  { background: var(--hdl-gold-dim); color: var(--hdl-gold); border: 1px solid rgba(196,154,40,.35); }
-.hdl-badge-admin  { background: rgba(93,202,165,.15); color: #5dcaa5; border: 1px solid rgba(93,202,165,.3); }
-.hdl-badge-member { background: rgba(255,255,255,.08); color: rgba(200,185,155,.75); border: 1px solid rgba(255,255,255,.12); }
+.hdl-badge-owner  { background: var(--hdl-gold-dim); color: var(--hdl-gold); border: 1px solid rgba(196,154,40,.35); } /* dm-fixed: rail chrome — fixed gold badge on the charcoal rail */
+.hdl-badge-admin  { background: rgba(93,202,165,.15); color: #5dcaa5; border: 1px solid rgba(93,202,165,.3); } /* dm-fixed: rail chrome — fixed teal admin badge, matches hive-chat.css's admin-badge teal */
+.hdl-badge-member { background: rgba(255,255,255,.08); color: rgba(200,185,155,.75); border: 1px solid rgba(255,255,255,.12); } /* dm-fixed: rail chrome — fixed badge on the charcoal rail */
 
-.hdl-hive-code {
+.hdl-hive-code { /* dm-fixed: rail chrome — fixed gold chip on the charcoal rail */
   position: relative;
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 8px; border-radius: 999px;
-  background: rgba(196,154,40,.1);
-  border: 1px solid rgba(196,154,40,.3);
+  background: rgba(196,154,40,.1); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  border: 1px solid rgba(196,154,40,.3); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   color: var(--hdl-gold);
   font-size: .64rem; font-weight: 600; letter-spacing: .04em;
   font-family: 'DM Sans', system-ui, sans-serif;
   cursor: pointer;
 }
-.hdl-hive-code:hover { background: rgba(196,154,40,.2); border-color: rgba(196,154,40,.6); }
+.hdl-hive-code:hover { background: rgba(196,154,40,.2); border-color: rgba(196,154,40,.6); } /* dm-fixed: rail chrome */
 .hdl-hive-code:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 .hdl-hive-code svg { flex-shrink: 0; }
-.hdl-hive-code-copied {
+.hdl-hive-code-copied { /* dm-fixed: rail chrome — fixed-dark "Copied" tooltip, stays constant in both themes */
   position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%);
-  background: #17120a; color: #f3ead5; border: 1px solid rgba(255,255,255,.14);
+  background: #17120a; color: #f3ead5; border: 1px solid rgba(255,255,255,.14); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   border-radius: 6px; padding: 3px 7px; font-size: .6rem; white-space: nowrap; z-index: 5;
 }
 
 /* ── Per-Hive notification preferences bell (Prompt 58) ──────────────────── */
 .hnp-wrap { position: relative; display: inline-flex; }
-.hnp-bell {
+.hnp-bell { /* dm-fixed: rail chrome — bell button on the charcoal rail, stays constant in both themes */
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; border-radius: 999px;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
-  color: rgba(212,198,168,.85); cursor: pointer; padding: 0;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: rgba(212,198,168,.85); cursor: pointer; padding: 0; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
 }
-.hnp-bell:hover { background: rgba(255,255,255,.14); color: #fff; }
+.hnp-bell:hover { background: rgba(255,255,255,.14); color: #fff; } /* dm-fixed: rail chrome */
 .hnp-bell:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
 .hnp-panel {
@@ -241,12 +241,12 @@
 .hnp-hint { font-size: .68rem; color: var(--hdl-muted2); margin: 12px 0 0; line-height: 1.5; }
 
 /* Decorative tail — a heavily darkened cover instead of flat charcoal. */
-.hdl-rail-wash {
+.hdl-rail-wash { /* dm-fixed: rail chrome — decorative mask on the charcoal rail; #000 here is a mask opacity stop, not a displayed color */
   position: absolute; left: 0; right: 0; bottom: 0; height: 190px;
   background-size: cover; background-position: center;
   opacity: .16; pointer-events: none; z-index: 0;
-  mask-image: linear-gradient(to bottom, transparent, #000 70%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  mask-image: linear-gradient(to bottom, transparent, #000 70%); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome — mask alpha stop, not a displayed color */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome — mask alpha stop, not a displayed color */
 }
 
 .hdl-nav-group {
@@ -259,16 +259,16 @@
   z-index: 1;
 }
 
-.hdl-nav-section-label {
+.hdl-nav-section-label { /* dm-fixed: rail chrome — fixed gold label on the charcoal rail */
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(196,154,40,.6);
+  color: rgba(196,154,40,.6); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   padding: 12px 8px 5px;
 }
 
-.hdl-nav-item {
+.hdl-nav-item { /* dm-fixed: rail chrome — nav row text on the charcoal rail, stays constant in both themes */
   position: relative;
   display: flex;
   align-items: center;
@@ -277,7 +277,7 @@
   padding: 8px 12px;
   border-radius: 9px;
   font-size: 0.86rem;
-  color: rgba(212,198,168,.78);
+  color: rgba(212,198,168,.78); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   text-decoration: none;
   font-family: 'DM Sans', system-ui, sans-serif;
   transition: background 0.12s, color 0.12s;
@@ -286,25 +286,25 @@
 .hdl-nav-ico { flex-shrink: 0; opacity: .85; }
 
 /* ── "Finish setting up" — reachable until the onboarding checklist is done ── */
-.hdl-finish-setup {
+.hdl-finish-setup { /* dm-fixed: rail chrome — fixed gold banner on the charcoal rail, stays constant in both themes */
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 2px 14px 10px;
   padding: 9px 12px;
   border-radius: 9px;
-  background: rgba(196, 154, 40, 0.14);
-  border: 1px solid rgba(196, 154, 40, 0.35);
-  color: #e8c84a;
+  background: rgba(196, 154, 40, 0.14); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  border: 1px solid rgba(196, 154, 40, 0.35); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: #e8c84a; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
 }
-.hdl-finish-setup:hover { background: rgba(196, 154, 40, 0.22); }
+.hdl-finish-setup:hover { background: rgba(196, 154, 40, 0.22); } /* dm-fixed: rail chrome */
 .hdl-finish-setup-icon { flex-shrink: 0; }
 
 /* ── Manage Hive: owner/admin sections collapsed behind one entry ─────────── */
-.hdl-manage-toggle {
+.hdl-manage-toggle { /* dm-fixed: rail chrome — toggle text on the charcoal rail, stays constant in both themes */
   display: flex;
   align-items: center;
   gap: 6px;
@@ -316,12 +316,12 @@
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 0.86rem;
   min-height: 42px;
-  color: rgba(212,198,168,.78);
+  color: rgba(212,198,168,.78); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
 /* Matches .hdl-nav-item:hover / .hdl-nav-active on the charcoal rail. */
-.hdl-manage-toggle:hover { background: rgba(255,255,255,.06); color: #f3ead5; }
+.hdl-manage-toggle:hover { background: rgba(255,255,255,.06); color: #f3ead5; } /* dm-fixed: rail chrome */
 .hdl-manage-toggle:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: -2px; }
 .hdl-manage-toggle--active { color: var(--hdl-gold); font-weight: 600; }
 
@@ -334,13 +334,13 @@
 
 /* Indented so the sections read as children of Manage Hive rather than as
    more top-level destinations. */
-.hdl-manage-list {
+.hdl-manage-list { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-left: 10px;
   padding-left: 8px;
-  border-left: 1px solid rgba(255,255,255,.12);
+  border-left: 1px solid rgba(255,255,255,.12); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
 }
 /* An author `display` declaration beats the UA stylesheet's [hidden] rule, so
    without this the group renders expanded even when hidden={true}. */
@@ -349,16 +349,16 @@
 @media (prefers-reduced-motion: reduce) {
   .hdl-manage-chev { transition: none; }
 }
-.hdl-nav-item:hover:not(.hdl-nav-soon) {
+.hdl-nav-item:hover:not(.hdl-nav-soon) { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   background: rgba(255,255,255,.06);
-  color: #f3ead5;
+  color: #f3ead5; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
 }
 .hdl-nav-item:focus-visible,
 .hdl-manage-toggle:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: -2px; }
 /* Gold-tinted fill, gold left bar, ivory text — as in the concept. */
-.hdl-nav-active {
+.hdl-nav-active { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   background: rgba(196,154,40,.16) !important;
-  color: #f7efdc !important;
+  color: #f7efdc !important; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   font-weight: 600;
 }
 .hdl-nav-active .hdl-nav-ico { color: var(--hdl-gold); opacity: 1; }
@@ -372,27 +372,27 @@
   opacity: 0.6;
 }
 .hdl-nav-label { flex: 1; }
-.hdl-nav-badge {
+.hdl-nav-badge { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   font-size: 0.67rem;
   font-weight: 700;
   background: var(--hdl-gold);
-  color: #17120a;
+  color: #17120a; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   border-radius: 99px;
   padding: 1px 6px;
   min-width: 18px;
   text-align: center;
 }
-.hdl-nav-badge--danger {
+.hdl-nav-badge--danger { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   background: #b93636;
-  color: #fff;
+  color: #fff; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
 }
-.hdl-soon-pill {
+.hdl-soon-pill { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  background: rgba(255,255,255,.1);
-  color: rgba(212,198,168,.7);
+  background: rgba(255,255,255,.1); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: rgba(212,198,168,.7); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
   border-radius: 99px;
   padding: 1px 5px;
 }
@@ -400,15 +400,15 @@
 /* Pro Tip card */
 .hdl-pro-tip {
   margin-top: auto;
-  background: #fdf5e2;
-  border: 1.2px solid #f6ecd1;
+  background: color-mix(in srgb, var(--th-gold-fill) 12%, var(--th-card));
+  border: 1.2px solid color-mix(in srgb, var(--th-gold-fill) 15%, var(--th-card));
   border-radius: 10px;
   padding: 12px 14px;
 }
 .hdl-pro-tip-head {
   font-size: 0.73rem;
   font-weight: 700;
-  color: #78580f;
+  color: var(--th-gold);
   margin-bottom: 5px;
 }
 .hdl-pro-tip-body {
@@ -551,9 +551,16 @@
     margin-bottom: 0;
     padding: 0 12px 10px;
     overflow-x: auto;
+    /* Without this, the row's own nowrap min-content (below) pushes
+       .hdl-nav-group itself wider than .hdl-sidebar instead of scrolling
+       inside its own bounds — the same flex min-width:auto gotcha
+       .hdl-sidebar was already given min-width:0 for, one level down. At
+       390px this clipped the trailing tabs off the right edge with no way
+       to reach them. */
+    min-width: 0;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    border-bottom: 1px solid rgba(255,255,255,.1);
+    border-bottom: 1px solid rgba(255,255,255,.1); /* dm-fixed: rail chrome divider, fixed charcoal rail per file-top comment */
   }
   .hdl-nav-group::-webkit-scrollbar { display: none; }
   .hdl-nav-section-label { display: none; }

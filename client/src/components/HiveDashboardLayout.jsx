@@ -494,6 +494,9 @@ function PublicHiveView({ hive, hiveId }) {
             <FollowButton hiveId={hive.hive_id} initialFollowing={hive.is_following} />
             <Link to="/my-hive" className="dhp-private-back">← Back to My Hives</Link>
             <button type="button" onClick={() => setShowReport(true)}
+              // dm-fixed: nested in .hive-dark-card, the pre-approved always-dark
+              // exception (see hive.css's .dhp-posts-empty-title etc.) — keep the
+              // literal, a --th-* token would go unreadable on this fixed-dark card in light mode.
               style={{ background: 'none', border: 'none', color: '#8a8070', fontSize: '0.8rem',
                        textDecoration: 'underline', cursor: 'pointer', marginTop: 4 }}>
               Report this Hive
@@ -555,6 +558,8 @@ function PublicHiveView({ hive, hiveId }) {
                 viewerFits={hive.viewer_fits !== false} genderPolicy={hive.gender_policy}
               />
               <button type="button" onClick={() => setShowReport(true)}
+                // dm-fixed: nested in .hive-dark-card, the pre-approved always-dark
+                // exception — keep the literal (same as hive.css's dhp- family).
                 style={{ background: 'none', border: 'none', color: '#8a8070', fontSize: '0.78rem',
                          textDecoration: 'underline', cursor: 'pointer' }}>
                 Report this Hive
@@ -572,6 +577,10 @@ function PublicHiveView({ hive, hiveId }) {
         <div className="dhp-body">
           <div>
             {tab === 'Posts' && (
+              // dm-fixed: everything below is nested in .hive-dark-card, the
+              // pre-approved always-dark exception (same literals as hive.css's
+              // dhp-/hrt- card family) — keep them, a --th-* token would go
+              // unreadable on this fixed-dark card in light mode.
               <div className="hive-dark-card">
                 {postsL ? <div style={{ padding: 20, color: '#8a8070' }}>Loading…</div>
                   : posts.length === 0 ? <div className="dhp-posts-empty"><div className="dhp-posts-empty-title">No posts yet.</div></div>
@@ -661,6 +670,10 @@ function PublicHiveView({ hive, hiveId }) {
                   </div>
                 )}
                 <div className="hive-dark-card" style={{ padding: 20 }}>
+                  {/* dm-fixed: nested in .hive-dark-card, the pre-approved always-dark
+                      exception — #8a8070/#f0e8d8 are the same literals hive.css already
+                      uses for this card family (e.g. .dro-fact-k / .dro-fact-v); a
+                      --th-* token would go unreadable on this fixed-dark card in light mode. */}
                   {[{ label: 'Pinned Goal', value: hive.pinned_goal }, { label: 'Ground Rules', value: hive.ground_rules }, { label: 'Icebreaker', value: hive.icebreaker }]
                     .filter(s => s.value).map(s => (
                       <div key={s.label} style={{ marginBottom: 16 }}>
