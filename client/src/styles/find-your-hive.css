@@ -96,7 +96,7 @@
 .mkart { margin-top: 16px; position: relative; height: 74px; display: flex; align-items: flex-start; justify-content: center; }
 .mkart::after {
   content: ''; position: absolute; bottom: 0; left: 50%; translate: -50% 0; width: 150px; height: 46px;
-  background: radial-gradient(ellipse at center, rgba(201,162,74,.18), rgba(201,162,74,0) 70%);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--th-highlight) 18%, transparent), rgba(201,162,74,0) 70%); /* dm-fixed: trailing stop is alpha-0, its RGB never renders; kept literal so it matches the pre-existing output exactly */
 }
 .mkart svg { width: 52px; height: 52px; stroke: var(--th-gold); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; position: relative; z-index: 2; }
 
@@ -149,7 +149,7 @@
 .hexout {
   width: 100%; height: 100%; display: block; border: 0; padding: 1.5px; margin: 0; cursor: pointer;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: rgba(201,162,74,.26); transition: background .22s ease;
+  background: color-mix(in srgb, var(--th-highlight) 26%, transparent); transition: background .22s ease;
   font: inherit; color: inherit;
 }
 .cellw:hover .hexout, .hexout.on { background: var(--gold); }
@@ -159,12 +159,14 @@
   width: 100%; height: 100%; position: relative; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  /* dm-fixed: photo-placeholder gradient family, fixed dark backdrop behind a hex photo/no-photo tile */
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(201,162,74,.16) 0%, rgba(201,162,74,0) 55%),
     linear-gradient(170deg, #2A2420 0%, #1C1815 55%, #141110 100%);
   transition: background .22s ease;
 }
 .cellw:hover .hexin, .hexout.on .hexin {
+  /* dm-fixed: photo-placeholder gradient family, fixed dark backdrop on hover/selected */
   background:
     radial-gradient(120% 90% at 50% 0%, rgba(201,162,74,.30) 0%, rgba(201,162,74,0) 58%),
     linear-gradient(170deg, #332B24 0%, #221D18 55%, #181412 100%);
@@ -172,17 +174,20 @@
 
 /* Photo layers preserve existing honeycomb geometry and animations. */
 .hex-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; z-index: 0; pointer-events: none; user-select: none; }
+/* dm-fixed: dark scrim over a hex photo */
 .hex-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,17,16,.16), rgba(20,17,16,.68) 48%, rgba(20,17,16,.78)); z-index: 1; pointer-events: none; transition: background .22s ease; }
 /* Darker on hover/selected so the revealed description stays readable. */
 .cellw:hover .hex-scrim, .hexout.on .hex-scrim, .hexout:focus-visible .hex-scrim {
+  /* dm-fixed: dark scrim over a hex photo, hover/selected */
   background: linear-gradient(180deg, rgba(20,17,16,.42), rgba(20,17,16,.80) 45%, rgba(20,17,16,.88));
 }
 .hex-photo ~ .ic { filter: drop-shadow(0 1px 4px rgba(0,0,0,.85)); }
-.hex-photo ~ .ds { color: rgba(255,255,255,.9); text-shadow: 0 1px 4px rgba(0,0,0,.85); }
+.hex-photo ~ .ds { color: rgba(255,255,255,.9); text-shadow: 0 1px 4px rgba(0,0,0,.85); } /* dm-fixed: white text directly on a hex photo */
 
 .hexin .ic { width: 32px; height: 32px; stroke: var(--gold); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; position: relative; z-index: 2; }
-.hexin .nm { text-shadow: 0 2px 8px rgba(0,0,0,.9); color: #fff; font: 600 19px 'Cormorant Garamond', serif; text-align: center; padding: 0 34px; position: relative; z-index: 2; }
+.hexin .nm { text-shadow: 0 2px 8px rgba(0,0,0,.9); color: #fff; font: 600 19px 'Cormorant Garamond', serif; text-align: center; padding: 0 34px; position: relative; z-index: 2; } /* dm-fixed: white text on the fixed-dark hex backdrop/photo */
 .hexin .ds {
+  /* dm-fixed: white text on the fixed-dark hex backdrop/photo */
   color: rgba(255,255,255,.72); font: 400 12.5px/1.4 'DM Sans', sans-serif; text-align: center; padding: 0 42px;
   max-height: 0; opacity: 0; overflow: hidden; transition: max-height .25s ease, opacity .25s ease; position: relative; z-index: 2;
 }
@@ -197,6 +202,7 @@
 .hexpad { transition: translate .22s ease, scale .22s ease, opacity .22s ease, filter .22s ease; }
 .hexout.on, .cellw:hover .hexout.on {
   padding: 3px;
+  /* dm-fixed: brand gold gradient family, fixed selected-hex frame */
   background: linear-gradient(160deg, #e8c84a 0%, #c49a28 50%, #8a6510 100%);
 }
 .hexpad.on { scale: 1.04; filter: drop-shadow(0 0 14px rgba(196,154,40,.55)); }
@@ -207,11 +213,12 @@
 
 .hex-check {
   position: absolute; top: 12%; left: 50%; translate: -50% 0; z-index: 3;
-  width: 24px; height: 24px; border-radius: 50%; background: #c49a28;
+  width: 24px; height: 24px; border-radius: 50%; background: var(--th-gold-fill);
   box-shadow: 0 0 0 2px #fff; display: flex; align-items: center; justify-content: center;
 }
-.hex-check svg { width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.hex-check svg { width: 14px; height: 14px; stroke: var(--th-on-gold-fill); fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .hex-sel-lb {
+  /* dm-fixed: brand gold text on the fixed-dark hex backdrop/photo */
   position: relative; z-index: 2; color: #e8c84a;
   font: 700 10px 'DM Sans', sans-serif; letter-spacing: .18em;
   text-shadow: 0 1px 4px rgba(0,0,0,.85);
@@ -313,7 +320,7 @@
     display: block;
     clip-path: polygon(var(--tip) 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, var(--tip) 100%, 0 50%);
   }
-  .hexbar-frame { padding: 2px; background: rgba(201,162,74,.38); transition: background .22s ease, scale .15s ease, opacity .22s ease; }
+  .hexbar-frame { padding: 2px; background: color-mix(in srgb, var(--th-highlight) 38%, transparent); transition: background .22s ease, scale .15s ease, opacity .22s ease; }
   .hexbar.on .hexbar-frame { padding: 3px; background: var(--gold); }
   /* The glow sits on the unclipped button so it follows the clipped frame. */
   .hexbar { transition: opacity .22s ease, filter .22s ease; }
@@ -323,19 +330,22 @@
   .hexbar:active .hexbar-frame { scale: .985; }
   .hexbar-in {
     position: relative; overflow: hidden; height: 64px; display: flex; align-items: center; gap: 12px;
+    /* dm-fixed: photo-placeholder gradient family, fixed dark backdrop behind a hexbar photo/no-photo tile */
     padding: 0 calc(var(--tip) + 10px); background: #1C1815;
   }
   .hexbar-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; user-select: none; }
   .hexbar-scrim {
     position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: background .22s ease;
+    /* dm-fixed: dark scrim over a hexbar photo */
     background: linear-gradient(90deg, rgba(20,17,16,.84) 0%, rgba(20,17,16,.62) 55%, rgba(20,17,16,.42) 100%);
   }
-  .hexbar.on .hexbar-scrim { background: linear-gradient(90deg, rgba(20,17,16,.88) 0%, rgba(20,17,16,.7) 55%, rgba(20,17,16,.5) 100%); }
+  .hexbar.on .hexbar-scrim { background: linear-gradient(90deg, rgba(20,17,16,.88) 0%, rgba(20,17,16,.7) 55%, rgba(20,17,16,.5) 100%); } /* dm-fixed: dark scrim over a hexbar photo, selected */
   .hexbar-ic, .hexbar-text, .hexbar-check { position: relative; z-index: 2; }
   .hexbar-ic { flex: none; width: 24px; height: 24px; stroke: var(--gold); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
   .hexbar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .hexbar-nm { color: #fff; font: 600 18px/1.15 'Cormorant Garamond', serif; text-shadow: 0 1px 6px rgba(0,0,0,.9); }
+  .hexbar-nm { color: #fff; font: 600 18px/1.15 'Cormorant Garamond', serif; text-shadow: 0 1px 6px rgba(0,0,0,.9); } /* dm-fixed: white text on the fixed-dark hexbar backdrop/photo */
   .hexbar-ds {
+    /* dm-fixed: white text on the fixed-dark hexbar backdrop/photo */
     color: rgba(255,255,255,.88); font: 400 11.5px/1.3 'DM Sans', sans-serif; text-shadow: 0 1px 4px rgba(0,0,0,.85);
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   }

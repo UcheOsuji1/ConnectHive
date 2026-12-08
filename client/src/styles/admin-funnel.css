@@ -11,21 +11,21 @@
   font-weight: 600;
   padding: 6px 14px;
   border-radius: 20px;
-  border: 0.5px solid #d8c080;
-  background: #fff;
-  color: #8a6510;
+  border: 0.5px solid color-mix(in srgb, var(--th-highlight) 70%, var(--th-card) 30%);
+  background: var(--th-card);
+  color: var(--th-gold);
   cursor: pointer;
 }
 .admfn-range-btn--active {
-  background: #c49a28;
-  color: #fff;
-  border-color: #c49a28;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
+  border-color: var(--th-gold-fill);
 }
 
 .admfn-empty {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.9rem;
-  color: #8a8070;
+  color: var(--th-muted);
   padding: 24px;
   text-align: center;
 }
@@ -52,26 +52,26 @@
 }
 .admfn-bar-step-name {
   font-weight: 700;
-  color: #1e1b18;
+  color: var(--th-text);
 }
 .admfn-bar-count {
   font-weight: 700;
-  color: #8a6510;
+  color: var(--th-gold);
 }
 .admfn-bar-pct {
-  color: #8a8070;
+  color: var(--th-muted);
   font-size: 0.78rem;
 }
 
 .admfn-bar-track {
   height: 28px;
-  background: #f0ece4;
+  background: var(--th-raised);
   border-radius: 6px;
   overflow: hidden;
 }
 .admfn-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #c49a28, #e0bb52);
+  background: linear-gradient(90deg, var(--th-gold-fill), var(--th-highlight));
   border-radius: 6px;
   transition: width 0.4s ease;
   min-width: 4px;
@@ -84,11 +84,11 @@
   padding-left: 4px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.75rem;
-  color: #a89b7e;
+  color: color-mix(in srgb, var(--th-muted) 55%, var(--th-border) 45%);
 }
 
 .admfn-median {
-  color: #a89b7e;
+  color: color-mix(in srgb, var(--th-muted) 55%, var(--th-border) 45%);
   font-size: 0.75rem;
 }
 
@@ -100,11 +100,11 @@
   font-family: 'Cormorant Garamond', serif;
   font-size: 1.1rem;
   font-weight: 700;
-  color: #1e1b18;
+  color: var(--th-text);
   margin: 0 0 12px;
 }
 .admfn-stuck-group {
-  border: 1px solid #ebe1cd;
+  border: 1px solid var(--th-border);
   border-radius: 10px;
   margin-bottom: 10px;
   overflow: hidden;
@@ -115,21 +115,21 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: #fffdf7;
+  background: var(--th-card);
   border: none;
   cursor: pointer;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.88rem;
   font-weight: 600;
-  color: #1e1b18;
+  color: var(--th-text);
   text-align: left;
 }
 .admfn-stuck-count {
   font-weight: 400;
-  color: #8a8070;
+  color: var(--th-muted);
 }
 .admfn-stuck-chevron {
-  color: #8a8070;
+  color: var(--th-muted);
   font-size: 0.75rem;
 }
 .admfn-stuck-list {
@@ -141,23 +141,23 @@
   align-items: center;
   gap: 10px;
   padding: 8px 0;
-  border-top: 1px solid #f0ebe0;
+  border-top: 1px solid var(--th-border);
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
 }
 .admfn-stuck-row:first-child { border-top: none; }
 .admfn-stuck-name {
   font-weight: 600;
-  color: #1e1b18;
+  color: var(--th-text);
   min-width: 120px;
 }
 .admfn-stuck-meta {
-  color: #8a8070;
+  color: var(--th-muted);
   font-size: 0.78rem;
 }
 .admfn-stuck-empty {
   padding: 10px 0;
-  color: #8a8070;
+  color: var(--th-muted);
   font-size: 0.82rem;
 }
 

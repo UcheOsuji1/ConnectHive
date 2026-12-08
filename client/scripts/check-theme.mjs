@@ -65,6 +65,16 @@ const CONVERTED_FILES = [
   'client/src/styles/settings-nav.css',
   'client/src/styles/settings-billing.css',
   'client/src/styles/profile.css',
+  'client/src/styles/messages.css',
+  'client/src/styles/find-your-hive.css',
+  'client/src/styles/network.css',
+  'client/src/styles/onboarding-sequence.css',
+  'client/src/styles/onboarding-progress.css',
+  'client/src/styles/welcome.css',
+  'client/src/styles/admin-funnel.css',
+  'client/src/styles/admin-newsletter.css',
+  'client/src/styles/billing.css',
+  'client/src/styles/hive.css',
 ];
 
 // Shadows/filters are ambient depth cues, not surface/text/border color —

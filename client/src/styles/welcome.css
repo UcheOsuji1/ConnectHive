@@ -6,14 +6,14 @@
   align-items: center;
   justify-content: center;
   padding: calc(var(--nav-h, 72px) + 32px) 20px 48px;
-  background: #17120a;
+  background: #17120a; /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
 }
 
 .wlc-card {
   width: 100%;
   max-width: 440px;
-  background: #1E1810;
-  border: 1px solid rgba(200, 155, 44, 0.3);
+  background: #1E1810; /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
+  border: 1px solid rgba(200, 155, 44, 0.3); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   border-radius: 18px;
   padding: 48px 40px 40px;
   display: flex;
@@ -25,7 +25,7 @@
 
 .wlc-loading {
   font-size: 0.9rem;
-  color: rgba(200,185,155,0.5);
+  color: rgba(200,185,155,0.5); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   padding: 60px 40px;
 }
 
@@ -38,7 +38,7 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(200, 155, 44, 0.7);
+  color: rgba(200, 155, 44, 0.7); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
 }
 
 /* Main headline */
@@ -46,7 +46,7 @@
   font-family: 'Cormorant Garamond', 'Georgia', serif;
   font-size: 3rem;
   font-weight: 700;
-  color: #f0e8d8;
+  color: #f0e8d8; /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   margin: 0;
   line-height: 1;
   letter-spacing: -0.01em;
@@ -55,12 +55,12 @@
 /* Sub line */
 .wlc-sub {
   font-size: 1rem;
-  color: rgba(200, 185, 155, 0.75);
+  color: rgba(200, 185, 155, 0.75); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   text-align: center;
   margin: 0;
 }
 .wlc-hive-name {
-  color: #f0e8d8;
+  color: #f0e8d8; /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   font-weight: 600;
 }
 
@@ -74,12 +74,12 @@
 .wlc-rule {
   flex: 1;
   border: none;
-  border-top: 1px solid rgba(200, 155, 44, 0.2);
+  border-top: 1px solid rgba(200, 155, 44, 0.2); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   margin: 0;
 }
 .wlc-rule-text {
   font-size: 0.72rem;
-  color: rgba(200, 185, 155, 0.45);
+  color: rgba(200, 185, 155, 0.45); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   white-space: nowrap;
   text-align: center;
   letter-spacing: 0.02em;
@@ -88,9 +88,9 @@
 /* Credential strip */
 .wlc-credential {
   width: 100%;
-  border: 1px solid rgba(200, 155, 44, 0.25);
+  border: 1px solid rgba(200, 155, 44, 0.25); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   border-radius: 10px;
-  background: rgba(200, 155, 44, 0.05);
+  background: rgba(200, 155, 44, 0.05); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   overflow: hidden;
 }
 .wlc-cred-row {
@@ -101,19 +101,19 @@
 }
 .wlc-cred-divider {
   height: 1px;
-  background: rgba(200, 155, 44, 0.15);
+  background: rgba(200, 155, 44, 0.15); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
 }
 .wlc-cred-label {
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(200, 155, 44, 0.6);
+  color: rgba(200, 155, 44, 0.6); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
 }
 .wlc-cred-value {
   font-size: 0.86rem;
   font-weight: 600;
-  color: #e8ddc8;
+  color: #e8ddc8; /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   font-family: 'SF Mono', 'Fira Code', monospace;
   letter-spacing: 0.03em;
 }
@@ -134,13 +134,13 @@
   font-size: 0.9rem;
   font-weight: 700;
   border-radius: 9px;
-  background: #C89B2C;
-  color: #17120a;
+  background: #C89B2C; /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
+  color: #17120a; /* dm-fixed: pairs with the fixed gold button above */
   text-decoration: none;
   letter-spacing: 0.02em;
   transition: background 0.15s;
 }
-.wlc-btn-primary:hover { background: #b5891f; }
+.wlc-btn-primary:hover { background: #b5891f; } /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
 
 .wlc-btn-ghost {
   display: block;
@@ -149,14 +149,14 @@
   text-align: center;
   font-size: 0.85rem;
   border-radius: 9px;
-  border: 1px solid rgba(200, 155, 44, 0.2);
-  color: rgba(200, 185, 155, 0.6);
+  border: 1px solid rgba(200, 155, 44, 0.2); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
+  color: rgba(200, 185, 155, 0.6); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
   text-decoration: none;
   transition: border-color 0.15s, color 0.15s;
 }
 .wlc-btn-ghost:hover {
-  border-color: rgba(200, 155, 44, 0.4);
-  color: rgba(200, 185, 155, 0.9);
+  border-color: rgba(200, 155, 44, 0.4); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
+  color: rgba(200, 185, 155, 0.9); /* dm-fixed: ceremonial full-screen welcome moment — fixed regardless of theme */
 }
 
 @media (max-width: 480px) {

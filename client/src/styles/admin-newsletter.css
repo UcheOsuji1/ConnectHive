@@ -1,8 +1,8 @@
 /* ── TrueHive Admin › Newsletter (E5) ────────────────────────────────────── */
 
 .admnl-card {
-  background: #fffdf7;
-  border: 1px solid #ebe1cd;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
   border-radius: 12px;
   padding: 20px;
   display: flex;
@@ -21,41 +21,41 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #8a8070;
+  color: var(--th-muted);
 }
 .admnl-field input,
 .admnl-field textarea {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.9rem;
-  color: #1e1b18;
-  border: 1px solid #ebe1cd;
+  color: var(--th-text);
+  border: 1px solid var(--th-border);
   border-radius: 8px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--th-input-bg);
   resize: vertical;
 }
 .admnl-field input:focus,
 .admnl-field textarea:focus {
   outline: none;
-  border-color: #c49a28;
+  border-color: var(--th-gold-fill);
 }
 
 .admnl-error {
   margin: 0;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
-  color: #c0512a;
+  color: var(--th-danger);
 }
 .admnl-success {
   margin: 0;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.82rem;
-  color: #3a7a3a;
+  color: var(--th-success-text);
 }
 .admnl-empty {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.85rem;
-  color: #8a8070;
+  color: var(--th-muted);
   margin: 0;
 }
 
@@ -68,8 +68,8 @@
 }
 
 .admnl-send-btn {
-  background: #c49a28;
-  color: #fff;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
   border: none;
   border-radius: 8px;
   padding: 10px 20px;
@@ -79,8 +79,8 @@
   cursor: pointer;
 }
 .admnl-send-btn:disabled {
-  background: #e3dac2;
-  color: #a89b7e;
+  background: var(--th-raised);
+  color: color-mix(in srgb, var(--th-muted) 55%, var(--th-border) 45%);
   cursor: default;
 }
 
@@ -90,7 +90,7 @@
   gap: 12px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.86rem;
-  color: #3a3028;
+  color: var(--th-text);
   flex-wrap: wrap;
 }
 
