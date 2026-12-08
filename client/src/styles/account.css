@@ -159,8 +159,8 @@
 .acct-btn-outline:not(:disabled):hover { background: var(--th-border); }
 
 .acct-btn-gold {
-  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%);
-  color: #1a1508;
+  background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient button */
+  color: #1a1508; /* dm-fixed: brand gold gradient button */
 }
 .acct-btn-gold:hover { opacity: 0.88; }
 

@@ -162,9 +162,7 @@
   flex: 0 0 56px;
   border-radius: 12px;
   overflow: hidden;
-  /* Fixed dark placeholder tile for a missing Hive photo — not a page
-     surface, stays the same regardless of theme (gold initials need a dark
-     backdrop either way). */
+  /* dm-fixed: placeholder tile for a missing Hive photo, stays the same regardless of theme */
   background: linear-gradient(135deg, #2d2415 0%, #1e1b18 100%);
   display: flex;
   align-items: center;
@@ -172,7 +170,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: .8rem;
   font-weight: 700;
-  color: #c49a28;
+  color: #c49a28; /* dm-fixed: gold initials on the fixed-dark placeholder tile above */
 }
 .sr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 

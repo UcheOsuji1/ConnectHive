@@ -107,7 +107,7 @@
 }
 .mp-factor-val { color: var(--th-muted); font-variant-numeric: tabular-nums; }
 .mp-bar { height: 5px; border-radius: 3px; background: var(--th-border); overflow: hidden; }
-.mp-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #e8c84a, #c49a28); }
+.mp-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #e8c84a, #c49a28); /* dm-fixed: brand gold gradient fill */ }
 
 .mp-shared {
   margin-top: 18px; padding-top: 16px;
@@ -154,7 +154,7 @@
 .mp-hive-thumb {
   width: 42px; height: 42px; flex: 0 0 42px; border-radius: 10px;
   overflow: hidden; position: relative;
-  background: linear-gradient(135deg, #2d2415, #1e1b18);
+  background: linear-gradient(135deg, #2d2415, #1e1b18); /* dm-fixed: photo-placeholder gradient fallback */
 }
 .mp-hive-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mp-hive-hc { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .16; }
