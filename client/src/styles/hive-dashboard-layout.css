@@ -475,7 +475,7 @@
   max-width: 800px;
 }
 .hdl-skel {
-  background: linear-gradient(90deg, var(--th-raised) 25%, var(--th-hover) 50%, var(--th-raised) 75%);
+  background: linear-gradient(90deg, var(--th-raised) 25%, color-mix(in srgb, var(--th-highlight) 25%, var(--th-raised) 75%) 50%, var(--th-raised) 75%);
   background-size: 200% 100%;
   animation: hdl-shimmer 1.5s infinite;
   border-radius: 8px;

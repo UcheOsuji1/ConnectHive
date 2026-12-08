@@ -31,7 +31,7 @@
   line-height: 1.15;
   margin: 0 0 22px;
 }
-.sr-title em { font-style: italic; color: var(--th-gold); }
+.sr-title em { font-style: italic; color: var(--th-gold-fill); }
 
 /* ── Search field ───────────────────────────────────────────────────────────── */
 .sr-form {
@@ -143,7 +143,7 @@
   gap: 14px;
   padding: 16px;
   background: var(--th-card);
-  border: 1px solid var(--th-border);
+  border: 1px solid color-mix(in srgb, var(--th-text) 9%, transparent);
   border-radius: 14px;
   text-decoration: none;
   color: inherit;
@@ -201,7 +201,7 @@
 .sr-facts {
   font-family: 'DM Sans', sans-serif;
   font-size: .72rem;
-  color: var(--th-muted);
+  color: var(--th-muted-soft-2);
   margin-top: 2px;
 }
 

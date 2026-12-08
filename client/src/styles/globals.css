@@ -41,6 +41,14 @@
 :root {
   --th-bg:#f8f4ea; --th-card:#fff; --th-raised:#f2eadf; --th-text:#1e1b18; --th-muted:#70675a; --th-border:#e8ddc7; --th-gold:#876117; --th-highlight:#d5aa48; --th-shadow:0 6px 24px #32220c08;
   --th-nav:#fcfaf5; --th-edge:color-mix(in srgb,var(--th-border) 72%,transparent); --th-hover:color-mix(in srgb,var(--th-highlight) 10%,transparent);
+  /* Pre-102 muted-tier text spanned a wide brightness range that a single
+     --th-muted collapsed; one token per distinct pre-102 literal keeps light
+     mode pixel-exact. Dark values are picked to clear 4.5:1 (soft/mid roles)
+     or 3:1 (faint/disabled roles) against --th-card. */
+  --th-bio-text:#4a4036; --th-text-soft:#4a443b; --th-badge-date-text:#5a4d36; --th-pill-cancel-text:#6b5a32;
+  --th-muted-soft:#8a8279; --th-charcount-text:#9a8c72; --th-comment-bubble-text:#9a9080; --th-icon-muted-soft:#9a9289;
+  --th-muted-soft-2:#a39784; --th-slider-tick-text:#a89a78; --th-muted-soft-3:#b0a08a;
+  --th-faint-2:#b0a880; --th-faint-3:#b0a89a; --th-headline-sep-text:#b8a888; --th-faint-4:#b9b2a8; --th-faint:#c6bfb5; --th-faint-5:#c9c0a8;
   --th-input-bg:#fff; --th-input-border:#d8d0bc;
   --th-overlay:rgba(26,20,8,.45);
   --th-chip-bg:#f1eadb;
@@ -108,6 +116,10 @@
 :root[data-theme="dark"] {
   --th-bg:#0d0d0d; --th-card:#1c1a18; --th-raised:#25211d; --th-text:#f8f4ea; --th-muted:#b8b0a3; --th-border:#51412b; --th-gold:#f0c66b; --th-highlight:#c9a24a; --th-shadow:0 8px 28px #0003;
   --th-nav:#10100f; --th-edge:color-mix(in srgb,var(--th-border) 68%,transparent); --th-hover:color-mix(in srgb,var(--th-highlight) 12%,transparent);
+  --th-bio-text:#eee9df; --th-text-soft:#ede8dd; --th-badge-date-text:#e9e4d8; --th-pill-cancel-text:#e2dcd1;
+  --th-muted-soft:#c6beb1; --th-charcount-text:#bcb4a6; --th-comment-bubble-text:#b9b0a2; --th-icon-muted-soft:#b7ae9f;
+  --th-muted-soft-2:#b1a899; --th-slider-tick-text:#aea596; --th-muted-soft-3:#a69d8d;
+  --th-faint-2:#a09686; --th-faint-3:#9f9484; --th-headline-sep-text:#9e9383; --th-faint-4:#928775; --th-faint:#807461; --th-faint-5:#807360;
   --th-input-bg:#25211d; --th-input-border:#51412b;
   --th-overlay:rgba(0,0,0,.6);
   --th-chip-bg:#25211d;

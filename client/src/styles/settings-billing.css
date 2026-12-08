@@ -50,7 +50,7 @@
   display: inline-flex;
   align-items: center;
 }
-.setbill-btn--gold { background: var(--th-highlight); color: #17120a; } /* dm-fixed: fixed dark text pairs with the gold-fill CTA background regardless of theme, matches the brand gold CTA text convention */
+.setbill-btn--gold { background: linear-gradient(135deg, #e8c84a, #c49a28 55%, #8a6510); color: #17120a; } /* dm-fixed: sits on the fixed dark premium plan-card like its sibling buttons above, stays fixed with it */
 .setbill-btn--outline { border: 1px solid rgba(245, 240, 232, 0.3); color: #f5f0e8; background: transparent; } /* dm-fixed: sits on the fixed dark premium plan-card, stays fixed with it */
 .setbill-btn--text { color: #cfc6b6; background: transparent; padding: 13px 6px; } /* dm-fixed: sits on the fixed dark premium plan-card, stays fixed with it */
 .setbill-btn[disabled] { opacity: 0.6; cursor: default; }
@@ -81,7 +81,7 @@
 .setbill-state-pill {
   font-size: 12px;
   font-weight: 700;
-  background: var(--th-raised);
+  background: color-mix(in srgb, var(--th-card) 60%, transparent);
   color: color-mix(in srgb, var(--setbill-tone) 45%, var(--th-text));
   padding: 3px 9px;
   border-radius: 999px;
@@ -93,7 +93,7 @@
   min-height: 44px;
   border-radius: 10px;
   border: 1px solid var(--th-input-border);
-  background: var(--th-raised);
+  background: var(--th-card);
   color: var(--th-text);
   cursor: pointer;
 }

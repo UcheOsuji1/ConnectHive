@@ -208,7 +208,7 @@
   font-family: 'DM Sans', sans-serif;
   font-size: .7rem;
   font-weight: 600;
-  color: var(--th-gold-fill);
+  color: var(--th-gold);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -268,7 +268,7 @@
   font-size: .86rem;
   color: var(--th-text);
 }
-.hc-status-row--gold  { color: var(--th-gold); }
+.hc-status-row--gold  { color: var(--th-gold-fill); }
 .hc-status-row--muted { color: var(--th-muted); font-size: .82rem; }
 .hc-status-row strong { font-weight: 600; color: var(--th-text); }
 

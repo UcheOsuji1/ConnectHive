@@ -69,14 +69,14 @@
   background: var(--th-border);
 }
 .dist-slider--disabled .dist-slider-input::-webkit-slider-thumb {
-  background: var(--th-muted);
+  background: var(--th-faint-5);
   cursor: not-allowed;
 }
 .dist-slider--disabled .dist-slider-input::-moz-range-progress {
-  background: var(--th-muted);
+  background: var(--th-faint-5);
 }
 .dist-slider--disabled .dist-slider-input::-moz-range-thumb {
-  background: var(--th-muted);
+  background: var(--th-faint-5);
   cursor: not-allowed;
 }
 
@@ -85,6 +85,6 @@
   justify-content: space-between;
   margin-top: 2px;
   font-size: 11px;
-  color: var(--th-muted);
+  color: var(--th-slider-tick-text);
   font-family: 'DM Sans', sans-serif;
 }

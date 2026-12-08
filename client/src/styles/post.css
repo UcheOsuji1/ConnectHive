@@ -140,7 +140,7 @@
 .post-body {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.86rem;
-  color: var(--th-muted);
+  color: var(--th-muted-soft-3);
   line-height: 1.6;
   margin-bottom: 8px;
   white-space: pre-wrap;
@@ -289,7 +289,7 @@
 .post-comment-bubble-body {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.8rem;
-  color: var(--th-muted);
+  color: var(--th-comment-bubble-text);
   line-height: 1.45;
 }
 
@@ -346,7 +346,7 @@
 .post-skel-line {
   height: 11px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--th-raised) 25%, var(--th-hover) 50%, var(--th-raised) 75%);
+  background: linear-gradient(90deg, #251d10 25%, #352810 50%, #251d10 75%); /* dm-fixed: default skeleton is always-dark chrome; .post-skel-line--light is the explicit light override */
   background-size: 200% 100%;
   animation: post-shimmer 1.4s infinite;
 }
@@ -1090,7 +1090,7 @@
 .pc-ms-body {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.85rem;
-  color: var(--th-muted);
+  color: var(--th-muted-soft-3);
   line-height: 1.6;
 }
 .post-card--light .pc-ms-body { color: #5a5244; } /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
@@ -1127,7 +1127,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--th-success);
+  color: #639922; /* dm-fixed: olive-green status accent — outside --th-success tolerance, same precedent as ceremony.css .oct-status-saved */
 }
 
 .pc-nm-meta {
@@ -1148,7 +1148,7 @@
 .pc-nm-text {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.86rem;
-  color: var(--th-muted);
+  color: var(--th-muted-soft-3);
   flex: 1;
   min-width: 0;
   line-height: 1.4;
@@ -1164,12 +1164,12 @@
   display: inline-flex;
   align-items: center;
   padding: 5px 13px;
-  border: 1.5px solid var(--th-success);
+  border: 1.5px solid #639922; /* dm-fixed: olive-green status accent — outside --th-success tolerance, same precedent as ceremony.css .oct-status-saved */
   border-radius: 999px;
   font-family: 'DM Sans', sans-serif;
   font-size: 0.76rem;
   font-weight: 600;
-  color: var(--th-success);
+  color: #639922; /* dm-fixed: olive-green status accent — outside --th-success tolerance, same precedent as ceremony.css .oct-status-saved */
   text-decoration: none;
   flex-shrink: 0;
   transition: background 0.15s;
@@ -1220,7 +1220,7 @@
 .pc-wl-text {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.86rem;
-  color: var(--th-muted);
+  color: var(--th-muted-soft-3);
   flex: 1;
   min-width: 0;
   line-height: 1.45;
@@ -1291,7 +1291,7 @@
 .post-skel-line--light {
   height: 11px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--th-raised) 25%, var(--th-hover) 50%, var(--th-raised) 75%);
+  background: linear-gradient(90deg, #f0e8d8 25%, #e5d8c0 50%, #f0e8d8 75%); /* dm-fixed: post-card--light is the deliberately-light milestone/new-member card variant, stays light regardless of theme */
   background-size: 200% 100%;
   animation: post-shimmer 1.4s infinite;
 }

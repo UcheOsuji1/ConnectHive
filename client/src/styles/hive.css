@@ -63,7 +63,7 @@
   white-space: nowrap;
 }
 .hive-badge-owner { background: color-mix(in srgb, var(--th-gold-fill) 18%, transparent); color: var(--th-gold-fill); }
-.hive-badge-admin { background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent); color: var(--th-gold); }
+.hive-badge-admin { background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent); color: var(--th-gold-fill); }
 .hive-badge-member { background: color-mix(in srgb, var(--th-card) 6%, transparent); color: var(--th-muted); }
 
 /* ── Skeleton shimmer ─────────────────────────────────────────────────────────── */
@@ -154,7 +154,7 @@
 }
 
 .mh-sum-dot {
-  color: var(--th-border);
+  color: color-mix(in srgb, var(--th-border) 80%, var(--th-muted) 20%);
   font-size: 0.9rem;
 }
 
@@ -370,7 +370,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--th-muted);
+  color: var(--th-muted-soft-3);
   padding: 4px;
   line-height: 1;
   border-radius: 6px;
@@ -420,7 +420,7 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  color: var(--th-muted);
+  color: var(--th-muted-soft-3);
 }
 
 .mh-solo-main {
@@ -1420,7 +1420,7 @@
   color: var(--th-gold-fill);
   font-weight: 700;
 }
-.hrt-sort-btn:hover:not(.active) { border-color: var(--th-border); color: var(--th-text); }
+.hrt-sort-btn:hover:not(.active) { border-color: color-mix(in srgb, var(--th-border) 55%, var(--th-muted) 45%); color: var(--th-text); }
 
 /* Candidate card */
 .hrt-card {

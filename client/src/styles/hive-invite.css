@@ -67,7 +67,7 @@
   margin: 0;
   font-size: 15px;
   line-height: 1.55;
-  color: var(--th-muted);
+  color: var(--th-text-soft);
 }
 
 .hiv-link-row {
@@ -210,7 +210,7 @@
 
 .hiv-joined-text {
   font-size: 14px;
-  color: var(--th-muted);
+  color: var(--th-text-soft);
 }
 
 .hiv-reset-btn {
@@ -221,7 +221,7 @@
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--th-danger) 40%, transparent);
   background: var(--th-card);
-  color: var(--th-danger);
+  color: #8a2e1c; /* dm-fixed: muted brick-red text — outside --th-danger tolerance, kept fixed like ceremony.css's olive-green status accent */
   cursor: pointer;
   min-height: 44px;
 }

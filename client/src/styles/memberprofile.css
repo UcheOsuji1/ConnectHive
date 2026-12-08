@@ -32,7 +32,7 @@
 }
 .mp-state-btn {
   padding: 10px 22px; border-radius: 999px;
-  background: color-mix(in srgb, var(--th-gold) 12%, transparent); color: var(--th-gold);
+  background: color-mix(in srgb, var(--th-gold) 12%, transparent); color: var(--th-gold-fill);
   font-weight: 600; font-size: .85rem; text-decoration: none;
 }
 
@@ -65,10 +65,10 @@
   text-decoration: none;
 }
 .mp-msg-btn:hover { background: var(--th-bg); }
-.mp-msg-btn:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
+.mp-msg-btn:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 2px; }
 .mp-connected { color: var(--th-muted); }
-.mp-connected svg { color: var(--th-gold); }
-.mp-cta:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
+.mp-connected svg { color: #a08a5c; } /* dm-fixed: dulled olive-gold connected-icon tint, no token/mix lands within tolerance of this exact hue */
+.mp-cta:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 2px; }
 
 /* ── Layout ───────────────────────────────────────────────────────────────── */
 .mp-grid {
@@ -83,7 +83,7 @@
   gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
 }
 .mp-compat-src {
-  font-family: 'DM Sans', sans-serif; font-size: .68rem; color: var(--th-muted);
+  font-family: 'DM Sans', sans-serif; font-size: .68rem; color: var(--th-muted-soft-2);
 }
 
 .mp-compat-body { display: grid; grid-template-columns: 150px 1fr; gap: 24px; align-items: center; }
@@ -91,7 +91,7 @@
 .mp-score { text-align: center; }
 .mp-score-num {
   font-family: 'Cormorant Garamond', serif; font-size: 3.4rem; font-weight: 700;
-  color: var(--th-gold); line-height: 1;
+  color: var(--th-gold-fill); line-height: 1;
 }
 .mp-score-num span { font-size: 1.4rem; margin-left: 2px; }
 .mp-score-label {
@@ -106,12 +106,12 @@
   color: var(--th-text); margin-bottom: 3px;
 }
 .mp-factor-val { color: var(--th-muted); font-variant-numeric: tabular-nums; }
-.mp-bar { height: 5px; border-radius: 3px; background: var(--th-border); overflow: hidden; }
+.mp-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--th-text) 8%, transparent); overflow: hidden; }
 .mp-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #e8c84a, #c49a28); /* dm-fixed: brand gold gradient fill */ }
 
 .mp-shared {
   margin-top: 18px; padding-top: 16px;
-  border-top: 1px solid var(--th-border);
+  border-top: 1px solid color-mix(in srgb, var(--th-text) 7%, transparent);
   display: flex; flex-direction: column; gap: 12px;
 }
 .mp-shared-label {
@@ -123,7 +123,7 @@
 .mp-compat--thin .mp-thin-body { display: flex; gap: 14px; align-items: flex-start; }
 .mp-thin-icon {
   width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px;
-  background: color-mix(in srgb, var(--th-gold) 10%, transparent); color: var(--th-gold);
+  background: color-mix(in srgb, var(--th-gold) 10%, transparent); color: var(--th-gold-fill);
   display: flex; align-items: center; justify-content: center;
 }
 .mp-thin-title {
@@ -138,7 +138,7 @@
 /* ── Shared Hives ─────────────────────────────────────────────────────────── */
 .mp-count {
   font-family: 'DM Sans', sans-serif; font-size: .7rem; font-weight: 700;
-  color: var(--th-gold); background: color-mix(in srgb, var(--th-gold) 12%, transparent);
+  color: var(--th-gold-fill); background: color-mix(in srgb, var(--th-gold) 12%, transparent);
   border-radius: 999px; padding: 2px 8px; margin-left: 6px;
 }
 
@@ -146,10 +146,10 @@
 .mp-hive-row {
   display: flex; align-items: center; gap: 12px; min-height: 44px;
   padding: 10px; border-radius: 12px; text-decoration: none; color: inherit;
-  border: 1px solid var(--th-border); transition: border-color .15s, background .15s;
+  border: 1px solid color-mix(in srgb, var(--th-text) 7%, transparent); transition: border-color .15s, background .15s;
 }
 .mp-hive-row:hover { border-color: color-mix(in srgb, var(--th-gold) 40%, transparent); background: color-mix(in srgb, var(--th-gold) 4%, transparent); }
-.mp-hive-row:focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
+.mp-hive-row:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 2px; }
 
 .mp-hive-thumb {
   width: 42px; height: 42px; flex: 0 0 42px; border-radius: 10px;
@@ -191,7 +191,7 @@
 }
 .mp-private {
   display: inline-flex; align-items: center; gap: 3px;
-  color: var(--th-gold); background: color-mix(in srgb, var(--th-gold) 12%, transparent);
+  color: var(--th-gold-fill); background: color-mix(in srgb, var(--th-gold) 12%, transparent);
   border-radius: 5px; padding: 1px 6px; font-size: .68rem; font-weight: 600;
 }
 

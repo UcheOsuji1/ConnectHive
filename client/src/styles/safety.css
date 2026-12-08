@@ -80,7 +80,7 @@
 .sf-modal-note--urgent {
   background: color-mix(in srgb, var(--th-danger) 10%, var(--th-card));
   border-color: color-mix(in srgb, var(--th-danger) 35%, transparent);
-  color: var(--th-danger);
+  color: #8a2b2b; /* dm-fixed: muted brick-red text — outside --th-danger tolerance, kept fixed like ceremony.css's olive-green status accent */
 }
 
 .sf-modal-label {
@@ -136,7 +136,7 @@
   transition: border-color 0.15s;
 }
 .sf-modal-textarea:focus { border-color: var(--th-gold-fill); }
-.sf-modal-charcount { text-align: right; font-size: 0.72rem; color: var(--th-muted); margin-top: 4px; }
+.sf-modal-charcount { text-align: right; font-size: 0.72rem; color: var(--th-charcount-text); margin-top: 4px; }
 
 .sf-modal-check {
   display: flex;
