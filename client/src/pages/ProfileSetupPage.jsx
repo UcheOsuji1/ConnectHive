@@ -9,7 +9,7 @@ import { MATTERS } from '../data/mattersTaxonomy.js';
 import '../styles/profile-setup.css';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
-import AreaLocationInput from '../components/AreaLocationInput.jsx';
+import PlaceInput from '../components/PlaceInput.jsx';
 import { sameSkill } from '../lib/skillLabel.js';
 import { uploadProfileImage } from '../lib/uploadProfileImage.js';
 
@@ -1013,7 +1013,7 @@ export default function ProfileSetupPage() {
               </div>
               <div className="ps-field">
                 <label className="ps-label" htmlFor="profile-area-location">Location</label>
-                <AreaLocationInput id="profile-area-location" inputClassName="ps-input" placeholder="Los Angeles, CA" value={form1.location} onChange={val => f1('location', val)}/>
+                <PlaceInput id="profile-area-location" inputClassName="ps-input" placeholder="Los Angeles, CA" value={form1.location} onChange={val => f1('location', val)}/>
               </div>
             </div>
 

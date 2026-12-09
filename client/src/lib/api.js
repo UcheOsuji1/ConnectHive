@@ -6,7 +6,7 @@
  */
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
-async function request(path, { body, method = 'GET', headers = {} } = {}) {
+async function request(path, { body, method = 'GET', headers = {}, signal } = {}) {
   const res = await fetch(`${BASE}${path}`, {
     method,
     credentials: 'include',          // always send / receive the auth cookie
@@ -15,6 +15,7 @@ async function request(path, { body, method = 'GET', headers = {} } = {}) {
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
 
   // Parse JSON regardless of status so we can surface server error messages
@@ -52,7 +53,7 @@ async function request(path, { body, method = 'GET', headers = {} } = {}) {
 }
 
 export const api = {
-  get:    (path)       => request(path),
+  get:    (path, opts) => request(path, opts),
   post:   (path, body) => request(path, { method: 'POST',   body }),
   put:    (path, body) => request(path, { method: 'PUT',    body }),
   patch:  (path, body) => request(path, { method: 'PATCH',  body }),

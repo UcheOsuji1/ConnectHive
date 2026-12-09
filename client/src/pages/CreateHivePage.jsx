@@ -12,7 +12,7 @@ import '../styles/category-deep-dive.css'; // reuses .cdd-location-* autocomplet
 import { SKILL_CATS } from '../data/skillTaxonomy.js';
 import { INTEREST_CATS } from '../data/interestTaxonomy.js';
 import { MATTERS } from '../data/mattersTaxonomy.js';
-import AreaLocationInput from '../components/AreaLocationInput.jsx';
+import PlaceInput from '../components/PlaceInput.jsx';
 import RoleBuilder from '../components/deep-dive/RoleBuilder.jsx';
 import ProjectDetailsFields, { PROJECT_DETAILS_DEFAULTS } from '../components/collab/ProjectDetailsFields.jsx';
 import ProfessionalAudienceFields from '../components/collab/ProfessionalAudienceFields.jsx';
@@ -1008,7 +1008,7 @@ export default function CreateHivePage() {
                 Location
                 {flagCity && <PreTag />}
               </div>
-              <AreaLocationInput id="create-hive-location" inputClassName="ch-input" placeholder="e.g. Austin, TX"
+              <PlaceInput id="create-hive-location" inputClassName="ch-input" placeholder="e.g. Austin, TX"
                 value={locationVal} onChange={val => { setLocationVal(val); setMetroKey(null); }}
                 onSelect={({ metroKey }) => setMetroKey(metroKey)} />
               {!metroKey && locationVal.trim() && (

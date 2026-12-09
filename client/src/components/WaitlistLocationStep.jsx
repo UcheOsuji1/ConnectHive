@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import AreaLocationInput from './AreaLocationInput.jsx';
-import { getCachedMetros, nearestMetro } from '../lib/geo.js';
+import PlaceInput from './PlaceInput.jsx';
 import { api } from '../lib/api.js';
 import { US_STATES } from '../lib/usStates.js';
 
@@ -14,10 +13,9 @@ const errorText = { margin: 0, fontSize: 13, color: '#c0512a' };
 const linkBtn = { background: 'none', border: 'none', color: '#8a6510', fontWeight: 600, fontSize: 13, cursor: 'pointer', padding: 0, textAlign: 'left' };
 
 // Prompt 95 — the required-city step, shown instead of the rest of
-// /waitlist while needsLocation is true. Reuses Prompt 71's place
-// autocomplete (AreaLocationInput) and "Use my location" pattern
-// (getCachedMetros + nearestMetro, same as CategoryDeepDivePage.jsx's
-// LocationQuestion) rather than a second implementation of either.
+// /waitlist while needsLocation is true. Reuses the shared PlaceInput
+// (Prompt 105), including its built-in "Use my location" control, rather
+// than a second implementation of either.
 export default function WaitlistLocationStep({ initialName, initialPlaceLabel, initialMetroKey, onSaved }) {
   const [fullName, setFullName] = useState(initialName || '');
   const [cityText, setCityText] = useState(initialPlaceLabel || '');
@@ -25,15 +23,13 @@ export default function WaitlistLocationStep({ initialName, initialPlaceLabel, i
   const [manualOpen, setManualOpen] = useState(false);
   const [manualState, setManualState] = useState('');
   const [manualOutsideUs, setManualOutsideUs] = useState(false);
-  const [geoStatus, setGeoStatus] = useState('idle'); // idle | locating | failed
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState('');
 
-  function handleSelect({ label: picked, metroKey: mk }) {
-    setCityText(picked);
+  function handleSelect({ placeLabel, metroKey: mk }) {
+    setCityText(placeLabel);
     setMetroKey(mk);
-    setGeoStatus('idle');
   }
 
   function handleCityTextChange(value) {
@@ -41,33 +37,10 @@ export default function WaitlistLocationStep({ initialName, initialPlaceLabel, i
     setMetroKey(null);
   }
 
-  async function handleUseLocation() {
-    setGeoStatus('locating');
-    try {
-      const pos = await new Promise((resolve, reject) => {
-        if (!navigator.geolocation) { reject(new Error('unsupported')); return; }
-        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000, maximumAge: 600000 });
-      });
-      const metros = await getCachedMetros();
-      const nearest = nearestMetro(pos.coords.latitude, pos.coords.longitude, metros);
-      if (nearest) {
-        setCityText(nearest.name);
-        setMetroKey(nearest.metro_key);
-        setManualOpen(false);
-        setGeoStatus('idle');
-      } else {
-        setGeoStatus('failed');
-      }
-    } catch {
-      setGeoStatus('failed');
-    }
-  }
-
   function openManual() {
     setManualOpen(true);
     setMetroKey(null);
     setCityText('');
-    setGeoStatus('idle');
   }
   function closeManual() {
     setManualOpen(false);
@@ -127,7 +100,7 @@ export default function WaitlistLocationStep({ initialName, initialPlaceLabel, i
       {!manualOpen ? (
         <div style={field}>
           <label htmlFor="wls-city" style={label}>Your city</label>
-          <AreaLocationInput
+          <PlaceInput
             id="wls-city"
             label="Your city"
             placeholder="City or neighborhood"
@@ -135,13 +108,9 @@ export default function WaitlistLocationStep({ initialName, initialPlaceLabel, i
             onChange={handleCityTextChange}
             onSelect={handleSelect}
             inputStyle={input}
+            allowGeolocation
+            noMatchHint="Check the spelling, or choose My city isn't listed."
           />
-          <button type="button" onClick={handleUseLocation} disabled={geoStatus === 'locating'} style={linkBtn}>
-            {geoStatus === 'locating' ? 'Finding you…' : '📍 Use my location'}
-          </button>
-          {geoStatus === 'failed' && (
-            <p style={{ margin: 0, fontSize: 13, color: '#8a6510' }}>We couldn't find your area. Type your city instead.</p>
-          )}
           {errors.city && <p role="alert" style={errorText}>{errors.city}</p>}
           <button type="button" onClick={openManual} style={{ ...linkBtn, marginTop: 2 }}>My city isn't listed</button>
         </div>

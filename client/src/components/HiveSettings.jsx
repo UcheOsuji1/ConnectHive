@@ -4,7 +4,7 @@ import { fits, saveMyGender } from '../lib/genderPolicy.js';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
-import AreaLocationInput from './AreaLocationInput.jsx';
+import PlaceInput from './PlaceInput.jsx';
 import '../styles/category-deep-dive.css'; // reuses .cdd-location-* autocomplete styles
 
 // ── How plans get made (Prompt 60) ──────────────────────────────────────────
@@ -501,7 +501,7 @@ export default function HiveSettings({ hive, hiveId, onSaved }) {
           <div className="hw-settings-row2">
             <div className="hw-settings-field">
               <label className="hw-settings-label">Location</label>
-              <AreaLocationInput id="hive-settings-location" inputClassName="hw-settings-input" placeholder="City, country, or online"
+              <PlaceInput id="hive-settings-location" inputClassName="hw-settings-input" placeholder="City, country, or online"
                 value={fields.location} onChange={val => { set('location', val); setMetroKey(null); }}
                 onSelect={({ metroKey }) => setMetroKey(metroKey)} />
               {!metroKey && fields.location.trim() && (
