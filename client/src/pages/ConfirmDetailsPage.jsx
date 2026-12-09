@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import '../styles/auth-simple.css';
 import '../styles/signup.css';
+import BirthdayInput from '../components/BirthdayInput.jsx';
 
 const MIN_AGE = 18;
 
@@ -29,11 +30,6 @@ export default function ConfirmDetailsPage() {
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
-  const maxDob = (() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() - MIN_AGE);
-    return d.toISOString().split('T')[0];
-  })();
 
   async function handleSubmit() {
     if (submitting) return;
@@ -68,15 +64,7 @@ export default function ConfirmDetailsPage() {
 
         <div className="su-field" style={{ textAlign: 'left', marginTop: '18px' }}>
           <label className="su-label" htmlFor="cd-dob">Date of Birth</label>
-          <input
-            id="cd-dob"
-            type="date"
-            className="su-input"
-            max={maxDob}
-            value={dob}
-            onChange={e => setDob(e.target.value)}
-            autoComplete="bday"
-          />
+          <BirthdayInput id="cd-dob" value={dob} onChange={setDob} />
           <span style={{ fontSize: '11.5px', color: 'color-mix(in srgb, var(--th-muted) 70%, var(--th-bg))', marginTop: '4px', display: 'block' }}>
             You must be at least {MIN_AGE} years old to use TrueHive.
           </span>
