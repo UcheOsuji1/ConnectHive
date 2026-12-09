@@ -8,6 +8,11 @@ import { readFile, readdir } from 'node:fs/promises';
 
 process.env.DATABASE_URL = 'postgresql://isolated@127.0.0.1:1/prompt71b_test';
 process.env.P71B_ISOLATED = '1';
+// Narrower than P71B_ISOLATED: that flag is read by several other scripts
+// and by billingMode.js purely as a general "this is a test process" marker.
+// Only this preload wants db/index.js to skip constructing a real pg.Pool
+// entirely, so it gets its own flag instead of overloading the shared one.
+process.env.P71B_USE_STUB_POOL = '1';
 process.env.RESEND_API_KEY = '';
 process.env.ANTHROPIC_API_KEY = '';
 const require = createRequire(join(process.env.P71B_TEST_TOOLS || join(tmpdir(), 'truehive-p71b-tools'), 'package.json'));
@@ -23,6 +28,14 @@ for (const name of ['Social Groups', 'Professional Networking', 'Travel Buddies'
   await db.query('INSERT INTO categories (category_name) VALUES ($1)', [name]);
 }
 const { pool } = await import('../db/index.js');
+// Defense in depth: P71B_USE_STUB_POOL=1 (set above, before this import)
+// makes db/index.js export a harmless stub instead of a real pg.Pool -- there
+// is no real Pool object in this process to accidentally reach a hosted
+// database, even before the patch below runs. Assert that stub shape held,
+// in case db/index.js's own guard is ever bypassed or miscopied elsewhere.
+if (typeof pool.query !== 'function' || pool.constructor?.name === 'Pool') {
+  throw new Error('[prompt71b-isolated] db/index.js did not export the expected stub pool -- refusing to proceed.');
+}
 const query = async (sql, params) => {
   const result = await db.query(sql, params);
   return { ...result, rowCount: result.rows.length || result.affectedRows };
