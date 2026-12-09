@@ -83,7 +83,7 @@ export default function WaitlistLocationStep({ initialName, initialPlaceLabel, i
   return (
     <div style={{ maxWidth: 520, margin: '48px auto', background: '#fff', border: '1px solid #e4d9c3', borderRadius: 18, padding: 32, display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div>
-        <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontWeight: 700, fontSize: 32, lineHeight: 1.1 }}>
+        <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontWeight: 700, fontSize: 32, lineHeight: 1.1, color: INK }}>
           One last thing before your spot
         </h1>
         <p style={{ margin: '8px 0 0', fontSize: 15, color: '#4a443b', lineHeight: 1.5 }}>
