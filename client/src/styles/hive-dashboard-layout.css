@@ -544,14 +544,25 @@
   }
   .hdl-ident-error { grid-column: 1 / -1; margin: 0; }
 
-  /* Keep every destination visible and keyboard-reachable on narrow screens. */
+  /* Nav becomes a scrollable tab row. */
   .hdl-nav-group {
-    flex-flow: row wrap;
+    flex-direction: row;
     gap: 4px;
     margin-bottom: 0;
     padding: 0 12px 10px;
+    overflow-x: auto;
+    /* Without this, the row's own nowrap min-content (below) pushes
+       .hdl-nav-group itself wider than .hdl-sidebar instead of scrolling
+       inside its own bounds — the same flex min-width:auto gotcha
+       .hdl-sidebar was already given min-width:0 for, one level down. At
+       390px this clipped the trailing tabs off the right edge with no way
+       to reach them. */
+    min-width: 0;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     border-bottom: 1px solid rgba(255,255,255,.1); /* dm-fixed: rail chrome divider, fixed charcoal rail per file-top comment */
   }
+  .hdl-nav-group::-webkit-scrollbar { display: none; }
   .hdl-nav-section-label { display: none; }
   .hdl-nav-item { max-width: 100%; min-height: 36px; padding: 8px 13px; border-radius: 999px; }
   .hdl-nav-label { flex: 0 1 auto; overflow-wrap: anywhere; }
