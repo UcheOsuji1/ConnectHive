@@ -548,3 +548,13 @@ The baseline already had native Chat cards for shared Plans and Find a Time poll
 - From client, npm.cmd run build and HIVE_CHAT_BASE=http://127.0.0.1:4173 HIVE_CHAT_ASSERT_RTC_DISABLED=1 node src/checks/hive-chat-modernization.mjs passed the production build and five theme, role and viewport fixtures. Vite retained its existing chunk-size warning.
 - Screenshots of authenticated Plan and availability cards are in the local temporary archive truehive-increment8-screenshots.zip. Clipboard sharing and several original Tool browser routes still need a full end-to-end pass.
 - Full interaction concurrency, revocation during an in-flight write, multi-tab updates across every Tool, assistive technology, physical devices and a full responsive card matrix remain open. The remaining advanced messaging and customization gaps are recorded in Increments 6B and 7. Production Hive Live remains disabled. No external services, live billing, deployment or remote push were involved.
+
+## Increment 9 hardening and release preparation
+
+Increment 9 prepared and tested a detached local integration candidate combining the modernization branch with fetched origin/main d9cb893. It fixed mobile navigation and Chat header clipping, added dark styling to the gender-policy controls, extended standalone Private Messages, and enabled member-authored Memories, recent emojis and private Challenge progress. General Chat was exercised with production calling disabled and provider credentials cleared.
+
+Private Messages now supports conversation-scoped replies, reactions, bookmarks, full-history search, and scheduling one protected WAV in an accepted conversation. A disposable test verified the recording stayed private before delivery, was published once by competing workers, and was cleaned up on cancellation and blocking. Other scheduled formats, more comprehensive search paging, Shared Media sticker indexing, inline milestone actions and a general authorized existing-media picker for Memories remain open.
+
+The combined candidate passed 40 integrated PostgreSQL, Socket.IO and authenticated Chromium checkpoints, seven production browser scenarios and the account-security integration. A structural upgrade from current main preserved sample historical rows and passed schema reapplication with Memory data. The scoped theme lint passed, while the historical light comparison flagged 180 declarations for triage. Loaded-data, accessibility and physical-device verification remain limited. Owner acceptance has not occurred.
+
+[Release readiness, reconciliation and regression results](./truehive-modernization-release-readiness.md) · [Owner acceptance instructions](./truehive-modernization-owner-acceptance.md)
