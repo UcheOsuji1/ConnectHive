@@ -1696,3 +1696,6 @@ svg { display: block; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
 }
+
+ol.legal-list--ordered { padding-left: 24px; }
+.legal-table thead th:first-child { width: 28%; }
