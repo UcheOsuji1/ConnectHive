@@ -583,7 +583,7 @@
   .hdl-chat-nav-toggle {
     display: block; align-self: flex-start; order: 1;
     margin: 0 14px 8px; padding: 5px 8px;
-    color: #f2deb5; background: transparent; border: 1px solid #826a42;
+    color: #f2deb5; background: transparent; border: 1px solid #826a42; /* dm-fixed: rail chrome — toggle button on the fixed charcoal rail, stays constant in both themes */
     border-radius: 6px; font: inherit; font-size: .76rem;
   }
   .hdl-sidebar--chat-collapsed > :is(.hdl-nav-group,.hdl-finish-setup) { display: none; }

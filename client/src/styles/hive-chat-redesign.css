@@ -753,19 +753,22 @@
   background-size: calc(var(--hc-background-scale, 125%) / 10) 48px;
 }
 .hc-root[data-chat-background] .hc-messages { background: transparent; }
+/* dm-fixed: frozen snapshot of both themes' token values, for the
+   appearance editor's side-by-side light/dark preview swatch — must stay
+   literal so each swatch shows its theme regardless of the page's own. */
 .hc-background-preview[data-preview-theme='light'] {
-  --th-bg: #f8f4ea;
-  --th-text: #1e1b18;
-  --th-border: #e8ddc7;
-  --th-highlight: #d5aa48;
-  --th-muted: #70675a;
+  --th-bg: #f8f4ea; /* dm-fixed: light-theme preview swatch */
+  --th-text: #1e1b18; /* dm-fixed: light-theme preview swatch */
+  --th-border: #e8ddc7; /* dm-fixed: light-theme preview swatch */
+  --th-highlight: #d5aa48; /* dm-fixed: light-theme preview swatch */
+  --th-muted: #70675a; /* dm-fixed: light-theme preview swatch */
 }
 .hc-background-preview[data-preview-theme='dark'] {
-  --th-bg: #0d0d0d;
-  --th-text: #f8f4ea;
-  --th-border: #51412b;
-  --th-highlight: #c9a24a;
-  --th-muted: #b8b0a3;
+  --th-bg: #0d0d0d; /* dm-fixed: dark-theme preview swatch */
+  --th-text: #f8f4ea; /* dm-fixed: dark-theme preview swatch */
+  --th-border: #51412b; /* dm-fixed: dark-theme preview swatch */
+  --th-highlight: #c9a24a; /* dm-fixed: dark-theme preview swatch */
+  --th-muted: #b8b0a3; /* dm-fixed: dark-theme preview swatch */
 }
 .hc-appearance-banner {
   flex: none;
@@ -971,7 +974,7 @@
   width: min(31rem,calc(100vw - 24px)); max-height: calc(100dvh - 24px);
   padding: 20px; color: var(--th-text); background: var(--th-card);
 }
-.hc-appearance-dialog::backdrop { background: #100d09a0; }
+.hc-appearance-dialog::backdrop { background: #100d09a0; } /* dm-fixed: modal scrim deliberately always-dark, same precedent as billing.css's .bill-dialog::backdrop */
 .hc-appearance-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hc-appearance-dialog h2 { margin: 0; font: 600 1.5rem Georgia,serif; }
 .hc-appearance-dialog p { color: var(--th-muted); }

@@ -51,14 +51,3 @@ h1 .gp-badge, .hab-hero-title .gp-badge { font-size: 12px; transform: translateY
 /* On the Hive page's dark header the dark pill disappears: invert it. */
 /* dm-fixed: badge-on-dark-surface override for always-dark branded chrome (hive.css .hive-dark-card/.dhp-header-top, hive-dashboard-layout.css .hdl-ident/-name) — same unconverted #17120a/#241a08 photo-branding family as those components, and .dhp-header-top is itself pre-approved to stay literal, so the whole grouped rule is left alone. */
 .hive-dark-card .gp-badge, .dhp-header-top .gp-badge, .hdl-ident .gp-badge, .hdl-ident-name .gp-badge { background: #f3ecdd; color: #2a2420; }
-
-[data-theme='dark'] :is(.gp-card,.gp-opt,.gp-select,.gp-pref) {
-  background: var(--th-card); border-color: var(--th-border); color: var(--th-text);
-}
-[data-theme='dark'] :is(.gp-title,.gp-opt-text strong) { color: var(--th-text); }
-[data-theme='dark'] :is(.gp-sub,.gp-opt-text span,.gp-inline-label,.gp-inline-hint) { color: var(--th-muted); }
-[data-theme='dark'] :is(.gp-opt.on,.gp-inline) { background: var(--th-raised); border-color: var(--th-gold); }
-[data-theme='dark'] :is(.gp-note,.gp-notfor) { background: var(--th-raised); color: var(--th-text); border-color: var(--th-border); }
-[data-theme='dark'] .gp-opt-hint { color: var(--th-gold); }
-[data-theme='dark'] .gp-error { color: #ffabab; }
-[data-theme='dark'] .gp-pref.on { background: #c49a28; color: #241a07; }
