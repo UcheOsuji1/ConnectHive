@@ -37,17 +37,18 @@ export default function ResourceActions({ kind, card, path, onSaved }) {
             aria-pressed={card.mine === value} onClick={() => act('rsvp', value)}>{label}</button>)}
       </div>}
     </>}
-    {['poll','signup'].includes(kind) && <ul>
+    {['poll','signup'].includes(kind) && card.slots.length === 0 && <p>{kind === 'poll' ? 'No times have been added.' : 'No sign-up slots have been added.'}</p>}
+    {['poll','signup'].includes(kind) && card.slots.length > 0 && <ul>
       {card.slots.map(slot => <li key={slot.id}>
         {kind === 'poll' ? <>
-          <label>{dateTime(slot.date)} ? {slot.count} available
+          <label>{dateTime(slot.date)} &middot; {slot.count} available
             <select value={slot.mine ?? 'clear'} onChange={event => act('answer', event.target.value, slot.id)} disabled={pending || closed}>
               <option value="clear">No answer</option><option value="works">Works</option>
               <option value="if_needed">If needed</option><option value="cant">Unavailable</option>
             </select>
           </label>
         </> : <>
-          <span>{slot.title} ? {slot.count}/{slot.capacity} claimed</span>
+          <span>{slot.title} &middot; {slot.count}/{slot.capacity} claimed</span>
           <button type="button" disabled={pending || (!slot.mine && (closed || slot.count >= slot.capacity))}
             onClick={() => act(slot.mine ? 'release' : 'claim', null, slot.id)}>{slot.mine ? 'Release slot' : 'Claim slot'}</button>
         </>}

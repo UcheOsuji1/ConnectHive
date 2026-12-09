@@ -35,7 +35,7 @@ export default function ManageChatAssets({ hiveId }) {
   }
 
   const all = collection?.assets.filter(asset => asset.kind === kind) ?? [];
-  return <section className="hw-settings-shell hc-custom-settings" aria-label="Custom Hive emojis and stickers">
+  return <section id="chat-assets" className="hw-settings-shell hc-custom-settings" aria-label="Custom Hive emojis and stickers">
     <h3>Hive emojis and stickers</h3>
     <label>Collection <select value={kind} onChange={event => { setKind(event.target.value); setEditing(null); }}>
       <option value="emoji">Emojis</option><option value="sticker">Stickers</option>

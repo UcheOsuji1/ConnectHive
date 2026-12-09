@@ -87,10 +87,40 @@ export async function verifyMessagingApp({ appBase, apiBase, hiveId, channelId, 
     await author.getByRole('button', { name: 'Hide preview' }).last().click();
 
 
-    await input.fill('Preview fallback http://127.0.0.1/');
+    const shared = '/hive/' + hiveId + '/events/' + postId;
+    const restricted = '/hive/' + otherHiveId + '/events/' + postId;
+    if (!await author.getByRole('button', { name: 'Bold', exact: true }).isVisible()) { await author.getByRole('button', { name: 'Formatting', exact: true }).click(); }
+    const heading = 'Two plans to review';
+    await input.fill(heading + ' http://127.0.0.1/ [Workshop plan](' + shared + ') and ' + restricted);
+    await input.evaluate((field, count) => field.setSelectionRange(0, count), heading.length);
+    await author.getByRole('button', { name: 'Bold', exact: true }).click();
     await author.getByRole('button', { name: 'Send message' }).click();
-    await author.getByRole('button', { name: 'Preview external link' }).last().click();
-    await expect(author.getByText('Preview unavailable')).toBeVisible();
+    const mixed = author.locator('.hc-msg-row').filter({ hasText: 'Two plans to review' });
+    await expect(mixed.locator('.hc-formatted-message strong')).toContainText('Two plans to review');
+    await expect(mixed.getByRole('button', { name: 'Preview plan' })).toHaveCount(2);
+    await expect(mixed).not.toContainText(restricted);
+    let transient = true;
+    await author.route('**/messages/*/resource?*', async route => {
+      if (transient) {
+        transient = false;
+        await route.fulfill({ status: 503, json: { error: 'Fixture temporary failure' } });
+      } else await route.fallback();
+    });
+    await mixed.getByRole('button', { name: 'Preview plan' }).first().click();
+    await expect(mixed.getByText('Preview could not load.')).toBeVisible();
+    await mixed.getByRole('button', { name: 'Retry preview' }).click();
+    await expect(mixed.getByRole('link', { name: 'Conversation Plan fixture' })).toBeVisible();
+    await mixed.getByRole('button', { name: 'Preview plan' }).click();
+    const previews = mixed.getByRole('complementary', { name: 'Link preview' });
+    await expect(previews.last()).toContainText('Preview unavailable');
+    await expect(previews.last().getByRole('link')).toHaveCount(0);
+    await mixed.screenshot({ path: join(tmpdir(), 'truehive-10b4-multi-resource.png') });
+    await mixed.getByRole('button', { name: 'Hide preview' }).first().click();
+    await mixed.getByRole('button', { name: 'Hide preview' }).first().click();
+    console.log('PASS formatted multi-resource shares, transient retry and unavailable privacy');
+
+    await mixed.getByRole('button', { name: 'Preview external link' }).click();
+    await expect(mixed.getByText('Preview unavailable')).toBeVisible();
 
     await input.fill('Schedule through Chat');
     await menu();

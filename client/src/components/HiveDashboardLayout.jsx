@@ -138,6 +138,9 @@ function HiveSidebar({
   uploading, uploadError, onEditCover, onEditLogo,
 }) {
   const { pathname } = useLocation();
+  const [expandedChatPath, setExpandedChatPath] = useState(null);
+  const chatRoute = pathname === `/hive/${hiveId}/chat` || pathname.startsWith(`/hive/${hiveId}/chat/`);
+  const navExpanded = expandedChatPath === pathname;
 
   // On desktop, keep the selected destination visible in the scrollable rail.
   // Mobile destinations wrap and do not need automatic scrolling.
@@ -234,7 +237,11 @@ function HiveSidebar({
   ].filter(Boolean);
 
   return (
-    <aside className="hdl-sidebar">
+    <aside aria-label="Hive navigation" className={`hdl-sidebar${chatRoute && !navExpanded ? ' hdl-sidebar--chat-collapsed' : ''}`}>
+      {chatRoute && <button className="hdl-chat-nav-toggle" type="button" aria-expanded={navExpanded}
+        onClick={() => setExpandedChatPath(navExpanded ? null : pathname)}>
+        {navExpanded ? 'Hide Hive navigation' : 'Show Hive navigation'}
+      </button>}
       {/* ── Identity ── */}
       <div className="hdl-ident">
         <div className="hdl-ident-coverwrap">

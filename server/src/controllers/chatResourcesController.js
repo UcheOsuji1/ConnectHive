@@ -104,10 +104,13 @@ export function chatResource(direct = false) {
     try {
       const message = await readMessage(req, direct);
       if (!message) return unavailable();
-      const link = message.message_text?.match(/https?:\/\/[^\s<>"']{1,1000}|(?:^|\s)(\/hive\/[^\s<>"']{1,220})/i);
-      const target = link && reference((link[1] ?? link[0]).replace(/[.,;!?)]*$/, ''));
-      const expected = reference(req.query.path);
-      if (!target || !expected || target.hiveId !== expected.hiveId || target.id !== expected.id || target.kind !== expected.kind || target.expense !== expected.expense) return unavailable();
+      const expected = typeof req.query.path === 'string' && reference(req.query.path);
+      if (!expected) return unavailable();
+      const links = (message.message_text ?? '').matchAll(/https?:\/\/[^\s<>"'\x60]{1,1000}|(?<![\w/])\/hive\/[^\s<>"'\x60]{1,220}/gi);
+      const target = Array.from(links, ([value]) => reference(value.replace(/[.,;!?)*~_\]]+$/, '')))
+        .find(link => link && link.hiveId === expected.hiveId && link.id === expected.id &&
+          link.kind === expected.kind && link.expense === expected.expense);
+      if (!target) return unavailable();
       const { hiveId, id, kind, expense } = target;
       const type = types[kind];
       const member = await requireMembership(hiveId, req.userId);
