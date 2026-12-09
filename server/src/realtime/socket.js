@@ -8,6 +8,7 @@ import { requireChannelAccess } from '../lib/hiveChannels.js';
 import { readAccountSession } from '../lib/accountSessions.js';
 import { touchLastActive, touchActiveDay } from '../lib/activity.js';
 import { relayTyping } from '../controllers/dmController.js';
+import { runHiveLiveRevocationJob } from '../lib/hiveLiveRevocation.js';
 
 const DM_TYPING_INTERVAL_MS = 2000;
 
@@ -25,6 +26,66 @@ const VALID_STATUSES = new Set(['online', 'away', 'busy', 'invisible']);
 export function getIO() {
   if (!io) throw new Error('Socket.IO not initialized');
   return io;
+}
+
+export function publishHiveChatBackground(hiveId, background, appearance) {
+  io?.to(`hive:${hiveId}`).emit('hive_chat_background_updated', {
+    hive_id: hiveId, chat_background: background, chat_appearance: appearance,
+  });
+}
+
+export async function emitAuthorizedChannelEvent(hiveId, channelId, event, payload, excludedSocketId = null) {
+  if (!io) return;
+  const room = `hive:${hiveId}:ch:${channelId}`;
+  const sockets = await io.in(room).fetchSockets();
+  if (!sockets.length) return;
+  const candidates = [...new Set(sockets.map(socket => socket.data.userId).filter(Boolean))];
+  const { rows } = await query(
+    `SELECT viewer_id FROM unnest($2::uuid[]) AS viewer_id WHERE hive_room_can_access($1, viewer_id)`,
+    [channelId, candidates],
+  );
+  const allowed = new Set(rows.map(row => row.viewer_id));
+  for (const socket of sockets) {
+    if (socket.id !== excludedSocketId && allowed.has(socket.data.userId)) socket.emit(event, payload);
+  }
+}
+
+export async function reconcileRoomAccess(hiveId, channelId = null, userId = null) {
+  if (!io) return;
+  const prefix = `hive:${hiveId}:ch:`;
+  const audience = userId ? [`user:${userId}`] : [`hive:${hiveId}`];
+  if (!userId && channelId) audience.push(prefix + channelId);
+  const sockets = await io.in(audience).fetchSockets();
+  await Promise.all(sockets.map(async socket => {
+    const viewer = socket.data.userId;
+    const joined = [...socket.rooms].filter(room => room.startsWith(prefix) &&
+      (!channelId || room === prefix + channelId));
+    for (const room of joined) {
+      const roomId = room.slice(prefix.length);
+      const { rows: [access] } = await query(
+        `SELECT hive_room_can_access(channel_id, $2)
+           AND NOT (channel_type IN ('voice', 'video') AND archived_at IS NOT NULL) AS allowed
+         FROM hive_channels WHERE channel_id = $1`, [roomId, viewer],
+      );
+      if (!access?.allowed) {
+        await socket.leave(room);
+        socket.emit('room_access_revoked', { hive_id: hiveId, channel_id: roomId });
+        void runHiveLiveRevocationJob(hiveId, viewer).catch(() => {});
+      }
+    }
+    socket.emit('room_access_changed', { hive_id: hiveId });
+  }));
+}
+
+export function publishRoomPostingPolicy(hiveId, channel) {
+  io?.to(`hive:${hiveId}`).emit('room_posting_policy_updated', {
+    hive_id: hiveId, channel_id: channel.channel_id,
+    staff_posts_only: channel.staff_posts_only, attachments_disabled: channel.attachments_disabled,
+  });
+}
+
+export function publishHiveChatWallpaper(hiveId) {
+  io?.to(`hive:${hiveId}`).emit('hive_chat_wallpaper_updated', { hive_id: hiveId });
 }
 
 // Build the presence payload for a hive, omitting invisible members.
@@ -75,7 +136,10 @@ export function disconnectAccountSession(sessionId) {
 // Kick a user from a hive room without disconnecting their socket.
 // Called by hivesController after setting membership_status = 'removed'.
 export async function evictUserFromHive(hiveId, userId) {
-  if (!io) return;
+  const mediaRemoval = runHiveLiveRevocationJob(hiveId, userId).catch(() => {
+    console.error('[hive-live] Immediate revocation failed. Queued work will be retried.');
+  });
+  if (!io) return mediaRemoval;
   const room = `hive:${hiveId}`;
 
   // Leave the hive room
@@ -102,6 +166,7 @@ export async function evictUserFromHive(hiveId, userId) {
 
   // Tell the evicted user their access is gone
   io.to(`user:${userId}`).emit('hive_access_revoked', { hive_id: hiveId });
+  await mediaRemoval;
 }
 
 export function initSocket(httpServer, allowedOrigins) {
@@ -191,6 +256,10 @@ export function initSocket(httpServer, allowedOrigins) {
       try {
         if (!hiveId) throw Object.assign(new Error('hiveId is required.'), { status: 400 });
         await requireMembership(hiveId, userId);
+        const { rowCount: visibleHive } = await query(
+          "SELECT 1 FROM hives WHERE hive_id = $1 AND hive_status <> 'deleted'", [hiveId],
+        );
+        if (!visibleHive) throw Object.assign(new Error('Hive not found.'), { status: 404 });
         // A socket must stop receiving paid content at its entitlement boundary,
         // even if it stays connected and never makes another HTTP request.
         const armPaidExpiry = async () => {
@@ -233,7 +302,7 @@ export function initSocket(httpServer, allowedOrigins) {
             ? { error: err.message }
             : { error: 'Something went wrong. Please try again.' });
         }
-        if (err.status !== 400 && err.status !== 403) {
+        if (err.status !== 400 && err.status !== 403 && err.status !== 404) {
           Sentry.captureException(err, { tags: { socketEvent: 'join_hive_room' } });
         }
       }
@@ -320,39 +389,18 @@ export function initSocket(httpServer, allowedOrigins) {
     });
 
     // ── typing ───────────────────────────────────────────────────────────────
-    socket.on('typing_start', ({ hiveId } = {}) => {
-      try {
-        const room = `hive:${hiveId}`;
-        if (!socket.rooms.has(room)) return;
-        socket.to(room).emit('typing_update', {
-          hive_id:   hiveId,
-          user_id:   userId,
-          full_name: socket.data.fullName,
-          typing:    true,
-        });
-      } catch (err) {
-        Sentry.captureException(err, { tags: { socketEvent: 'typing_start' } });
-      }
-    });
+    function relayRoomTyping({ hiveId, channelId } = {}, typing) {
+      if (!hiveId || !channelId) return;
+      const room = `hive:${hiveId}:ch:${channelId}`;
+      if (!socket.rooms.has(room)) return;
+      void requireChannelAccess(hiveId, channelId, userId)
+        .then(() => emitAuthorizedChannelEvent(hiveId, channelId, 'typing_update', {
+          hive_id: hiveId, channel_id: channelId, user_id: userId, full_name: socket.data.fullName, typing,
+        }, socket.id)).catch(() => {});
+    }
+    socket.on('typing_start', payload => relayRoomTyping(payload ?? {}, true));
+    socket.on('typing_stop', payload => relayRoomTyping(payload ?? {}, false));
 
-    socket.on('typing_stop', ({ hiveId } = {}) => {
-      try {
-        const room = `hive:${hiveId}`;
-        if (!socket.rooms.has(room)) return;
-        socket.to(room).emit('typing_update', {
-          hive_id:   hiveId,
-          user_id:   userId,
-          full_name: socket.data.fullName,
-          typing:    false,
-        });
-      } catch (err) {
-        Sentry.captureException(err, { tags: { socketEvent: 'typing_stop' } });
-      }
-    });
-
-    // ── Direct-message typing (Prompt 86) ────────────────────────────────────
-    // At most one relay per 2 s per socket; relayTyping checks membership and
-    // blocks before telling the other person.
     socket.on('dm_typing', ({ conversationId } = {}) => {
       const now = Date.now();
       if (now - (socket.data.lastDmTypingAt ?? 0) < DM_TYPING_INTERVAL_MS) return;

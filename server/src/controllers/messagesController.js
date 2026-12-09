@@ -1,15 +1,18 @@
+import { validateChatAssetReferences } from './hiveChatAssetsController.js';
+import { firstMessageLink, lookupLinkPreview } from '../lib/chatLinkPreview.js';
 import crypto from 'crypto';
-import { query } from '../db/index.js';
-import { getMembership, requireMembership } from '../lib/hiveMembership.js';
-import { getDefaultChannelId, requireChannelAccess, loadChannel, isPairMember } from '../lib/hiveChannels.js';
+import { getClient, query } from '../db/index.js';
+import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
+import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
-import { isPairChannelBlocked } from '../lib/blocks.js';
-import { getIO } from '../realtime/socket.js';
+import { isBlockedEitherWay, isPairChannelBlocked } from '../lib/blocks.js';
+import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
 import { createNotification, DEFAULTS as NOTIF_DEFAULTS } from './notificationsController.js';
 import { PLAN_SELECT, shapePlan } from './eventsController.js';
 import { shapePolls } from './pollsController.js';
 import { shapeSuggestions } from './planSuggestionsController.js';
 import { shapeTimePolls } from './findTimeController.js';
+import { isUuid } from '../lib/isUuid.js';
 
 // ── Rate limiting (8 messages per 10 s per user, in-memory) ──────────────────
 const _rateMap = new Map();
@@ -109,6 +112,7 @@ async function _runEnriched(extraSQL, params, viewerId = null) {
        m.channel_id,
        m.sender_user_id,
        CASE WHEN m.deleted_at IS NOT NULL OR m.hidden_at IS NOT NULL THEN NULL ELSE m.message_text END AS message_text,
+       m.message_format,
        m.sent_at,
        m.edited_at,
        m.pinned_at,
@@ -134,7 +138,7 @@ async function _runEnriched(extraSQL, params, viewerId = null) {
          WHEN rm.channel_id IS DISTINCT FROM m.channel_id THEN NULL
          WHEN rm.deleted_at IS NOT NULL      THEN '[deleted]'
          WHEN rm.hidden_at IS NOT NULL       THEN '[hidden]'
-         ELSE LEFT(rm.message_text, 90)
+         ELSE LEFT(regexp_replace(rm.message_text, ':hive-(emoji|sticker)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:', '[Hive \\1]', 'gi'), 90)
        END                                AS reply_snippet,
        COALESCE(mn.mentions, '[]'::json)   AS mentions,
        COALESCE(rxn.reactions, '[]'::json) AS reactions,
@@ -202,6 +206,7 @@ function _shape(row) {
     channel_id:     row.channel_id ?? null,
     sender_user_id: row.sender_user_id,
     message_text:   row.message_text ?? null,
+    message_format: row.message_format,
     sent_at:        row.sent_at,
     edited_at:      row.edited_at ?? null,
     is_deleted:     Boolean(row.is_deleted),
@@ -246,7 +251,7 @@ async function _resolveChannel(hiveId, requestedId, userId) {
     return ch;
   }
   const channel_id = await getDefaultChannelId(hiveId);
-  return { channel_id, kind: 'room' };
+  return requireChannelAccess(hiveId, channel_id, userId);
 }
 
 // ── Chat activity fan-out (Prompt 70 Part B #3) ───────────────────────────────
@@ -256,7 +261,7 @@ async function _resolveChannel(hiveId, requestedId, userId) {
 // recipient — per the fan-out's own query-count budget.
 const PAIR_LABELS = { coffee_chat: 'coffee', mentorship: 'mentorship', ride: 'ride' };
 
-async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, senderName, mentionedIds }) {
+async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, senderName, mentionedIds, replyId = null }) {
   try {
     // Who has this room open right now? Skip them entirely.
     const viewing = new Set();
@@ -267,10 +272,16 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
 
     if (channelKind === 'pair') {
       const { rows: members } = await query(
-        `SELECT user_id FROM hive_channel_members WHERE channel_id = $1`, [channelId],
+        `SELECT cm.user_id, p.mode, u.message_notifications, hp.all_messages FROM hive_channel_members cm
+           JOIN users u ON u.user_id = cm.user_id
+           LEFT JOIN hive_notification_prefs hp ON hp.hive_id = $2 AND hp.user_id = cm.user_id
+           LEFT JOIN hive_room_message_prefs p ON p.channel_id = cm.channel_id AND p.user_id = cm.user_id
+           WHERE cm.channel_id = $1 AND hive_room_can_access(cm.channel_id, cm.user_id)
+             AND NOT EXISTS (SELECT 1 FROM hive_thread_message_prefs f
+               WHERE f.message_id = $3 AND f.user_id = cm.user_id AND f.mode = 'muted')`, [channelId, hiveId, replyId],
       );
       const isOneToOne = members.length === 2; // sender + exactly one other
-      const recipients = members
+      const recipients = members.filter(row => row.message_notifications === 'all' && row.all_messages !== false && !['muted', 'mentions'].includes(row.mode))
         .map(r => r.user_id)
         .filter(id => id !== senderId && !viewing.has(id) && !mentionedIds.has(id));
       if (!recipients.length) return;
@@ -303,10 +314,16 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
 
     // Room — one shared read each for membership and prefs, not per recipient.
     const { rows: members } = await query(
-      `SELECT user_id FROM hive_members WHERE hive_id = $1 AND membership_status = 'active' AND user_id != $2`,
-      [hiveId, senderId],
+      `SELECT m.user_id, p.mode FROM hive_members m
+        JOIN users u ON u.user_id = m.user_id AND u.message_notifications = 'all'
+        LEFT JOIN hive_room_message_prefs p ON p.user_id = m.user_id AND p.channel_id = $3
+        WHERE m.hive_id = $1 AND m.membership_status = 'active' AND m.user_id != $2
+          AND hive_room_can_access($3, m.user_id)
+          AND NOT EXISTS (SELECT 1 FROM hive_thread_message_prefs f
+            WHERE f.message_id = $4 AND f.user_id = m.user_id AND f.mode = 'muted')`,
+      [hiveId, senderId, channelId, replyId],
     );
-    const recipients = members.map(r => r.user_id).filter(id => !viewing.has(id) && !mentionedIds.has(id));
+    const recipients = members.filter(row => !['muted', 'mentions'].includes(row.mode)).map(r => r.user_id).filter(id => !viewing.has(id) && !mentionedIds.has(id));
     if (!recipients.length) return;
 
     const { rows: prefRows } = await query(
@@ -322,7 +339,7 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
 
     const [{ rows: [hiveRow] }, { rows: [chRow] }] = await Promise.all([
       query(`SELECT hive_name FROM hives WHERE hive_id = $1`, [hiveId]),
-      query(`SELECT name FROM hive_channels WHERE channel_id = $1`, [channelId]),
+      query(`SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]),
     ]);
     const hiveName = hiveRow?.hive_name ?? 'your Hive';
     const roomName = chRow?.name ?? 'chat';
@@ -330,12 +347,12 @@ async function notifyChatActivity({ hiveId, channelId, channelKind, senderId, se
 
     await Promise.all(allowed.map(userId => createNotification({
       userId, type: 'room_activity', category: 'all_messages',
-      title: `1 new message in #${roomName} · ${hiveName}`, body: `Latest from ${senderName}`,
+      title: `1 new message in ${roomName} · ${hiveName}`, body: `Latest from ${senderName}`,
       hiveId, actorUserId: senderId, link,
       groupKey: `chat:${channelId}`,
       skipPrefsCheck: true, // already filtered against DEFAULTS.all_messages above
       buildGrouped: (n) => ({
-        title: `${n} new message${n === 1 ? '' : 's'} in #${roomName} · ${hiveName}`,
+        title: `${n} new message${n === 1 ? '' : 's'} in ${roomName} · ${hiveName}`,
         body: `Latest from ${senderName}`,
       }),
     })));
@@ -354,13 +371,29 @@ export const listMessages = async (req, res) => {
     const before    = req.query.before ? new Date(req.query.before).toISOString() : new Date().toISOString();
     const limit     = Math.min(Math.max(parseInt(req.query.limit ?? '50', 10), 1), 100);
     const { channel_id: channelId } = await _resolveChannel(hiveId, req.query.channel_id, req.userId);
+    const target = req.query.around;
+    const thread = req.query.thread;
+    if (thread !== undefined && (!isUuid(thread) || target !== undefined)) {
+      return res.status(400).json({ error: 'Invalid thread link.' });
+    }
+    if (thread && !(await query(
+      'SELECT 1 FROM messages WHERE hive_id = $1 AND channel_id = $2 AND message_id = $3',
+      [hiveId, channelId, thread],
+    )).rowCount) return res.status(404).json({ error: 'Thread not found in this room.' });
+    if (target !== undefined && !isUuid(target)) return res.status(400).json({ error: 'Invalid message link.' });
+    const anchor = target && (await query(
+      'SELECT sent_at::text AS sent_at FROM messages WHERE hive_id = $1 AND channel_id = $2 AND message_id = $3',
+      [hiveId, channelId, target],
+    )).rows[0];
+    if (target && !anchor) return res.status(404).json({ error: 'Message not found in this room.' });
 
     const msgs = await _runEnriched(
       `WHERE m.hive_id    = $1
          AND m.channel_id = $2
-         AND m.sent_at < $3
-       ORDER BY m.sent_at DESC LIMIT $4`,
-      [hiveId, channelId, before, limit + 1],
+         AND ${anchor ? '(m.sent_at, m.message_id) <= ($3, $5::uuid)' : 'm.sent_at < $3'}
+         ${thread ? 'AND m.reply_to_message_id = $5::uuid' : ''}
+       ORDER BY m.sent_at DESC, m.message_id DESC LIMIT $4`,
+      [hiveId, channelId, anchor?.sent_at ?? before, limit + 1, ...(target || thread ? [target ?? thread] : [])],
       req.userId,
     );
 
@@ -373,13 +406,137 @@ export const listMessages = async (req, res) => {
   }
 };
 
-export const createMessage = async (req, res) => {
+const visibleSearchMessages = `m.hive_id = $1 AND m.deleted_at IS NULL AND m.hidden_at IS NULL
+  AND c.archived_at IS NULL
+  AND hive_room_can_access(c.channel_id, $2)
+  AND NOT EXISTS (
+    SELECT 1 FROM user_blocks b WHERE
+      (b.blocker_id = $2 AND b.blocked_id = m.sender_user_id)
+      OR (b.blocked_id = $2 AND b.blocker_id = m.sender_user_id)
+  )`;
+
+export async function getMessageLinkPreview(req, res, next) {
+  const hiveId = req.params.id;
+  const messageId = req.params.messageId;
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    await requireMembership(hiveId, req.userId);
+    const read = () => query(
+      `SELECT m.message_text FROM messages m JOIN hive_channels c USING (channel_id)
+        WHERE ${visibleSearchMessages} AND m.message_id = $3`, [hiveId, req.userId, messageId],
+    );
+    const { rows: [message] } = await read();
+    if (!message) return res.status(404).json({ error: 'Message not found.' });
+    const link = firstMessageLink(message.message_text);
+    const preview = link ? await lookupLinkPreview(link) : null;
+    const { rows: [current] } = await read();
+    if (!current || current.message_text !== message.message_text) return res.status(404).json({ error: 'Message changed.' });
+    return res.json({ preview });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    return next(error);
+  }
+}
+
+export async function searchMessages(req, res) {
   try {
     const hiveId = req.params.id;
     await requireMembership(hiveId, req.userId);
+    const channelId = req.query.room ?? null;
+    if (channelId !== null) {
+      if (!isUuid(channelId)) return res.status(400).json({ error: 'Invalid room.' });
+      await _resolveChannel(hiveId, channelId, req.userId);
+    }
+    const saved = req.query.saved === 'true';
+    const term = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (term.length > 120 || (!saved && term.length < 2)) {
+      return res.status(400).json({ error: 'Enter 2 to 120 characters.' });
+    }
+    const { rows } = await query(
+      `SELECT m.message_id, m.channel_id, m.sent_at, p.full_name,
+         CASE WHEN c.kind = 'pair' THEN 'Private chat'
+           WHEN c.is_default AND lower(c.name) = 'general' THEN 'General' ELSE c.name END AS room_name,
+         substring(regexp_replace(m.message_text, ':hive-(emoji|sticker)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:', '[Hive \\1]', 'gi')
+           FROM greatest(1, strpos(lower(m.message_text), lower($4)) - 45) FOR 240) AS snippet
+       FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
+       LEFT JOIN profiles p ON p.user_id = m.sender_user_id
+       WHERE ${visibleSearchMessages} AND ($3::uuid IS NULL OR c.channel_id = $3)
+         AND ($4 = '' OR strpos(lower(m.message_text), lower($4)) > 0 OR EXISTS (
+           SELECT 1 FROM hive_chat_assets a WHERE a.hive_id = m.hive_id AND a.enabled
+             AND strpos(a.name, lower($4)) > 0
+             AND strpos(lower(m.message_text), ':hive-' || a.kind || '-' || a.asset_id || ':') > 0
+         ))
+         AND (NOT $5::boolean OR EXISTS (
+           SELECT 1 FROM hive_message_bookmarks b WHERE b.user_id = $2 AND b.message_id = m.message_id
+         ))
+       ORDER BY m.sent_at DESC, m.message_id DESC LIMIT 31`,
+      [hiveId, req.userId, channelId, term, saved],
+    );
+    res.json({ results: rows.slice(0, 30), truncated: rows.length > 30 });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error('[messages/search]', error.code ?? error.name);
+    res.status(500).json({ error: 'Could not search messages.' });
+  }
+}
+
+export async function updateMessageBookmark(req, res) {
+  try {
+    const hiveId = req.params.id;
+    const messageId = req.params.messageId;
+    await requireMembership(hiveId, req.userId);
+    if (!isUuid(messageId)) return res.status(400).json({ error: 'Invalid message.' });
+    if (req.method === 'DELETE') {
+      await query(`DELETE FROM hive_message_bookmarks b USING messages m
+        WHERE b.message_id = m.message_id AND m.hive_id = $1 AND b.user_id = $2 AND b.message_id = $3`,
+      [hiveId, req.userId, messageId]);
+      return res.json({ saved: false });
+    }
+    const { rowCount } = await query(
+      `INSERT INTO hive_message_bookmarks (user_id, message_id)
+       SELECT $2, m.message_id FROM messages m
+       JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
+       WHERE ${visibleSearchMessages} AND m.message_id = $3
+       ON CONFLICT (user_id, message_id) DO UPDATE SET message_id = EXCLUDED.message_id`,
+      [hiveId, req.userId, messageId],
+    );
+    if (!rowCount) return res.status(404).json({ error: 'Message not found.' });
+    res.json({ saved: true });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    res.status(500).json({ error: 'Could not update your saved message.' });
+  }
+}
+
+export async function publishChatMessage({ hiveId, channelId, messageId, userId, channelKind, nonce }) {
+  const { rows: [room] } = await query('SELECT access_mode FROM hive_channels WHERE channel_id = $1', [channelId]);
+  const hiveWide = channelKind === 'room' && room?.access_mode === 'all';
+  const [enriched] = await _runEnriched('WHERE m.message_id = $1', [messageId], userId);
+  const msg = nonce ? { ...enriched, client_nonce: nonce } : enriched;
+  try {
+    await emitAuthorizedChannelEvent(hiveId, channelId, 'receive_message', depersonalise(msg));
+    if (hiveWide) getIO().to(`hive:${hiveId}`).emit('channel_activity', { hive_id: hiveId, channel_id: channelId });
+  } catch { /* Message history remains authoritative if delivery fails. */ }
+  return { msg, hiveWide };
+}
+
+export async function announceScheduledMessage(job, messageId) {
+  const { msg, hiveWide } = await publishChatMessage({
+    hiveId: job.hive_id, channelId: job.channel_id, messageId, userId: job.user_id, channelKind: job.channelKind,
+  });
+  if (hiveWide || job.channelKind === 'pair') await notifyChatActivity({
+    hiveId: job.hive_id, channelId: job.channel_id, channelKind: job.channelKind,
+    senderId: job.user_id, senderName: msg.sender?.full_name ?? 'Someone', mentionedIds: new Set(),
+  });
+}
+
+export const createMessage = async (req, res) => {
+  try {
+    const hiveId = req.params.id;
+    const membership = await requireMembership(hiveId, req.userId);
 
     const { message_text, reply_to_message_id, attachments: rawAtts,
-            channel_id: reqChannelId, planPostId, mentionUserIds, client_nonce } = req.body ?? {};
+            channel_id: reqChannelId, planPostId, mentionUserIds, client_nonce, message_format } = req.body ?? {};
     const text        = (message_text ?? '').trim();
     const attachments = Array.isArray(rawAtts) ? rawAtts : [];
     // Round-trips to the sender's own socket + POST response only, so the
@@ -415,17 +572,36 @@ export const createMessage = async (req, res) => {
       return res.status(400).json({ error: `At most ${MAX_ATTACHMENTS} attachments per message.` });
     }
 
-    // Validate every attachment before touching the DB
-    for (const att of attachments) {
-      const err = _validateAttachment(att);
-      if (err) return res.status(400).json({ error: err });
+    const privateAttachments = attachments.filter(att => att?.private_image_id != null);
+    if (privateAttachments.length && (privateAttachments.length !== attachments.length ||
+        !privateAttachments.every(att => isUuid(att.private_image_id)) ||
+        new Set(privateAttachments.map(att => att.private_image_id.toLowerCase())).size !== privateAttachments.length)) {
+      return res.status(400).json({ error: 'Choose valid private attachments.' });
+    }
+    if (!privateAttachments.length) {
+      for (const att of attachments) {
+        const err = att ? _validateAttachment(att) : 'Invalid attachment.';
+        if (err) return res.status(400).json({ error: err });
+      }
     }
 
     if (!_checkRate(req.userId)) {
       return res.status(429).json({ error: 'Slow down — you are sending messages too quickly.' });
     }
 
-    const { channel_id: channelId, kind: channelKind } = await _resolveChannel(hiveId, reqChannelId, req.userId);
+    const channel = await _resolveChannel(hiveId, reqChannelId, req.userId);
+    if (!canPostInChannel(channel, membership.role)) {
+      return res.status(403).json({ error: 'You cannot post in this room.' });
+    }
+    await validateChatAssetReferences(hiveId, text);
+    if (channel.attachments_disabled && /:hive-sticker-/i.test(text)) {
+      return res.status(403).json({ error: 'Stickers are disabled in this room.' });
+    }
+    const restricted = channel.kind === 'room' && channel.access_mode !== 'all';
+    if (attachments.length && (channel.attachments_disabled || (restricted && !privateAttachments.length))) {
+      return res.status(403).json({ error: restricted ? 'This room requires private uploads.' : 'Attachments are turned off in this room.' });
+    }
+    const { channel_id: channelId, kind: channelKind } = channel;
     // An ended mentorship's chat stays readable to both members but takes no
     // new messages — the one place that rule is enforced.
     if (channelKind === 'pair' && await isEndedMentorshipChannel(channelId)) {
@@ -448,16 +624,60 @@ export const createMessage = async (req, res) => {
       }
     }
 
-    const { rows: [ins] } = await query(
+    const insertMessage = db => db.query(
       `INSERT INTO messages (hive_id, sender_user_id, message_text, reply_to_message_id,
-                             channel_id, plan_post_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
+                             channel_id, plan_post_id, message_format)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING message_id`,
-      [hiveId, req.userId, text, reply_to_message_id ?? null, channelId, planId],
+      [hiveId, req.userId, text, reply_to_message_id ?? null, channelId, planId, message_format === 'markdown' ? 'markdown' : 'plain'],
     );
+    let ins;
+    if (privateAttachments.length) {
+      const client = await getClient();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR NO KEY UPDATE', [req.userId]);
+        const { rows: [current] } = await client.query(
+          `SELECT c.* FROM hive_channels c WHERE c.channel_id = $1
+             AND hive_room_can_access(c.channel_id, $2) FOR SHARE`,
+          [channelId, req.userId],
+        );
+        if (!current || current.attachments_disabled || !canPostInChannel(current, membership.role)) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({ error: 'You cannot attach files in this room.' });
+        }
+        ({ rows: [ins] } = await insertMessage(client));
+        const { rowCount } = await client.query(
+          `INSERT INTO message_attachments (message_id, url, resource_type, file_name, mime_type, bytes, position, private_image_id)
+           SELECT $1, '/api/hives/' || $2 || '/channels/' || i.channel_id || '/private-images/' || i.image_id,
+             CASE WHEN i.mime_type = 'image/webp' THEN 'image' ELSE 'raw' END,
+             CASE i.mime_type WHEN 'text/plain' THEN 'document.txt' WHEN 'text/csv' THEN 'document.csv'
+               WHEN 'audio/wav' THEN CASE WHEN i.is_recording THEN 'Voice message.wav' ELSE 'audio.wav' END ELSE 'image.webp' END,
+             i.mime_type, octet_length(i.image), input.position - 1, i.image_id
+           FROM unnest($5::uuid[]) WITH ORDINALITY AS input(image_id, position)
+           JOIN hive_private_images i USING (image_id)
+           WHERE i.channel_id = $3 AND i.uploader_id = $4 AND i.scheduled_action_id IS NULL AND i.created_at > NOW() - INTERVAL '30 minutes'
+             AND (i.is_recording OR $6)
+           ON CONFLICT (private_image_id) WHERE private_image_id IS NOT NULL DO NOTHING`,
+          [ins.message_id, hiveId, channelId, req.userId, privateAttachments.map(image => image.private_image_id), restricted],
+        );
+        if (rowCount !== privateAttachments.length) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'A private attachment is no longer available. Upload it again.' });
+        }
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    } else {
+      ({ rows: [ins] } = await insertMessage({ query }));
+    }
 
     // Insert all attachments in a single multi-row INSERT so a partial set can never persist
-    if (attachments.length > 0) {
+    if (attachments.length > 0 && !privateAttachments.length) {
       const placeholders = [];
       const values       = [];
       let   p            = 1;
@@ -520,31 +740,29 @@ export const createMessage = async (req, res) => {
       }
     }
 
-    const [enriched] = await _runEnriched(`WHERE m.message_id = $1`, [ins.message_id], req.userId);
-    const msg = nonce ? { ...enriched, client_nonce: nonce } : enriched;
-    try {
-      const io = getIO();
-      io.to(`hive:${hiveId}:ch:${channelId}`).emit('receive_message', depersonalise(msg));
-      // A pair chat's existence (even just its id, with no content) is never
-      // broadcast outside the channel room itself — only the two members,
-      // who are already in that room, see activity on it.
-      if (channelKind !== 'pair') {
-        io.to(`hive:${hiveId}`).emit('channel_activity', { hive_id: hiveId, channel_id: channelId });
-      }
-    } catch { /* no socket in tests */ }
+    const { msg, hiveWide } = await publishChatMessage({
+      hiveId, channelId, messageId: ins.message_id, userId: req.userId, channelKind, nonce,
+    });
 
     // One notification per mentioned member, never to yourself.
-    if (mentioned.length) {
+    if (mentioned.length && (channelKind === 'pair' || hiveWide)) {
       const { rows: [ch] } = await query(
-        `SELECT name FROM hive_channels WHERE channel_id = $1`, [channelId]);
+        `SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]);
       const who = msg.sender?.full_name ?? 'Someone';
+      const { rows: muted } = await query(
+        `SELECT user_id FROM hive_room_message_prefs WHERE channel_id = $1 AND mode = 'muted'
+         UNION SELECT user_id FROM users WHERE user_id = ANY($2::uuid[]) AND message_notifications = 'muted'
+         UNION SELECT user_id FROM hive_thread_message_prefs WHERE message_id = $3 AND mode = 'muted'`,
+        [channelId, mentioned.map(person => person.user_id), reply_to_message_id ?? null],
+      );
+      const mutedIds = new Set(muted.map(row => row.user_id));
       await Promise.all(mentioned
-        .filter(r => r.user_id !== req.userId)
+        .filter(r => r.user_id !== req.userId && !mutedIds.has(r.user_id))
         .map(r => createNotification({
           userId: r.user_id,
           type: 'mention', category: 'mentions',
-          title: `${who} mentioned you in #${ch?.name ?? 'chat'}`,
-          body: text ? text.slice(0, 140) : null,
+          title: `${who} mentioned you in ${channelKind === 'pair' ? 'a private chat' : ch?.name ?? 'chat'}`,
+          body: text ? text.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 140) : null,
           hiveId,
           actorUserId: req.userId,
           link: `/hive/${hiveId}/chat/${channelId}`,
@@ -553,15 +771,47 @@ export const createMessage = async (req, res) => {
     }
 
     res.status(201).json(msg);
+    if (reply_to_message_id) setImmediate(async () => {
+      try {
+        const { rows: watchers } = await query(
+          `SELECT watcher.user_id FROM messages m
+            CROSS JOIN LATERAL (
+              SELECT m.sender_user_id AS user_id
+              UNION SELECT f.user_id FROM hive_thread_message_prefs f
+                WHERE f.message_id = m.message_id AND f.mode = 'followed'
+            ) watcher
+            LEFT JOIN hive_room_message_prefs p ON p.channel_id = m.channel_id AND p.user_id = watcher.user_id
+            LEFT JOIN hive_thread_message_prefs f ON f.message_id = m.message_id AND f.user_id = watcher.user_id
+            JOIN users u ON u.user_id = watcher.user_id AND u.account_status = 'active' AND u.access_status = 'active' AND u.message_notifications <> 'muted'
+            WHERE m.message_id = $1 AND m.channel_id = $2 AND m.deleted_at IS NULL AND m.hidden_at IS NULL
+              AND watcher.user_id <> $3 AND (p.replies OR f.mode = 'followed')
+              AND COALESCE(p.mode, 'inherit') <> 'muted' AND COALESCE(f.mode, 'default') <> 'muted'
+              AND hive_room_can_access(m.channel_id, watcher.user_id)
+              AND COALESCE((SELECT all_messages FROM hive_notification_prefs WHERE hive_id = m.hive_id AND user_id = watcher.user_id), TRUE)
+              AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                WHERE (b.blocker_id = watcher.user_id AND b.blocked_id IN ($3, m.sender_user_id))
+                   OR (b.blocked_id = watcher.user_id AND b.blocker_id IN ($3, m.sender_user_id)))`,
+          [reply_to_message_id, channelId, req.userId],
+        );
+        const mentionedIds = new Set(mentioned.map(person => person.user_id));
+        await Promise.all(watchers.filter(watcher => !mentionedIds.has(watcher.user_id)).map(watcher =>
+          createNotification({
+            userId: watcher.user_id, type: 'message_reply', title: 'New thread reply',
+            actorUserId: req.userId, hiveId, link: `/hive/${hiveId}/chat/${channelId}?message=${ins.message_id}`,
+          })));
+      } catch (error) { console.error('[messages/reply-notification]', error.code ?? error.name); }
+    });
+
 
     // After the response — a busy Hive's send latency never waits on this.
     const mentionedIds = new Set(mentioned.map(r => r.user_id));
-    setImmediate(() => {
+    if (channelKind === 'pair' || hiveWide) setImmediate(() => {
       notifyChatActivity({
         hiveId, channelId, channelKind,
         senderId: req.userId,
         senderName: msg.sender?.full_name ?? 'Someone',
         mentionedIds,
+        replyId: reply_to_message_id,
       });
     });
   } catch (err) {
@@ -580,7 +830,7 @@ export const updateMessage = async (req, res) => {
     }
 
     const { rows: [existing] } = await query(
-      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at FROM messages WHERE message_id = $1`,
+      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at, message_text FROM messages WHERE message_id = $1`,
       [messageId],
     );
     if (!existing)           return res.status(404).json({ error: 'Message not found.' });
@@ -589,6 +839,14 @@ export const updateMessage = async (req, res) => {
       return res.status(403).json({ error: 'You can only edit your own messages.' });
     }
 
+    const membership = await requireMembership(existing.hive_id, req.userId);
+    if (existing.channel_id) {
+      const channel = await requireChannelAccess(existing.hive_id, existing.channel_id, req.userId);
+      if (!canPostInChannel(channel, membership.role) || (channel.attachments_disabled && /:hive-sticker-/i.test(text))) {
+        return res.status(403).json({ error: 'You cannot edit messages in this room.' });
+      }
+    }
+    await validateChatAssetReferences(existing.hive_id, text, existing.message_text);
     await query(
       `UPDATE messages SET message_text = $1, edited_at = NOW() WHERE message_id = $2`,
       [text, messageId],
@@ -599,7 +857,8 @@ export const updateMessage = async (req, res) => {
       const room = existing.channel_id
         ? `hive:${existing.hive_id}:ch:${existing.channel_id}`
         : `hive:${existing.hive_id}`;
-      getIO().to(room).emit('message_updated', msg);
+      if (existing.channel_id) await emitAuthorizedChannelEvent(existing.hive_id, existing.channel_id, 'message_updated', msg);
+      else getIO().to(room).emit('message_updated', msg);
     } catch {}
     res.json(msg);
   } catch (err) {
@@ -618,6 +877,8 @@ export const deleteMessage = async (req, res) => {
       [messageId],
     );
     if (!existing) return res.status(404).json({ error: 'Message not found.' });
+    await requireMembership(existing.hive_id, req.userId);
+    if (existing.channel_id) await requireChannelAccess(existing.hive_id, existing.channel_id, req.userId);
     if (existing.deleted_at) return res.json({ ok: true }); // already deleted — idempotent
 
     const isSender = existing.sender_user_id === req.userId;
@@ -626,14 +887,7 @@ export const deleteMessage = async (req, res) => {
       if (!membership || !['owner', 'admin'].includes(membership.role)) {
         return res.status(403).json({ error: 'Not authorized to delete this message.' });
       }
-      // A pair chat has no moderator outside its own members (Prompt 65
-      // Part 0 #2) — owner/admin status on the Hive isn't enough there.
-      if (existing.channel_id) {
-        const ch = await loadChannel(existing.hive_id, existing.channel_id);
-        if (ch?.kind === 'pair' && !(await isPairMember(existing.channel_id, req.userId))) {
-          return res.status(403).json({ error: 'Only this pair chat’s own members can delete messages in it.' });
-        }
-      }
+
     }
 
     await query(`UPDATE messages SET deleted_at = NOW() WHERE message_id = $1`, [messageId]);
@@ -642,11 +896,13 @@ export const deleteMessage = async (req, res) => {
       const room = existing.channel_id
         ? `hive:${existing.hive_id}:ch:${existing.channel_id}`
         : `hive:${existing.hive_id}`;
-      getIO().to(room).emit('message_deleted', {
+      const deletion = {
         message_id: messageId,
         hive_id:    existing.hive_id,
         channel_id: existing.channel_id ?? null,
-      });
+      };
+      if (existing.channel_id) await emitAuthorizedChannelEvent(existing.hive_id, existing.channel_id, 'message_deleted', deletion);
+      else getIO().to(room).emit('message_deleted', deletion);
     } catch {}
 
     res.json({ ok: true });
@@ -660,19 +916,28 @@ export const deleteMessage = async (req, res) => {
 export const toggleReaction = async (req, res) => {
   try {
     const { messageId } = req.params;
-    const emoji = ((req.body ?? {}).emoji ?? '').trim();
-    if (!emoji || emoji.length > 16) {
+    const emoji = typeof req.body?.emoji === 'string' ? req.body.emoji.trim() : '';
+    const custom = /^:hive-emoji-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}:$/.test(emoji);
+    if (!emoji || (!custom && emoji.length > 16)) {
       return res.status(400).json({ error: 'Invalid emoji.' });
     }
 
     const { rows: [msg] } = await query(
-      `SELECT message_id, hive_id, channel_id FROM messages WHERE message_id = $1`, [messageId],
+      `SELECT message_id, hive_id, channel_id, sender_user_id FROM messages WHERE message_id = $1 AND deleted_at IS NULL AND hidden_at IS NULL`, [messageId],
     );
     if (!msg) return res.status(404).json({ error: 'Message not found.' });
 
     await requireMembership(msg.hive_id, req.userId);
+    if (await isBlockedEitherWay(req.userId, msg.sender_user_id)) {
+      return res.status(404).json({ error: 'Message not found.' });
+    }
     // Legacy pre-channel messages (channel_id NULL) have no pair concept.
-    if (msg.channel_id) await requireChannelAccess(msg.hive_id, msg.channel_id, req.userId);
+    if (msg.channel_id) {
+      const channel = await requireChannelAccess(msg.hive_id, msg.channel_id, req.userId);
+      if (channel.archived_at || (channel.kind === 'pair' && await isPairChannelBlocked(msg.channel_id))) {
+        return res.status(404).json({ error: 'Message not found.' });
+      }
+    }
 
     const { rows: [existing] } = await query(
       `SELECT reaction_id FROM message_reactions
@@ -683,6 +948,7 @@ export const toggleReaction = async (req, res) => {
     if (existing) {
       await query(`DELETE FROM message_reactions WHERE reaction_id = $1`, [existing.reaction_id]);
     } else {
+      if (custom) await validateChatAssetReferences(msg.hive_id, emoji);
       await query(
         `INSERT INTO message_reactions (message_id, user_id, emoji)
          VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
@@ -711,12 +977,14 @@ export const toggleReaction = async (req, res) => {
       const room = msg.channel_id
         ? `hive:${msg.hive_id}:ch:${msg.channel_id}`
         : `hive:${msg.hive_id}`;
-      getIO().to(room).emit('reaction_updated', {
+      const update = {
         message_id: messageId,
         hive_id:    msg.hive_id,
         channel_id: msg.channel_id ?? null,
         reactions,
-      });
+      };
+      if (msg.channel_id) await emitAuthorizedChannelEvent(msg.hive_id, msg.channel_id, 'reaction_updated', update);
+      else getIO().to(room).emit('reaction_updated', update);
     } catch {}
 
     res.json({ message_id: messageId, reactions });
@@ -743,9 +1011,7 @@ export const getUnreadCount = async (req, res) => {
        WHERE m.hive_id          = $1
          AND m.sender_user_id  != $2
          AND m.deleted_at       IS NULL
-         AND (c.kind IS NULL OR c.kind != 'pair' OR EXISTS (
-               SELECT 1 FROM hive_channel_members hcm
-                WHERE hcm.channel_id = m.channel_id AND hcm.user_id = $2))
+         AND (m.channel_id IS NULL OR hive_room_can_access(m.channel_id, $2))
          AND m.sent_at > COALESCE(
            (SELECT last_seen_at FROM hive_last_seen WHERE user_id = $2 AND hive_id = $1),
            '1970-01-01'::timestamptz
@@ -765,7 +1031,17 @@ export const getUnreadCount = async (req, res) => {
 // Open to any active member (not owner/admin-only like the banner endpoint).
 export const getChatUploadSignature = async (req, res) => {
   try {
-    await requireMembership(req.params.id, req.userId);
+    const hiveId = req.params.id;
+    const membership = await requireCanPost(hiveId, req.userId);
+    const channelId = req.body?.channel_id;
+    if (channelId != null && !isUuid(channelId)) return res.status(400).json({ error: 'Invalid room.' });
+    const channel = await _resolveChannel(hiveId, channelId, req.userId);
+    if (!canPostInChannel(channel, membership.role) || channel.attachments_disabled ||
+        (channel.kind === 'room' && channel.access_mode !== 'all') ||
+        (channel.kind === 'pair' && (await isEndedMentorshipChannel(channel.channel_id) ||
+          await isPairChannelBlocked(channel.channel_id)))) {
+      return res.status(403).json({ error: 'You cannot upload attachments in this room.' });
+    }
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey    = process.env.CLOUDINARY_API_KEY;

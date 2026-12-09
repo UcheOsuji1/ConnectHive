@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { useDirectCalls } from './chat/DirectCallsProvider.jsx';
 import { GenderBadge, NotForYouButton } from './GenderPolicyBits.jsx';
 import {
   Outlet, useParams, useNavigate, useLocation, Link, NavLink,
@@ -19,7 +20,7 @@ import '../styles/safety.css';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
-import { joinHive, leaveHive } from '../lib/socket.js';
+import { joinHive, leaveHive, socket } from '../lib/socket.js';
 import '../styles/hive-dashboard-layout.css';
 import '../styles/hive-workspace.css';
 // PublicHiveView below uses .dhp-*, .hive-page, .hive-inner and .hive-dark-card,
@@ -137,12 +138,14 @@ function HiveSidebar({
   uploading, uploadError, onEditCover, onEditLogo,
 }) {
   const { pathname } = useLocation();
+  const [expandedChatPath, setExpandedChatPath] = useState(null);
+  const chatRoute = pathname === `/hive/${hiveId}/chat` || pathname.startsWith(`/hive/${hiveId}/chat/`);
+  const navExpanded = expandedChatPath === pathname;
 
-  // Mobile's nav row scrolls horizontally (see hive-dashboard-layout.css's
-  // ≤768px block) — on load/navigation, bring whichever item is active into
-  // view within it, same as desktop always shows it. `inline` only, so this
-  // never fights the page's own vertical scroll position.
+  // On desktop, keep the selected destination visible in the scrollable rail.
+  // Mobile destinations wrap and do not need automatic scrolling.
   useEffect(() => {
+    if (window.matchMedia('(max-width: 768px)').matches) return;
     const activeLink = document.querySelector('.hdl-sidebar .hdl-nav-active');
     activeLink?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [pathname]);
@@ -234,7 +237,11 @@ function HiveSidebar({
   ].filter(Boolean);
 
   return (
-    <aside className="hdl-sidebar">
+    <aside aria-label="Hive navigation" className={`hdl-sidebar${chatRoute && !navExpanded ? ' hdl-sidebar--chat-collapsed' : ''}`}>
+      {chatRoute && <button className="hdl-chat-nav-toggle" type="button" aria-expanded={navExpanded}
+        onClick={() => setExpandedChatPath(navExpanded ? null : pathname)}>
+        {navExpanded ? 'Hide Hive navigation' : 'Show Hive navigation'}
+      </button>}
       {/* ── Identity ── */}
       <div className="hdl-ident">
         <div className="hdl-ident-coverwrap">
@@ -752,8 +759,12 @@ function loadCategoryConfig() {
 }
 
 // ── Main layout ───────────────────────────────────────────────────────────────
+const HiveLivePanel = import.meta.env.DEV && import.meta.env.VITE_HIVE_LIVE_DEV === '1'
+  ? lazy(() => import('./chat/HiveLivePanel.jsx')) : null;
+
 export default function HiveDashboardLayout() {
-  const { id: hiveId } = useParams();
+  const { id } = useParams();
+  const hiveId = id?.toLowerCase();
   const navigate       = useNavigate();
   const { user }       = useAuth();
 
@@ -770,6 +781,28 @@ export default function HiveDashboardLayout() {
   const [uploading,         setUploading]         = useState(null); // 'banner' | 'logo' | null
   const [uploadError,       setUploadError]       = useState(null);
   const [chatUnread,        setChatUnread]        = useState(0);
+
+  const [liveCall, setLiveCall] = useState(null);
+  const direct = useDirectCalls();
+  const setGroupActive = direct?.setGroupActive;
+  const groupActive = Boolean(liveCall);
+  useEffect(() => {
+    setGroupActive?.(groupActive);
+    return () => setGroupActive?.(false);
+  }, [groupActive, setGroupActive]);
+  useEffect(() => {
+    setLiveCall(null);
+    const revoke = ({ hive_id }) => { if (hive_id === hiveId) setLiveCall(null); };
+    const revokeRoom = ({ hive_id, channel_id }) => {
+      if (hive_id === hiveId) setLiveCall(current => current?.channelId === channel_id ? null : current);
+    };
+    socket.on('hive_access_revoked', revoke);
+    socket.on('room_access_revoked', revokeRoom);
+    return () => {
+      socket.off('hive_access_revoked', revoke);
+      socket.off('room_access_revoked', revokeRoom);
+    };
+  }, [hiveId]);
 
   const bannerInputRef = useRef(null);
   const logoInputRef   = useRef(null);
@@ -833,29 +866,34 @@ export default function HiveDashboardLayout() {
   }, [hiveId]);
 
   useEffect(() => {
+    let current = true;
     setLoading(true);
     setHiveError(null);
+    setChatUnread(0);
+    setReportCount(0);
     api.get(`/api/hives/${hiveId}`)
       .then(data => {
+        if (!current) return;
         setHive(data.hive);
         if (data.hive?.my_role) {
           api.post(`/api/hives/${hiveId}/seen`, {}).catch(() => {});
           // Fetch chat unread count for badge
           api.get(`/api/hives/${hiveId}/messages/unread-count`)
-            .then(d => setChatUnread(d.count ?? 0))
+            .then(d => { if (current) setChatUnread(d.count ?? 0); })
             .catch(() => {});
           // Open report-group count for the sidebar badge — 403s quietly for
           // a plain member (api.get rejects), which is the correct "no badge"
           // outcome for them anyway.
           if (['owner', 'admin'].includes(data.hive?.my_role)) {
             api.get(`/api/hives/${hiveId}/reports?status=open`)
-              .then(d => setReportCount((d.groups ?? []).length))
+              .then(d => { if (current) setReportCount((d.groups ?? []).length); })
               .catch(() => {});
           }
         }
       })
-      .catch(err => setHiveError(err.status === 404 ? 'not_found' : 'error'))
-      .finally(() => setLoading(false));
+      .catch(err => { if (current) setHiveError(err.status === 404 ? 'not_found' : 'error'); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, [hiveId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadTools = useCallback(() => {
@@ -868,20 +906,27 @@ export default function HiveDashboardLayout() {
   // the claims are reference counted, moving between Hive pages never releases
   // the room, so other members never see you blink offline mid-navigation.
   useEffect(() => {
-    if (!hiveId || !hive?.my_role) return;
+    if (!hiveId || hive?.hive_id !== hiveId || !hive.my_role) return;
+    const onBackgroundUpdate = ({ hive_id, chat_background, chat_appearance }) => {
+      if (hive_id === hiveId) setHive(previous => previous?.hive_id === hiveId ? { ...previous, chat_background, chat_appearance } : previous);
+    };
+    socket.on('hive_chat_background_updated', onBackgroundUpdate);
     joinHive(hiveId);
-    return () => leaveHive(hiveId);
-  }, [hiveId, hive?.my_role]);
+    return () => {
+      socket.off('hive_chat_background_updated', onBackgroundUpdate);
+      leaveHive(hiveId);
+    };
+  }, [hiveId, hive?.hive_id, hive?.my_role]);
 
   const isOwner  = ['owner', 'admin'].includes(hive?.my_role);
   const isMember = Boolean(hive?.my_role);
 
   function refreshHive(updates) {
-    setHive(prev => ({ ...prev, ...updates }));
+    setHive(prev => prev?.hive_id === hiveId ? { ...prev, ...updates } : prev);
   }
 
   // ── Loading ──────────────────────────────────────────────────────────────────
-  if (loading) {
+  if (loading || (!hiveError && hive && hive.hive_id !== hiveId)) {
     return (
       <>
         <Navbar />
@@ -933,7 +978,15 @@ export default function HiveDashboardLayout() {
   const catConfig = categoryConfig[hive.category_name] ?? null;
   const hiveToolsOn = (hiveTools ?? []).some(t => t.enabled && (t.scope === 'hive' || t.scope === 'both'));
 
+  const liveEnabled = Boolean(HiveLivePanel && direct?.available);
   const outletCtx = {
+    liveEnabled,
+    liveCall,
+    liveCallBusy: Boolean(liveCall || direct?.directActive),
+    joinLiveRoom: liveEnabled && !liveCall && !direct?.directActive ? call => {
+      if (call.kind || isOwner) setLiveCall({ ...call, hiveId });
+    } : null,
+    expandLiveRoom: () => setLiveCall(current => current && { ...current, expand: (current.expand ?? 0) + 1 }),
     hive,
     hiveId,
     isOwner,
@@ -943,7 +996,8 @@ export default function HiveDashboardLayout() {
     setReportCount,
     refreshHive,
     onMemberAccepted: setCelebrationMember,
-    openPostModal: isOwner ? () => setPostModalOpen(true) : null,
+    openPostModal: isOwner ? () => setPostModalOpen('update') : null,
+    openMemoryModal: hive.my_role && canPost ? () => setPostModalOpen('memory') : null,
     newPost,
     accessMode,
     canPost,
@@ -962,6 +1016,13 @@ export default function HiveDashboardLayout() {
   return (
     <>
       <Navbar />
+
+      {HiveLivePanel && liveCall?.hiveId === hiveId && (
+        <Suspense fallback={<p role="status">Loading Hive Live…</p>}>
+          <HiveLivePanel key={liveCall.channelId} hiveId={hiveId} call={liveCall} onLeave={() => setLiveCall(null)}
+            onGroupInvite={liveCall.kind ? null : direct?.inviteToGroup} />
+        </Suspense>
+      )}
 
       {showWelcome && (
         <MemberOnboardingSequence
@@ -1062,6 +1123,8 @@ export default function HiveDashboardLayout() {
         <CreatePostModal
           hives={isOwner ? [{ hive_id: hive.hive_id, hive_name: hive.hive_name, role: hive.my_role }] : []}
           defaultHiveId={hive.hive_id}
+          initialPostType={postModalOpen === 'memory' ? 'memory' : 'update'}
+          memoryOnly={postModalOpen === 'memory'}
           onClose={() => setPostModalOpen(false)}
           onCreated={post => {
             setNewPost(post);

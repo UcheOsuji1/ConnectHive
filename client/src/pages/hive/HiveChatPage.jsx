@@ -1,5 +1,20 @@
+import { icebreakers } from '../../lib/icebreakers.js';
+import { useRoomAppearance } from '../../components/chat/RoomAppearance.jsx';
+import { ChatAssetContext, ChatAssetText, useChatAssets } from '../../components/chat/ChatAssets.jsx';
+import RoomMessagePreferences from '../../components/chat/RoomMessagePreferences.jsx';
+import MessageLinkPreview, { compactResourceText } from '../../components/chat/MessageLinkPreview.jsx';
+import MessageActionsDialog from '../../components/chat/MessageActionsDialog.jsx';
+import { FormattedMessage, MessageFormatTools } from '../../components/chat/MessageFormatting.jsx';
+import VoiceRecorder, { pauseOtherRecordings } from '../../components/chat/VoiceRecorder.jsx';
+import { chatAppearanceAttributes } from '../../components/chat/chatAppearance.js';
+import { useChatWallpaper } from '../../components/chat/useChatWallpaper.js';
+import ChatThreadPanel from '../../components/chat/ChatThreadPanel.jsx';
+import ChatSearchPanel from '../../components/chat/ChatSearchPanel.jsx';
+import { DEDICATED_ROOM_TYPES, isDedicatedRoom } from '../../lib/liveRoomTypes.js';
+import { LiveRoomPreview, LiveRoomIcon, useLiveRoomActivity } from '../../components/chat/LiveRoomPreview.jsx';
+import { roomDisplayName } from '../../lib/roomDisplayName.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useOutletContext, useParams, Link, useNavigate } from 'react-router-dom';
+import { useOutletContext, useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Avatar from '../../components/Avatar.jsx';
 import EmojiPicker from '../../components/EmojiPicker.jsx';
@@ -7,7 +22,7 @@ import CreatePlanModal from '../../components/plans/CreatePlanModal.jsx';
 import CreateTimePollModal from '../../components/tools/CreateTimePollModal.jsx';
 import '../../styles/hive-find-time.css';
 import { PlanMessageCard, PollMessageCard, CreatePollModal, SuggestionMessageCard, TimePollMessageCard } from '../../components/chat/ChatCards.jsx';
-import { api } from '../../lib/api.js';
+import { api, apiUrl } from '../../lib/api.js';
 import { socket, joinHive, leaveHive, onHiveJoinAck } from '../../lib/socket.js';
 import BlockModal from '../../components/BlockModal.jsx';
 import ReportModal from '../../components/ReportModal.jsx';
@@ -20,6 +35,10 @@ import '../../styles/safety.css';
 const MAX_ATTACHMENTS       = 6;
 const MAX_ATTACHMENT_BYTES  = 25 * 1024 * 1024;
 const AUTO_AWAY_MS          = 5 * 60 * 1000;
+const CHAT_TOOL_NAMES = {
+  split_costs: 'Split costs', signups: 'Sign-up lists', docs: 'Hive docs',
+  goals: 'Goals', coffee_chats: 'Meet someone new', ideas: 'Ideas board',
+};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -77,7 +96,7 @@ function statusLabel(s) {
 function renderWithMentions(text, mentions, meId) {
   if (!text) return text ?? null;
   const list = (mentions ?? []).filter(m => m.full_name);
-  if (!list.length) return text;
+  if (!list.length) return <ChatAssetText text={text} />;
 
   const byLength = [...list].sort((a, b) => b.full_name.length - a.full_name.length);
   const out = [];
@@ -90,8 +109,8 @@ function renderWithMentions(text, mentions, meId) {
       const i = rest.indexOf('@' + m.full_name);
       if (i !== -1 && (hit === null || i < hit.i)) hit = { i, m };
     }
-    if (!hit) { out.push(rest); break; }
-    if (hit.i > 0) out.push(rest.slice(0, hit.i));
+    if (!hit) { out.push(<ChatAssetText key={key++} text={rest} />); break; }
+    if (hit.i > 0) out.push(<ChatAssetText key={key++} text={rest.slice(0, hit.i)} />);
     out.push(
       <Link
         key={`mention-${key++}`}
@@ -112,6 +131,10 @@ function renderWithMentions(text, mentions, meId) {
 // for the rest — the concept's layout. Video and files keep their own cards.
 const IMG_VISIBLE = 3;
 
+function attachmentUrl(attachment) {
+  return attachment.url?.startsWith('/api/hives/') ? apiUrl(attachment.url) : attachment.url;
+}
+
 function AttachmentGrid({ attachments }) {
   if (!attachments?.length) return null;
   const images = attachments.filter(a => a.resource_type === 'image');
@@ -124,9 +147,9 @@ function AttachmentGrid({ attachments }) {
       {shown.length > 0 && (
         <div className="hc-att-row">
           {shown.map((att, i) => (
-            <a key={`img-${i}`} href={att.url} target="_blank" rel="noopener noreferrer"
+            <a key={`img-${i}`} href={attachmentUrl(att)} target="_blank" rel="noopener noreferrer"
                className="hc-att-img-wrap">
-              <img src={att.url} alt={att.file_name ?? 'Image'} className="hc-att-img" loading="lazy" />
+              <img src={attachmentUrl(att)} alt={att.file_name ?? 'Image'} className="hc-att-img" loading="lazy" />
               {i === shown.length - 1 && extra > 0 && (
                 <span className="hc-att-more">+{extra}</span>
               )}
@@ -144,15 +167,19 @@ function AttachmentRest({ attachments }) {
   return (
     <div className={`hc-att-grid hc-att-grid--${count}`}>
       {attachments.map((att, i) => {
+        if (att.mime_type === 'audio/wav' && att.url?.startsWith('/api/hives/')) {
+          return <audio key={i} className="hc-att-audio" controls onPlay={pauseOtherRecordings} preload="metadata" src={attachmentUrl(att)}
+            aria-label={att.file_name ?? 'Audio attachment'} />;
+        }
         if (att.resource_type === 'video') {
           return (
             <video key={i} className="hc-att-video" controls preload="metadata">
-              <source src={att.url} />
+              <source src={attachmentUrl(att)} />
             </video>
           );
         }
         return (
-          <a key={i} href={att.url} target="_blank" rel="noopener noreferrer" className="hc-att-file-card">
+          <a key={i} href={attachmentUrl(att)} target="_blank" rel="noopener noreferrer" className="hc-att-file-card">
             <span className="hc-att-file-icon">📎</span>
             <div className="hc-att-file-info">
               <span className="hc-att-file-name">{att.file_name ?? 'File'}</span>
@@ -186,31 +213,33 @@ function StagedFileChips({ files, onRemove }) {
 
 // ── RoomsRail ─────────────────────────────────────────────────────────────────
 
-const CHANNEL_ICON = <span className="hc-room-hash" aria-hidden="true">#</span>;
 
 function chatPreviewText(chat) {
   if (!chat.last_text) return chat.created_for === 'mentorship' ? 'Say hello' : 'Matched — say hi!';
   return chat.last_text.length > 48 ? `${chat.last_text.slice(0, 48)}…` : chat.last_text;
 }
 
-function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSelect, onAddRoom, canManage, open }) {
+function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChannels, onSelect, onAddRoom, canManage, open }) {
   const [filter, setFilter] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef(null);
 
   const q = filter.trim().toLowerCase();
-  const match = (c) => !q || c.name.toLowerCase().includes(q);
-  const textChannels  = channels
-    .filter(c => ['text', 'announcement', 'resource', 'planning'].includes(c.channel_type))
-    .filter(match);
-  const voiceChannels = channels.filter(c => ['voice', 'video'].includes(c.channel_type)).filter(match);
+  const match = room => !q || [room.name, room.description, room.room_section].some(value => value?.toLowerCase().includes(q));
+  const matchingRooms = channels.filter(match);
+  const sections = new Map();
+  for (const room of matchingRooms) {
+    const section = room.room_section || (isDedicatedRoom(room) ? 'Live Rooms' : '');
+    if (!sections.has(section)) sections.set(section, []);
+    sections.get(section).push(room);
+  }
 
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
 
   return (
     <aside className={`hc-rooms-rail${open ? ' hc-rooms-rail--open' : ''}`} aria-label="Rooms">
       <div className="hc-rooms-head">
-        <h2 className="hc-rooms-title">Chat</h2>
+        <h2 className="hc-rooms-title">Rooms</h2>
         <button
           type="button"
           className="hc-rooms-icon-btn"
@@ -248,13 +277,14 @@ function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSe
         />
       )}
 
-      <div className="hc-rail-section-label">Channels</div>
+      <div className="hc-rail-section-label">Rooms</div>
 
-      {textChannels.length === 0 && q && (
+      {matchingRooms.length === 0 && q && (
         <div className="hc-rooms-none">No rooms match “{filter.trim()}”.</div>
       )}
 
-      {textChannels.map(ch => (
+      {[...sections].map(([section, rooms]) => {
+        const roomButtons = rooms.map(ch => (
         <button
           key={ch.channel_id}
           className={[
@@ -264,25 +294,28 @@ function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSe
           onClick={() => onSelect(ch.channel_id)}
           aria-current={ch.channel_id === activeChannelId ? 'page' : undefined}
         >
-          {CHANNEL_ICON}
-          <span className="hc-room-name">{ch.name}</span>
+          {isDedicatedRoom(ch) && <LiveRoomIcon kind={ch.channel_type} />}
+          {ch.icon && <span aria-hidden="true">{ch.icon}</span>}
+          {!ch.icon && !isDedicatedRoom(ch) && <Ico name={ch.channel_type === 'announcement' ? 'note' : 'thread'} />}
+          {ch.access_mode && ch.access_mode !== 'all' && <span role="img" aria-label="Restricted room"><LiveRoomIcon kind="locked" /></span>}
+          <span className="hc-room-name">
+            {roomDisplayName(ch)}
+            {activity?.[ch.channel_id]?.length > 0 && <small className="hc-room-live-people">
+              {activity[ch.channel_id].slice(0, 2).map(person => person.full_name || 'Hive member').join(', ')}
+            </small>}
+          </span>
+          {activity?.[ch.channel_id]?.length > 0 && <small aria-label={activity[ch.channel_id].length + ' connected'}>
+            {activity[ch.channel_id].length} live
+          </small>}
           {unreadChannels.has(ch.channel_id) && (
             <span className="hc-room-unread" aria-label="Unread messages" />
           )}
         </button>
-      ))}
-
-      {voiceChannels.length > 0 && (
-        <>
-          <div className="hc-rail-section-label">Voice</div>
-          {voiceChannels.map(ch => (
-            <div key={ch.channel_id} className="hc-room-item hc-room-item--disabled">
-              🔊 <span className="hc-room-name">{ch.name}</span>
-              <span className="hc-room-soon-pill">Soon</span>
-            </div>
-          ))}
-        </>
-      )}
+        ));
+        return section ? <details key={section} className="hc-room-section" open>
+          <summary>{section}</summary>{roomButtons}
+        </details> : <div key="">{roomButtons}</div>;
+      })}
 
       {chats.length > 0 && (
         <>
@@ -324,13 +357,13 @@ function RoomsRail({ channels, chats = [], activeChannelId, unreadChannels, onSe
 // ── CreateChannelModal ────────────────────────────────────────────────────────
 
 const CHANNEL_TYPES = [
-  { value: 'text',         label: 'Text' },
+  { value: 'text',         label: 'Conversation' },
   { value: 'announcement', label: 'Announcements' },
   { value: 'resource',     label: 'Resources' },
   { value: 'planning',     label: 'Planning' },
 ];
 
-function CreateChannelModal({ hiveId, onClose, onCreated }) {
+function CreateChannelModal({ hiveId, liveEnabled, onClose, onCreated }) {
   const [name,     setName]     = useState('');
   const [type,     setType]     = useState('text');
   const [creating, setCreating] = useState(false);
@@ -361,9 +394,9 @@ function CreateChannelModal({ hiveId, onClose, onCreated }) {
 
   return (
     <div className="hc-modal-overlay" onClick={onClose}>
-      <div className="hc-modal" onClick={e => e.stopPropagation()}>
+      <div className="hc-modal" role="dialog" aria-modal="true" aria-labelledby="hc-create-room-title" onClick={e => e.stopPropagation()}>
         <div className="hc-modal-header">
-          <h2>Create Room</h2>
+          <h2 id="hc-create-room-title">Create Room</h2>
           <button className="hc-modal-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="hc-modal-body">
@@ -380,16 +413,23 @@ function CreateChannelModal({ hiveId, onClose, onCreated }) {
           />
           <label className="hc-modal-label">Room type</label>
           <div className="hc-modal-types">
-            {CHANNEL_TYPES.map(t => (
+            {(liveEnabled ? [...CHANNEL_TYPES, ...DEDICATED_ROOM_TYPES] : CHANNEL_TYPES).map(t => (
               <button
                 key={t.value}
                 className={`hc-modal-type${type === t.value ? ' hc-modal-type--active' : ''}`}
+                aria-pressed={type === t.value}
                 onClick={() => setType(t.value)}
               >
                 {t.label}
               </button>
             ))}
           </div>
+          <p className="hc-modal-hint">{type === 'announcement' ?
+            'Owners and admins post. Members can read announcements.' :
+            type === 'resource' ? 'Collect useful links and materials for members.' :
+            type === 'planning' ? 'Coordinate plans and activities with members.' :
+            isDedicatedRoom({ channel_type: type }) ? 'Members can join when this room is open to them.' :
+            'Members can start conversations. Manage visibility in Rooms after creation.'}</p>
           {error && <p className="hc-modal-error">{error}</p>}
         </div>
         <div className="hc-modal-footer">
@@ -460,7 +500,7 @@ function MessageRow({
   onPin, onPlanRsvp, onPollVote,
   onSuggestionVote, onSuggestionApprove, onSuggestionDecline, onSuggestionWithdraw, voteMode,
   msg, isOwn, isLast, members, userId,
-  onReply, onEdit, onDelete, onReaction, isOwner,
+  onReply, onEdit, onDelete, onReaction, isOwner, onPlanDraft, onBookmark, onRemind, onThread,
   editingId, editText, onEditChange, onEditSave, onEditCancel,
   onRetry, onDiscard,
   blockedIds, onBlock, onReport, reportedByMe,
@@ -595,7 +635,8 @@ function MessageRow({
                 ? 'Message deleted'
                 : isHidden
                 ? <HiddenPlaceholder kind="message" reason={msg.hidden ?? 'auto'} />
-                : renderWithMentions(msg.message_text, msg.mentions, userId)}
+                : msg.message_format === 'markdown' ? <FormattedMessage text={msg.message_text} compactResources={!isTemp} />
+                  : renderWithMentions(isTemp ? msg.message_text : compactResourceText(msg.message_text), msg.mentions, userId)}
               {!isDeleted && !isHidden && (msg.plan || msg.plan_removed) && (
                 <PlanMessageCard plan={msg.plan} removed={msg.plan_removed}
                                  hiveId={msg.hive_id} onRsvp={onPlanRsvp} />
@@ -613,6 +654,7 @@ function MessageRow({
               {!isDeleted && !isHidden && msg.time_poll && (
                 <TimePollMessageCard poll={msg.time_poll} hiveId={msg.hive_id} />
               )}
+              {!isTemp && !isDeleted && !isHidden && msg.message_text && <MessageLinkPreview key={msg.message_text} message={msg} />}
               {!isDeleted && !isHidden && hasAttachments && (
                 <AttachmentGrid attachments={msg.attachments} />
               )}
@@ -631,6 +673,7 @@ function MessageRow({
               <div className="hc-sent-tick">✓ Sent</div>
             )}
 
+            <div className="hc-message-tools" hidden={isDeleted}>
             {!isDeleted && (
               <div className="hc-reactions">
                 {(msg.reactions ?? []).map(r => {
@@ -642,7 +685,7 @@ function MessageRow({
                       title={reactorNames(r.user_ids)}
                       onClick={() => onReaction(msg.message_id, r.emoji)}
                     >
-                      {r.emoji} {r.count}
+                      <ChatAssetText text={r.emoji} /> {r.count}
                     </button>
                   );
                 })}
@@ -654,7 +697,37 @@ function MessageRow({
 
             {!isDeleted && (
               <div className="hc-msg-actions">
-                <button className="hc-action-btn" onClick={() => onReply(msg)}>Reply</button>
+                <button className="hc-action-btn" aria-label="Reply" title="Reply" onClick={() => onReply(msg)}><Ico name="reply" /></button>
+                {!isTemp && <button className="hc-action-btn" aria-label="View thread" title="View thread" onClick={() => onThread(msg)}><Ico name="thread" /></button>}
+                <details className="hc-action-overflow" onToggle={event => {
+                  const disclosure = event.currentTarget;
+                  const pane = disclosure.closest('.hc-messages');
+                  if (!disclosure.open || !pane) return;
+                  const row = disclosure.getBoundingClientRect();
+                  const bounds = pane.getBoundingClientRect();
+                  const above = row.top - bounds.top;
+                  const below = bounds.bottom - row.bottom;
+                  const menu = disclosure.querySelector('.hc-overflow-options');
+                  const down = above < menu.scrollHeight + 10 && below > above;
+                  disclosure.dataset.direction = down ? 'down' : 'up';
+                  disclosure.style.setProperty('--hc-menu-height', Math.max(0, (down ? below : above) - 4) + 'px');
+                }} onKeyDown={event => {
+                  if (event.key === 'Escape' && event.currentTarget.open) {
+                    event.stopPropagation();
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary').focus();
+                  }
+                }} onClick={event => {
+                  if (event.target.closest('button')) event.currentTarget.open = false;
+                }}>
+                  <summary aria-label="More message actions" title="More message actions">&#8943;</summary>
+                  <div className="hc-overflow-options">
+                {!isTemp && <button className="hc-action-btn" onClick={() => onBookmark(msg.message_id)}>Save message</button>}
+                {!isTemp && !isHidden && !isDeleted && <button className="hc-action-btn"
+                  onClick={() => onRemind(msg.message_id)}>Remind me</button>}
+                {onPlanDraft && msg.message_text && (
+                  <button className="hc-action-btn" onClick={() => onPlanDraft(msg)}>Draft a plan</button>
+                )}
                 {isOwner && !isTemp && (
                   <button className="hc-action-btn" onClick={() => onPin(msg)}>
                     {msg.pinned_at ? 'Unpin' : 'Pin'}
@@ -680,8 +753,11 @@ function MessageRow({
                     Report
                   </button>
                 )}
+                  </div>
+                </details>
               </div>
             )}
+            </div>
           </>
         )}
       </div>
@@ -694,9 +770,14 @@ function MessageRow({
 const STATUS_OPTIONS = ['online', 'away', 'busy', 'invisible'];
 const STATUS_HINTS   = { invisible: ' — appear offline' };
 
-const firstNameOf = (n) => (n ?? 'Member').trim().split(/\s+/)[0];
 
 const RAIL_ICONS = {
+  clip: <path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l8-8m0 11 5-5"/>,
+  poll: <path d="M5 20v-7m7 7V5m7 15V9"/>,
+  mic: <><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 12a6 6 0 0 0 12 0m-6 6v3"/></>,
+  appearance: <><path d="M3 6h18M3 12h18M3 18h18"/><path d="M8 4v4m8 2v4m-4 2v4" strokeWidth="3"/></>,
+  reply: <path d="m9 5-6 6 6 6m-6-6h11a6 6 0 0 1 6 6"/>,
+  thread: <path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5"/>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></>,
   pin:      <><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z" /><circle cx="12" cy="10" r="2.6" /></>,
   users:    <><path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 20v-2a4 4 0 0 0-3-3.9" /></>,
@@ -735,6 +816,7 @@ function ContextRail({
   nextPlanLabel = 'Upcoming Plan',
 }) {
   const [showStatusMenu, setShowStatusMenu] = useState(false);
+  const [memberSearch, setMemberSearch] = useState('');
 
   // Escape closes it, matching every other overlay in this page (pins modal,
   // create-plan/poll modals). Matters most on phones, where it's a sheet.
@@ -746,14 +828,18 @@ function ContextRail({
   }, [onClose]);
 
   const statusMap = Object.fromEntries((presenceData ?? []).map(p => [p.user_id, p.status]));
-  const byId = Object.fromEntries((members ?? []).map(m => [m.user_id, m]));
-
-  // Online = whoever presence reports, in the server's order. Invisible users
-  // are already absent from presenceData, so they stay invisible here.
-  const statusOrder = { online: 0, away: 1, busy: 2 };
-  const online = (presenceData ?? [])
-    .map(p => byId[p.user_id] ?? { user_id: p.user_id, full_name: 'Member' })
-    .sort((a, b) => (statusOrder[statusMap[a.user_id]] ?? 3) - (statusOrder[statusMap[b.user_id]] ?? 3));
+  const uniqueMembers = [...new Map((members ?? []).map(member => [member.user_id, member])).values()];
+  const matchingMembers = uniqueMembers.filter(member =>
+    (member.full_name ?? '').toLowerCase().includes(memberSearch.trim().toLowerCase()),
+  );
+  const leaders = matchingMembers.filter(member => ['owner', 'admin', 'moderator'].includes(member.role));
+  const others = matchingMembers.filter(member => !leaders.includes(member));
+  const groups = [
+    ['Leadership', leaders],
+    ['Online', others.filter(member => statusMap[member.user_id])],
+    ['Offline', others.filter(member => !statusMap[member.user_id])],
+  ];
+  const onlineCount = uniqueMembers.filter(member => statusMap[member.user_id]).length;
 
   const locationType = hive?.location_type
     ? hive.location_type.charAt(0).toUpperCase() + hive.location_type.slice(1)
@@ -799,26 +885,25 @@ function ContextRail({
       <section className="hc-ctx-card">
         <div className="hc-ctx-head">
           <span className="hc-ctx-dot" />
-          <h3 className="hc-ctx-title">Online Now</h3>
-          <span className="hc-ctx-meta">{online.length} online</span>
+          <h3 className="hc-ctx-title">Members</h3>
+          <span className="hc-ctx-meta">{onlineCount} online</span>
         </div>
-        {online.length === 0 ? (
-          <p className="hc-ctx-empty">Nobody else is here right now.</p>
-        ) : (
-          <div className="hc-online-strip">
-            {online.map(m => (
-              <Link key={m.user_id} to={`/profile/${m.user_id}`} className="hc-online-person">
-                <span className="hc-online-avatar">
-                  <Avatar name={m.full_name} src={m.profile_photo_url} size={44} />
-                  <span className="hc-online-dot"
-                        style={{ background: presenceColor(statusMap[m.user_id] ?? 'online') }}
-                        title={statusLabel(statusMap[m.user_id] ?? 'online')} />
-                </span>
-                <span className="hc-online-name">{firstNameOf(m.full_name)}</span>
-              </Link>
-            ))}
+        <input type="search" className="hc-member-filter" aria-label="Filter members" placeholder="Search members"
+          value={memberSearch} onChange={event => setMemberSearch(event.target.value)} />
+        {!matchingMembers.length && <p className="hc-ctx-empty">No members found.</p>}
+        {groups.filter(([, group]) => group.length).map(([label, group]) => (
+          <div className="hc-member-group" key={label}>
+            <h4>{label}</h4>
+            {group.map(member => {
+              const status = statusMap[member.user_id] ?? 'offline';
+              return <Link key={member.user_id} to={`/profile/${member.user_id}`} className="hc-member-profile">
+                <Avatar name={member.full_name} src={member.profile_photo_url} size={28} />
+                <span className="hc-member-presence" aria-hidden="true" style={{ background: presenceColor(status) }} />
+                <span>{member.full_name || 'Member'}<small>{member.role || 'member'} · {status === 'offline' ? 'Offline' : statusLabel(status)}</small></span>
+              </Link>;
+            })}
           </div>
-        )}
+        ))}
       </section>
 
       {/* ── Upcoming Plan ── */}
@@ -955,7 +1040,7 @@ function PinsModal({ hiveId, channelId, channelName, onClose }) {
       <div className="hc-modal" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true"
            aria-label={`Pinned messages in ${channelName ?? 'this room'}`}>
         <div className="hc-modal-header">
-          <span>Pinned in #{channelName}</span>
+          <span>Pinned in {channelName}</span>
           <button className="hc-modal-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="hc-modal-body">
@@ -986,10 +1071,39 @@ function PinsModal({ hiveId, channelId, channelName, onClose }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function HiveChatPage() {
-  const { hive, hiveId, isOwner, canPost, setChatUnread, catConfig, hiveTools } = useOutletContext();
+  const { hive, hiveId, isOwner, canPost, setChatUnread, catConfig, hiveTools, joinLiveRoom, liveEnabled, liveCall, liveCallBusy, expandLiveRoom } = useOutletContext();
+  const toolShortcuts = (hiveTools ?? []).filter(tool => tool.enabled && Object.hasOwn(CHAT_TOOL_NAMES, tool.key));
   const findTimeOn = (hiveTools ?? []).some(t => t.key === 'find_time' && t.enabled);
   const { channelId: routeChannelId } = useParams();
   const { user }   = useAuth();
+  const backgroundPreferenceKey = `truehive-chat-classic:${user?.userId ?? ''}`;
+  const [hideBackground, setHideBackground] = useState(() => {
+    try { return localStorage.getItem(backgroundPreferenceKey) === 'yes'; }
+    catch { return false; }
+  });
+  const readingKey = `truehive-chat-reading:${user?.userId ?? ''}`;
+  const [reading, setReading] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(readingKey) ?? '{}');
+      return { size: stored?.size === 'large' ? 'large' : 'standard',
+        spacing: stored?.spacing === 'roomy' ? 'roomy' : 'standard',
+        motion: stored?.motion === 'reduce' ? 'reduce' : 'system', hideWallpaper: stored?.hideWallpaper === true,
+        accent: /^#[0-9a-f]{6}$/i.test(stored?.accent ?? '') ? stored.accent : null };
+    } catch {
+      return { size: 'standard', spacing: 'standard', motion: 'system', hideWallpaper: false };
+    }
+  });
+  function changeReading(key, value) {
+    const next = { ...reading, [key]: value };
+    setReading(next);
+    try { localStorage.setItem(readingKey, JSON.stringify(next)); }
+    catch { /* In-memory preferences still apply. */ }
+  }
+  function toggleBackground(hidden) {
+    setHideBackground(hidden);
+    try { localStorage.setItem(backgroundPreferenceKey, hidden ? 'yes' : 'no'); }
+    catch { /* The preference applies for this visit even when storage is unavailable. */ }
+  }
   const navigate   = useNavigate();
 
   const userId = user?.userId ?? null;
@@ -1005,12 +1119,33 @@ export default function HiveChatPage() {
 
   // Channels
   const [channels,          setChannels]          = useState([]);
+  const liveRoomActivity = useLiveRoomActivity(hiveId, Boolean(liveEnabled && channels.some(isDedicatedRoom)));
   const [channelsLoading,   setChannelsLoading]   = useState(true);
   const [chats,             setChats]             = useState([]); // private pair chats (Prompt 64 Part 1)
   const [chatsLoading,      setChatsLoading]       = useState(true);
+  const [searchParams] = useSearchParams();
+  const messageTarget = searchParams.get('message');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [thread, setThread] = useState(null);
+  const [bookmarkFeedback, setBookmarkFeedback] = useState('');
+  const [messageLinkError, setMessageLinkError] = useState('');
+  const searchTrigger = useRef(null);
+
+  async function saveBookmark(messageId) {
+    try {
+      await api.put(`/api/hives/${hiveId}/messages/${messageId}/bookmark`, {});
+      setBookmarkFeedback('Message saved.');
+    } catch (error) {
+      setBookmarkFeedback(error.message);
+    }
+  }
+
   const [activeChannelId,   setActiveChannelId]   = useState(null);
   const [unreadChannels,    setUnreadChannels]     = useState(new Set());
   const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const activeChannel = channels.find(c => c.channel_id === activeChannelId);
+  const dedicatedRoom = isDedicatedRoom(activeChannel);
+  const privateAttachments = Boolean(activeChannel?.access_mode && activeChannel.access_mode !== 'all');
   const activeChannelIdRef  = useRef(null);
   const msgCacheRef         = useRef(new Map()); // channelId → { messages, hasMore }
 
@@ -1030,12 +1165,36 @@ export default function HiveChatPage() {
   // Pre-existing gap found live-testing Prompt 60: every setSocketError call
   // below referenced undeclared state, throwing on every hive-join ack.
   const [socketError,   setSocketError]   = useState(false);
+  const [unavailableRoomHive, setUnavailableRoomHive] = useState(null);
 
   // Attachments
-  const [stagedFiles, setStagedFiles] = useState([]);
+  const [allStagedFiles, setAllStagedFiles] = useState([]);
+  const stagedFiles = allStagedFiles.filter(file => file.channelId === activeChannelId);
+  function setStagedFiles(update) {
+    setAllStagedFiles(previous => {
+      const current = previous.filter(file => file.channelId === activeChannelId);
+      const next = typeof update === 'function' ? update(current) : update;
+      return [...previous.filter(file => file.channelId !== activeChannelId),
+        ...next.map(file => ({ ...file, channelId: activeChannelId }))];
+    });
+  }
 
   // Composer
-  const [draftText, setDraftText] = useState('');
+  const [formatRoom, setFormatRoom] = useState(null);
+  const [markdownRoom, setMarkdownRoom] = useState(null);
+  const [roomDrafts, setRoomDrafts] = useState({});
+  const draftText = roomDrafts[activeChannelId] ?? '';
+  function setDraftText(update) {
+    if (!activeChannelId) return;
+    setRoomDrafts(previous => {
+      const oldDraft = previous[activeChannelId] ?? '';
+      const next = typeof update === 'function' ? update(oldDraft) : update;
+      if (next) return { ...previous, [activeChannelId]: next };
+      const remaining = { ...previous };
+      delete remaining[activeChannelId];
+      return remaining;
+    });
+  }
   const [replyTo,   setReplyTo]   = useState(null);
 
   // Edit
@@ -1082,8 +1241,35 @@ export default function HiveChatPage() {
   const [showRooms,   setShowRooms]   = useState(false);
   const [pinsOpen,    setPinsOpen]    = useState(false);
   const [metPromptDismissed, setMetPromptDismissed] = useState(false);
-  const [plusOpen,    setPlusOpen]    = useState(false);
+  const [preferencesRoom, setPreferencesRoom] = useState(null);
+  const [icebreakerIndex, setIcebreakerIndex] = useState(0);
+  const [icebreakerOpen, setIcebreakerOpen] = useState(false);
+  const prompts = icebreakers(hive?.category_name, hive?.icebreaker);
+  const prompt = prompts[icebreakerIndex % prompts.length];
+  function addIcebreaker() {
+    setDraftText(value => value.trim() ? value + '\n' + prompt : prompt);
+    setIcebreakerOpen(false);
+    composerRef.current?.focus();
+  }
+  const [messageActions, setMessageActions] = useState(null);
+  const [voiceRoom, setVoiceRoom] = useState(null);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const plusTrigger = useRef(null);
+  const plusWrapper = useRef(null);
+  useEffect(() => {
+    if (!plusOpen) return;
+    const closeOutside = event => {
+      if (!plusWrapper.current?.contains(event.target)) setPlusOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [plusOpen]);
+  function dismissComposerMenu() {
+    setPlusOpen(false);
+    plusTrigger.current?.focus();
+  }
   const [planOpen,    setPlanOpen]    = useState(false);
+  const [planSource, setPlanSource] = useState(null);
   const [findTimeOpen, setFindTimeOpen] = useState(false);
   const [pollOpen,    setPollOpen]    = useState(false);
   // @mention autocomplete
@@ -1185,7 +1371,8 @@ export default function HiveChatPage() {
   function scrollToBottom(smooth = false) {
     const el = scrollAreaRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth && reading.motion !== 'reduce' &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
     isNearBottomRef.current = true;
     setNewMsgCount(0);
   }
@@ -1197,13 +1384,16 @@ export default function HiveChatPage() {
     setLoadingOlder(true);
 
     const oldest  = messagesRef.current[0];
+    const channelId = activeChannelIdRef.current;
     const el      = scrollAreaRef.current;
     const prevH   = el?.scrollHeight ?? 0;
     const prevTop = el?.scrollTop    ?? 0;
 
     try {
-      const chParam = activeChannelIdRef.current ? `&channel_id=${activeChannelIdRef.current}` : '';
+      if (!oldest || !channelId) return;
+      const chParam = `&channel_id=${channelId}`;
       const data  = await api.get(`/api/hives/${hiveId}/messages?before=${encodeURIComponent(oldest.sent_at)}&limit=50${chParam}`);
+      if (channelId !== activeChannelIdRef.current) return;
       const older = data.messages ?? [];
       setHasMore(data.has_more ?? false);
       setMessages(prev => {
@@ -1233,10 +1423,40 @@ export default function HiveChatPage() {
   // ── Load channels once per hive ───────────────────────────────────────────
   useEffect(() => {
     setChannelsLoading(true);
-    api.get(`/api/hives/${hiveId}/channels`)
-      .then(data => setChannels(data.channels ?? []))
-      .catch(() => {})
-      .finally(() => setChannelsLoading(false));
+    let active = true;
+    let requestVersion = 0;
+    const loadRooms = () => {
+      const version = ++requestVersion;
+      return api.get(`/api/hives/${hiveId}/channels`)
+        .then(data => { if (active && version === requestVersion) setChannels(data.channels ?? []); })
+        .catch(() => {})
+        .finally(() => { if (active && version === requestVersion) setChannelsLoading(false); });
+    };
+    const onPolicyChanged = ({ hive_id }) => { if (hive_id === hiveId) loadRooms(); };
+    const onAccessRevoked = ({ hive_id, channel_id }) => {
+      if (hive_id !== hiveId) return;
+      requestVersion++;
+      setChannels(rooms => rooms.filter(room => room.channel_id !== channel_id));
+      if (activeChannelIdRef.current === channel_id) {
+        setUnavailableRoomHive(hiveId);
+        setMessages([]);
+        setThread(null);
+        setSearchOpen(false);
+        setActiveChannelId(null);
+      }
+    };
+    socket.on('room_posting_policy_updated', onPolicyChanged);
+    socket.on('room_access_changed', onPolicyChanged);
+    socket.on('room_access_revoked', onAccessRevoked);
+    socket.on('connect', loadRooms);
+    loadRooms();
+    return () => {
+      active = false;
+      socket.off('room_posting_policy_updated', onPolicyChanged);
+      socket.off('room_access_changed', onPolicyChanged);
+      socket.off('room_access_revoked', onAccessRevoked);
+      socket.off('connect', loadRooms);
+    };
   }, [hiveId]);
 
   const loadChats = useCallback(() => {
@@ -1261,6 +1481,7 @@ export default function HiveChatPage() {
     const validChannel = channels.find(c => c.channel_id === routeChannelId)
       || chats.find(c => c.channel_id === routeChannelId);
     if (!validChannel) {
+      if (routeChannelId) setUnavailableRoomHive(hiveId);
       const defaultCh = channels.find(c => c.is_default) ?? channels[0];
       navigate(`/hive/${hiveId}/chat/${defaultCh.channel_id}`, { replace: true });
       return;
@@ -1270,7 +1491,15 @@ export default function HiveChatPage() {
 
   // ── Load messages when active channel changes ─────────────────────────────
   useEffect(() => {
-    if (!activeChannelId) return;
+    if (!activeChannelId || dedicatedRoom) return;
+    setThread(null);
+    setReplyTo(null);
+    setMentionQuery(null);
+    mentionedRef.current.clear();
+    setTypingUsers({});
+    Object.values(typingTimers.current).forEach(clearTimeout);
+    typingTimers.current = {};
+
 
     // Clear unread for this channel now that we've switched to it
     setUnreadChannels(prev => {
@@ -1281,7 +1510,7 @@ export default function HiveChatPage() {
     });
 
     // Check cache first
-    const cached = msgCacheRef.current.get(activeChannelId);
+    const cached = !messageTarget && msgCacheRef.current.get(activeChannelId);
     if (cached) {
       setMessages(cached.messages);
       setHasMore(cached.hasMore);
@@ -1291,21 +1520,28 @@ export default function HiveChatPage() {
     }
 
     setLoading(true);
+    setMessageLinkError('');
     setMessages([]);
-    api.get(`/api/hives/${hiveId}/messages?channel_id=${activeChannelId}&limit=50`)
+    let current = true;
+    api.get(`/api/hives/${hiveId}/messages?channel_id=${activeChannelId}&limit=50${messageTarget ? `&around=${encodeURIComponent(messageTarget)}` : ''}`)
       .then(data => {
+        if (!current) return;
         const msgs = data.messages ?? [];
         setMessages(msgs);
         setHasMore(data.has_more ?? false);
-        msgCacheRef.current.set(activeChannelId, { messages: msgs, hasMore: data.has_more ?? false });
-      }).catch(() => {}).finally(() => {
+        if (!messageTarget) msgCacheRef.current.set(activeChannelId, { messages: msgs, hasMore: data.has_more ?? false });
+      }).catch(error => {
+        if (current && messageTarget) setMessageLinkError(error.message);
+      }).finally(() => {
+        if (!current) return;
         setLoading(false);
-        requestAnimationFrame(() => scrollToBottom());
+        if (!messageTarget) requestAnimationFrame(() => scrollToBottom());
       });
-    markSeen();
+    if (!messageTarget) markSeen();
     loadChats(); // zeroes this chat's unread badge in the Chats section once opened
     setMetPromptDismissed(false);
-  }, [activeChannelId, hiveId]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { current = false; };
+  }, [activeChannelId, hiveId, messageTarget, dedicatedRoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Join/leave channel socket room on channel switch ──────────────────────
   useEffect(() => {
@@ -1316,15 +1552,22 @@ export default function HiveChatPage() {
     return () => {
       socket.emit('leave_channel', { hiveId, channelId: activeChannelId });
       // Save current messages back to cache on leave
-      msgCacheRef.current.set(activeChannelId, {
+      if (!messageTarget) msgCacheRef.current.set(activeChannelId, {
         messages: messagesRef.current,
         hasMore:  hasMoreRef.current,
       });
     };
-  }, [activeChannelId, hiveId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeChannelId, hiveId, messageTarget]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!loading && messages.length > 0) {
+    if (loading || !messageTarget) return;
+    const target = document.getElementById(`hive-message-${messageTarget}`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }, [loading, messageTarget]);
+
+  useEffect(() => {
+    if (!loading && !messageTarget && messages.length > 0) {
       requestAnimationFrame(() => scrollToBottom());
     }
   }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1480,13 +1723,14 @@ export default function HiveChatPage() {
       setMessages(prev => prev.map(m => m.message_id === message_id ? { ...m, reactions } : m));
     };
 
-    const onPresenceUpdate = ({ online_user_ids, presence: pres }) => {
+    const onPresenceUpdate = ({ hive_id, online_user_ids, presence: pres }) => {
+      if (hive_id !== hiveId) return;
       setOnlineUserIds(online_user_ids ?? []);
       setPresenceData(pres ?? []);
     };
 
-    const onTypingUpdate = ({ user_id, full_name, typing }) => {
-      if (user_id === userId) return;
+    const onTypingUpdate = ({ hive_id, channel_id, user_id, full_name, typing }) => {
+      if (hive_id !== hiveId || channel_id !== activeChannelIdRef.current || user_id === userId) return;
       if (typingTimers.current[user_id]) {
         clearTimeout(typingTimers.current[user_id]);
         delete typingTimers.current[user_id];
@@ -1526,8 +1770,10 @@ export default function HiveChatPage() {
 
       const channelId = activeChannelIdRef.current;
       if (!channelId) return;
+      socket.emit('join_channel', { hiveId, channelId });
       api.get(`/api/hives/${hiveId}/messages?channel_id=${channelId}&limit=50`)
         .then(data => {
+          if (activeChannelIdRef.current !== channelId) return;
           const fresh = data.messages ?? [];
           if (!fresh.length) return;
           setMessages(prev => {
@@ -1587,23 +1833,24 @@ export default function HiveChatPage() {
 
   // ── Typing emit ────────────────────────────────────────────────────────────
   function emitTypingStart() {
+    const channelId = activeChannelIdRef.current;
     const now = Date.now();
     if (now - lastTypingEmit.current > 2000) {
       lastTypingEmit.current = now;
-      socket.emit('typing_start', { hiveId });
+      socket.emit('typing_start', { hiveId, channelId });
     }
     if (typingIdleTimer.current) clearTimeout(typingIdleTimer.current);
-    typingIdleTimer.current = setTimeout(() => socket.emit('typing_stop', { hiveId }), 3000);
+    typingIdleTimer.current = setTimeout(() => socket.emit('typing_stop', { hiveId, channelId }), 3000);
   }
 
   function stopTyping() {
     if (typingIdleTimer.current) clearTimeout(typingIdleTimer.current);
-    socket.emit('typing_stop', { hiveId });
+    socket.emit('typing_stop', { hiveId, channelId: activeChannelIdRef.current });
   }
 
   // ── Context rail data for the active room ──────────────────────────────────
   useEffect(() => {
-    if (!activeChannelId) { setRail({ nextPlan: null, recentMedia: [], pin: null, pinnedDocs: [], itinerary: null }); return; }
+    if (!activeChannelId || dedicatedRoom) { setRail({ nextPlan: null, recentMedia: [], pin: null, pinnedDocs: [], itinerary: null }); return; }
     let live = true;
     api.get(`/api/hives/${hiveId}/channels/${activeChannelId}/rail`)
       .then(d => { if (live) setRail({ nextPlan: d.nextPlan ?? null,
@@ -1611,7 +1858,7 @@ export default function HiveChatPage() {
                                        pinnedDocs: d.pinnedDocs ?? [], itinerary: d.itinerary ?? null }); })
       .catch(() => { if (live) setRail({ nextPlan: null, recentMedia: [], pin: null, pinnedDocs: [], itinerary: null }); });
     return () => { live = false; };
-  }, [hiveId, activeChannelId]);
+  }, [hiveId, activeChannelId, dedicatedRoom]);
 
   // ── Plan RSVP from a card in the stream ────────────────────────────────────
   // Only this reader's own viewer_rsvp is touched locally; the counts arrive
@@ -1751,7 +1998,7 @@ export default function HiveChatPage() {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
 
-    const remaining = MAX_ATTACHMENTS - stagedFiles.length;
+    const remaining = stagedFiles.some(file => file.recording) ? 0 : MAX_ATTACHMENTS - stagedFiles.length;
     const toAdd     = files.slice(0, remaining);
 
     const newEntries = toAdd.map(file => {
@@ -1765,8 +2012,28 @@ export default function HiveChatPage() {
     newEntries.forEach(entry => _uploadFile(entry));
   }
 
+  function attachRecording(file) {
+    const entry = { id: crypto.randomUUID(), file, status: 'uploading', recording: true };
+    setVoiceRoom(null);
+    setStagedFiles(previous => [...previous, entry]);
+    void _uploadFile(entry);
+  }
+
   async function _uploadFile(entry) {
     try {
+      if (privateAttachments || entry.recording) {
+        if (!['image/jpeg', 'image/png', 'image/webp', 'audio/wav', 'audio/x-wav', 'text/plain', 'text/csv'].includes(entry.file.type) || entry.file.size > 2 * 1024 * 1024) {
+          throw new Error('Choose a JPEG, PNG, WebP, TXT, CSV, or PCM WAV file up to 2 MB.');
+        }
+        const path = `/api/hives/${hiveId}/channels/${activeChannelId}/private-images${entry.recording ? '?recording=1' : ''}`;
+        const image = await api.put(path, entry.file.type === 'audio/x-wav' ? entry.file.slice(0, entry.file.size, 'audio/wav') : entry.file);
+        setAllStagedFiles(prev => prev.map(file => file.id === entry.id ? {
+          ...file, status: 'done', cloudinary: {
+            ...image, resource_type: image.mime_type === 'image/webp' ? 'image' : 'raw', url: entry.objectUrl,
+          },
+        } : file));
+        return;
+      }
       if (entry.file.size > MAX_ATTACHMENT_BYTES) {
         throw new Error('File exceeds 25 MB limit.');
       }
@@ -1774,7 +2041,7 @@ export default function HiveChatPage() {
       // through to the 404 handler and every chat upload failed with
       // "Not found" before Cloudinary was ever reached. The Hive banner and
       // plan-cover uploads already POST their signature requests.
-      const sig  = await api.post(`/api/hives/${hiveId}/messages/upload-signature`, {});
+      const sig  = await api.post(`/api/hives/${hiveId}/messages/upload-signature`, { channel_id: activeChannelId });
       const form = new FormData();
       form.append('file',      entry.file);
       form.append('api_key',   sig.api_key);
@@ -1804,7 +2071,7 @@ export default function HiveChatPage() {
         }
       }
 
-      setStagedFiles(prev => prev.map(f =>
+      setAllStagedFiles(prev => prev.map(f =>
         f.id === entry.id
           ? { ...f, status: 'done', cloudinary: {
                 url:           data.secure_url,
@@ -1818,7 +2085,7 @@ export default function HiveChatPage() {
           : f,
       ));
     } catch (err) {
-      setStagedFiles(prev => prev.map(f =>
+      setAllStagedFiles(prev => prev.map(f =>
         f.id === entry.id ? { ...f, status: 'error', errorMsg: err.message } : f,
       ));
     }
@@ -1841,10 +2108,12 @@ export default function HiveChatPage() {
     if (text.length > 2000)              return;
     if (stagedFiles.some(f => f.status === 'uploading')) return; // wait for uploads
 
+    const messageFormat = markdownRoom === activeChannelId ? 'markdown' : 'plain';
     const capturedReply = replyTo;
     const capturedAtts  = readyAtts;
 
     setDraftText('');
+    setMarkdownRoom(null);
     setReplyTo(null);
     setStagedFiles([]);
     stopTyping();
@@ -1857,6 +2126,7 @@ export default function HiveChatPage() {
       channel_id:     activeChannelId,
       sender_user_id: userId,
       message_text:   text || null,
+      message_format: messageFormat,
       sent_at:        new Date().toISOString(),
       edited_at:      null,
       is_deleted:     false,
@@ -1886,6 +2156,7 @@ export default function HiveChatPage() {
         reply_to_message_id: capturedReply?.message_id ?? null,
         channel_id:          activeChannelId,
         client_nonce:        tempId,
+        message_format:      messageFormat,
       };
       if (text)                  payload.message_text = text;
       if (capturedAtts.length)   payload.attachments  = capturedAtts;
@@ -1964,6 +2235,7 @@ export default function HiveChatPage() {
       const payload = {
         reply_to_message_id: msg.reply_to?.message_id ?? null,
         channel_id:          msg.channel_id ?? activeChannelIdRef.current,
+        message_format:      msg.message_format,
         client_nonce:        tempId,
       };
       if (msg.message_text)         payload.message_text = msg.message_text;
@@ -1992,7 +2264,7 @@ export default function HiveChatPage() {
     setReplyTo({
       message_id:  msg.message_id,
       sender_name: msg.sender?.full_name ?? 'Unknown',
-      snippet:     msg.message_text?.substring(0, 90) ?? '',
+      snippet:     msg.message_text?.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 90) ?? '',
     });
     composerRef.current?.focus();
   }
@@ -2040,6 +2312,7 @@ export default function HiveChatPage() {
 
   // ── Channel navigation ────────────────────────────────────────────────────
   function handleChannelSelect(channelId) {
+    setUnavailableRoomHive(null);
     if (channelId === activeChannelId) return;
     navigate(`/hive/${hiveId}/chat/${channelId}`);
   }
@@ -2050,7 +2323,8 @@ export default function HiveChatPage() {
     navigate(`/hive/${hiveId}/chat/${newChannel.channel_id}`);
   }
 
-  const activeChannel = channels.find(c => c.channel_id === activeChannelId);
+  const announcementReadOnly = !isOwner &&
+    (activeChannel?.channel_type === 'announcement' || activeChannel?.staff_posts_only === true);
   const activeChat = chats.find(c => c.channel_id === activeChannelId);
   const isPairActive = !activeChannel && !!activeChat;
   // A ride chat (Prompt 66) can have a driver + several confirmed riders —
@@ -2088,17 +2362,38 @@ export default function HiveChatPage() {
   const anyReady      = stagedFiles.some(f => f.status === 'done');
   const canSend       = (draftText.trim() || anyReady) && draftText.length <= 2000 && !uploading;
 
+  const { collection: chatAssets } = useChatAssets(hiveId, Boolean(hive?.my_role));
+  const appearanceDialog = useRef(null);
+  const appearance = hive?.chat_appearance ?? {};
+  const allowWallpaper = Boolean(hive?.my_role) && !hideBackground && !reading.hideWallpaper;
+  const { appearance: roomAppearance } = useRoomAppearance(hiveId,
+    activeChannel?.kind !== 'pair' ? activeChannelId : null, allowWallpaper);
+  const legacy = roomAppearance ? roomAppearance.legacy_preset : activeChannel?.background_preset;
+  const roomSettings = roomAppearance?.settings ?? {};
+  const { wallpaper } = useChatWallpaper(hiveId, allowWallpaper && !roomAppearance?.wallpaper && !legacy);
+  const shared = hideBackground || legacy ? {} : appearance;
+  const appearanceAttributes = chatAppearanceAttributes(
+    { ...shared, ...(!hideBackground && roomSettings), ...(reading.accent ? { accent: reading.accent } : {}) },
+    hideBackground ? 'classic' : roomSettings.preset ?? legacy ?? hive?.chat_background ?? 'classic',
+    allowWallpaper ? roomAppearance?.url ?? wallpaper : null,
+  );
+
   return (
-    <div className="hc-root">
+    <ChatAssetContext.Provider value={chatAssets}>
+    <div className="hc-root" {...appearanceAttributes}
+      data-chat-size={reading.size} data-chat-spacing={reading.spacing} data-chat-motion={reading.motion}>
       {planOpen && (
         <CreatePlanModal
           hiveId={hiveId}
           mode={planModalMode ?? 'create'}
+          prefill={planSource ? { description: planSource.message_text } : undefined}
+          sourceMessageId={planSource?.message_id}
           planRules={{ plan_approval: planApproval, vote_window_hours: hive?.vote_window_hours }}
           channelId={activeChannelId}
-          onClose={() => setPlanOpen(false)}
+          onClose={() => { setPlanOpen(false); setPlanSource(null); }}
           onCreated={async (result, kind) => {
             setPlanOpen(false);
+            setPlanSource(null);
             // A suggestion already posted and broadcast its own chat message
             // as part of its transaction — it arrives over the socket like
             // any other message, same as a poll's.
@@ -2110,7 +2405,11 @@ export default function HiveChatPage() {
               // depersonalised on purpose, so the creator would otherwise see
               // their own auto-RSVP as unset until a reload.
               const msg = await api.post(`/api/hives/${hiveId}/messages`,
-                { channel_id: activeChannelId, planPostId: plan.post_id });
+                {
+                  channel_id: planSource?.channel_id ?? activeChannelId,
+                  planPostId: plan.post_id,
+                  ...(planSource ? { reply_to_message_id: planSource.message_id } : {}),
+                });
               setMessages(prev => prev.some(m => m.message_id === msg.message_id)
                 ? prev.map(m => m.message_id === msg.message_id ? msg : m)
                 : [...prev, msg]);
@@ -2140,7 +2439,7 @@ export default function HiveChatPage() {
         <CreatePollModal
           hiveId={hiveId}
           channelId={activeChannelId}
-          channelName={activeChannel?.name}
+          channelName={roomDisplayName(activeChannel)}
           onClose={() => setPollOpen(false)}
           onCreated={() => setPollOpen(false)}
           /* the poll's message arrives over the socket like any other */
@@ -2151,7 +2450,7 @@ export default function HiveChatPage() {
         <PinsModal
           hiveId={hiveId}
           channelId={activeChannelId}
-          channelName={activeChannel?.name}
+          channelName={roomDisplayName(activeChannel)}
           onClose={() => setPinsOpen(false)}
         />
       )}
@@ -2179,9 +2478,35 @@ export default function HiveChatPage() {
         />
       )}
 
+      {preferencesRoom === activeChannelId && activeChannelId && <RoomMessagePreferences
+        key={activeChannelId} hiveId={hiveId} channelId={activeChannelId} onClose={() => setPreferencesRoom(null)} />}
+      {icebreakerOpen && <div className="hc-modal-overlay" onClick={() => setIcebreakerOpen(false)}>
+        <section className="hc-modal" role="dialog" aria-label="Icebreaker prompts" aria-modal="true"
+          onClick={event => event.stopPropagation()} onKeyDown={event => {
+            if (event.key === 'Escape') setIcebreakerOpen(false);
+          }}>
+          <div className="hc-modal-body">
+            <p>{prompt}</p>
+            <div className="hc-format-controls">
+              <button type="button" autoFocus onClick={() => setIcebreakerIndex(index => index + 1)}>Another prompt</button>
+              <button type="button" onClick={addIcebreaker}>Add to draft</button>
+              <button type="button" onClick={() => setIcebreakerOpen(false)}>Close</button>
+            </div>
+          </div>
+        </section>
+      </div>}
+      {messageActions && activeChannelId && <MessageActionsDialog key={activeChannelId}
+        hiveId={hiveId} channelId={activeChannelId} kind={messageActions.kind} sourceId={messageActions.source}
+        draft={messageActions.kind === 'schedule' ? draftText : ''} markdown={markdownRoom === activeChannelId}
+        attachments={messageActions.kind === 'schedule' ? stagedFiles.map(file => file.cloudinary) : []}
+        onScheduled={() => {
+          setDraftText(''); setMarkdownRoom(null);
+          stagedFiles.forEach(file => removeStagedFile(file.id));
+        }} onClose={() => setMessageActions(null)} />}
       {showCreateChannel && (
         <CreateChannelModal
           hiveId={hiveId}
+          liveEnabled={liveEnabled}
           onClose={() => setShowCreateChannel(false)}
           onCreated={handleChannelCreated}
         />
@@ -2191,6 +2516,7 @@ export default function HiveChatPage() {
       {showRooms && <div className="hc-rooms-scrim" onClick={() => setShowRooms(false)} />}
       <RoomsRail
         channels={channels}
+        activity={liveRoomActivity.rooms}
         chats={chats}
         activeChannelId={activeChannelId}
         unreadChannels={unreadChannels}
@@ -2202,6 +2528,10 @@ export default function HiveChatPage() {
 
       {/* Center */}
       <div className="hc-center">
+        {unavailableRoomHive === hiveId && <div className="hc-socket-error" role="status">
+          This room is unavailable.
+          <button type="button" onClick={() => setUnavailableRoomHive(null)}>Dismiss</button>
+        </div>}
         {/* Header */}
         <div className="hc-header">
           <button
@@ -2217,14 +2547,12 @@ export default function HiveChatPage() {
             </svg>
           </button>
 
-          {isPairActive ? (
+          {isPairActive && (
             <Avatar name={pairHeaderName} src={pairOther?.profile_photo_url} size={22} />
-          ) : (
-            <span className="hc-header-hash" aria-hidden="true">#</span>
           )}
           <div className="hc-header-left">
             <h1 className="hc-header-room">
-              {isPairActive ? pairHeaderName : activeChannel ? activeChannel.name : '…'}
+              {isPairActive ? pairHeaderName : roomDisplayName(activeChannel) ?? '…'}
             </h1>
             {isPairActive ? (
               <p className="hc-header-desc">Just the two of you — nobody else in this Hive can see this chat.</p>
@@ -2233,18 +2561,57 @@ export default function HiveChatPage() {
             )}
           </div>
 
-          {!isPairActive && (
-            <button
-              type="button"
-              className="hc-header-members"
-              onClick={() => setShowContext(v => !v)}
-              aria-label={showContext ? 'Hide the context rail' : 'Show the context rail'}
-              aria-expanded={showContext}
-            >
-              {memberCount} member{memberCount === 1 ? '' : 's'} <span aria-hidden="true">›</span>
+          <div className="hc-header-actions">
+            <button type="button" className="hc-header-members"
+              aria-label="Chat appearance" title="Chat appearance" onClick={() => appearanceDialog.current?.showModal()}>
+              <Ico name="appearance" />
             </button>
-          )}
+            {joinLiveRoom && isOwner && activeChannel && !dedicatedRoom && (
+              <button type="button" className="hc-header-members" onClick={() => joinLiveRoom({
+                channelId: activeChannel.channel_id, name: roomDisplayName(activeChannel),
+                members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
+                memberRoles: Object.fromEntries(members.map(person => [person.user_id, person.role])),
+              })}>Join live room</button>
+            )}
+
+            {!dedicatedRoom && activeChannelId && <button type="button" className="hc-header-members"
+              onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>}
+            {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
+              onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>}
+
+            {!isPairActive && !dedicatedRoom && (
+              <button
+                type="button"
+                className="hc-header-members"
+                onClick={() => setShowContext(v => !v)}
+                aria-label={showContext ? 'Hide the context rail' : 'Show the context rail'}
+                aria-expanded={showContext}
+              >
+                {memberCount} member{memberCount === 1 ? '' : 's'} <span aria-hidden="true">›</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {dedicatedRoom ? <LiveRoomPreview key={activeChannelId} room={activeChannel}
+          availability={liveEnabled ? liveRoomActivity : null}
+          active={liveCall?.channelId === activeChannelId} busy={liveCallBusy}
+          onExpand={expandLiveRoom} onJoin={devicePreferences => joinLiveRoom?.({
+            channelId: activeChannelId, name: roomDisplayName(activeChannel), kind: activeChannel.channel_type,
+            members: Object.fromEntries(members.map(person => [person.user_id, person.full_name])),
+              memberRoles: Object.fromEntries(members.map(person => [person.user_id, person.role])),
+            devicePreferences,
+          })} /> : <>
+        {searchOpen && <ChatSearchPanel key={activeChannelId} hiveId={hiveId} roomId={activeChannelId}
+          onClose={() => { setSearchOpen(false); searchTrigger.current?.focus(); }} />}
+        {thread && <ChatThreadPanel hiveId={hiveId} roomId={activeChannelId} root={thread} blockedIds={blockedIds}
+          onClose={() => setThread(null)}
+          onReply={canPost && !announcementReadOnly ? () => { startReply(thread); setThread(null); } : undefined} />}
+        {bookmarkFeedback && <div className="hc-socket-error" role="status">{bookmarkFeedback}</div>}
+        {messageTarget && <div className="hc-socket-error">
+          {messageLinkError && <span role="alert">{messageLinkError} </span>}
+          <Link to={`/hive/${hiveId}/chat/${activeChannelId ?? routeChannelId}`}>Return to latest messages</Link>
+        </div>}
 
         {reconnecting && (
           <div className="hc-socket-error" role="status">
@@ -2266,8 +2633,9 @@ export default function HiveChatPage() {
           </div>
         )}
 
+        {appearance.banner && <div className="hc-appearance-banner">{appearance.banner}</div>}
         {/* Messages + pill wrapper */}
-        <div className="hc-messages-wrap">
+        <div className="hc-messages-wrap hc-appearance-surface">
           <div
             className="hc-messages"
             ref={scrollAreaRef}
@@ -2311,7 +2679,7 @@ export default function HiveChatPage() {
             )}
 
             {!loading && annotated.map((msg, i) => (
-              <div key={msg.message_id} data-message-id={msg.message_id}>
+              <div key={msg.message_id} id={`hive-message-${msg.message_id}`} tabIndex={-1} data-message-id={msg.message_id}>
                 {msg._showDay && (
                   <div className="hc-day-divider">
                     <span className="hc-day-pill">{formatDay(msg.sent_at)}</span>
@@ -2333,6 +2701,13 @@ export default function HiveChatPage() {
                   userId={userId}
                   isOwner={isOwner}
                   onReply={startReply}
+                  onBookmark={saveBookmark}
+                  onRemind={source => setMessageActions({ kind: 'reminder', source })}
+                  onThread={message => { setSearchOpen(false); setThread(message); }}
+                  onPlanDraft={isOwner && !isPairActive && (!msg._status || msg._status === 'sent') ? message => {
+                    setPlanSource(message);
+                    setPlanOpen(true);
+                  } : undefined}
                   onEdit={startEdit}
                   onDelete={handleDelete}
                   onReaction={handleReaction}
@@ -2362,7 +2737,11 @@ export default function HiveChatPage() {
         <TypingIndicator typingUsers={typingUsers} currentUserId={userId} members={members} />
 
         {/* Composer */}
-        {!canPost ? (
+        {announcementReadOnly ? (
+          <div className="hc-composer-gate">{activeChannel.channel_type === 'announcement'
+            ? 'Only Hive owners and admins can post in Announcements.'
+            : 'Only Hive owners and admins can post in this room.'}</div>
+        ) : !canPost ? (
           <div className="hc-composer-gate">
             Complete onboarding to join the conversation.{' '}
             <Link to={`/welcome/hive/${hiveId}`}>View steps →</Link>
@@ -2381,6 +2760,9 @@ export default function HiveChatPage() {
 
             {/* Staged file chips */}
             <StagedFileChips files={stagedFiles} onRemove={removeStagedFile} />
+            {/:hive-(emoji|sticker)-/i.test(draftText) && <div className="hc-custom-draft" aria-label="Message preview">
+              <ChatAssetText text={draftText} />
+            </div>}
 
             {mentionQuery !== null && mentionMatches.length > 0 && (
               <div className="hc-mention-menu" role="listbox" aria-label="Mention a member">
@@ -2401,11 +2783,22 @@ export default function HiveChatPage() {
               </div>
             )}
 
+            {formatRoom === activeChannelId && activeChannelId && <MessageFormatTools
+                field={composerRef} value={draftText} onChange={setDraftText} onFormat={() => setMarkdownRoom(activeChannelId)} />}
+              {voiceRoom === activeChannelId && activeChannelId && !activeChannel?.attachments_disabled &&
+                <VoiceRecorder key={activeChannelId} onAttach={attachRecording} onClose={() => setVoiceRoom(null)} />}
             <div className="hc-composer-row">
-              <div className="hc-plus-wrap">
+              <div className="hc-plus-wrap" ref={plusWrapper} onKeyDown={event => {
+                if (event.key === 'Escape' && plusOpen) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  dismissComposerMenu();
+                }
+              }}>
               <button
                 type="button"
                 className="hc-plus-btn"
+                ref={plusTrigger}
                 onClick={() => setPlusOpen(o => !o)}
                 aria-label="Add to this message"
                 aria-haspopup="menu"
@@ -2419,32 +2812,65 @@ export default function HiveChatPage() {
               </button>
               {plusOpen && (
                 <>
-                  <div className="hc-plus-scrim" onClick={() => setPlusOpen(false)} />
                   <div className="hc-plus-menu" role="menu" aria-label="Add to this message">
-                    <button type="button" role="menuitem" className="hc-plus-item"
+                    <section className="hc-composer-group"><h3>Media and messaging</h3>
+                      <button type="button" role="menuitem" className="hc-plus-item"
+                            disabled={activeChannel?.attachments_disabled}
                             onClick={() => { setPlusOpen(false); imageInputRef.current?.click(); }}>
                       🖼 Photo or video
-                    </button>
-                    <button type="button" role="menuitem" className="hc-plus-item"
+                      </button>
+                      <button type="button" role="menuitem" className="hc-plus-item"
+                            disabled={activeChannel?.attachments_disabled}
                             onClick={() => { setPlusOpen(false); fileInputRef.current?.click(); }}>
                       📎 File
-                    </button>
-                    {planModalMode && (
+                      </button>
+                      <button type="button" role="menuitem" className="hc-plus-item" onClick={() => {
+                      setPlusOpen(false);
+                      setFormatRoom(formatRoom === activeChannelId ? null : activeChannelId);
+                      }}><Ico name="note" /> Formatting tools</button>
+                      {activeChannelId && <button type="button" role="menuitem" className="hc-plus-item"
+                      disabled={(!draftText.trim() && !stagedFiles.length) ||
+                        stagedFiles.some(file => file.status !== 'done' || !file.cloudinary?.private_image_id)}
+                      onClick={() => { setPlusOpen(false); setMessageActions({ kind: 'schedule' }); }}><Ico name="calendar" /> Schedule message</button>}
+                      <button type="button" role="menuitem" className="hc-plus-item"
+                      onClick={() => { setPlusOpen(false); setMessageActions({}); }}><Ico name="calendar" /> Scheduled messages and reminders</button>
+
+                      <button type="button" role="menuitem" className="hc-plus-item"
+                      disabled={activeChannel?.attachments_disabled || stagedFiles.length > 0}
+                      onClick={() => { setPlusOpen(false); setVoiceRoom(activeChannelId); }}>
+                      <Ico name="mic" /> Record voice message
+                      </button>
+                    </section>
+                    <section className="hc-composer-group"><h3>Planning</h3>
+                      {planModalMode && (
                       <button type="button" role="menuitem" className="hc-plus-item"
                               onClick={() => { setPlusOpen(false); setPlanOpen(true); }}>
-                        {planMenuLabel}
+                        <Ico name="calendar" /> {planMenuLabel}
                       </button>
-                    )}
-                    <button type="button" role="menuitem" className="hc-plus-item"
+                      )}
+                      <button type="button" role="menuitem" className="hc-plus-item"
                             onClick={() => { setPlusOpen(false); setPollOpen(true); }}>
                       📊 Poll
-                    </button>
-                    {findTimeOn && (
+                      </button>
+                      {findTimeOn && (
                       <button type="button" role="menuitem" className="hc-plus-item"
                               onClick={() => { setPlusOpen(false); setFindTimeOpen(true); }}>
                         🕐 Find a time
                       </button>
-                    )}
+                      )}
+                    </section>
+                    <section className="hc-composer-group"><h3>Collaboration</h3>
+                      {toolShortcuts.map(tool => (
+                      <Link key={tool.key} role="menuitem" className="hc-plus-item"
+                        to={`/hive/${hiveId}/tools/${tool.key}`} onClick={() => setPlusOpen(false)}>
+                        <Ico name="note" /> {CHAT_TOOL_NAMES[tool.key]}
+                      </Link>
+                      ))}
+                    </section>
+                    <section className="hc-composer-group"><h3>Community activities</h3>
+                      <button type="button" role="menuitem" className="hc-plus-item"
+                      onClick={() => { setPlusOpen(false); setIcebreakerOpen(true); }}><Ico name="thread" /> Icebreaker</button>
+                    </section>
                   </div>
                 </>
               )}
@@ -2462,7 +2888,7 @@ export default function HiveChatPage() {
                 ref={imageInputRef}
                 type="file"
                 multiple
-                accept="image/*,video/*"
+                accept={privateAttachments ? "image/png,image/jpeg,image/webp" : "image/*,video/*"}
                 className="hc-file-input"
                 onChange={handleFileSelect}
                 aria-hidden="true"
@@ -2472,7 +2898,7 @@ export default function HiveChatPage() {
               <textarea
                 ref={composerRef}
                 className="hc-textarea"
-                placeholder={isPairActive ? `Message ${pairHeaderName}…` : activeChannel ? `Message #${activeChannel.name}…` : 'Select a room…'}
+                placeholder={isPairActive ? `Message ${pairHeaderName}…` : activeChannel ? `Message ${roomDisplayName(activeChannel)}…` : 'Select a room…'}
                 value={draftText}
                 onChange={handleDraftChange}
                 onKeyDown={handleComposerKey}
@@ -2482,12 +2908,19 @@ export default function HiveChatPage() {
               />
 
               <div className="hc-composer-tools">
-                <EmojiPicker onSelect={insertEmoji} />
+                <EmojiPicker disabled={plusOpen} onSelect={insertEmoji} stickers={!activeChannel?.attachments_disabled} onSticker={insertEmoji}
+                  manageUrl={canManageChannels ? `/hive/${hiveId}/appearance#chat-assets` : undefined} />
+                <button type="button" className="hc-tool-btn" aria-label="Voice recorder" title="Record voice message"
+                  disabled={activeChannel?.attachments_disabled || stagedFiles.length > 0}
+                  aria-expanded={voiceRoom === activeChannelId}
+                  onClick={() => setVoiceRoom(voiceRoom === activeChannelId ? null : activeChannelId)}>
+                  <Ico name="mic" />
+                </button>
                 <button
                   type="button"
                   className="hc-tool-btn"
                   onClick={() => imageInputRef.current?.click()}
-                  disabled={stagedFiles.length >= MAX_ATTACHMENTS}
+                  disabled={activeChannel?.attachments_disabled || stagedFiles.length >= MAX_ATTACHMENTS}
                   aria-label="Add a photo or video"
                   title="Photo or video"
                 >
@@ -2501,9 +2934,9 @@ export default function HiveChatPage() {
                   type="button"
                   className="hc-tool-btn"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={stagedFiles.length >= MAX_ATTACHMENTS}
+                  disabled={activeChannel?.attachments_disabled || stagedFiles.length >= MAX_ATTACHMENTS}
                   aria-label="Attach a file"
-                  title="Attach file (max 6, 25 MB each)"
+                  title={privateAttachments ? "Attach a private image (up to 2 MB)" : "Attach file (max 6, 25 MB each)"}
                 >
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -2529,12 +2962,15 @@ export default function HiveChatPage() {
                 Enter to send · Shift+Enter for new line
                 {uploading && ' · Uploading…'}
               </span>
+              <button type="button" className="hc-format-shortcut" aria-expanded={formatRoom === activeChannelId}
+                onClick={() => setFormatRoom(formatRoom === activeChannelId ? null : activeChannelId)}>Formatting</button>
               <span className={`hc-char-count${draftText.length > 2000 ? ' hc-char-count--over' : ''}`}>
                 {draftText.length} / 2000
               </span>
             </div>
           </div>
         )}
+        </>}
       </div>
 
       {/* Context rail. On phones it's a bottom sheet over a non-sticky header
@@ -2542,8 +2978,39 @@ export default function HiveChatPage() {
           above it), so the "N members" toggle that opened it can end up
           covered by the sheet itself. The scrim is how it closes regardless —
           same pattern as the rooms drawer. */}
-      {showContext && !isPairActive && <div className="hc-context-scrim" onClick={() => setShowContext(false)} />}
-      {showContext && !isPairActive && (
+      <dialog className="hc-appearance-dialog" ref={appearanceDialog} aria-labelledby="hc-appearance-title">
+        <header><h2 id="hc-appearance-title">Chat appearance</h2>
+          <button type="button" onClick={() => appearanceDialog.current?.close()} aria-label="Close appearance">Close</button>
+        </header>
+        <p>Personal preferences apply to your view in all Hives. Shared settings are managed separately for the Hive and each room.</p>
+        <label className="hc-personal-background">
+          <input type="checkbox" checked={hideBackground} onChange={event => toggleBackground(event.target.checked)} />
+          Use the classic background
+        </label>
+        <fieldset className="hc-reading-settings">
+          <legend>Reading preferences</legend>
+          <label>Message text <select value={reading.size} onChange={event => changeReading('size', event.target.value)}>
+            <option value="standard">Standard</option><option value="large">Large</option>
+          </select></label>
+          <label>Message spacing <select value={reading.spacing} onChange={event => changeReading('spacing', event.target.value)}>
+            <option value="standard">Standard</option><option value="roomy">Roomy</option>
+          </select></label>
+          <label><input type="checkbox" checked={reading.motion === 'reduce'}
+            onChange={event => changeReading('motion', event.target.checked ? 'reduce' : 'system')} /> Reduce chat motion</label>
+          <label><input type="checkbox" checked={reading.hideWallpaper}
+            onChange={event => changeReading('hideWallpaper', event.target.checked)} /> Hide uploaded wallpapers</label>
+          <label>Personal accent <input type="color" value={reading.accent ?? '#c9a24a'}
+            onChange={event => changeReading('accent', event.target.value)} /></label>
+          {reading.accent && <button type="button" onClick={() => changeReading('accent', null)}>Use shared accent</button>}
+        </fieldset>
+        <div className="hc-reading-preview hc-bubble">Message preview</div>
+        {canManageChannels && <nav aria-label="Shared chat appearance">
+          <Link to={`/hive/${hiveId}/appearance`}>Hive appearance</Link>
+          <Link to={`/hive/${hiveId}/rooms`}>Room appearance</Link>
+        </nav>}
+      </dialog>
+      {showContext && !isPairActive && !dedicatedRoom && <div className="hc-context-scrim" onClick={() => setShowContext(false)} />}
+      {showContext && !isPairActive && !dedicatedRoom && (
         <ContextRail
           members={members}
           presenceData={presenceData}
@@ -2562,5 +3029,6 @@ export default function HiveChatPage() {
         />
       )}
     </div>
+    </ChatAssetContext.Provider>
   );
 }

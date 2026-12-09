@@ -1,3 +1,4 @@
+import { startHiveMessageActionsJob } from './jobs/hiveMessageActionsJob.js';
 import './env.js'; // Load configuration before database/runtime imports.
 import {ensureBillingRuntime,ensureDatabaseNamespace} from './lib/billingRuntime.js';
 import {stripe} from './lib/stripe.js';
@@ -47,6 +48,7 @@ import { startTaskDueJob } from './jobs/taskDueJob.js';
 import { startPurgeJob } from './jobs/purgeJob.js';
 import { startEmailOutboxJob } from './jobs/emailOutboxJob.js';
 import { startDigestJob } from './jobs/digestJob.js';
+import { startHiveLiveRevocationJob } from './lib/hiveLiveRevocation.js';
 import { reportProblem } from './lib/reportProblem.js';
 import { MAX_MEMBERS_MIN, MAX_MEMBERS_CAP } from './lib/policy.js';
 import { publicCatalog } from './lib/toolCatalog.js';
@@ -267,9 +269,11 @@ server.listen(PORT, async () => {
   startCoffeeChatJob();
   startOpportunityDigestJob();
   startTaskDueJob();
+  startHiveMessageActionsJob();
   startPurgeJob();
   startEmailOutboxJob();
   startDigestJob();
+  startHiveLiveRevocationJob();
   if(process.env.BILLING_ENABLED==='live'){try{await ensureBillingRuntime(stripe(),undefined,{force:true});}catch(error){reportProblem('[billing/startup] live billing not ready',{code:error.code||'billing_configuration_invalid'});}}
   startBillingJob();
 });

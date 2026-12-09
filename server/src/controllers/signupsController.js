@@ -290,18 +290,29 @@ export const claimSignupItem = async (req, res) => {
       return res.status(400).json({ error: 'This sign-up list is closed.' });
     }
 
-    const quantity = Math.max(1, Math.min(50, Number(req.body?.quantity) || 1));
+    const quantity = Number(req.body?.quantity ?? 1);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+      return res.status(400).json({ error: 'Choose a valid slot quantity.' });
+    }
     const note = req.body?.note ? String(req.body.note).trim().slice(0, 200) : null;
 
     let remaining;
     try {
       await client.query('BEGIN');
-      await client.query(`SELECT item_id FROM hive_signup_items WHERE item_id = $1 FOR UPDATE`, [item.item_id]);
+      const { rows: [current] } = await client.query(
+        `SELECT i.slots FROM hive_signup_items i JOIN hive_signup_lists l USING (list_id)
+          WHERE i.item_id = $1 AND l.hive_id = $2 AND (l.closes_at IS NULL OR l.closes_at > clock_timestamp())
+          FOR UPDATE OF i FOR SHARE OF l`, [item.item_id, hiveId],
+      );
+      if (!current) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'This slot or sign-up list is unavailable.' });
+      }
       const { rows: [sum] } = await client.query(
         `SELECT COALESCE(SUM(quantity),0)::int AS claimed FROM hive_signup_claims WHERE item_id = $1 AND user_id != $2`,
         [item.item_id, req.userId],
       );
-      remaining = item.slots - sum.claimed;
+      remaining = current.slots - sum.claimed;
       if (quantity > remaining) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: `Only ${remaining} slot${remaining === 1 ? '' : 's'} left.` });

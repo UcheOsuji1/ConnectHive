@@ -1,3 +1,4 @@
+import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useOutletContext, useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -280,6 +281,7 @@ function DocDetail() {
           <div className="hdc-head">
             <div>
               <h2 className="hdc-title">{doc.pinned && <span aria-hidden="true">📌 </span>}{doc.title}</h2>
+              <CopyResourceLink path={'/hive/' + hiveId + '/tools/docs/' + doc.doc_id} className="hdc-btn" />
               <p className="hdc-sub">{doc.updated_by_name ? `Last edited by ${doc.updated_by_name} · ` : ''}{fmtWhen(doc.updated_at)}</p>
             </div>
             <div className="hdc-head-actions">

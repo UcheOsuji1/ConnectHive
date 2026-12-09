@@ -1,3 +1,4 @@
+import { getIO } from '../realtime/socket.js';
 // Hive docs (Prompt 63 Part 1, tool_key = 'docs') — a shared, versioned doc
 // space. body is markdown; rendering + sanitizing happens client-side
 // (client/src/lib/safeMarkdown.js) — this controller never interprets it.
@@ -212,6 +213,7 @@ export const updateDoc = async (req, res) => {
     }
 
     const doc = await loadDoc(hiveId, existing.doc_id);
+    resourceChanged(hiveId, doc.doc_id);
     res.json({ doc });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -229,6 +231,7 @@ export const setDocPinned = (pinned) => async (req, res) => {
     const existing = await loadDoc(hiveId, req.params.docId);
     await query(`UPDATE hive_docs SET pinned = $1 WHERE doc_id = $2`, [pinned, existing.doc_id]);
     const doc = await loadDoc(hiveId, existing.doc_id);
+    resourceChanged(hiveId, doc.doc_id);
     res.json({ doc });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -244,6 +247,7 @@ export const deleteDoc = async (req, res) => {
     await requireOwnerAdmin(hiveId, req.userId);
     const existing = await loadDoc(hiveId, req.params.docId);
     await query(`UPDATE hive_docs SET deleted_at = NOW() WHERE doc_id = $1`, [existing.doc_id]);
+    resourceChanged(hiveId, existing.doc_id);
     res.json({ deleted: true });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -307,6 +311,7 @@ export const restoreRevision = async (req, res) => {
     }
 
     const updated = await loadDoc(hiveId, doc.doc_id);
+    resourceChanged(hiveId, updated.doc_id);
     res.json({ doc: updated });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -324,4 +329,9 @@ export async function getPinnedDocs(hiveId, limit = 5) {
     [hiveId],
   );
   return rows;
+}
+
+function resourceChanged(hiveId, id) {
+  try { getIO().to('hive:' + hiveId).emit('doc_updated', { hive_id: hiveId, doc_id: id }); }
+  catch { /* Resource state is available from its canonical endpoint. */ }
 }

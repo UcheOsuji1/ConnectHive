@@ -116,12 +116,17 @@
 .dm-img { display: block; max-width: min(320px, 100%); max-height: 320px; border-radius: 11px; object-fit: cover; }
 .dm-bubble .dm-img + .dm-text { display: block; margin-top: 6px; padding: 0 6px 3px; }
 .dm-edited { font-size: 11px; opacity: .7; }
-/* Hidden actions are visibility:hidden, not just transparent, so they can't
-   be tapped invisibly. Hover reveals them only where hover exists; touch
-   uses long-press (.open). */
-.dm-msg-actions { display: flex; gap: 2px; opacity: 0; visibility: hidden; transition: opacity .12s, visibility .12s; }
-.dm-msg-row:focus-within .dm-msg-actions, .dm-msg-actions.open { opacity: 1; visibility: visible; }
-@media (hover: hover) { .dm-msg-row:hover .dm-msg-actions { opacity: 1; visibility: visible; } }
+.dm-msg-controls { max-width: 100%; }
+.dm-action-trigger {
+  border: 0; border-radius: 6px; background: transparent; color: var(--th-text);
+  min-width: 32px; min-height: 28px; cursor: pointer;
+}
+.dm-action-trigger:hover { background: var(--dm-soft); }
+.dm-action-trigger:focus-visible { outline: 2px solid var(--th-gold); }
+.dm-msg-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px 0; }
+.dm-msg-row { min-width: 0; }
+.dm-bubble, .dm-bubble audio { max-width: 100%; }
+.dm-edit { max-width: 100%; }
 .dm-msg-actions button {
   border: 0; background: none; color: var(--th-muted); font: 500 11.5px 'DM Sans', sans-serif;
   padding: 4px 6px; border-radius: 6px; cursor: pointer;

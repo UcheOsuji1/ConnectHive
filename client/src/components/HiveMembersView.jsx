@@ -1,3 +1,4 @@
+import { useDirectCalls } from './chat/DirectCallsProvider.jsx';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Avatar from './Avatar.jsx';
@@ -150,6 +151,7 @@ function canManage(viewerRole, viewerId, member) {
 }
 
 function CardMenu({ member, actions, isMe, onPromote, onDemote, onRemove, onNotify, onBlock, onReport }) {
+  const calling = useDirectCalls();
   const [open, setOpen]   = useState(false);
   const [mode, setMode]   = useState(null); // null | 'confirm-remove' | 'notify'
   const [text, setText]   = useState('');
@@ -202,6 +204,12 @@ function CardMenu({ member, actions, isMe, onPromote, onDemote, onRemove, onNoti
               Message {first}
             </button>
           )}
+          {!isMe && calling?.canStart && ['voice', 'video'].map(kind => (
+            <button type="button" key={kind} className="hmv2-cardmenu-item"
+              onClick={() => { setOpen(false); calling.startForMember(member.user_id, kind); }}>
+              {kind === 'voice' ? 'Voice call' : 'Video call'} {first}
+            </button>
+          ))}
           {!isMe && (
             <button type="button" className="hmv2-cardmenu-item" disabled={followBusy}
               onClick={async () => {

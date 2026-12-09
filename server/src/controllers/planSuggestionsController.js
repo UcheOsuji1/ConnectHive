@@ -1,7 +1,7 @@
 // How plans get made — owner-only, suggestions, and Hive votes (Prompt 60).
 import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
-import { getDefaultChannelId, requireChannelAccess } from '../lib/hiveChannels.js';
+import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { getIO } from '../realtime/socket.js';
 import { createNotification } from './notificationsController.js';
 import {
@@ -362,6 +362,12 @@ export const createSuggestion = async (req, res) => {
     const channelId = req.body?.channelId || await getDefaultChannelId(hiveId);
     const chCheck = await requireChannelAccess(hiveId, channelId, req.userId).catch(() => null);
     if (!chCheck || chCheck.archived_at) return res.status(400).json({ error: 'That room does not belong to this Hive.' });
+    if (chCheck.kind === 'room' && chCheck.access_mode !== 'all') {
+      return res.status(403).json({ error: 'This resource can only be posted to a Hive-wide room.' });
+    }
+    if (!canPostInChannel(chCheck, mem.role)) {
+      return res.status(403).json({ error: 'You cannot post in this room.' });
+    }
 
     // "Make this/it a plan" (Itinerary items and Ideas, Prompt 66) — same
     // source_poll_id/source_slot_id precedent Find a Time already uses:

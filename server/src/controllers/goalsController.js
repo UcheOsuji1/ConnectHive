@@ -1,3 +1,4 @@
+import { getIO } from '../realtime/socket.js';
 // Goals (Prompt 63 Part 2, tool_key = 'goals') — real progress bars computed
 // live from real tables, never a stored/cached number. pinned_goal on hives
 // (the old free-text field) is left completely alone here: hive_goals is
@@ -80,7 +81,7 @@ async function computeMetricValue(hiveId, goal) {
       const { rows: [r] } = await query(
         `SELECT COUNT(*)::int AS n FROM messages m
            LEFT JOIN hive_channels c ON c.channel_id = m.channel_id
-          WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND (c.kind IS NULL OR c.kind != 'pair')
+          WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND (c.kind IS NULL OR (c.kind = 'room' AND c.access_mode = 'all'))
             AND m.sent_at >= $2::date AND m.sent_at < ${periodEndExclusive('$3')}`,
         [hiveId, start, end],
       );
@@ -93,7 +94,7 @@ async function computeMetricValue(hiveId, goal) {
            (SELECT COUNT(*)::int FROM message_attachments a
               JOIN messages m ON m.message_id = a.message_id
               JOIN hive_channels c ON c.channel_id = m.channel_id
-             WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND c.kind != 'pair' AND a.resource_type = 'image'
+             WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all') AND a.resource_type = 'image'
                AND a.created_at >= $2::date AND a.created_at < ${periodEndExclusive('$3')})
            +
            (SELECT COUNT(*)::int FROM hive_uploads u
@@ -140,6 +141,7 @@ async function shapeGoalWithProgress(hiveId, goal) {
   const completedAt = await maybeComplete(goal, value) ?? goal.completed_at;
   return {
     goal_id: goal.goal_id, hive_id: goal.hive_id, title: goal.title, description: goal.description,
+    is_challenge: goal.is_challenge, personal_progress: goal.personal_progress ?? null, participants: goal.participants ?? 0, joined: goal.joined ?? false,
     metric: goal.metric, metric_label: METRIC_DEFS[goal.metric]?.label ?? goal.metric,
     target: goal.target, period_start: goal.period_start, period_end: goal.period_end,
     manual_value: goal.manual_value, featured: goal.featured, created_by: goal.created_by,
@@ -205,9 +207,12 @@ export const listGoals = async (req, res) => {
     const hiveId = req.params.id;
     await requireMembership(hiveId, req.userId);
     const { rows } = await query(
-      `SELECT * FROM hive_goals WHERE hive_id = $1
+      `SELECT g.*, (SELECT count(*)::int FROM hive_goal_participants p WHERE p.goal_id = g.goal_id) AS participants,
+          EXISTS (SELECT 1 FROM hive_goal_participants p WHERE p.goal_id = g.goal_id AND p.user_id = $2) AS joined,
+          (SELECT personal_progress FROM hive_goal_participants p WHERE p.goal_id = g.goal_id AND p.user_id = $2) AS personal_progress
+         FROM hive_goals g WHERE hive_id = $1
         ORDER BY (completed_at IS NOT NULL OR archived_at IS NOT NULL) ASC, featured DESC, period_end ASC`,
-      [hiveId],
+      [hiveId, req.userId],
     );
     const shaped = await Promise.all(rows.map(g => shapeGoalWithProgress(hiveId, g)));
     res.json({
@@ -237,9 +242,9 @@ export const createGoal = async (req, res) => {
     }
 
     const { rows: [g] } = await query(
-      `INSERT INTO hive_goals (hive_id, title, description, metric, target, period_start, period_end, manual_value, featured, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [hiveId, v.title, v.description, v.metric, v.target, v.periodStart, v.periodEnd, v.manualValue, v.featured, req.userId],
+      `INSERT INTO hive_goals (hive_id, title, description, metric, target, period_start, period_end, manual_value, featured, created_by, is_challenge)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [hiveId, v.title, v.description, v.metric, v.target, v.periodStart, v.periodEnd, v.manualValue, v.featured, req.userId, req.body?.isChallenge === true],
     );
 
     let pinnedGoalText = null;
@@ -284,7 +289,9 @@ export const updateGoal = async (req, res) => {
         WHERE goal_id = $9 RETURNING *`,
       [v.title, v.description, v.metric, v.target, v.periodStart, v.periodEnd, v.manualValue, v.featured, existing.goal_id],
     );
+    if (!g) return res.status(409).json({ error: 'This Goal is no longer open.' });
     const goal = await shapeGoalWithProgress(hiveId, g);
+    publishGoal(hiveId, goal.goal_id);
     res.json({ goal });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -306,8 +313,10 @@ export const updateManualProgress = async (req, res) => {
     const value = Number(req.body?.value);
     if (!Number.isInteger(value) || value < 0) return res.status(400).json({ error: 'Value must be zero or a positive whole number.' });
 
-    const { rows: [g] } = await query(`UPDATE hive_goals SET manual_value = $1 WHERE goal_id = $2 RETURNING *`, [value, existing.goal_id]);
+    const { rows: [g] } = await query(`UPDATE hive_goals SET manual_value = $1 WHERE goal_id = $2 AND archived_at IS NULL AND completed_at IS NULL RETURNING *`, [value, existing.goal_id]);
+    if (!g) return res.status(409).json({ error: 'This Goal is no longer open.' });
     const goal = await shapeGoalWithProgress(hiveId, g);
+    publishGoal(hiveId, goal.goal_id);
     res.json({ goal });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -325,6 +334,7 @@ export const archiveGoal = async (req, res) => {
     await query(`UPDATE hive_goals SET archived_at = NOW(), featured = FALSE WHERE goal_id = $1`, [existing.goal_id]);
     const g = await loadGoal(hiveId, existing.goal_id);
     const goal = await shapeGoalWithProgress(hiveId, g);
+    publishGoal(hiveId, goal.goal_id);
     res.json({ goal });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -332,3 +342,51 @@ export const archiveGoal = async (req, res) => {
     res.status(500).json({ error: 'Failed to archive this Goal.' });
   }
 };
+
+
+function publishGoal(hiveId, goalId) {
+  try { getIO().to('hive:' + hiveId).emit('goal_updated', { hive_id: hiveId, goal_id: goalId }); }
+  catch { /* The canonical goal remains authoritative. */ }
+}
+
+export async function changeChallengeParticipation(req, res, next) {
+  const { id: hiveId, goalId } = req.params;
+  try {
+    await requireMembership(hiveId, req.userId);
+    const goal = await loadGoal(hiveId, goalId);
+    if (!goal.is_challenge) return res.status(404).json({ error: 'Challenge unavailable.' });
+    if (req.method === 'PATCH') {
+      const progress = req.body?.value;
+      if (!Number.isInteger(progress) || progress < 0 || progress > goal.target) {
+        return res.status(400).json({ error: 'Choose progress between zero and the challenge target.' });
+      }
+      const { rowCount } = await query(
+        `UPDATE hive_goal_participants p SET personal_progress = $3
+         FROM hive_goals g WHERE g.goal_id = p.goal_id AND p.goal_id = $1 AND p.user_id = $2
+           AND g.is_challenge AND g.archived_at IS NULL AND g.completed_at IS NULL AND g.period_end >= CURRENT_DATE
+           AND $3 <= g.target`, [goalId, req.userId, progress],
+      );
+      return rowCount ? res.json({ personal_progress: progress }) : res.status(409).json({ error: 'Join an open challenge to update progress.' });
+    }
+    if (req.method === 'DELETE') {
+      await query('DELETE FROM hive_goal_participants WHERE goal_id = $1 AND user_id = $2', [goalId, req.userId]);
+    } else {
+      const { rowCount } = await query(
+        `INSERT INTO hive_goal_participants (goal_id,user_id)
+         SELECT goal_id,$2 FROM hive_goals WHERE goal_id = $1 AND is_challenge
+           AND archived_at IS NULL AND completed_at IS NULL AND period_end >= CURRENT_DATE FOR SHARE
+         ON CONFLICT DO NOTHING`, [goalId, req.userId],
+      );
+      if (!rowCount) {
+        const existing = await query('SELECT 1 FROM hive_goal_participants WHERE goal_id = $1 AND user_id = $2', [goalId, req.userId]);
+        if (!existing.rowCount) return res.status(409).json({ error: 'This challenge is closed.' });
+      }
+    }
+    publishGoal(hiveId, goalId);
+    return res.json({ joined: req.method !== 'DELETE' });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    if (next) return next(error);
+    return res.status(500).json({ error: 'Could not update challenge participation.' });
+  }
+}

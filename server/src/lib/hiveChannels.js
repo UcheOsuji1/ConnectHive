@@ -14,7 +14,7 @@ import { reportProblem } from './reportProblem.js';
 // forbidden, same as a disabled tool.
 export async function loadChannel(hiveId, channelId) {
   const { rows: [ch] } = await query(
-    `SELECT channel_id, hive_id, kind, created_for, archived_at
+    `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at, staff_posts_only, attachments_disabled, access_mode
        FROM hive_channels WHERE channel_id = $1 AND hive_id = $2`,
     [channelId, hiveId],
   );
@@ -30,12 +30,21 @@ export async function isPairMember(channelId, userId) {
 }
 
 export async function requireChannelAccess(hiveId, channelId, userId) {
-  const ch = await loadChannel(hiveId, channelId);
+  const { rows: [ch] } = await query(
+    `SELECT channel_id, hive_id, kind, channel_type, created_for, archived_at, staff_posts_only,
+            attachments_disabled, access_mode
+       FROM hive_channels
+      WHERE channel_id = $1 AND hive_id = $2 AND hive_room_can_access(channel_id, $3)
+        AND NOT (channel_type IN ('voice', 'video') AND archived_at IS NOT NULL)`,
+    [channelId, hiveId, userId],
+  );
   if (!ch) { const err = new Error('Room not found.'); err.status = 404; throw err; }
-  if (ch.kind === 'pair' && !(await isPairMember(channelId, userId))) {
-    const err = new Error('Room not found.'); err.status = 404; throw err;
-  }
   return ch;
+}
+
+export function canPostInChannel(channel, role) {
+  return Boolean(channel && !channel.archived_at && !['voice', 'video'].includes(channel.channel_type) &&
+    ((channel.channel_type !== 'announcement' && !channel.staff_posts_only) || ['owner', 'admin'].includes(role)));
 }
 
 // Creates a pair channel + its membership rows inside the caller's own

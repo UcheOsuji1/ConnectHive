@@ -37,7 +37,7 @@ export const getSequence = async (req, res) => {
 
     const [hiveRes, settingsRes, meRes, introRes, channelsRes, membersRes, planRes] = await Promise.all([
       query(
-        `SELECT h.hive_id, h.hive_name, h.banner_url, h.founder_note, h.hive_values, h.ground_rules,
+        `SELECT h.hive_id, h.hive_name, h.banner_url, h.founder_note, h.hive_values, h.ground_rules, h.icebreaker,
                 h.location, h.location_type, c.category_name
            FROM hives h LEFT JOIN categories c ON c.category_id = h.category_id
           WHERE h.hive_id = $1`,
@@ -51,7 +51,7 @@ export const getSequence = async (req, res) => {
       ),
       query(
         `SELECT channel_id, name, icon, channel_type FROM hive_channels
-          WHERE hive_id = $1 AND kind = 'room' AND archived_at IS NULL ORDER BY position ASC`,
+          WHERE hive_id = $1 AND kind = 'room' AND access_mode = 'all' AND archived_at IS NULL ORDER BY position ASC`,
         [hiveId],
       ),
       query(
@@ -116,7 +116,7 @@ export const getSequence = async (req, res) => {
       hive: {
         hive_id: hive.hive_id, hive_name: hive.hive_name, banner_url: hive.banner_url,
         category_name: hive.category_name, location: hive.location, location_type: hive.location_type,
-        hive_values: hive.hive_values, ground_rules: hive.ground_rules, founder_note: hive.founder_note,
+        hive_values: hive.hive_values, ground_rules: hive.ground_rules, founder_note: hive.founder_note, icebreaker: hive.icebreaker,
       },
       founder: ownerRow ?? null,
       welcomeMessage: settings.welcome_message ?? null,

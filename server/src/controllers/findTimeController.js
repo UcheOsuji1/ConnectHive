@@ -1,7 +1,7 @@
 // Find a time (Prompt 61 Part 3, tool_key = 'find_time').
 import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
-import { getDefaultChannelId, requireChannelAccess } from '../lib/hiveChannels.js';
+import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { getIO } from '../realtime/socket.js';
 import { createNotification } from './notificationsController.js';
 import { insertPlan, PLAN_SELECT, shapePlan } from './eventsController.js';
@@ -128,7 +128,7 @@ export const listTimePolls = async (req, res) => {
 export const createTimePoll = async (req, res) => {
   try {
     const hiveId = req.params.id;
-    await requireCanPost(hiveId, req.userId);
+    const member = await requireCanPost(hiveId, req.userId);
 
     const { title, durationMinutes, location, closesAt, slots, channelId: bodyChannelId } = req.body ?? {};
     const t = String(title ?? '').trim();
@@ -167,6 +167,12 @@ export const createTimePoll = async (req, res) => {
     const channelId = bodyChannelId || await getDefaultChannelId(hiveId);
     const chCheck = await requireChannelAccess(hiveId, channelId, req.userId).catch(() => null);
     if (!chCheck || chCheck.archived_at) return res.status(400).json({ error: 'That room does not belong to this Hive.' });
+    if (chCheck.kind === 'room' && chCheck.access_mode !== 'all') {
+      return res.status(403).json({ error: 'This resource can only be posted to a Hive-wide room.' });
+    }
+    if (!canPostInChannel(chCheck, member.role)) {
+      return res.status(403).json({ error: 'You cannot post in this room.' });
+    }
 
     const client = await getClient();
     let pollId, messageId;
@@ -260,28 +266,37 @@ export const answerTimePollSlot = async (req, res) => {
 
     const { rows: [poll] } = await query(`SELECT * FROM hive_time_polls WHERE poll_id = $1`, [req.params.pollId]);
     if (!poll || poll.hive_id !== hiveId) return res.status(404).json({ error: 'Poll not found.' });
-    if (poll.status !== 'open') return res.status(400).json({ error: 'This poll is no longer open.' });
-
     const { slotId, answer } = req.body ?? {};
     if (!['works', 'if_needed', 'cant', 'clear'].includes(answer)) {
-      return res.status(400).json({ error: 'answer must be "works", "if_needed", "cant" or "clear".' });
+      return res.status(400).json({ error: 'Choose a valid availability response.' });
     }
-    const { rows: [slot] } = await query(
-      `SELECT slot_id FROM hive_time_poll_slots WHERE slot_id = $1 AND poll_id = $2`,
-      [slotId, req.params.pollId],
-    );
-    if (!slot) return res.status(400).json({ error: 'That slot does not belong to this poll.' });
-
-    if (answer === 'clear') {
-      await query(`DELETE FROM hive_time_poll_answers WHERE slot_id = $1 AND user_id = $2`, [slotId, req.userId]);
-    } else {
-      await query(
-        `INSERT INTO hive_time_poll_answers (slot_id, user_id, answer)
-         VALUES ($1,$2,$3)
-         ON CONFLICT (slot_id, user_id) DO UPDATE SET answer = EXCLUDED.answer`,
-        [slotId, req.userId, answer],
+    const client = await getClient();
+    try {
+      await client.query('BEGIN');
+      const { rowCount } = await client.query(
+        `SELECT 1 FROM hive_time_polls p JOIN hive_time_poll_slots s USING (poll_id)
+          WHERE p.poll_id = $1 AND p.hive_id = $2 AND s.slot_id = $3 AND p.status = 'open'
+            AND (p.closes_at IS NULL OR p.closes_at > clock_timestamp()) FOR SHARE OF p, s`,
+        [poll.poll_id, hiveId, slotId],
       );
-    }
+      if (!rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'This poll or slot is closed or unavailable.' });
+      }
+      if (answer === 'clear') {
+        await client.query('DELETE FROM hive_time_poll_answers WHERE slot_id = $1 AND user_id = $2', [slotId, req.userId]);
+      } else {
+        await client.query(
+          `INSERT INTO hive_time_poll_answers (slot_id, user_id, answer) VALUES ($1,$2,$3)
+           ON CONFLICT (slot_id, user_id) DO UPDATE SET answer = EXCLUDED.answer`,
+          [slotId, req.userId, answer],
+        );
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
 
     const loaded = await loadPollWithSlots(req.params.pollId);
     const shaped = shapePoll(loaded, req.userId);

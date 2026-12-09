@@ -1,3 +1,5 @@
+import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
+import { socket } from '../../lib/socket.js';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useOutletContext, Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -36,7 +38,16 @@ export default function PlanDetailPage() {
       .catch(e => setError(e?.status === 403 ? 'You must be a member of this Hive.' : e?.status === 404 ? 'Plan not found.' : 'Could not load this plan.'));
     api.get(`/api/events/${postId}/attendees`).then(setAttendees).catch(() => {});
   }, [hiveId, postId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const onUpdate = update => { if (update.hive_id === hiveId && update.post_id === postId) load(); };
+    socket.on('plan_rsvp_updated', onUpdate);
+    socket.on('plan_resource_updated', onUpdate);
+    return () => {
+      socket.off('plan_rsvp_updated', onUpdate);
+      socket.off('plan_resource_updated', onUpdate);
+    };
+  }, [load, hiveId, postId]);
 
   async function onRsvp(status) {
     const prev = plan;
@@ -107,6 +118,7 @@ export default function PlanDetailPage() {
             <span className="pd-series-chip">Repeats {plan.series.rule === 'weekly' ? 'weekly' : plan.series.rule === 'biweekly' ? 'every 2 weeks' : 'monthly'} · {plan.series.index} of {plan.series.count}</span>
           )}
           <h1 className="pd-hero-title">{plan.headline}</h1>
+          <CopyResourceLink path={'/hive/' + hiveId + '/events/' + postId} className="pd-action-btn" />
           <div className="pd-hero-meta">
             <span>🗓 {formatDate(plan.event_at)}</span>
             <span>🕐 {formatTimeRange(plan.event_at, plan.event_end_at)}</span>
@@ -121,6 +133,8 @@ export default function PlanDetailPage() {
           {plan.body && <p className="pd-hero-desc">{plan.body}</p>}
 
           <div className="pd-hero-actions">
+            {plan.chat_source && <Link className="pd-going-all-btn"
+              to={`/hive/${hiveId}/chat/${plan.chat_source.channel_id}?message=${plan.chat_source.message_id}`}>View original message</Link>}
             {!plan.cancelled_at && <RsvpMenu value={plan.viewer_rsvp} onChange={onRsvp} />}
             {plan.series && !plan.cancelled_at && (
               <button type="button" className="pd-going-all-btn" onClick={goingToAll}>Going to all</button>

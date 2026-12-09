@@ -1,6 +1,6 @@
 import { query } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
-import { getIO } from '../realtime/socket.js';
+import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
 import { requireChannelAccess } from '../lib/hiveChannels.js';
 
 // One pinned message, shaped for the rail and the pins list.
@@ -59,7 +59,7 @@ export const pinMessage = async (req, res) => {
     if (m.deleted_at) return res.status(400).json({ error: 'A deleted message cannot be pinned.' });
     // Owner/admin can moderate anything in a room, but a pair chat has no
     // moderator who isn't one of its own two (or three) members.
-    await requireChannelAccess(hiveId, m.channel_id, req.userId);
+    const channel = await requireChannelAccess(hiveId, m.channel_id, req.userId);
 
     await query(
       `UPDATE messages SET pinned_at = NOW(), pinned_by = $2 WHERE message_id = $1`,
@@ -68,7 +68,9 @@ export const pinMessage = async (req, res) => {
 
     const { rows } = await query(`${PIN_SELECT} WHERE m.message_id = $1`, [messageId]);
     const pin = shapePin(rows[0]);
-    getIO()?.to(`hive:${hiveId}`).emit('message_pinned', { hive_id: hiveId, pin });
+    const payload = { hive_id: hiveId, pin };
+    if (channel.kind === 'room' && channel.access_mode === 'all') getIO()?.to(`hive:${hiveId}`).emit('message_pinned', payload);
+    else await emitAuthorizedChannelEvent(hiveId, m.channel_id, 'message_pinned', payload).catch(() => {});
     res.json({ pin });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
@@ -86,15 +88,17 @@ export const unpinMessage = async (req, res) => {
     }
     const m = await loadPinnable(hiveId, messageId);
     if (!m) return res.status(404).json({ error: 'Message not found.' });
-    await requireChannelAccess(hiveId, m.channel_id, req.userId);
+    const channel = await requireChannelAccess(hiveId, m.channel_id, req.userId);
 
     await query(
       `UPDATE messages SET pinned_at = NULL, pinned_by = NULL WHERE message_id = $1`,
       [messageId],
     );
-    getIO()?.to(`hive:${hiveId}`).emit('message_unpinned', {
+    const payload = {
       hive_id: hiveId, message_id: messageId, channel_id: m.channel_id,
-    });
+    };
+    if (channel.kind === 'room' && channel.access_mode === 'all') getIO()?.to(`hive:${hiveId}`).emit('message_unpinned', payload);
+    else await emitAuthorizedChannelEvent(hiveId, m.channel_id, 'message_unpinned', payload).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });

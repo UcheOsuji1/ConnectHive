@@ -108,6 +108,13 @@ CREATE TABLE IF NOT EXISTS hives (
 );
 
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS cadence TEXT;
+ALTER TABLE hives ADD COLUMN IF NOT EXISTS chat_background TEXT NOT NULL DEFAULT 'classic'
+  CHECK (chat_background IN ('classic', 'gold-glow', 'noir'));
+ALTER TABLE hives ADD COLUMN IF NOT EXISTS chat_appearance JSONB NOT NULL DEFAULT '{}'::jsonb;
+CREATE TABLE IF NOT EXISTS hive_chat_wallpapers (
+  hive_id UUID PRIMARY KEY REFERENCES hives(hive_id) ON DELETE CASCADE,
+  image BYTEA NOT NULL CHECK (octet_length(image) BETWEEN 1 AND 2097152)
+);
 ALTER TABLE hives ADD COLUMN IF NOT EXISTS hive_values JSONB NOT NULL DEFAULT '[]';
 
 -- Idempotent: Hive deletion lifecycle ('active'/'archived' -> 'deleted').
@@ -196,6 +203,17 @@ CREATE TABLE IF NOT EXISTS hive_members (
 -- SET NULL: deleting a role never removes the membership, just the slot tie.
 ALTER TABLE hive_members ADD COLUMN IF NOT EXISTS collab_role_id UUID REFERENCES hive_roles(role_id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_hive_members_collab_role ON hive_members(collab_role_id);
+
+CREATE TABLE IF NOT EXISTS hive_live_revocations (
+  hive_id UUID NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  guard_until TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '11 minutes'),
+  attempts INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (hive_id, user_id)
+);
+ALTER TABLE hive_live_revocations ADD COLUMN IF NOT EXISTS check_rooms BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS idx_hive_live_revocations_due ON hive_live_revocations(next_attempt_at);
 
 -- ─── Hive Followers (follow without joining) ─────────────────────────────────
 CREATE TABLE IF NOT EXISTS hive_followers (
@@ -355,7 +373,7 @@ CREATE INDEX IF NOT EXISTS idx_comments_post             ON post_comments(post_i
 -- ─── Allow milestone + welcome posts (idempotent — drop old constraint, add new) ─
 ALTER TABLE hive_posts DROP CONSTRAINT IF EXISTS hive_posts_post_type_check;
 ALTER TABLE hive_posts ADD CONSTRAINT hive_posts_post_type_check
-  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome'));
+  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome', 'completion', 'memory'));
 
 -- ─── Notifications ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS notifications (
@@ -446,7 +464,7 @@ ALTER TABLE hive_members ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMEST
 -- Allow completion-celebration posts
 ALTER TABLE hive_posts DROP CONSTRAINT IF EXISTS hive_posts_post_type_check;
 ALTER TABLE hive_posts ADD CONSTRAINT hive_posts_post_type_check
-  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome', 'completion'));
+  CHECK (post_type IN ('update', 'event', 'milestone', 'welcome', 'completion', 'memory'));
 
 -- ─── Onboarding settings v2: expand join_experience + new toggle/rules columns ─
 -- Drop old 3-value constraint and replace with 4-value (idempotent)
@@ -570,11 +588,30 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS
   channel_id UUID REFERENCES hive_channels(channel_id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS idx_messages_channel ON messages(channel_id);
 
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS room_section TEXT
+  CHECK (length(room_section) <= 36);
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS background_preset TEXT
+  CHECK (background_preset IN ('classic', 'gold-glow', 'noir'));
+
+CREATE TABLE IF NOT EXISTS hive_message_bookmarks (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  message_id UUID NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS idx_hive_message_bookmarks_message ON hive_message_bookmarks(message_id);
+
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS chat_source_message_id UUID
+  REFERENCES messages(message_id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_hive_posts_chat_source ON hive_posts(chat_source_message_id)
+  WHERE chat_source_message_id IS NOT NULL;
+
 -- Backfill of existing messages moved to
 -- migrations/004_backfill_message_channel_id.sql (writes data — runs once).
 
 -- Soft-delete support for channels (idempotent)
 ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS staff_posts_only BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS attachments_disabled BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- ─── Data repair: demote stale elevated roles on non-active rows ──────────────
 -- Moved to migrations/005_repair_stale_member_roles.sql. A repair that runs on
@@ -2318,3 +2355,374 @@ CREATE TABLE IF NOT EXISTS account_mfa_challenges (
   expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS account_mfa_challenges_user_idx ON account_mfa_challenges(user_id);
+
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS access_mode TEXT NOT NULL DEFAULT 'all'
+  CHECK (access_mode IN ('all','members','roles','staff'));
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS access_member_ids UUID[] NOT NULL DEFAULT '{}';
+ALTER TABLE hive_channels ADD COLUMN IF NOT EXISTS access_role_ids UUID[] NOT NULL DEFAULT '{}';
+
+CREATE OR REPLACE FUNCTION hive_room_can_access(room_id UUID, viewer_id UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql STABLE AS $room_policy$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM hive_channels c
+    JOIN hives h ON h.hive_id = c.hive_id AND h.hive_status <> 'deleted'
+    JOIN hive_members hm ON hm.hive_id = c.hive_id AND hm.user_id = viewer_id
+    WHERE c.channel_id = room_id AND hm.membership_status = 'active'
+      AND (hm.role = 'owner'
+        OR NOT EXISTS (SELECT 1 FROM hive_monetization x WHERE x.hive_id = c.hive_id)
+        OR EXISTS (SELECT 1 FROM billing_subscriptions b WHERE b.hive_id = c.hive_id AND b.user_id = viewer_id
+          AND b.access_until > NOW() AND NOT b.access_revoked))
+      AND CASE WHEN c.kind = 'pair' THEN EXISTS (
+        SELECT 1 FROM hive_channel_members p WHERE p.channel_id = c.channel_id AND p.user_id = viewer_id
+      ) WHEN c.kind = 'room' THEN CASE c.access_mode
+        WHEN 'all' THEN TRUE
+        WHEN 'staff' THEN hm.role IN ('owner', 'admin')
+        WHEN 'members' THEN hm.role IN ('owner', 'admin') OR viewer_id = ANY(c.access_member_ids)
+        WHEN 'roles' THEN hm.role IN ('owner', 'admin') OR EXISTS (
+          SELECT 1 FROM hive_roles hr WHERE hr.role_id = hm.collab_role_id
+            AND hr.hive_id = c.hive_id AND hr.role_id = ANY(c.access_role_ids)
+        )
+        ELSE FALSE END
+      ELSE FALSE END
+  );
+END;
+$room_policy$;
+
+-- Serialize writes with visibility changes so previously public content
+-- cannot race an empty-room conversion.
+CREATE OR REPLACE FUNCTION guard_restricted_room_message()
+RETURNS trigger LANGUAGE plpgsql AS $room_write$
+DECLARE
+  target_mode TEXT;
+BEGIN
+  IF NEW.channel_id IS NULL THEN RETURN NEW; END IF;
+  SELECT access_mode INTO target_mode FROM hive_channels
+    WHERE channel_id = NEW.channel_id AND hive_id = NEW.hive_id FOR SHARE;
+  IF target_mode <> 'all' AND NOT hive_room_can_access(NEW.channel_id, NEW.sender_user_id) THEN
+    RAISE EXCEPTION 'Room access is required' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$room_write$;
+DROP TRIGGER IF EXISTS guard_restricted_room_message ON messages;
+CREATE TRIGGER guard_restricted_room_message
+  BEFORE INSERT ON messages FOR EACH ROW EXECUTE FUNCTION guard_restricted_room_message();
+
+CREATE OR REPLACE FUNCTION guard_restricted_room_attachment()
+RETURNS trigger LANGUAGE plpgsql AS $room_attachment$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id
+      WHERE m.message_id = NEW.message_id AND c.kind = 'room' AND c.access_mode <> 'all'
+  ) THEN
+    RAISE EXCEPTION 'Restricted rooms require private attachment storage' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$room_attachment$;
+DROP TRIGGER IF EXISTS guard_restricted_room_attachment ON message_attachments;
+CREATE TRIGGER guard_restricted_room_attachment
+  BEFORE INSERT OR UPDATE ON message_attachments FOR EACH ROW EXECUTE FUNCTION guard_restricted_room_attachment();
+
+CREATE TABLE IF NOT EXISTS dm_call_invitations (
+  call_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES dm_conversations(conversation_id) ON DELETE CASCADE,
+  hive_id UUID NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  caller_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  recipient_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  media_kind TEXT NOT NULL CHECK (media_kind IN ('voice', 'video')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined','canceled','missed','ended')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '35 seconds'),
+  accepted_at TIMESTAMPTZ,
+  ended_at TIMESTAMPTZ,
+  CHECK (caller_id <> recipient_id)
+);
+CREATE INDEX IF NOT EXISTS idx_dm_calls_recipient ON dm_call_invitations(recipient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dm_calls_caller ON dm_call_invitations(caller_id, created_at DESC);
+
+ALTER TABLE dm_call_invitations ADD COLUMN IF NOT EXISTS group_channel_id UUID
+  REFERENCES hive_channels(channel_id) ON DELETE CASCADE;
+
+ALTER TABLE dm_call_invitations
+  ADD COLUMN IF NOT EXISTS cleanup_due_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS cleanup_attempts INTEGER NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS idx_dm_call_cleanup_due ON dm_call_invitations(cleanup_due_at)
+  WHERE cleanup_due_at IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION enqueue_ended_direct_call_cleanup()
+RETURNS trigger LANGUAGE plpgsql AS $cleanup$
+BEGIN
+  IF OLD.status = 'accepted' AND NEW.status = 'ended' AND NEW.group_channel_id IS NULL THEN
+    NEW.cleanup_due_at := NOW();
+    NEW.cleanup_attempts := 0;
+  END IF;
+  RETURN NEW;
+END;
+$cleanup$;
+
+DROP TRIGGER IF EXISTS enqueue_ended_direct_call_cleanup ON dm_call_invitations;
+CREATE TRIGGER enqueue_ended_direct_call_cleanup
+  BEFORE UPDATE OF status ON dm_call_invitations FOR EACH ROW
+  EXECUTE FUNCTION enqueue_ended_direct_call_cleanup();
+
+CREATE TABLE IF NOT EXISTS hive_live_moderation (
+  action_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  actor_id UUID NOT NULL REFERENCES users(user_id),
+  target_id UUID NOT NULL REFERENCES users(user_id),
+  action TEXT NOT NULL CHECK (action IN ('mute', 'restrict-microphone', 'restrict-camera', 'restrict-screen', 'remove')),
+  target_sid TEXT,
+  reason TEXT CHECK (length(reason) <= 240),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at TIMESTAMPTZ,
+  next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  attempts INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_hive_live_moderation_target ON hive_live_moderation(channel_id, target_id);
+CREATE INDEX IF NOT EXISTS idx_hive_live_moderation_due ON hive_live_moderation(next_attempt_at)
+  WHERE completed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS hive_live_join_reservations (
+  user_id UUID PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  reservation_id UUID NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hive_private_images (
+  image_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  uploader_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  image BYTEA NOT NULL CHECK (octet_length(image) BETWEEN 1 AND 2097152),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_hive_private_images_uploader ON hive_private_images(uploader_id, channel_id, created_at);
+
+ALTER TABLE message_attachments ADD COLUMN IF NOT EXISTS private_image_id UUID
+  REFERENCES hive_private_images(image_id) ON DELETE CASCADE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attachment_private_image ON message_attachments(private_image_id)
+  WHERE private_image_id IS NOT NULL;
+
+ALTER TABLE hive_private_images ADD COLUMN IF NOT EXISTS is_recording BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE OR REPLACE FUNCTION guard_restricted_room_attachment()
+RETURNS trigger LANGUAGE plpgsql AS $room_attachment$
+DECLARE
+  room_mode TEXT;
+  room_kind TEXT;
+BEGIN
+  SELECT c.access_mode, c.kind INTO room_mode, room_kind
+    FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id
+    WHERE m.message_id = NEW.message_id FOR SHARE OF c;
+  IF NEW.private_image_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM hive_private_images i JOIN messages m
+        ON m.channel_id = i.channel_id AND m.sender_user_id = i.uploader_id
+      WHERE i.image_id = NEW.private_image_id AND m.message_id = NEW.message_id AND m.deleted_at IS NULL
+        AND ((i.scheduled_action_id IS NULL AND i.created_at > NOW() - INTERVAL '30 minutes')
+          OR EXISTS (SELECT 1 FROM hive_message_actions job
+            WHERE job.action_id = i.scheduled_action_id AND job.published_message_id = m.message_id AND job.state = 'pending'))
+        AND (i.is_recording OR (room_kind = 'room' AND room_mode <> 'all'))
+    ) THEN
+      RAISE EXCEPTION 'Private image does not belong to this message' USING ERRCODE = '42501';
+    END IF;
+  ELSIF room_kind = 'room' AND room_mode <> 'all' THEN
+    RAISE EXCEPTION 'Restricted rooms require private attachment storage' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$room_attachment$;
+
+CREATE OR REPLACE FUNCTION delete_message_private_images()
+RETURNS trigger LANGUAGE plpgsql AS $delete_private_images$
+BEGIN
+  IF TG_OP = 'DELETE' OR (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL) THEN
+    DELETE FROM hive_private_images WHERE image_id IN (
+      SELECT private_image_id FROM message_attachments WHERE message_id = OLD.message_id
+    );
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$delete_private_images$;
+
+DROP TRIGGER IF EXISTS delete_message_private_images ON messages;
+CREATE TRIGGER delete_message_private_images
+  BEFORE UPDATE OF deleted_at OR DELETE ON messages FOR EACH ROW
+  EXECUTE FUNCTION delete_message_private_images();
+ALTER TABLE hive_private_images ADD COLUMN IF NOT EXISTS mime_type TEXT NOT NULL DEFAULT 'image/webp';
+
+ALTER TABLE hive_live_moderation DROP CONSTRAINT IF EXISTS hive_live_moderation_action_check;
+ALTER TABLE hive_live_moderation ADD CONSTRAINT hive_live_moderation_action_check CHECK (action IN (
+  'mute', 'restrict-microphone', 'restrict-camera', 'restrict-screen', 'remove',
+  'restore-microphone', 'restore-camera', 'restore-screen'
+));
+
+ALTER TABLE hive_live_join_reservations ALTER COLUMN channel_id DROP NOT NULL;
+ALTER TABLE hive_live_join_reservations ADD COLUMN IF NOT EXISTS call_id UUID REFERENCES dm_call_invitations(call_id) ON DELETE CASCADE;
+
+CREATE TABLE IF NOT EXISTS hive_live_group_sessions (
+  session_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  host_id UUID NOT NULL REFERENCES users(user_id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at TIMESTAMPTZ,
+  cleanup_due_at TIMESTAMPTZ,
+  cleanup_attempts INTEGER NOT NULL DEFAULT 0,
+  host_absent_since TIMESTAMPTZ,
+  next_host_check_at TIMESTAMPTZ NOT NULL DEFAULT NOW() + INTERVAL '30 seconds'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hive_live_active_group ON hive_live_group_sessions(channel_id) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_hive_live_group_cleanup ON hive_live_group_sessions(cleanup_due_at) WHERE cleanup_due_at IS NOT NULL;
+ALTER TABLE dm_call_invitations ADD COLUMN IF NOT EXISTS group_session_id UUID REFERENCES hive_live_group_sessions(session_id);
+ALTER TABLE hive_live_moderation ADD COLUMN IF NOT EXISTS group_session_id UUID REFERENCES hive_live_group_sessions(session_id);
+CREATE TABLE IF NOT EXISTS hive_live_host_actions (
+  event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID NOT NULL REFERENCES hive_live_group_sessions(session_id) ON DELETE CASCADE,
+  actor_id UUID REFERENCES users(user_id),
+  target_id UUID REFERENCES users(user_id),
+  action TEXT NOT NULL CHECK (action IN ('transfer', 'end', 'host-left')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS message_format TEXT NOT NULL DEFAULT 'plain' CHECK (message_format IN ('plain','markdown'));
+ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS message_format TEXT NOT NULL DEFAULT 'plain' CHECK (message_format IN ('plain','markdown'));
+
+CREATE TABLE IF NOT EXISTS hive_message_actions (
+  action_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  hive_id UUID NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('schedule', 'reminder')),
+  due_at TIMESTAMPTZ NOT NULL,
+  retry_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','completed','failed','canceled')),
+  source_message_id UUID REFERENCES messages(message_id) ON DELETE SET NULL,
+  message_text TEXT CHECK (length(message_text) <= 2000),
+  message_format TEXT NOT NULL DEFAULT 'plain' CHECK (message_format IN ('plain','markdown')),
+  last_error TEXT,
+  attempts INT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_hive_message_actions_due ON hive_message_actions (due_at) WHERE state = 'pending';
+CREATE INDEX IF NOT EXISTS idx_hive_message_actions_person ON hive_message_actions (user_id, channel_id, due_at);
+
+CREATE TABLE IF NOT EXISTS hive_room_message_prefs (
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  mode TEXT NOT NULL DEFAULT 'inherit' CHECK (mode IN ('inherit','all','mentions','muted')),
+  replies BOOLEAN NOT NULL DEFAULT FALSE,
+  reminders BOOLEAN NOT NULL DEFAULT TRUE,
+  PRIMARY KEY (channel_id, user_id)
+);
+
+-- Standalone conversations share the protected attachment store and durable action queue.
+ALTER TABLE hive_private_images ALTER COLUMN channel_id DROP NOT NULL;
+ALTER TABLE hive_private_images ADD COLUMN IF NOT EXISTS dm_conversation_id UUID REFERENCES dm_conversations(conversation_id) ON DELETE CASCADE;
+ALTER TABLE hive_private_images DROP CONSTRAINT IF EXISTS private_file_destination;
+ALTER TABLE hive_private_images ADD CONSTRAINT private_file_destination CHECK (num_nonnulls(channel_id, dm_conversation_id) = 1);
+ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS recording_id UUID REFERENCES hive_private_images(image_id) ON DELETE CASCADE;
+ALTER TABLE dm_messages DROP CONSTRAINT IF EXISTS dm_messages_check;
+ALTER TABLE dm_messages ADD CONSTRAINT dm_messages_check CHECK (body IS NOT NULL OR image_url IS NOT NULL OR recording_id IS NOT NULL OR deleted_at IS NOT NULL);
+
+ALTER TABLE hive_message_actions ALTER COLUMN channel_id DROP NOT NULL;
+ALTER TABLE hive_message_actions ALTER COLUMN hive_id DROP NOT NULL;
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS conversation_id UUID REFERENCES dm_conversations(conversation_id) ON DELETE CASCADE;
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS dm_source_message_id UUID REFERENCES dm_messages(message_id) ON DELETE SET NULL;
+ALTER TABLE hive_message_actions DROP CONSTRAINT IF EXISTS message_action_destination;
+ALTER TABLE hive_message_actions ADD CONSTRAINT message_action_destination CHECK (
+  (conversation_id IS NULL AND hive_id IS NOT NULL AND channel_id IS NOT NULL AND dm_source_message_id IS NULL)
+  OR (conversation_id IS NOT NULL AND hive_id IS NULL AND channel_id IS NULL AND source_message_id IS NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_message_actions_dm ON hive_message_actions (user_id, conversation_id, due_at) WHERE conversation_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS hive_thread_message_prefs (
+  message_id UUID NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  mode TEXT NOT NULL CHECK (mode IN ('followed', 'muted')),
+  PRIMARY KEY (message_id, user_id)
+);
+
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS published_message_id UUID REFERENCES messages(message_id) ON DELETE SET NULL;
+ALTER TABLE hive_private_images ADD COLUMN IF NOT EXISTS scheduled_action_id UUID REFERENCES hive_message_actions(action_id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_private_file_scheduled ON hive_private_images(scheduled_action_id) WHERE scheduled_action_id IS NOT NULL;
+
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS attachment_count SMALLINT NOT NULL DEFAULT 0
+  CHECK (attachment_count BETWEEN 0 AND 6);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS message_notifications TEXT NOT NULL DEFAULT 'all'
+  CHECK (message_notifications IN ('all', 'mentions', 'muted'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS dm_badge_notifications BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS message_reminders BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_private_file_unscheduled_expiry ON hive_private_images(created_at)
+  WHERE channel_id IS NOT NULL AND scheduled_action_id IS NULL;
+
+CREATE OR REPLACE FUNCTION delete_unlinked_dm_recording()
+RETURNS trigger LANGUAGE plpgsql AS $delete_dm_recording$
+BEGIN
+  IF OLD.recording_id IS NOT NULL AND NEW.recording_id IS NULL THEN
+    DELETE FROM hive_private_images
+     WHERE image_id = OLD.recording_id AND dm_conversation_id = OLD.conversation_id;
+  END IF;
+  RETURN NEW;
+END;
+$delete_dm_recording$;
+
+DROP TRIGGER IF EXISTS delete_unlinked_dm_recording ON dm_messages;
+CREATE TRIGGER delete_unlinked_dm_recording AFTER UPDATE OF recording_id ON dm_messages
+  FOR EACH ROW EXECUTE FUNCTION delete_unlinked_dm_recording();
+
+CREATE TABLE IF NOT EXISTS hive_chat_assets (
+  asset_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  hive_id UUID NOT NULL REFERENCES hives(hive_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('emoji','sticker')),
+  name TEXT NOT NULL CHECK (name ~ '^[a-z0-9][a-z0-9_-]{1,31}$'),
+  description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 160),
+  image BYTEA CHECK (octet_length(image) BETWEEN 1 AND 262144),
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  version UUID NOT NULL DEFAULT gen_random_uuid(),
+  UNIQUE (hive_id, kind, name)
+);
+
+CREATE TABLE IF NOT EXISTS hive_room_appearance (
+  channel_id UUID PRIMARY KEY REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+  image BYTEA CHECK (octet_length(image) BETWEEN 1 AND 2097152)
+);
+
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS memory_date DATE;
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS memory_plan_id UUID REFERENCES hive_posts(post_id) ON DELETE SET NULL;
+ALTER TABLE hive_posts DROP CONSTRAINT IF EXISTS hive_posts_post_type_check;
+ALTER TABLE hive_posts ADD CONSTRAINT hive_posts_post_type_check
+  CHECK (post_type IN ('update','event','milestone','welcome','completion','memory'));
+ALTER TABLE hive_goals ADD COLUMN IF NOT EXISTS is_challenge BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS hive_goal_participants (
+  goal_id UUID NOT NULL REFERENCES hive_goals(goal_id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  PRIMARY KEY (goal_id, user_id)
+);
+
+ALTER TABLE hive_posts ADD COLUMN IF NOT EXISTS memory_use_plan_photo BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE dm_messages ADD COLUMN IF NOT EXISTS reply_to_id UUID REFERENCES dm_messages(message_id) ON DELETE SET NULL;
+CREATE TABLE IF NOT EXISTS dm_saved_messages (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  message_id UUID NOT NULL REFERENCES dm_messages(message_id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, message_id)
+);
+CREATE TABLE IF NOT EXISTS dm_message_reactions (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  message_id UUID NOT NULL REFERENCES dm_messages(message_id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL CHECK (char_length(emoji) BETWEEN 1 AND 16),
+  PRIMARY KEY (message_id, user_id, emoji)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_dm_message_recording ON dm_messages(recording_id) WHERE recording_id IS NOT NULL;
+
+ALTER TABLE hive_goal_participants ADD COLUMN IF NOT EXISTS personal_progress INT NOT NULL DEFAULT 0 CHECK (personal_progress >= 0);

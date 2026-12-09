@@ -1,7 +1,17 @@
-import { Router } from 'express';
+import { changeChallengeParticipation } from '../controllers/goalsController.js';
+import { chatResource } from '../controllers/chatResourcesController.js';
+import { getRoomAppearance, changeRoomAppearance } from '../controllers/hiveRoomAppearanceController.js';
+import { listChatAssets, getChatAsset, uploadChatAsset, changeChatAsset } from '../controllers/hiveChatAssetsController.js';
+import { changeMessageAction, createMessageAction, getRoomMessagePrefs, threadMessagePrefs, listMessageActions, saveRoomMessagePrefs } from '../controllers/hiveMessageActions.js';
+import { getPrivateImage, requirePrivateImageUpload, uploadPrivateImage } from '../controllers/hivePrivateImagesController.js';
+import { Router, raw } from 'express';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/index.js';
 import { isUuid } from '../lib/isUuid.js';
+import { checkDedicatedLiveAccess, createHiveLiveDevToken, getHostedGroup, manageHostedGroup, listDedicatedLiveActivity, moderateLiveParticipant, releaseDedicatedLiveJoin } from '../controllers/hiveLiveDevController.js';
+import {
+  getChatWallpaper, removeChatWallpaper, requireWallpaperEditor, saveChatWallpaper,
+} from '../controllers/hiveChatWallpaperController.js';
 import { getInviteLink, updateInviteLink, resetInviteLink } from '../controllers/hiveInvitesController.js';
 import {
   getHive,
@@ -42,6 +52,8 @@ import {
 } from '../controllers/hivesController.js';
 import {
   listMessages,
+  searchMessages, getMessageLinkPreview,
+  updateMessageBookmark,
   createMessage,
   updateMessage,
   deleteMessage,
@@ -161,6 +173,33 @@ const quickFindLimiter = rateLimit({
   message: { error: 'Too many searches — slow down and try again shortly.' },
 });
 
+const messageSearchLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 30,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many message searches. Try again in a minute.' },
+});
+
+const hiveLiveDevLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const wallpaperEditLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 10,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many wallpaper changes. Try again in a minute.' },
+});
+const wallpaperBody = raw({ type: 'image/*', limit: '2mb', inflate: false });
+
 // Keyed on the authenticated user, not IP — requireAuth runs first on both
 // routes these guard, so req.userId is always set by the time they run.
 const hiveCreationLimiter = rateLimit({
@@ -255,6 +294,24 @@ for (const param of [
 router.get('/:id',             requireAuth, getHive);
 router.put('/:id',             requireAuth, updateHive);
 router.patch('/:id',           requireAuth, updateHive);
+const chatAssetBody = raw({ type: () => true, limit: '512kb', inflate: false });
+router.get('/:id/channels/:channelId/appearance', requireAuth, getRoomAppearance);
+router.patch('/:id/channels/:channelId/appearance', requireAuth, wallpaperEditLimiter, changeRoomAppearance);
+router.put('/:id/channels/:channelId/appearance', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, wallpaperBody, changeRoomAppearance);
+router.delete('/:id/channels/:channelId/appearance', requireAuth, wallpaperEditLimiter, changeRoomAppearance);
+router.get('/:id/chat-assets', requireAuth, listChatAssets);
+router.get('/:id/chat-assets/:assetId', requireAuth, getChatAsset);
+router.post('/:id/chat-assets', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, chatAssetBody, uploadChatAsset);
+router.put('/:id/chat-assets/:assetId', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, chatAssetBody, uploadChatAsset);
+router.patch('/:id/chat-assets/:assetId', requireAuth, wallpaperEditLimiter, changeChatAsset);
+router.delete('/:id/chat-assets/:assetId', requireAuth, wallpaperEditLimiter, changeChatAsset);
+router.get('/:id/chat-wallpaper', requireAuth, getChatWallpaper);
+router.put('/:id/chat-wallpaper', requireAuth, requireWallpaperEditor, wallpaperEditLimiter,
+  (req, res, next) => wallpaperBody(req, res, error => {
+    if (error?.status === 413) return res.status(413).json({ error: 'Chat wallpapers must be 2 MiB or smaller.' });
+    return next(error);
+  }), saveChatWallpaper);
+router.delete('/:id/chat-wallpaper', requireAuth, requireWallpaperEditor, wallpaperEditLimiter, removeChatWallpaper);
 router.delete('/:id',          requireAuth, deleteHive);
 router.post('/:id/restore',    requireAuth, restoreHive);
 
@@ -278,8 +335,56 @@ router.get('/:id/invite-link',           requireAuth, getInviteLink);
 router.put('/:id/invite-link',           requireAuth, updateInviteLink);
 router.post('/:id/invite-link/reset',    requireAuth, resetInviteLink);
 router.get('/:id/messages/unread-count',             requireAuth, getUnreadCount);
+router.get('/:id/channels/:channelId/private-images/:imageId', requireAuth, getPrivateImage);
+const privateAttachmentLimiter = rateLimit({
+  windowMs: 60_000, max: 12, keyGenerator: req => req.userId,
+  standardHeaders: true, legacyHeaders: false,
+});
+const privateFileBody = raw({ type: () => true, limit: '2mb', inflate: false });
+router.put('/:id/channels/:channelId/private-images', requireAuth, requirePrivateImageUpload, privateAttachmentLimiter,
+  (req, res, next) => privateFileBody(req, res, error => {
+    if (error?.status === 413) return res.status(413).json({ error: 'Private attachments must be 2 MB or smaller.' });
+    return next(error);
+  }), uploadPrivateImage);
 router.post('/:id/messages/upload-signature',        requireAuth, getChatUploadSignature);
+const liveActivityLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 120,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+router.get('/:id/live-room-activity', requireAuth, liveActivityLimiter, listDedicatedLiveActivity);
+router.get('/:id/channels/:channelId/live-access', requireAuth, liveActivityLimiter, checkDedicatedLiveAccess);
+router.get('/:id/channels/:channelId/live-groups/:sessionId', requireAuth, liveActivityLimiter, getHostedGroup);
+router.patch('/:id/channels/:channelId/live-groups/:sessionId', requireAuth, hiveLiveDevLimiter, manageHostedGroup);
+router.post('/:id/channels/:channelId/live-release', requireAuth, liveActivityLimiter, releaseDedicatedLiveJoin);
+router.post('/:id/channels/:channelId/live-moderation', requireAuth, rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  keyGenerator: req => req.userId,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), moderateLiveParticipant);
+router.post('/:id/channels/:channelId/live-dev-token', requireAuth, hiveLiveDevLimiter, createHiveLiveDevToken);
 router.get('/:id/messages',                          requireAuth, listMessages);
+router.get('/:id/messages/search',                   requireAuth, messageSearchLimiter, searchMessages);
+router.get('/:id/channels/:channelId/message-preferences', requireAuth, getRoomMessagePrefs);
+router.put('/:id/channels/:channelId/message-preferences', requireAuth, saveRoomMessagePrefs);
+router.get('/:id/channels/:channelId/messages/:messageId/thread-preferences', requireAuth, threadMessagePrefs);
+router.put('/:id/channels/:channelId/messages/:messageId/thread-preferences', requireAuth, threadMessagePrefs);
+router.get('/:id/channels/:channelId/message-actions', requireAuth, listMessageActions);
+router.post('/:id/channels/:channelId/message-actions', requireAuth, createMessageAction);
+router.patch('/:id/channels/:channelId/message-actions/:actionId', requireAuth, changeMessageAction);
+router.delete('/:id/channels/:channelId/message-actions/:actionId', requireAuth, changeMessageAction);
+router.get('/:id/messages/:messageId/resource', requireAuth, chatResource());
+router.post('/:id/messages/:messageId/resource', requireAuth, chatResource());
+router.get('/:id/messages/:messageId/link-preview', requireAuth, rateLimit({
+  windowMs: 60_000, max: 12, keyGenerator: req => req.userId,
+  standardHeaders: true, legacyHeaders: false,
+}), getMessageLinkPreview);
+router.put('/:id/messages/:messageId/bookmark',       requireAuth, updateMessageBookmark);
+router.delete('/:id/messages/:messageId/bookmark',    requireAuth, updateMessageBookmark);
 router.post('/:id/messages',                         requireAuth, createMessage);
 router.patch('/:id/messages/:messageId',             requireAuth, updateMessage);
 router.delete('/:id/messages/:messageId',            requireAuth, deleteMessage);
@@ -415,6 +520,9 @@ router.delete('/:id/tools/docs/docs/:docId/pin',             requireAuth, requir
 router.get('/:id/tools/docs/docs/:docId/revisions',          requireAuth, requireTool('docs'), listRevisions);
 router.post('/:id/tools/docs/docs/:docId/revisions/:revisionId/restore', requireAuth, requireTool('docs'), restoreRevision);
 
+router.post('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
+router.patch('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
+router.delete('/:id/tools/goals/goals/:goalId/participation', requireAuth, requireTool('goals'), changeChallengeParticipation);
 router.get('/:id/tools/goals/goals',                requireAuth, requireTool('goals'), listGoals);
 router.post('/:id/tools/goals/goals',               requireAuth, requireTool('goals'), createGoal);
 router.patch('/:id/tools/goals/goals/:goalId',      requireAuth, requireTool('goals'), updateGoal);

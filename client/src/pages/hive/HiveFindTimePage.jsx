@@ -1,3 +1,4 @@
+import CopyResourceLink from '../../components/chat/CopyResourceLink.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useOutletContext, Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api.js';
@@ -187,6 +188,7 @@ function PollDetail({ hiveId, pollId, isOwner }) {
         <div>
           <Link to={`/hive/${hiveId}/tools/find_time`} className="ft-back">← Polls</Link>
           <h2 className="ft-title">{poll.title}</h2>
+          <CopyResourceLink path={'/hive/' + hiveId + '/tools/find_time/' + pollId} className="ft-btn" />
           <p className="ft-sub">
             {poll.duration_minutes} min{poll.location ? ` · ${poll.location}` : ''} · Times shown in {TZ}
           </p>

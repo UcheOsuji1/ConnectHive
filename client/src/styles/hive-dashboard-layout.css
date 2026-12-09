@@ -544,28 +544,17 @@
   }
   .hdl-ident-error { grid-column: 1 / -1; margin: 0; }
 
-  /* Nav becomes a scrollable tab row. */
+  /* Keep every destination visible and keyboard-reachable on narrow screens. */
   .hdl-nav-group {
-    flex-direction: row;
+    flex-flow: row wrap;
     gap: 4px;
     margin-bottom: 0;
     padding: 0 12px 10px;
-    overflow-x: auto;
-    /* Without this, the row's own nowrap min-content (below) pushes
-       .hdl-nav-group itself wider than .hdl-sidebar instead of scrolling
-       inside its own bounds — the same flex min-width:auto gotcha
-       .hdl-sidebar was already given min-width:0 for, one level down. At
-       390px this clipped the trailing tabs off the right edge with no way
-       to reach them. */
-    min-width: 0;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
     border-bottom: 1px solid rgba(255,255,255,.1); /* dm-fixed: rail chrome divider, fixed charcoal rail per file-top comment */
   }
-  .hdl-nav-group::-webkit-scrollbar { display: none; }
   .hdl-nav-section-label { display: none; }
-  .hdl-nav-item { flex-shrink: 0; padding: 8px 13px; border-radius: 999px; }
-  .hdl-nav-label { flex: 0 0 auto; white-space: nowrap; }
+  .hdl-nav-item { max-width: 100%; min-height: 36px; padding: 8px 13px; border-radius: 999px; }
+  .hdl-nav-label { flex: 0 1 auto; overflow-wrap: anywhere; }
   .hdl-nav-active::before { display: none; }
 
   /* Manage Hive stays a disclosure, below the tabs. */
@@ -579,4 +568,30 @@
   .hdl-rail-wash { display: none; }
 
   .hdl-content { padding: 20px 16px 100px; }
+}
+
+/* Keep the Hive rail compact while leaving the global navigation intact. */
+@media (min-width: 1025px) {
+  .hdl-wrapper:has(.hc-root) { --hdl-rail-w: clamp(190px, 16vw, 230px); }
+  .hdl-wrapper:has(.hc-root) .hdl-ident-cover { height: 104px; }
+  .hdl-wrapper:has(.hc-root) .hdl-nav-item { min-height: 34px; }
+}
+.hdl-wrapper:has(.hc-root) .hdl-ident-name { overflow-wrap: anywhere; }
+.hdl-chat-nav-toggle { display: none; }
+
+@media (max-width: 768px) {
+  .hdl-chat-nav-toggle {
+    display: block; align-self: flex-start; order: 1;
+    margin: 0 14px 8px; padding: 5px 8px;
+    color: #f2deb5; background: transparent; border: 1px solid #826a42;
+    border-radius: 6px; font: inherit; font-size: .76rem;
+  }
+  .hdl-sidebar--chat-collapsed > :is(.hdl-nav-group,.hdl-finish-setup) { display: none; }
+  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed):has(.hc-root) { height: 100dvh; min-height: 0; }
+  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed) .hdl-content:has(.hc-root) {
+    display: flex; flex-direction: column; min-height: 0; padding: 6px 8px;
+  }
+  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed) .hc-root {
+    flex: 1; height: auto; min-height: 0; margin: 0;
+  }
 }

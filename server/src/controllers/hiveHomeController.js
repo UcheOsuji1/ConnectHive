@@ -106,7 +106,7 @@ export const getHiveHome = async (req, res) => {
                                   AND hm.user_id = m.sender_user_id
                                   AND hm.membership_status = 'active'
             WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND m.hidden_at IS NULL
-              AND a.resource_type = 'image' AND c.archived_at IS NULL AND c.kind != 'pair'
+              AND a.resource_type = 'image' AND c.archived_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all')
             GROUP BY m.message_id, m.sender_user_id, m.channel_id, c.name
 
            UNION ALL
@@ -147,7 +147,7 @@ export const getHiveHome = async (req, res) => {
            FROM messages m
            JOIN hive_channels c ON c.channel_id = m.channel_id
            LEFT JOIN profiles pr ON pr.user_id = m.sender_user_id
-          WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND c.archived_at IS NULL AND c.kind != 'pair'
+          WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND c.archived_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all')
           ORDER BY m.sent_at DESC
           LIMIT ${MESSAGE_LIMIT}`,
         [hiveId],
@@ -160,9 +160,7 @@ export const getHiveHome = async (req, res) => {
            FROM messages m
            LEFT JOIN hive_channels c ON c.channel_id = m.channel_id
           WHERE m.hive_id = $1 AND m.sender_user_id != $2 AND m.deleted_at IS NULL
-            AND (c.kind IS NULL OR c.kind != 'pair' OR EXISTS (
-                  SELECT 1 FROM hive_channel_members hcm
-                   WHERE hcm.channel_id = m.channel_id AND hcm.user_id = $2))
+            AND (m.channel_id IS NULL OR hive_room_can_access(m.channel_id, $2))
             AND m.sent_at > COALESCE(
               (SELECT last_seen_at FROM hive_last_seen WHERE user_id = $2 AND hive_id = $1),
               '1970-01-01'::timestamptz)`,
@@ -177,7 +175,7 @@ export const getHiveHome = async (req, res) => {
            JOIN messages m      ON m.message_id = a.message_id
            JOIN hive_channels c ON c.channel_id = m.channel_id
           WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND m.hidden_at IS NULL
-            AND c.archived_at IS NULL AND c.kind != 'pair' AND a.resource_type = 'image'
+            AND c.archived_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all') AND a.resource_type = 'image'
           ORDER BY a.created_at DESC
           LIMIT ${PHOTO_LIMIT}`,
         [hiveId],
@@ -313,7 +311,7 @@ export const getHiveHome = async (req, res) => {
              JOIN hive_channels c ON c.channel_id = m.channel_id
              LEFT JOIN profiles pr ON pr.user_id = m.sender_user_id
             WHERE m.hive_id = $1 AND LOWER(c.name) = 'trip-planning'
-              AND c.archived_at IS NULL AND c.kind != 'pair' AND m.deleted_at IS NULL AND m.pinned_at IS NOT NULL
+              AND c.archived_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all') AND m.deleted_at IS NULL AND m.pinned_at IS NOT NULL
             ORDER BY m.pinned_at DESC LIMIT 1`,
           [hiveId],
         );
@@ -330,7 +328,7 @@ export const getHiveHome = async (req, res) => {
              FROM message_attachments a
              JOIN messages m ON m.message_id = a.message_id
              JOIN hive_channels c ON c.channel_id = m.channel_id
-            WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND m.hidden_at IS NULL AND c.archived_at IS NULL AND c.kind != 'pair'
+            WHERE m.hive_id = $1 AND m.deleted_at IS NULL AND m.hidden_at IS NULL AND c.archived_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all')
               AND a.resource_type = 'raw'
            UNION ALL
            SELECT u.upload_id AS id, u.file_name, u.mime_type, u.bytes, u.created_at,
@@ -370,7 +368,7 @@ export const getHiveHome = async (req, res) => {
              JOIN hive_channels c ON c.channel_id = m.channel_id
              LEFT JOIN profiles pr ON pr.user_id = m.sender_user_id
             WHERE m.hive_id = $1 AND LOWER(c.name) = 'opportunities'
-              AND c.archived_at IS NULL AND c.kind != 'pair' AND m.deleted_at IS NULL
+              AND c.archived_at IS NULL AND (c.kind = 'room' AND c.access_mode = 'all') AND m.deleted_at IS NULL
             ORDER BY m.sent_at DESC LIMIT 3`,
           [hiveId],
         );

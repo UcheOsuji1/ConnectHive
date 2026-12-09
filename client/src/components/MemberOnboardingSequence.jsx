@@ -1,3 +1,4 @@
+import { icebreakers } from '../lib/icebreakers.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Avatar from './Avatar.jsx';
@@ -170,6 +171,7 @@ function Screen3({ data, draft, setDraft, onBack, onContinue, canSkip, onSkip, h
         placeholder={`Hey everyone, I'm ${firstName(data.me.full_name)}...`}
       />
       <div className="mos-charcount">{draft.intro.length}/280</div>
+      <p>Need an introduction idea? {icebreakers(data.hive.category_name, data.hive.icebreaker)[0]}</p>
 
       {existingInterestPool.length > 0 && (
         <div className="mos-field-block">

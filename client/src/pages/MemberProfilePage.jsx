@@ -1,3 +1,4 @@
+import { useDirectCalls } from '../components/chat/DirectCallsProvider.jsx';
 import { useState, useEffect, useRef } from 'react';
 import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -310,6 +311,7 @@ function PublicHives({ firstName, hives }) {
 
 
 function MemberProfileView({ id }) {
+  const calling = useDirectCalls();
   const navigate = useNavigate();
   const [data,     setData]     = useState(undefined);
   const [activity, setActivity] = useState([]);
@@ -462,6 +464,10 @@ function MemberProfileView({ id }) {
                   {data.dm_mode && data.dm_mode !== 'blocked' && (
                     <Link to={`/messages?to=${id}`} className="mp-msg-btn">Message</Link>
                   )}
+                  {calling?.canStart && data.dm_mode !== 'blocked' && data.shares_active_hive && <>
+                    <button type="button" className="mp-msg-btn" onClick={() => calling.startForMember(id, 'voice')}>Voice call</button>
+                    <button type="button" className="mp-msg-btn" onClick={() => calling.startForMember(id, 'video')}>Video call</button>
+                  </>}
                   {sharedHives.length > 0 && (
                     <Link to={`/hive/${sharedHives[0].hive_id}`} className="mp-cta">
                       View shared Hive →

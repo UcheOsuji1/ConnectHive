@@ -19,7 +19,7 @@ import { reportProblem } from '../lib/reportProblem.js';
 // Columns schema.sql adds via ALTER. These are the ones that drift, because a
 // missing CREATE TABLE fails loudly on its own.
 const REQUIRED = {
-  users: ['is_system', 'member_id', 'date_of_birth', 'terms_accepted_at', 'terms_policy_version',
+  users: ['message_notifications', 'dm_badge_notifications', 'message_reminders', 'is_system', 'member_id', 'date_of_birth', 'terms_accepted_at', 'terms_policy_version',
           'email_verified', 'token_version', 'presence_status',
           'deletion_requested_at', 'deletion_scheduled_for', 'deleted_at',
           'suspended_at', 'suspension_note',
@@ -34,7 +34,7 @@ const REQUIRED = {
   account_mfa: ['encrypted_secret', 'last_step', 'recovery_hashes'],
   account_mfa_setup: ['verified_step'],
   account_mfa_challenges: ['token_version', 'expires_at'],
-  hives: ['hive_code', 'banner_url', 'logo_url', 'cadence', 'hive_values',
+  hives: ['hive_code', 'banner_url', 'logo_url', 'cadence', 'hive_values', 'chat_background', 'chat_appearance',
           'tagline', 'purpose', 'founder_note',
           'plan_proposers', 'plan_approval', 'vote_min_yes', 'vote_window_hours', 'suggestions_per_day',
           'deleted_at', 'deleted_by', 'purge_after', 'metro_key',
@@ -46,10 +46,10 @@ const REQUIRED = {
   hive_members: ['welcome_seen_at', 'onboarding_status', 'onboarding_screen', 'collab_role_id'],
   compatibility_scores: ['factors', 'scorer_version'],
   join_requests: ['role_id', 'portfolio_url'],
-  hive_posts: ['visibility', 'event_end_at', 'plan_type', 'cancelled_at', 'series_id', 'series_index',
+  hive_posts: ['memory_date', 'memory_plan_id', 'memory_use_plan_photo', 'visibility', 'event_end_at', 'plan_type', 'cancelled_at', 'series_id', 'series_index', 'chat_source_message_id',
                'hidden_at', 'hidden_reason'],
   event_rsvps: ['updated_at'],
-  messages: ['channel_id', 'edited_at', 'deleted_at', 'pinned_at', 'pinned_by',
+  messages: ['message_format', 'channel_id', 'edited_at', 'deleted_at', 'pinned_at', 'pinned_by',
              'plan_post_id', 'poll_id', 'suggestion_id', 'time_poll_id',
              'hidden_at', 'hidden_reason'],
   post_comments: ['parent_comment_id', 'hidden_at', 'hidden_reason'],
@@ -61,13 +61,30 @@ const REQUIRED = {
                            'source_idea_id', 'source_trip_item_id'],
   hive_time_polls: ['pending_suggestion_id'],
   hive_notification_prefs: ['costs', 'matches', 'opportunities', 'tasks', 'posts'],
-  hive_channels: ['kind', 'created_for'],
+  hive_goals: ['is_challenge'],
+  hive_goal_participants: ['goal_id', 'user_id', 'personal_progress'],
+  hive_channels: ['kind', 'created_for', 'room_section', 'background_preset', 'staff_posts_only', 'attachments_disabled', 'access_mode', 'access_member_ids', 'access_role_ids'],
   notifications: ['group_key', 'group_count', 'updated_at'],
   // New tables (Prompt 69/70) — an empty column list still catches the
   // "table absent" case via the same loop below, so these aren't skipped
   // just because schema.sql creates them with CREATE TABLE rather than ALTER.
   reports: [],
   user_blocks: [],
+  hive_message_bookmarks: [],
+  hive_message_actions: ['conversation_id', 'dm_source_message_id', 'published_message_id', 'attachment_count'],
+  hive_thread_message_prefs: ['mode'],
+  hive_room_message_prefs: [],
+  hive_room_appearance: ['settings', 'image'],
+  hive_chat_assets: ['asset_id', 'image', 'version'],
+  hive_chat_wallpapers: ['image'],
+  hive_live_revocations: [],
+  dm_call_invitations: ['cleanup_due_at', 'cleanup_attempts'],
+  hive_live_moderation: [],
+  hive_live_join_reservations: ['call_id'],
+  hive_live_group_sessions: [],
+  hive_live_host_actions: [],
+  hive_private_images: ['mime_type', 'is_recording', 'dm_conversation_id', 'scheduled_action_id'],
+  message_attachments: ['private_image_id'],
   email_outbox: [],
   newsletter_sends: [],
   metros: [],
@@ -96,7 +113,9 @@ const REQUIRED = {
   app_flags: [],
   dm_conversations: [],
   dm_members: [],
-  dm_messages: [],
+  dm_messages: ['message_format', 'recording_id', 'reply_to_id'],
+  dm_saved_messages: ['user_id', 'message_id'],
+  dm_message_reactions: ['user_id', 'message_id', 'emoji'],
   // Prompt 87 — follows.
   user_follows: [],
   site_settings: [],
@@ -290,7 +309,16 @@ export async function checkHiveChannels() {
 
 // `schema` is overridable so the guard can be exercised against a scratch
 // schema in tests without touching production tables.
-export async function checkSchema({ schema = 'public' } = {}) {
+export async function checkSchema({ schema } = {}) {
+  if (schema == null) {
+    const { rows } = await query(
+      'SELECT current_schema() AS schema'
+    );
+    schema = rows[0]?.schema;
+    if (!schema) {
+      throw new Error('Unable to determine active database schema');
+    }
+  }
   const tables = Object.keys(REQUIRED);
   const { rows } = await query(
     `SELECT table_name, column_name

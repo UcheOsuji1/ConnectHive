@@ -20,7 +20,7 @@ process.env.STRIPE_SECRET_KEY='sk_test_fixture';process.env.BILLING_ENABLED='liv
 process.env.JWT_SECRET='security-fixture';process.env.STRIPE_WEBHOOK_SECRET='whsec_security';process.env.SITE_ADMIN_EMAILS='staff@73a.invalid';
 const uid=(await query(`INSERT INTO users(email,password_hash) VALUES($1,'fixture') RETURNING user_id`,[`${randomUUID()}@73a.invalid`])).rows[0].user_id;
 const second=(await query(`INSERT INTO users(email,password_hash) VALUES($1,'fixture') RETURNING user_id`,[`${randomUUID()}@73a.invalid`])).rows[0].user_id;
-const cookie=id=>`token=${jwt.sign({userId:id},process.env.JWT_SECRET)}`;
+const cookie=id=>`token=${jwt.sign({userId:id,tokenVersion:0},process.env.JWT_SECRET,{expiresIn:'5m'})}`;
 const app=express();app.post('/webhook/:source',express.raw({type:'application/json'}),webhook);app.use(express.json(),cookieParser());app.use('/api/billing',billingRoutes);const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base=`http://127.0.0.1:${server.address().port}`;
 try {
  pass((await fetch(`${base}/api/billing/hives/not-a-uuid/owner`,{headers:{cookie:cookie(uid)}})).status===400,'malformed identifiers fail without database error disclosure');
