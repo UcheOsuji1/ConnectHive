@@ -6,6 +6,7 @@ import '../styles/signup.css';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import EarlyAccessBar, { EarlyAccessTag, EARLY_ACCESS_BAR_HEIGHT, joinNames } from '../components/EarlyAccessBar.jsx';
+import BirthdayInput from '../components/BirthdayInput.jsx';
 
 const STEPS = [
   { n: 1, label: 'Create your account', desc: ': takes less than a minute.' },
@@ -54,11 +55,6 @@ export default function SignUpPage() {
   const hiveInvite = new URLSearchParams(location.search).get('hi') ||
     (() => { try { return sessionStorage.getItem('th_hi'); } catch { return null; } })();
 
-  const maxDob = (() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() - MIN_AGE);
-    return d.toISOString().split('T')[0];
-  })();
 
   function validateConsent() {
     if (!agreed) {
@@ -258,15 +254,7 @@ export default function SignUpPage() {
           {/* Date of birth — required for age verification */}
           <div className="su-field">
             <label className="su-label" htmlFor="su-dob">Date of Birth</label>
-            <input
-              id="su-dob"
-              type="date"
-              className="su-input"
-              max={maxDob}
-              value={dob}
-              onChange={e => setDob(e.target.value)}
-              autoComplete="bday"
-            />
+            <BirthdayInput id="su-dob" value={dob} onChange={setDob} />
             <span style={{ fontSize: '11.5px', color: '#9a8c72', marginTop: '4px', display: 'block' }}>
               You must be at least {MIN_AGE} years old to use TrueHive.
             </span>

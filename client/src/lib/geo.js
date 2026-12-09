@@ -44,7 +44,7 @@ export function metroSubline(metro) {
   return `Includes ${cities.join(', ')} and the rest of ${metro.name}`;
 }
 
-export async function searchPlacesApi(q) {
+export async function searchPlacesApi(q, { signal } = {}) {
   if (!q || !q.trim()) return [];
-  return api.get(`/api/metros/places?q=${encodeURIComponent(q.trim())}`);
+  return api.get(`/api/metros/places?q=${encodeURIComponent(q.trim())}`, { signal });
 }

@@ -3,7 +3,7 @@ import { GenderBadge, NotForYouButton } from '../components/GenderPolicyBits.jsx
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { api } from '../lib/api';
-import AreaLocationInput from '../components/AreaLocationInput.jsx';
+import PlaceInput from '../components/PlaceInput.jsx';
 import StarterHiveBadge from '../components/StarterHiveBadge.jsx';
 import DistanceSlider, { distanceLabel } from '../components/DistanceSlider.jsx';
 import '../styles/hive-discovery.css';
@@ -295,7 +295,7 @@ function RefineRail({ filters, setFilters, facets }) {
 
       <div className="fg">
         <h4>Location</h4>
-        <AreaLocationInput inputClassName="sel" placeholder="Anywhere" value={filters.location}
+        <PlaceInput inputClassName="sel" placeholder="Anywhere" value={filters.location}
           onChange={location => setFilters(prev => ({ ...prev, location, metroKey: null }))}
           onSelect={({ metroKey }) => setFilters(prev => ({ ...prev, metroKey }))} />
         {filters.location && <button type="button" className="fyh-area-clear" onClick={() => setFilters(prev => ({ ...prev, location: '', metroKey: null }))}>Anywhere · Clear location</button>}

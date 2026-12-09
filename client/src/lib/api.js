@@ -57,7 +57,7 @@ async function request(path, { body, method = 'GET', headers = {}, binary = fals
 }
 
 export const api = {
-  get:    (path)       => request(path),
+  get:    (path, opts) => request(path, opts),
   post:   (path, body) => request(path, { method: 'POST',   body }),
   put:    (path, body) => request(path, { method: 'PUT',    body }),
   patch:  (path, body) => request(path, { method: 'PATCH',  body }),

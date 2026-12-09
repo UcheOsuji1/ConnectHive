@@ -1,0 +1,99 @@
+/* BirthdayInput: matches .su-input (signup.css) */
+.bd { position: relative; width: 100%; }
+
+.bd-row {
+  display: grid;
+  grid-template-columns: 1.5fr 0.75fr 1fr;
+  gap: 8px;
+}
+
+.bd-box {
+  width: 100%;
+  height: 42px;
+  border: 0.5px solid #d8d0bc;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 14px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13.5px;
+  color: #1a1508;
+  box-sizing: border-box;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  margin: 0;
+}
+.bd-box::placeholder { color: #c0b89a; }
+.bd-box:focus,
+.bd-box--open {
+  border-color: #c49a28;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(196, 154, 40, 0.10);
+}
+.bd-box--bad,
+.bd-box--bad:focus { border-color: #c0512a; }
+
+.bd-day, .bd-year { text-align: center; padding: 0 8px; letter-spacing: 0.04em; }
+
+.bd-month { position: relative; }
+
+.bd-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.bd-placeholder { color: #c0b89a; }
+.bd-chev { color: #9a8c72; flex-shrink: 0; transition: transform 180ms ease; }
+.bd-box--open .bd-chev { transform: rotate(180deg); color: #c49a28; }
+
+.bd-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-height: 264px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #e6dcc6;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(60, 45, 15, 0.12);
+  z-index: 50;
+  box-sizing: border-box;
+  animation: bd-in 140ms ease-out;
+}
+@keyframes bd-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.bd-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  color: #1a1508;
+  cursor: pointer;
+  user-select: none;
+}
+.bd-opt--active { background: #f5f0e8; }
+.bd-opt--sel { color: #c49a28; font-weight: 600; }
+
+.bd-menu::-webkit-scrollbar { width: 6px; }
+.bd-menu::-webkit-scrollbar-thumb { background: #e6dcc6; border-radius: 3px; }
+
+.bd-hint {
+  display: block;
+  margin-top: 6px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11.5px;
+  color: #c0512a;
+}

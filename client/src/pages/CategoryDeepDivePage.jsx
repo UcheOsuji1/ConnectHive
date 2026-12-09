@@ -1,4 +1,4 @@
-import AreaLocationInput from '../components/AreaLocationInput.jsx';
+import PlaceInput from '../components/PlaceInput.jsx';
 import { PrivateGenderField } from '../components/GenderPolicyBits.jsx';
 import { fits, saveMyGender } from '../lib/genderPolicy.js';
 import DistanceSlider from '../components/DistanceSlider.jsx';
@@ -824,7 +824,7 @@ function LocationQuestion({
 
       {showTyping && (
         <div className="cdd-location-field">
-          <AreaLocationInput inputRef={inputRef} inputClassName="cdd-custom-input" inputStyle={{ width: '100%', marginTop: 10 }}
+          <PlaceInput inputRef={inputRef} inputClassName="cdd-custom-input" inputStyle={{ width: '100%', marginTop: 10 }}
             placeholder="e.g. Los Angeles, CA / New York, NY..." value={cityText}
             onChange={val => { onCityTextChange(val); onMetroKeyChange(null); onPlaceLabelChange(''); }}
             onSelect={({ metroKey, place }) => { onMetroKeyChange(metroKey); onPlaceLabelChange(place.display_name); }} />
