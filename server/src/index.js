@@ -190,6 +190,10 @@ app.use('/api/auth',          authRoutes);
 app.use('/api/email',         emailRoutes);
 // Stripe callbacks use scoped expiring state, independently of browser login/consent.
 app.use('/api/billing/connect/callback', connectCallbacks);
+// Prompt 105 — place names/metro centres are public data, same reasoning as
+// /api/email: ahead of requireConsent and requireAccess so every kind of
+// user (signed out, waiting, let in, admin) gets suggestions.
+app.use('/api/metros',        metroRoutes);
 app.use('/api',               requireConsent);
 // Waitlist gate — right after requireConsent, same no-cookie/bad-token
 // pass-through pattern. Exempts /api/waitlist/* and /api/account/* itself.
@@ -209,7 +213,6 @@ app.use('/api/account',       accountRoutes);
 app.use('/api/blocks',        blockRoutes);
 app.use('/api/reports',       reportRoutes);
 app.use('/api/admin',         adminRoutes);
-app.use('/api/metros',        metroRoutes);
 app.use('/api/billing',       billingRoutes);
 app.use('/api/dm',            dmRoutes);
 app.use('/api/checkin',       checkinRoutes);

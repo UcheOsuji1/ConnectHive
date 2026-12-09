@@ -13,9 +13,10 @@ export async function getMetros(req, res) {
 
 export async function getMetroPlaces(req, res) {
   try {
-    const q = (req.query.q ?? '').toString();
-    if (!q.trim()) return res.json([]);
+    const q = (req.query.q ?? '').toString().trim().slice(0, 60);
+    if (q.length < 2) return res.json([]);
     const places = await searchPlaces(q, 8);
+    res.set('Cache-Control', 'public, max-age=3600');
     res.json(places);
   } catch (err) {
     console.error('[metros/getMetroPlaces]', err);
