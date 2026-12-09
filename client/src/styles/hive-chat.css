@@ -1388,6 +1388,11 @@
 .ep-custom .ep-emoji { inline-size: 32px; block-size: 32px; padding: 3px; }
 .ep-custom .ep-emoji:hover { transform: none; }
 .ep-asset-frame { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; }
-.ep-asset-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* position: absolute, not grid-flow sizing — a percentage height inside this
+   inline-grid frame resolves to auto, so a square-encoded asset (every
+   sticker is stored 320x320, see encodeChatImage in
+   hiveChatAssetsController.js) renders at its intrinsic 1:1 ratio instead of
+   the frame's own box, blowing past ep-sticker-preview's 88px height cap. */
+.ep-asset-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .ep-asset-placeholder { position: absolute; inset: 0; border-radius: 5px; background: var(--th-raised); }
 .ep-asset-frame.ep-sticker-preview { width: min(112px, 100%); height: 88px; }
