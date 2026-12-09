@@ -26,7 +26,7 @@ export async function getChatWallpaper(req, res, next) {
     );
     res.set('Cache-Control', 'private, no-store');
     if (!wallpaper) return res.status(204).end();
-    return res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(wallpaper.image);
+    return res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(Buffer.from(wallpaper.image));
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message });
     return next(error);

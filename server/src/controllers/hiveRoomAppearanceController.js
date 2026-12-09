@@ -44,7 +44,7 @@ export const getRoomAppearance = chatAssetRoute(async (req, res) => {
   if (!room) return res.status(404).end();
   if (image) {
     if (!room.image) return res.status(204).end();
-    return res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(room.image);
+    return res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(Buffer.from(room.image));
   }
   return res.json({ settings: room.settings ?? {}, wallpaper: room.wallpaper, legacy_preset: room.background_preset });
 });

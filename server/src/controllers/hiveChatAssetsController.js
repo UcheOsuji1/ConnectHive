@@ -84,7 +84,7 @@ export const getChatAsset = chatAssetRoute(async (req, res, manager) => {
     [req.params.id, req.params.assetId, manager && req.query.manage === '1'],
   );
   if (!item?.image) return res.status(404).end();
-  return res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(item.image);
+  return res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(Buffer.from(item.image));
 });
 
 function metadata(source) {
