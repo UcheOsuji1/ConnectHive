@@ -46,6 +46,12 @@ async function migrate() {
   // would show only "APPLY", and a backfill's effect would be invisible.
   client.on('notice', (n) => console.log(`              NOTICE: ${n.message}`));
   try {
+    // A blocked ALTER (e.g. ACCESS EXCLUSIVE queued behind a long-running
+    // query on the same table) must fail fast and visibly, not hang the
+    // deploy indefinitely while holding other locks of its own. Scoped to
+    // this session only — does not change behavior for any other connection.
+    await client.query('SET lock_timeout = 5000');
+    await client.query('SET statement_timeout = 30000');
     await client.query("SELECT pg_advisory_lock(hashtext('truehive-schema-migrations'))");
     banner('TrueHive — database migration');
     const { rows: [{ now }] } = await client.query('SELECT NOW() AS now');
