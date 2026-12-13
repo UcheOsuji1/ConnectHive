@@ -26,7 +26,11 @@ const FOLLOWING_STYLE = {
   color: '#c49a28',
 };
 
-export default function FollowButton({ hiveId, initialFollowing = false, onChange }) {
+// Design C (Prompt 110): variant="chip" is the compact, token-styled
+// version used inside feed posts (post.css .th-follow-chip), so a Hive you
+// don't follow yet doesn't put a big gold button between a post's header
+// and its content. The default keeps the existing look on Hive pages.
+export default function FollowButton({ hiveId, initialFollowing = false, onChange, variant }) {
   const [following, setFollowing] = useState(initialFollowing);
   const [busy, setBusy] = useState(false);
 
@@ -50,7 +54,17 @@ export default function FollowButton({ hiveId, initialFollowing = false, onChang
   }
 
   return (
-    <button
+    variant === 'chip' ? (
+      <button
+        type="button"
+        className="th-follow-chip"
+        aria-pressed={following}
+        onClick={handleClick}
+        disabled={busy}
+      >
+        {following ? 'Following' : '+ Follow'}
+      </button>
+    ) : <button
       type="button"
       onClick={handleClick}
       disabled={busy}

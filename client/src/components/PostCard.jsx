@@ -13,6 +13,7 @@ import BlockModal from './BlockModal.jsx';
 import ReportModal from './ReportModal.jsx';
 import HiddenPlaceholder from './HiddenPlaceholder.jsx';
 import useBlockedIds from '../hooks/useBlockedIds.js';
+import { hiveDirection } from '../lib/designDirection.js';
 import '../styles/post.css';
 import '../styles/safety.css';
 
@@ -496,6 +497,7 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
   const hasBanner = !personal && Boolean(post.banner_url);
   const followBtn = !personal && !post.is_member && (
     <FollowButton
+      variant={homeLayout ? 'chip' : undefined}
       hiveId={post.hive_id}
       initialFollowing={post.is_following}
       onChange={following => setPost(p => ({ ...p, is_following: following }))}
@@ -503,7 +505,11 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
   );
 
   return (
-    <div className={`post-card${variant === 'light' ? ' post-card--light' : ''}${hasBanner ? ' post-card--banner' : ''}`}>
+    // Design C (Prompt 110): a Hive post takes its originating Hive's design
+    // direction wherever it's shown, so a Professional / Project post keeps
+    // Workbench in a Notebook/Workshop feed. Personal posts have no Hive and
+    // stay in the site theme.
+    <div className={`post-card${variant === 'light' ? ' post-card--light' : ''}${hasBanner ? ' post-card--banner' : ''}`} data-direction={personal ? undefined : hiveDirection(post.category_name)}>
       {actionError && <p role="alert" className="th-feedback">{actionError}</p>}
       {shareStatus && <p role="status">{shareStatus}</p>}
       {!homeLayout && !personal && <div className="th-post-tools">
@@ -548,7 +554,10 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
         <div className="th-post-identity">
           {post.author_deleted || !post.author_user_id ? <strong>{post.author_deleted ? 'Deleted member' : 'Hive Member'}</strong> : <Link className="th-post-author" to={authorHref}>{post.author_name || 'Hive Member'}</Link>}
           <div><span>in </span><Link to={`/hive/${post.hive_id}`}>{post.hive_name}</Link></div>
-          {post.category_name && <span className="th-post-category">{post.category_name}</span>}
+          {(post.category_name || followBtn) && <div className="th-post-tagrow">
+            {post.category_name && <span className="th-post-category">{post.category_name}</span>}
+            {followBtn}
+          </div>}
         </div>
         <time className="th-post-time" dateTime={post.created_at}>{relativeTime(post.created_at)}</time>
         <PostOverflowMenu>
@@ -624,12 +633,11 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
 
       {/* ── Event badge ── */}
       </>}
-      {homeLayout && followBtn && <div className="th-post-follow">{followBtn}</div>}
       {post.post_type === 'memory' && <div className="post-event-badge">
         Memory {post.memory_date && <time dateTime={post.memory_date.slice(0,10)}>{new Date(post.memory_date.slice(0,10) + 'T12:00:00').toLocaleDateString()}</time>}
         {post.memory_plan_id && <a href={'/hive/' + post.hive_id + '/events/' + post.memory_plan_id}>Open related Plan</a>}
       </div>}
-      {post.post_type === 'event' && <div className="post-event-badge">🗓 Event</div>}
+      {post.post_type === 'event' && <div className="post-event-badge"><HomeIcon name="calendar" size={13} /> Event</div>}
 
       {/* ── Content ── */}
       {isPostHidden ? (
@@ -645,8 +653,8 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
       {/* ── Event meta ── */}
       {post.post_type === 'event' && (post.event_at || post.event_location) && (
         <div className="post-event-meta">
-          {post.event_at      && <span>📅 {formatEventDate(post.event_at)}</span>}
-          {post.event_location && <span>📍 {post.event_location}</span>}
+          {post.event_at      && <span><HomeIcon name="calendar" size={14} /> {formatEventDate(post.event_at)}</span>}
+          {post.event_location && <span><HomeIcon name="pin" size={14} /> {post.event_location}</span>}
         </div>
       )}
 
