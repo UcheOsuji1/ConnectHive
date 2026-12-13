@@ -895,7 +895,7 @@ function ContextRail({
       {/* ── Online Now ── */}
       {/* presenceData already excludes invisible users: the server drops them
           from _buildPresence, so they never reach this list. */}
-      <section className="hc-ctx-card">
+      <section className="hc-ctx-members">
         <div className="hc-ctx-head">
           <span className="hc-ctx-dot" />
           <h3 className="hc-ctx-title">Members</h3>

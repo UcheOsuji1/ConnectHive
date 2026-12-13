@@ -121,12 +121,12 @@
 /* ── Conversation header ─────────────────────────────────────────────────── */
 .hc-header { padding: 12px 18px; gap: 10px; align-items: flex-start; }
 .hc-header-hash {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display, 'Cormorant Garamond', Georgia, serif);
   font-size: 1.6rem; color: var(--th-muted); line-height: 1; margin-top: 1px;
 }
 .hc-header-left { flex: 1; min-width: 0; }
 .hc-header-room {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display, 'Cormorant Garamond', Georgia, serif);
   font-size: 1.5rem; font-weight: 600; color: var(--th-text);
   margin: 0; line-height: 1.1;
 }
@@ -204,6 +204,12 @@
   background: var(--th-card); border: 1px solid color-mix(in srgb, var(--th-text) 9%, transparent);
   border-radius: 14px; padding: 13px 14px 14px;
 }
+/* Update 2: Members is the rail's own integrated panel, not a nested card
+   like the widgets below it (Upcoming Plan, Pinned Note, Recent Media,
+   etc., which keep .hc-ctx-card as-is) — matches the approved prototype's
+   .people column, which has no card wrapper around the member list at all.
+   Reuses .hc-ctx-head/.hc-ctx-title/.hc-ctx-meta/.hc-ctx-dot unchanged. */
+.hc-ctx-members { padding: 0; }
 .hc-ctx-head { display: flex; align-items: center; gap: 8px; margin-bottom: 11px; }
 .hc-ctx-head svg { color: var(--th-gold-fill); flex-shrink: 0; }
 .hc-ctx-title {
@@ -297,14 +303,11 @@
 .hc-rooms-scrim { display: none; }
 .hc-context-scrim { display: none; }
 
-/* ── Full height: .hc-root still subtracted 260px for the cover banner that
-      Prompt 53 removed, leaving a dead strip under the composer. ─────────── */
-.hc-root {
-  /* Sized so the dashboard page itself does not scroll: anything that scrolls
-     slides the rail's top under the fixed navbar. */
-  height: calc(100vh - var(--hdl-nav-h) - 100px);
-  min-height: 520px;
-}
+/* Update 2: .hc-root's height is no longer a guessed viewport-calc — see
+   hive-dashboard-layout.css's .hdl-wrapper:has(.hc-root)/.hdl-content:has(.hc-root)
+   rules and hive-chat.css's .hc-root flex:1 rule, which make it fill its
+   flex parent exactly instead of subtracting a pixel constant for the
+   chrome above it. */
 
 /* ── One left-aligned stream, as in the concept ──────────────────────────── */
 /* Avatar aligns with the top of the name, not the bottom of the group. */
@@ -315,7 +318,7 @@
 .hc-msg-row--own .hc-msg-body { align-items: flex-start; }
 .hc-msg-row--own .hc-msg-header { justify-content: flex-start; }
 .hc-msg-avatar-placeholder { width: 40px; flex-shrink: 0; }
-.hc-msg-avatar-col { flex-shrink: 0; }
+.hc-msg-avatar-col { width: 40px; flex-shrink: 0; }
 
 .hc-msg-header { gap: 8px; align-items: baseline; margin-bottom: 1px; }
 .hc-msg-sender { font-size: .86rem; font-weight: 700; color: var(--th-text); }
@@ -327,7 +330,10 @@
   background: none; border: none; box-shadow: none;
   padding: 0; border-radius: 0;
   color: var(--th-text); font-size: .88rem; line-height: 1.5;
-  max-width: 640px;
+  /* Update 2: the row itself is now the single width cap (--hc-col-max,
+     below) — a second, smaller cap here just fought it with a different
+     number. */
+  max-width: 100%;
 }
 .hc-bubble--deleted { color: var(--th-muted); font-style: italic; }
 .hc-msg-body { flex: 1 1 auto; min-width: 0; max-width: 100%; }
@@ -670,19 +676,6 @@
     background: var(--th-overlay); z-index: 57;
   }
 
-  /* No negative horizontal margin on phones. It was tuned to the desktop
-     32px gutter, and any value here makes .hc-root wider than the content box,
-     which pushes .hdl-content past the viewport. Keep the page gutter instead. */
-  .hc-root {
-    margin: -8px 0 -100px;
-    /* The identity strip and tab row sit above the chat on phones, so the
-       desktop calc leaves the composer below the fold. Subtract the real
-       offset instead and keep the composer on screen. */
-    height: calc(100vh - 340px);
-    height: calc(100dvh - 340px);
-    min-height: 360px;
-  }
-
   .hc-header { padding: 10px 12px; }
   .hc-header-room { font-size: 1.2rem; }
   .hc-composer { padding: 8px 10px 12px; }
@@ -947,26 +940,98 @@
 /* Workspace surfaces and spacing shared by the existing chat features. */
 .hc-root {
   --hc-edge: color-mix(in srgb, var(--th-border) 82%, var(--th-text));
-  --hc-rail: color-mix(in srgb, var(--th-card) 80%, var(--th-bg));
+  --hc-rail: color-mix(in srgb, var(--th-card) 88%, var(--th-bg) 12%);
   --hc-surface: color-mix(in srgb, var(--th-card) 95%, var(--th-gold) 5%);
+  --hc-col-max: min(760px, 100%);
+  background: var(--th-bg);
   border: 1px solid var(--th-border);
   border-radius: 14px;
 }
+html[data-theme="dark"] .hc-root {
+  /* Workshop dark: warm charcoal instead of near-black --th-bg, with
+     restrained antique-gold accents — built entirely from existing semantic
+     tokens (dark --th-highlight is already a muted amber/gold), no new
+     hardcoded hex, no new brand exception. */
+  background: color-mix(in srgb, var(--th-bg) 85%, var(--th-highlight) 15%);
+  --hc-rail: color-mix(in srgb, var(--th-card) 88%, var(--th-highlight) 12%);
+}
+/* Workbench already pulls its own cooler, prototype-matched --th-bg/--th-card
+   (globals.css) — reuse those plain tokens as-is (skip the gold blend above)
+   and widen the column to match the prototype's wider/denser Workbench
+   rhythm (850px in the prototype; 900px here to give real attachments and
+   resource cards a bit more breathing room). */
+.hdl-wrapper[data-direction="workbench"] .hc-root,
+html[data-theme="dark"] .hdl-wrapper[data-direction="workbench"] .hc-root {
+  background: var(--th-bg);
+  --hc-rail: color-mix(in srgb, var(--th-card) 90%, var(--th-bg) 10%);
+  --hc-col-max: min(900px, 100%);
+}
 .hc-root :is(.hc-rooms-rail,.hc-context-rail,.hc-header,.hc-composer) { background: var(--hc-rail); }
-.hc-root :is(.hc-ctx-title,.hc-rooms-title,.hc-header-room) { font-family: Georgia, serif; }
+.hc-root :is(.hc-ctx-title,.hc-rooms-title,.hc-header-room) { font-family: var(--th-font-display, Georgia, serif); }
+/* A single, deliberate reading column instead of full-bleed text — the
+   header/composer backgrounds above stay edge-to-edge (unchanged), only the
+   row content and the composer's input pill are capped+centered. min()
+   makes this naturally inert below its own width, so phones/tablets need no
+   separate override. */
+.hc-root :is(.hc-msg-row, .hc-day-divider) { max-width: var(--hc-col-max); margin-inline: auto; width: 100%; }
+.hc-root .hc-composer-row { max-width: var(--hc-col-max); margin-inline: auto; }
+/* Workbench: compact, structured spacing — tighter row/header rhythm than
+   Notebook/Workshop, matching the prototype's denser --sp:11px direction. */
+.hdl-wrapper[data-direction="workbench"] .hc-root .hc-msg-row { padding-block: 2px; }
+.hdl-wrapper[data-direction="workbench"] .hc-root .hc-msg-row--first { padding-top: 7px; }
+.hdl-wrapper[data-direction="workbench"] .hc-root .hc-header { padding-block: 8px; }
+.hdl-wrapper[data-direction="workbench"] .hc-root .hc-ctx-card { padding: 10px 12px 11px; }
 .hc-root .hc-header-room { overflow-wrap: anywhere; }
 .hc-root .hc-header-left { min-width: 0; }
 .hc-root .hc-messages-wrap { min-height: 0; }
 .hc-root .hc-msg-body { position: relative; }
-.hc-root .hc-bubble { max-width: min(84ch,100%); }
+/* .hc-msg-row/--hc-col-max above is now the single width cap for the row
+   (and therefore the bubble inside it); this per-bubble cap would otherwise
+   fight it with a second, smaller number. */
+.hc-root .hc-bubble { max-width: 100%; }
+/* Update 2: compact floating action toolbar.
+   - Base rule: a small pill, in normal flow, always visible. This is what
+     touch devices (no hover) and narrow/coarse-pointer breakpoints get —
+     guaranteed reachable, and since it's a normal sibling after the bubble/
+     reactions, it can never visually overlap message text.
+   - Fine-pointer/hover-capable override (below): the SAME pill is pulled out
+     of flow (position:absolute) and hidden until hover/focus, so on desktop
+     it costs zero layout space either way and never shifts the message
+     above or below it. */
 .hc-root .hc-msg-body .hc-msg-actions {
-  display: flex; width: fit-content; gap: 3px; margin-top: 2px;
+  display: flex; width: fit-content; gap: 3px; margin-top: 4px;
+  background: var(--th-card); border: 1px solid var(--th-border);
+  border-radius: 7px; padding: 2px;
 }
 .hc-msg-actions :is(.hc-action-btn,summary) {
   display: inline-grid; place-items: center; min-height: 28px; min-width: 28px;
   border-radius: 6px; color: var(--th-muted); cursor: pointer;
 }
 .hc-msg-actions :is(.hc-action-btn,summary):hover { background: var(--th-raised); color: var(--th-text); }
+.hc-action-btn:focus-visible,
+.hc-action-overflow summary:focus-visible {
+  outline: 2px solid var(--th-gold-fill); outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hc-root .hc-msg-body .hc-msg-actions {
+    position: absolute; top: 0; right: 0; z-index: 2; margin-top: 0;
+    box-shadow: var(--th-shadow);
+    opacity: 0; pointer-events: none; transition: opacity .12s;
+  }
+  .hc-root .hc-msg-row:hover .hc-msg-actions,
+  .hc-root .hc-msg-row:focus-within .hc-msg-actions {
+    opacity: 1; pointer-events: auto;
+  }
+  /* The toolbar floats over the message's own top-right corner, so reserve
+     that corner on every line of text/header content (not just the first)
+     rather than guessing a vertical offset that happens to clear whatever
+     the first message in a test happened to wrap to — confirmed by
+     screenshot that a plain top offset still let long first lines wrap
+     underneath the pill. */
+  .hc-root .hc-msg-header,
+  .hc-root .hc-bubble,
+  .hc-root .hc-reactions { padding-right: 84px; }
+}
 .hc-action-overflow { position: relative; }
 .hc-action-overflow summary { list-style: none; font-size: 18px; }
 .hc-action-overflow summary::-webkit-details-marker { display: none; }
@@ -988,7 +1053,7 @@
 .hc-root .hc-member-profile:hover { background: var(--th-raised); }
 .hc-member-presence { position: absolute; width: 9px; height: 9px; border: 2px solid var(--hc-rail); border-radius: 50%; left: 26px; bottom: 7px; }
 .hc-root :is(.hc-plancard,.hc-link-preview) { background: var(--hc-surface); border: 1px solid var(--th-border); padding: 12px; }
-.hc-root .hc-link-preview { max-width: min(100%, 36rem); }
+.hc-root .hc-link-preview { max-width: 100%; }
 .hc-link-preview > a { font: 600 1.3rem Georgia, serif; color: var(--th-text); }
 .hc-resource-links { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
 .hc-resource-links :is(button,a),.hc-appearance-dialog :is(select,button,nav a) {
