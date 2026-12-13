@@ -30,6 +30,10 @@ export function ThemeProvider({ children }) {
     const apply = () => {
       const resolved = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
       document.documentElement.dataset.theme = onPublicRoute ? 'light' : resolved;
+      // Prompt 107 (Design A1): Notebook's light values apply only on
+      // signed-in routes (globals.css :root[data-surface="app"]). Same
+      // isPublicRoute() check as data-theme, so the two never disagree.
+      document.documentElement.dataset.surface = onPublicRoute ? 'public' : 'app';
       document.documentElement.style.colorScheme = (!onPublicRoute && resolved === 'dark') ? 'dark' : 'light';
     };
     apply();

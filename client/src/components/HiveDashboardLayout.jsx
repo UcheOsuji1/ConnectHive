@@ -100,7 +100,7 @@ function HexTile({ categoryName, size = 36, logoUrl = null }) {
 // Workbench direction; every other category (and the loading/not-found
 // states, which have no catConfig yet) falls back to the default
 // Notebook/Workshop pairing. See globals.css's
-// .hdl-wrapper[data-direction="workbench"] block.
+// [data-direction="workbench"] block (reusable since Prompt 107).
 function getDesignDirection(catConfig) {
   return catConfig?.designDirection === 'workbench' ? 'workbench' : 'notebook';
 }
