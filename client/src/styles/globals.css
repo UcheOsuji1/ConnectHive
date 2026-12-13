@@ -281,6 +281,18 @@ body {
    showing around panels, without touching public pages at all. */
 :root[data-theme="dark"] body { background: var(--th-bg); color: var(--th-text); }
 
+/* Prompt 108 (Design A2): signed-in foundations. data-surface="app" is set
+   only on signed-in routes (ThemeContext.jsx), so none of this reaches the
+   landing, marketing or auth pages. Light signed-in pages get the Notebook
+   canvas instead of the public --ivory. The rest is wrapped in :where() so
+   it has zero specificity: any component's own focus ring, scrollbar or
+   accent still wins — these only fill the gaps where nothing was set. */
+:root[data-surface="app"] body { background: var(--th-bg); color: var(--th-text); }
+:where(:root[data-surface="app"]) { scrollbar-color: color-mix(in srgb, var(--th-muted) 45%, transparent) transparent; }
+:where(:root[data-surface="app"]) :where(:focus-visible) { outline: 2px solid var(--th-gold); outline-offset: 2px; }
+:where(:root[data-surface="app"]) :where(::selection) { background: color-mix(in srgb, var(--th-highlight) 32%, transparent); color: var(--th-text); }
+:where(:root[data-surface="app"]) :where(input[type="checkbox"], input[type="radio"], input[type="range"], progress) { accent-color: var(--th-gold-fill); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto; }

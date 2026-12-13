@@ -119,7 +119,7 @@
 .plans-chip--sm { font-size: .62rem; padding: 3px 9px; text-transform: none; letter-spacing: 0; }
 
 .plans-hero-title {
-  font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 600; /* dm-fixed: hero text sits over the cover-photo scrim, stays light regardless of theme (same reasoning as hive-plan-detail.css's sibling hero) */
+  font-family: var(--th-font-display); font-size: 2rem; font-weight: 600; /* dm-fixed: hero text sits over the cover-photo scrim, stays light regardless of theme (same reasoning as hive-plan-detail.css's sibling hero) */
   color: #fff;
   line-height: 1.12; margin: 0 0 8px;
 }

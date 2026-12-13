@@ -31,6 +31,36 @@
   --hdl-ink:     var(--th-text);
 }
 
+/* Prompt 108 (Design A2): the alias layer again, declared on the wrapper
+   itself. Custom properties that reference var(--th-*) are resolved where
+   they're declared, so the :root copies above were computed from the
+   page-level Notebook/Workshop values and never saw the Workbench tokens
+   that [data-direction="workbench"] sets on this element — the reason the
+   rail, breadcrumb strip and rail cards stayed warm inside Workbench Hives.
+   Re-declaring them here makes every --hdl-* surface follow Notebook,
+   Workshop, Workbench Light and Workbench Dark. The :root block stays for
+   anything that reads --hdl-* outside a wrapper. */
+.hdl-wrapper {
+  --hdl-bg:       var(--th-bg);
+  --hdl-ivory:    var(--th-bg);
+  --hdl-surface:  var(--th-card);
+  --hdl-border:   var(--th-border);
+  --hdl-border2:  var(--th-border);
+  --hdl-charcoal: var(--th-nav);
+  --hdl-gold:     var(--th-gold-fill);
+  --hdl-gold-dim: color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
+  --hdl-muted:    var(--th-muted);
+  --hdl-muted2:   var(--th-muted);
+  --hdl-ink:      var(--th-text);
+}
+
+/* Prompt 108 (Design A2): Workbench Hives get a cool charcoal no-photo
+   hero instead of the warm dark-to-gold one. Only the fallback art changes;
+   an owner's cover photo and the scrim over it are untouched. */
+[data-direction="workbench"] :is(.hh-hero--fallback, .hab-hero--fallback, .hmf-hero--fallback, .hmv2-hero--fallback, .plans-hero--nocover) {
+  background-image: linear-gradient(135deg, #14171a 0%, #23282d 55%, #ad853b 190%); /* dm-fixed: Workbench no-photo hero art, fixed in both themes like the default one */
+}
+
 /* ── Outer wrapper ────────────────────────────────────────────────────────── */
 .hdl-wrapper {
   padding-top: var(--hdl-nav-h);
