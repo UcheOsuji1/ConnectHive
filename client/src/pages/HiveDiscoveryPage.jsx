@@ -9,6 +9,8 @@ import { DISTANCE_STOPS } from '../components/DistanceSlider.jsx';
 import ApplyForRoleSheet from '../components/collab/ApplyForRoleSheet.jsx';
 import UpgradeSheet from '../components/billing/UpgradeSheet.jsx';
 import '../styles/hive-discovery.css';
+import { HiveCardCover, HiveCollabPreview } from '../components/hive-card/HiveCardParts.jsx';
+import { hiveDirection } from '../lib/designDirection.js';
 
 // The six collab reasons buildReasons (Prompt 81) prepends — matched by
 // content, since the API sends plain reason strings, not tagged objects.
@@ -168,7 +170,10 @@ function HiveMatchCard({ hive, autoFetch = false }) {
   }
 
   return (
-    <div className="hmd-card">
+    <div className="hmd-card thc" data-direction={hiveDirection(hive.category_name)}>
+
+      {/* ── Cover (Design B): owner's cover or branded fallback, logo, fit ── */}
+      <HiveCardCover hive={hive} score={hive.match_score} scoreLabel="Hive fit" />
 
       {/* ── Header ── */}
       <div className="hmd-card-head">
@@ -178,7 +183,6 @@ function HiveMatchCard({ hive, autoFetch = false }) {
           <StarterHiveBadge hive={hive} />
           <GenderBadge policy={hive.gender_policy} />
         </div>
-        <div className="hmd-score-pill">{Math.round(hive.match_score)}% Hive fit</div>
       </div>
 
       {/* ── Description ── */}
@@ -191,58 +195,10 @@ function HiveMatchCard({ hive, autoFetch = false }) {
         </div>
       )}
 
-      {/* ── Open roles (Project Hives with collab data) ── */}
-      {collab && 'openRoles' in collab && (
-        <div>
-          <div className="hmd-sec-label">
-            Open roles{collab.totalOpen > 0 && <span className="hmd-sec-count"> · {collab.totalOpen} spot{collab.totalOpen === 1 ? '' : 's'} open</span>}
-          </div>
-          <div className="hmd-roles">
-            {collab.openRoles.map(role => (
-              <span
-                key={role.role_id}
-                className={`hmd-role-pill${collab.bestRole?.role_id === role.role_id ? ' hmd-role-pill--best' : ''}`}
-              >
-                {collab.bestRole?.role_id === role.role_id && <span className="hmd-role-fit">Your fit</span>}
-                <b>{role.title}</b>
-                <span className="hmd-role-open">· {role.open} open</span>
-              </span>
-            ))}
-            {collab.openRolesCount > collab.openRoles.length && (
-              <span className="hmd-role-pill hmd-role-pill--more">+{collab.openRolesCount - collab.openRoles.length} more</span>
-            )}
-          </div>
-        </div>
-      )}
-      {collab && 'stage' in collab && (collab.labels?.[collab.stage] || collab.labels?.[collab.commitment] || collab.compensation?.length > 0) && (
-        <div className="hmd-basics">
-          {collab.labels?.[collab.stage] && <span className="hmd-basic"><span className="hmd-basic-k">Stage</span> {collab.labels[collab.stage]}</span>}
-          {collab.labels?.[collab.commitment] && <span className="hmd-basic"><span className="hmd-basic-k">Time</span> {collab.labels[collab.commitment]}</span>}
-          {collab.compensation?.length > 0 && (
-            <span className="hmd-basic"><span className="hmd-basic-k">Offers</span> {collab.compensation.map(k => collab.labels?.[k] ?? k).join(' · ')}</span>
-          )}
-        </div>
-      )}
-
-      {/* ── Who it's for (Professional Hives with collab data) ── */}
-      {collab && 'industries' in collab && (collab.industries?.length > 0 || collab.careerStages?.length > 0 || collab.labels?.[collab.audienceScope]) && (
-        <div>
-          <div className="hmd-sec-label">Who it's for</div>
-          <div className="hmd-basics">
-            {collab.industries?.length > 0 && (
-              <span className="hmd-basic">
-                <span className="hmd-basic-k">Industries</span>{' '}
-                {collab.industries.slice(0, 3).map(k => collab.labels?.[k] ?? k).join(' · ')}
-                {collab.industries.length > 3 && ` +${collab.industries.length - 3}`}
-              </span>
-            )}
-            {collab.careerStages?.length > 0 && (
-              <span className="hmd-basic"><span className="hmd-basic-k">Stages</span> {collab.careerStages.map(k => collab.labels?.[k] ?? k).join(' · ')}</span>
-            )}
-            {collab.labels?.[collab.audienceScope] && <span className="hmd-basic">{collab.labels[collab.audienceScope]}</span>}
-          </div>
-        </div>
-      )}
+      {/* ── Workbench previews (Design B): open roles, skills needed, what
+          the owner offers, stage/time, or who a Professional Hive is for —
+          each only when the Hive has set it. ── */}
+      <HiveCollabPreview collab={collab} />
 
       {/* ── Stats ── */}
       <div className="hmd-stats">

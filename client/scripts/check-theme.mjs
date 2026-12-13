@@ -96,6 +96,8 @@ const CONVERTED_FILES = [
   'client/src/styles/upgrade-sheet.css',
   'client/src/styles/home.css',
   'client/src/styles/home-redesign.css',
+  // Design B (Prompt 109).
+  'client/src/styles/hive-card.css',
 ];
 
 // Shadows/filters are ambient depth cues, not surface/text/border color —

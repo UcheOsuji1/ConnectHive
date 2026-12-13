@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { GenderBadge, NotForYouButton } from './GenderPolicyBits.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { hiveDirection } from '../lib/designDirection.js';
 import { getInitials } from '../lib/initials.js';
 import UpgradeSheet from './billing/UpgradeSheet.jsx';
 
@@ -39,7 +40,7 @@ function HiveRow({ hive }) {
   const fit = Number.isFinite(hive.match_score) ? Math.round(hive.match_score) : null;
 
   return (
-    <div className="shc-row">
+    <div className="shc-row" data-direction={hiveDirection(hive.category_name)}>
       <HiveAvatar hive={hive} />
       <div className="shc-row-mid">
         <Link to={`/hive/${hive.hive_id}`} className="shc-hive-name">{hive.hive_name}</Link>
@@ -47,7 +48,7 @@ function HiveRow({ hive }) {
         <div className="shc-meta">
           {hive.category_name}
         </div>
-        <div className="shc-meta">{hive.member_count != null ? `${hive.member_count} members` : ''}{hive.location ? ` · ${hive.location}` : ''}</div>
+        <div className="shc-meta">{hive.member_count != null ? (hive.is_seed && Number(hive.member_count) === 0 ? 'Be one of the first to join' : `${hive.member_count} member${Number(hive.member_count) === 1 ? '' : 's'}`) : ''}{hive.location ? ` · ${hive.location}` : ''}</div>
         {joinError && <div className="shc-join-error">{joinError}</div>}
       </div>
       {fit !== null && <div className="th-match-ring" style={{ '--match': `${Math.max(0, Math.min(100, fit))}%` }} aria-label={`${fit}% compatibility`}><strong>{fit}%</strong><small>match</small></div>}
