@@ -939,3 +939,15 @@
   .home-tab { padding: 10px 12px; font-size: 0.8rem; }
   .home-create-btn .home-create-label { display: none; }
 }
+
+/* Design B (Prompt 109): a Professional / Project Hive row keeps its
+   Workbench identity in the Recommended Hives list — a compact cool panel
+   from the Workbench tokens its data-direction attribute brings in. */
+.shc-row[data-direction="workbench"] {
+  padding: 8px 10px;
+  margin: 0 -10px;
+  border-radius: 8px;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
+}
+.shc-row[data-direction="workbench"] .shc-hive-name { font-family: var(--th-font-display); }

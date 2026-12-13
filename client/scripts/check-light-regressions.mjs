@@ -187,7 +187,12 @@ function buildLightTokens() {
     const content = readWorkingTree(relPath);
     if (!content) continue;
     for (const { selector, body } of extractRules(content)) {
-      if (selector !== ':root') continue; // only the plain light block
+      // Only the plain light block. Prompt 107's :root[data-surface="app"]
+      // (Notebook, signed-in routes only) and the [data-direction="workbench"]
+      // blocks are intentional design changes, so they're skipped on
+      // purpose; the plain :root block they sit on top of is what public
+      // pages read, and this check keeps holding it to its pre-102 values.
+      if (selector !== ':root') continue;
       for (const [prop, value] of parseDeclarations(body)) {
         if (prop.startsWith('--')) tokens.set(prop, value);
       }

@@ -137,9 +137,25 @@ function buildCollabCardData(hiveCategoryKey, hive, hiveRoles, collabDetails) {
     const openRolesCount = openRolesForGate.length;
     const totalOpen = hiveRoles.reduce((sum, r) => (r.status === 'open' ? sum + Math.max(0, r.slots - r.filled) : sum), 0);
     const basics = { project_stage: hive.project_stage, commitment: hive.commitment, compensation: hive.compensation };
+    // Design B (Prompt 109): the skills the open roles ask for, for the
+    // "Skills needed" row on Hive cards. Owner-entered free text from
+    // hive_roles.skills, de-duplicated case-insensitively, capped at 6.
+    // Open roles only — a closed or full role isn't asking for anyone.
+    const seenSkills = new Set();
+    const skillsNeeded = [];
+    for (const r of openRolesForGate) {
+      for (const raw of Array.isArray(r.skills) ? r.skills : []) {
+        const skill = String(raw).trim();
+        const key = skill.toLowerCase();
+        if (!skill || seenSkills.has(key)) continue;
+        seenSkills.add(key);
+        skillsNeeded.push(skill);
+      }
+    }
     return {
       bestRole,
       openRoles, openRolesCount, totalOpen,
+      skillsNeeded: skillsNeeded.slice(0, 6), skillsNeededCount: skillsNeeded.length,
       stage: hive.project_stage, commitment: hive.commitment, compensation: hive.compensation,
       labels: buildCollabLabels(PROJECT_CATEGORY, basics, []),
     };
@@ -746,6 +762,13 @@ export const getSuggestions = async (req, res) => {
         hive_name:     hive.hive_name,
         hive_code:     hive.hive_code,
         category_name: hive.category_name,
+        // Design B (Prompt 109): the same presentation fields matchHives
+        // already returns (it spreads h.*), so "Might suit you" cards can
+        // show the owner's cover, logo and description. Only discoverable,
+        // active Hives reach this list (see the WHERE clause above).
+        description:   hive.description,
+        banner_url:    hive.banner_url,
+        logo_url:      hive.logo_url,
         tags:          hive.tags,
         member_count:  Number(hive.member_count),
         location:      hive.location,

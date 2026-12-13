@@ -1397,3 +1397,72 @@
 
 /* Prompt 87: personal post character count. */
 .cpm-counter { margin-top: 4px; text-align: right; font: 400 11.5px 'DM Sans', sans-serif; color: var(--th-muted); }
+
+/* ── Design C (Prompt 110): feed posts ──────────────────────────────────────
+   Each Hive post carries its Hive's data-direction (PostCard.jsx), so these
+   rules read Notebook/Workshop tokens by default and Workbench Light/Dark
+   tokens on Professional / Project posts. Token-only, like the rest. */
+
+/* Editorial headline: serif in Notebook/Workshop, sans in Workbench
+   (--th-font-display). Ordinary posts stay content-led — body untouched. */
+.th-feed .post-card .post-headline,
+.post-card[data-direction] .post-headline {
+  font-family: var(--th-font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.005em;
+  color: var(--th-text);
+  margin-bottom: 6px;
+}
+.th-feed [data-direction="workbench"].post-card .post-headline,
+[data-direction="workbench"].post-card .post-headline {
+  font-size: 1.05rem;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+
+/* Event / memory label: a quiet gold tag with a real icon. */
+.post-card .post-event-badge { gap: 5px; color: var(--th-gold); font-weight: 600; }
+.post-card .post-event-badge svg { flex-shrink: 0; }
+
+/* Event details: one structured panel — date and place with matching icons,
+   gold icon accents, the site's raised surface. */
+.th-feed .post-card .post-event-meta,
+.post-card[data-direction] .post-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  border-radius: 10px;
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
+  color: var(--th-text);
+  font: 500 12.5px/1.4 'DM Sans', sans-serif;
+}
+.post-card .post-event-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.post-card .post-event-meta svg { color: var(--th-gold); flex-shrink: 0; }
+[data-direction="workbench"].post-card .post-event-meta { border-radius: 6px; }
+
+/* Header row under the author: category label and, for a Hive you don't
+   follow, a compact Follow chip — instead of a full-width gold button. */
+.th-post-tagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.th-post-tagrow .th-post-category { margin-top: 0; }
+.th-follow-chip {
+  font: 600 11px/1 'DM Sans', sans-serif;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--th-gold);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 55%, transparent);
+  transition: background var(--transition), color var(--transition);
+}
+.th-follow-chip:hover { background: var(--th-hover); }
+.th-follow-chip[aria-pressed="true"] { color: var(--th-muted); border-color: var(--th-border); }
+.th-follow-chip:disabled { opacity: .6; cursor: not-allowed; }
+[data-direction="workbench"] .th-follow-chip { border-radius: 6px; }
+
+/* Workbench posts: structured and slightly tighter, same controls. */
+.th-feed [data-direction="workbench"].post-card { border-radius: 10px; }

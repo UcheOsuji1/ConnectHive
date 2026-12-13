@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import HoneycombBg from './HoneycombBg.jsx';
 import StarterHiveBadge from './StarterHiveBadge.jsx';
 import HiveInviteModal from './HiveInviteModal.jsx';
+import { hiveDirection } from '../lib/designDirection.js';
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -123,6 +124,7 @@ export default function HiveCard({ hive, index = 0 }) {
     <article
       ref={ref}
       className={`hc${reduced ? '' : ' hc--anim'}${unfolded ? ' hc--done' : ''}`}
+      data-direction={hiveDirection(hive.category_name)}
       style={{ '--i': index }}
       onAnimationEnd={e => { if (e.animationName === 'hc-unfold') setUnfolded(true); }}
     >

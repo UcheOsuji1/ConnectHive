@@ -5,6 +5,7 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { api } from '../lib/api.js';
 import StarterHiveBadge from '../components/StarterHiveBadge.jsx';
+import { hiveDirection } from '../lib/designDirection.js';
 import '../styles/search.css';
 
 function initials(name) {
@@ -111,7 +112,7 @@ export default function SearchResultsPage() {
                   const members = Number(h.member_count ?? 0);
                   return (
                     <li key={h.hive_id}>
-                      <Link to={`/hive/${h.hive_id}`} className="sr-card">
+                      <Link to={`/hive/${h.hive_id}`} className="sr-card" data-direction={hiveDirection(h.category_name)}>
                         <span className="sr-thumb" aria-hidden="true">
                           {(h.logo_url || h.banner_url)
                             ? <img src={h.logo_url || h.banner_url} alt="" />

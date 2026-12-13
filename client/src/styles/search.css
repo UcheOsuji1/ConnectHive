@@ -240,3 +240,8 @@
   .sr-code { display: none; }
   .sr-submit { flex: 1; }
 }
+
+/* Design B (Prompt 109): Professional / Project Hive results keep their
+   Workbench identity — the attribute swaps in the Workbench tokens; this
+   only tightens the shape to match the denser Workbench cards. */
+.sr-card[data-direction="workbench"] { border-radius: 10px; border-color: var(--th-border); }

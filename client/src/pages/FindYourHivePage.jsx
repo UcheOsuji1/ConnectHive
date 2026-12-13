@@ -8,6 +8,8 @@ import StarterHiveBadge from '../components/StarterHiveBadge.jsx';
 import DistanceSlider, { distanceLabel } from '../components/DistanceSlider.jsx';
 import '../styles/hive-discovery.css';
 import '../styles/find-your-hive.css';
+import { HiveCardCover, HiveCollabPreview } from '../components/hive-card/HiveCardParts.jsx';
+import { hiveDirection } from '../lib/designDirection.js';
 import socialGroupsPhoto from '../assets/categories/social-groups.jpg';
 import professionalPhoto from '../assets/categories/professional.jpg';
 import travelBuddiesPhoto from '../assets/categories/travel-buddies.jpg';
@@ -394,8 +396,12 @@ function CreateHiveCard({ navigate }) {
 
 // ── Might suit you ───────────────────────────────────────────────────────────
 function SuggestCard({ hive, navigate }) {
+  // Design B: same card family as Hive Discovery — cover, editorial name,
+  // restrained category label, real metadata, Workbench previews for
+  // Project/Professional Hives, one gold action.
   return (
-    <div className="hmd-card fyh-suggest-card">
+    <div className="hmd-card thc fyh-suggest-card" data-direction={hiveDirection(hive.category_name)}>
+      <HiveCardCover hive={hive} score={hive.match_score} />
       <div className="hmd-card-head">
         <div className="hmd-card-title-row">
           <span className="hmd-hive-name">{hive.hive_name}</span>
@@ -403,22 +409,27 @@ function SuggestCard({ hive, navigate }) {
           <StarterHiveBadge hive={hive} />
           <GenderBadge policy={hive.gender_policy} />
         </div>
-        <span className="hmd-score-pill">{hive.match_score}% Match</span>
       </div>
+      {hive.description && <p className="hmd-description">{hive.description}</p>}
       <div className="hmd-stats">
         <span className="hmd-stat">
           {hive.is_seed && Number(hive.member_count) === 0
             ? 'Be one of the first to join'
             : `${hive.member_count} member${hive.member_count === 1 ? '' : 's'}`}
         </span>
-        {hive.location && (
+        {hive.location_type === 'online' ? (
+          <span className="hmd-stat">Online</span>
+        ) : hive.location && (
           <span className="hmd-stat">
             {hive.location}{hive.distance_miles != null ? ` · ${hive.distance_miles} mi away` : ''}
           </span>
         )}
       </div>
       {hive.reasons?.[0] && <div className="why">{hive.reasons[0]}</div>}
-      {Array.isArray(hive.tags) && hive.tags.length > 0 && (
+      <HiveCollabPreview collab={hive.collab} compact />
+      {/* Tags only when there are no Workbench previews — a Project Hive's
+          skills already say what its tags would, and the card stays light. */}
+      {!hive.collab && Array.isArray(hive.tags) && hive.tags.length > 0 && (
         <div className="hmd-tags">
           {hive.tags.slice(0, 3).map((t, i) => <span key={i} className="hmd-tag">{t}</span>)}
         </div>
