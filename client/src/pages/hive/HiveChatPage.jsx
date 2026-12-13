@@ -219,7 +219,10 @@ function chatPreviewText(chat) {
   return chat.last_text.length > 48 ? `${chat.last_text.slice(0, 48)}…` : chat.last_text;
 }
 
-function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChannels, onSelect, onAddRoom, canManage, open }) {
+function RoomsRail({
+  channels, activity, chats = [], activeChannelId, unreadChannels, onSelect, onAddRoom, canManage, open,
+  members = [], presenceData = [],
+}) {
   const [filter, setFilter] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef(null);
@@ -233,6 +236,12 @@ function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChan
     if (!sections.has(section)) sections.set(section, []);
     sections.get(section).push(room);
   }
+
+  // Same statusMap/count pattern ContextRail already uses — no new presence
+  // tracking, just reusing the state the parent page already maintains.
+  const statusMap = Object.fromEntries((presenceData ?? []).map(p => [p.user_id, p.status]));
+  const onlineCount = [...new Map((members ?? []).map(m => [m.user_id, m])).values()]
+    .filter(m => statusMap[m.user_id]).length;
 
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
 
@@ -350,6 +359,10 @@ function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChan
         </>
       )}
 
+      <div className="hc-rooms-rail-footer">
+        <span className="hc-rooms-rail-footer-dot" aria-hidden="true" style={{ background: presenceColor('online') }} />
+        {onlineCount} member{onlineCount === 1 ? '' : 's'} online
+      </div>
     </aside>
   );
 }
@@ -2524,6 +2537,8 @@ export default function HiveChatPage() {
         onAddRoom={() => { setShowCreateChannel(true); setShowRooms(false); }}
         canManage={canManageChannels}
         open={showRooms}
+        members={members}
+        presenceData={presenceData}
       />
 
       {/* Center */}

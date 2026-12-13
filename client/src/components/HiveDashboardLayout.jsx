@@ -95,6 +95,16 @@ function HexTile({ categoryName, size = 36, logoUrl = null }) {
   );
 }
 
+// Update 1: automatic category-aware theme direction — Professional
+// Networking / Project Collaboration Hives render in the cooler, compact
+// Workbench direction; every other category (and the loading/not-found
+// states, which have no catConfig yet) falls back to the default
+// Notebook/Workshop pairing. See globals.css's
+// .hdl-wrapper[data-direction="workbench"] block.
+function getDesignDirection(catConfig) {
+  return catConfig?.designDirection === 'workbench' ? 'workbench' : 'notebook';
+}
+
 function RoleBadge({ role }) {
   if (!role) return null;
   const cls = { owner: 'hdl-badge-owner', admin: 'hdl-badge-admin', member: 'hdl-badge-member' }[role] ?? '';
@@ -232,6 +242,7 @@ function HiveSidebar({
   const sentence = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const metaLines = [
     hive.category_name && { icon: 'category', text: hive.category_name },
+    hive.member_count != null && { icon: 'members', text: `${hive.member_count} member${hive.member_count === 1 ? '' : 's'}` },
     hive.location      && { icon: 'pin',      text: hive.location },
     hive.location_type && { icon: 'globe',    text: sentence(hive.location_type) },
   ].filter(Boolean);
@@ -247,7 +258,7 @@ function HiveSidebar({
         <div className="hdl-ident-coverwrap">
           <div
             className={`hdl-ident-cover${hive.banner_url ? '' : ' hdl-ident-cover--fallback'}`}
-            style={hive.banner_url ? { backgroundImage: `url(${hive.banner_url})` } : undefined}
+            style={hive.banner_url ? { backgroundImage: `linear-gradient(0deg, var(--th-nav), transparent 70%), url(${hive.banner_url})` } : undefined}
           >
             {isOwner && (
               <button type="button" className="hdl-ident-edit" disabled={uploading !== null}
@@ -1040,7 +1051,7 @@ export default function HiveDashboardLayout() {
         />
       )}
 
-      <div className="hdl-wrapper">
+      <div className="hdl-wrapper" data-direction={getDesignDirection(catConfig)}>
 
         {/* Breadcrumb */}
         <div className="hdl-crumb">

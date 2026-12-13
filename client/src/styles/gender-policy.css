@@ -49,5 +49,9 @@ h1 .gp-badge, .hab-hero-title .gp-badge { font-size: 12px; transform: translateY
 .dhp-notfor { width: auto; }
 .hmd-cta .gp-notfor { width: 100%; }
 /* On the Hive page's dark header the dark pill disappears: invert it. */
-/* dm-fixed: badge-on-dark-surface override for always-dark branded chrome (hive.css .hive-dark-card/.dhp-header-top, hive-dashboard-layout.css .hdl-ident/-name) — same unconverted #17120a/#241a08 photo-branding family as those components, and .dhp-header-top is itself pre-approved to stay literal, so the whole grouped rule is left alone. */
-.hive-dark-card .gp-badge, .dhp-header-top .gp-badge, .hdl-ident .gp-badge, .hdl-ident-name .gp-badge { background: #f3ecdd; color: #2a2420; }
+/* dm-fixed: badge-on-dark-surface override for always-dark branded chrome (hive.css .hive-dark-card/.dhp-header-top) — same unconverted #17120a/#241a08 photo-branding family as those components, and .dhp-header-top is itself pre-approved to stay literal, so this grouped rule is left alone. */
+.hive-dark-card .gp-badge, .dhp-header-top .gp-badge { background: #f3ecdd; color: #2a2420; }
+/* Update 1: .hdl-ident is no longer fixed-dark chrome — it follows the
+   rail's own theme-aware tokens now, so its badge needs a token-based
+   pairing instead of the literal light-pill override above. */
+.hdl-ident .gp-badge, .hdl-ident-name .gp-badge { background: var(--th-chip-bg); color: var(--th-text); }
