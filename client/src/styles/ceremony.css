@@ -125,7 +125,7 @@
 }
 
 .wt-headline {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 2.1rem;
   font-weight: 600;
   color: var(--th-text);
@@ -227,7 +227,7 @@
 }
 
 .wt-mc-name {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 1.08rem;
   font-weight: 600;
   color: #f3ecdd; /* dm-fixed: membership card, see note above */
@@ -308,7 +308,7 @@
   position: absolute;
   top: 6px;
   left: 12px;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 4.5rem;
   line-height: 0.65;
   color: var(--th-gold-fill);
@@ -319,7 +319,7 @@
 }
 
 .wt-owner-quote {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 0.95rem;
   font-style: italic;
   color: var(--th-text);

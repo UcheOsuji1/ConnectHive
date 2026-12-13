@@ -16,7 +16,7 @@
 }
 .ars-sheet:focus { outline: none; }
 .ars-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
-.ars-title { font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 500; margin: 0; line-height: 1.2; }
+.ars-title { font-family: var(--th-font-display); font-size: 24px; font-weight: 500; margin: 0; line-height: 1.2; }
 .ars-close {
   width: 36px; height: 36px; border-radius: 50%;
   border: 0.5px solid var(--th-border); background: var(--th-card);
@@ -43,7 +43,7 @@
 .ars-radio i { width: 9px; height: 9px; border-radius: 50%; background: var(--th-gold-fill); display: block; }
 .ars-pick-main { flex: 1; min-width: 0; }
 .ars-pick-title {
-  font-family: 'Cormorant Garamond', serif; font-size: 17px; font-weight: 600; line-height: 1.2;
+  font-family: var(--th-font-display); font-size: 17px; font-weight: 600; line-height: 1.2;
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 .ars-pick-meta { font-size: 11.5px; color: var(--th-muted); margin-top: 3px; display: block; }

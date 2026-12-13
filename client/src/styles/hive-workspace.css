@@ -1023,7 +1023,7 @@
 .hw-wb-text { flex: 1; min-width: 0; }
 
 .hw-wb-headline {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 1.05rem;
   font-weight: 600;
   color: #f3ecdd; /* dm-fixed: light headline text pinned on the always-dark welcome banner, same scrim-text reasoning as hive-members.css hero text */

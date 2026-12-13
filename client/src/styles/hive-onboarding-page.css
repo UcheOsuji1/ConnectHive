@@ -502,7 +502,7 @@
 }
 .hop-preview-crest { max-width: 160px; }
 .hop-preview-heading {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--hop-charcoal);

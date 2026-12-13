@@ -298,8 +298,15 @@ function resolveColorMix(value) {
   return out;
 }
 
+// Design D (Prompt 111): Hive headings moved from a literal Cormorant stack
+// to var(--th-font-display), which resolves in light mode to the same
+// Cormorant face with Georgia as an extra fallback. Collapse every
+// Cormorant stack to one form so that swap isn't reported as a change —
+// only the fallback list differs, never the face on screen. Narrow on
+// purpose: any other font change still compares as before.
+const CORMORANT_STACK_RE = /'Cormorant Garamond'(?:\s*,\s*(?:Georgia|serif|'Times New Roman'))*/g;
 function resolveLight(value, tokens) {
-  return resolveColorMix(resolveVars(value, tokens));
+  return resolveColorMix(resolveVars(value, tokens)).replace(CORMORANT_STACK_RE, "'Cormorant Garamond'");
 }
 
 // Extracts every color-looking substring from a (possibly shorthand) value,

@@ -3,7 +3,7 @@
 .thub-page { display: flex; flex-direction: column; gap: 20px; }
 .thub-head { display: flex; flex-direction: column; gap: 4px; }
 .thub-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0;
 }
 .thub-sub { font-family: 'DM Sans', sans-serif; font-size: 0.84rem; color: var(--hdl-muted); margin: 0; }

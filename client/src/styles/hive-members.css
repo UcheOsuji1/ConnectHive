@@ -188,7 +188,7 @@
 /* ── Section headers ────────────────────────────────────────────────────── */
 .hmv2-section { display: flex; flex-direction: column; gap: 12px; }
 .hmv2-section-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--th-text);

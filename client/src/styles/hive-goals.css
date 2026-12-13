@@ -3,14 +3,14 @@
 .gl-page { display: flex; flex-direction: column; gap: 18px; }
 .gl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .gl-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0;
 }
 .gl-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .gl-empty { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--hdl-muted); }
 .gl-skel { height: 160px; border-radius: 12px; background: var(--hdl-ivory); }
 .gl-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--th-danger); margin: 0; }
-.gl-section-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; color: var(--hdl-ink); margin: 8px 0 0; }
+.gl-section-title { font-family: var(--th-font-display); font-size: 1.1rem; color: var(--hdl-ink); margin: 8px 0 0; }
 
 .gl-btn-gold {
   background: var(--hdl-gold); color: var(--th-on-gold); border: none; border-radius: 100px;
@@ -38,7 +38,7 @@
 .gl-card--done { border-color: var(--hdl-gold); }
 .gl-card--archived { opacity: 0.65; }
 .gl-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.gl-card-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; color: var(--hdl-ink); margin: 0; }
+.gl-card-title { font-family: var(--th-font-display); font-size: 1.1rem; color: var(--hdl-ink); margin: 0; }
 .gl-star { font-size: 0.85em; }
 .gl-card-desc { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .gl-card-actions { display: flex; gap: 10px; flex-shrink: 0; }
@@ -63,7 +63,7 @@
   max-height: 85vh; overflow-y: auto; padding: 0;
 }
 .gl-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--hdl-border2); }
-.gl-modal-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.2rem; margin: 0; color: var(--hdl-ink); }
+.gl-modal-title { font-family: var(--th-font-display); font-size: 1.2rem; margin: 0; color: var(--hdl-ink); }
 .gl-modal-x { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--hdl-muted); min-height: 44px; min-width: 44px; }
 .gl-form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
 .gl-field { display: flex; flex-direction: column; gap: 5px; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-ink); font-weight: 600; }

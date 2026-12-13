@@ -2,7 +2,7 @@
 
 .cc-page { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }
 .cc-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0;
 }
 .cc-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
@@ -13,7 +13,7 @@
   background: var(--hdl-surface); border: 1px solid var(--hdl-border2); border-radius: 12px;
   padding: 16px; display: flex; flex-direction: column; gap: 12px;
 }
-.cc-card-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
+.cc-card-title { font-family: var(--th-font-display); font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
 .cc-card-desc { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 
 .cc-optin-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }

@@ -57,8 +57,21 @@
 /* Prompt 108 (Design A2): Workbench Hives get a cool charcoal no-photo
    hero instead of the warm dark-to-gold one. Only the fallback art changes;
    an owner's cover photo and the scrim over it are untouched. */
-[data-direction="workbench"] :is(.hh-hero--fallback, .hab-hero--fallback, .hmf-hero--fallback, .hmv2-hero--fallback, .plans-hero--nocover) {
+[data-direction="workbench"] :is(.hh-hero--fallback, .hab-hero--fallback, .hmf-hero--fallback, .hmv2-hero--fallback, .plans-hero--nocover, .hh-plan-cover--fallback, .plans-card-cover--nocover) {
   background-image: linear-gradient(135deg, #14171a 0%, #23282d 55%, #ad853b 190%); /* dm-fixed: Workbench no-photo hero art, fixed in both themes like the default one */
+}
+/* Design D (Prompt 111): the rest of the Workbench placeholder family —
+   the dark base behind each hero photo while it loads, the About page's
+   photo-less cards and a plan's no-cover hero. Owner photos are set inline
+   (style={{ backgroundImage }}), so they still win over these. */
+[data-direction="workbench"] :is(.hh-hero, .hab-hero, .hmv2-hero, .hmf-hero) {
+  background-color: #1a1d20; /* dm-fixed: Workbench hero backdrop, the cool counterpart of #241a08 */
+}
+[data-direction="workbench"] .hab-card--photo-fallback {
+  background-image: linear-gradient(135deg, #14171a 0%, #23282d 100%); /* dm-fixed: Workbench photo-placeholder gradient */
+}
+[data-direction="workbench"] .pd-hero--nocover {
+  background-image: linear-gradient(135deg, #23282d, #14171a); /* dm-fixed: Workbench plan hero without a cover photo */
 }
 
 /* ── Outer wrapper ────────────────────────────────────────────────────────── */
@@ -183,7 +196,7 @@
 }
 
 .hdl-ident-name {
-  font-family: var(--th-font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--th-font-display, var(--th-font-display));
   font-size: 1.45rem; font-weight: 600; line-height: 1.15;
   color: var(--th-text); margin: 0 0 9px;
   padding: 0 16px;
@@ -497,7 +510,7 @@
   gap: 12px;
 }
 .hdl-ob-block-icon  { font-size: 2.5rem; }
-.hdl-ob-block-title { font-size: 1.2rem; font-weight: 700; color: var(--hdl-ink); font-family: 'Cormorant Garamond', Georgia, serif; }
+.hdl-ob-block-title { font-size: 1.2rem; font-weight: 700; color: var(--hdl-ink); font-family: var(--th-font-display); }
 .hdl-ob-block-sub   { font-size: 0.88rem; color: var(--hdl-muted); max-width: 380px; line-height: 1.55; margin-bottom: 8px; }
 
 /* ── Onboarding gate banner ──────────────────────────────────────────────── */
@@ -559,7 +572,7 @@
   min-height: 50vh;
 }
 .hdl-soon-icon  { font-size: 3rem; margin-bottom: 20px; }
-.hdl-soon-title { font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0 0 10px; font-family: 'Cormorant Garamond', Georgia, serif; }
+.hdl-soon-title { font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0 0 10px; font-family: var(--th-font-display); }
 .hdl-soon-sub   { font-size: 0.88rem; color: var(--hdl-muted); margin: 0; max-width: 360px; }
 
 /* ── Responsive ──────────────────────────────────────────────────────────── */
