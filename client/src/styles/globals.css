@@ -116,6 +116,10 @@
   /* Prompt 102d: vivid amber "incomplete member" warning accent
      (hive-workspace.css) — closest 2-token mix missed tolerance by 1. */
   --th-warning:#d97706; --th-warning-text:#b45309;
+  /* Update 1: Hive workspace heading font — serif in the default
+     Notebook/Workshop direction, swapped to sans in Workbench (see the
+     override block below). */
+  --th-font-display:'Cormorant Garamond', Georgia, serif;
 }
 :root[data-theme="dark"] {
   --th-bg:#0d0d0d; --th-card:#1c1a18; --th-raised:#25211d; --th-text:#f8f4ea; --th-muted:#b8b0a3; --th-border:#51412b; --th-gold:#f0c66b; --th-highlight:#c9a24a; --th-shadow:0 8px 28px #0003;
@@ -157,6 +161,35 @@
   --th-dark-surface:#1c1a18;
   --th-invert-fill:#2a2420; --th-on-invert-fill:#1e1b18; --th-on-invert-fill-muted:#8a7d5e;
   --th-warning:#fbbf24; --th-warning-text:#fcd34d;
+  --th-font-display:'Cormorant Garamond', Georgia, serif;
+}
+
+/* Update 1: Workbench direction — Professional Networking / Project
+   Collaboration Hives only. Scoped to .hdl-wrapper[data-direction=workbench]
+   (set from categoryConfig's designDirection in HiveDashboardLayout.jsx),
+   never on :root/documentElement, so general/marketing pages and every
+   other Hive category keep the default Notebook/Workshop palette above
+   untouched. The dark variant needs the extra html[data-theme="dark"]
+   ancestor selector because data-theme lives on <html> while data-direction
+   lives on the nested .hdl-wrapper. */
+.hdl-wrapper[data-direction="workbench"] {
+  --th-bg:color-mix(in srgb, var(--th-bg) 88%, #e7ebee);
+  --th-card:color-mix(in srgb, var(--th-card) 92%, #eef1f3);
+  --th-raised:color-mix(in srgb, var(--th-raised) 85%, #e3e7ea);
+  --th-nav:color-mix(in srgb, var(--th-raised) 90%, #dfe4e8);
+  --th-border:color-mix(in srgb, var(--th-border) 70%, #b9c2c9);
+  --th-hover:color-mix(in srgb, var(--th-hover) 60%, #cfd6db);
+  --th-gold:color-mix(in srgb, var(--th-gold) 72%, var(--th-muted));
+  --th-highlight:color-mix(in srgb, var(--th-highlight) 65%, var(--th-muted));
+  --th-font-display:'DM Sans', system-ui, sans-serif;
+}
+html[data-theme="dark"] .hdl-wrapper[data-direction="workbench"] {
+  --th-bg:color-mix(in srgb, var(--th-bg) 85%, #1b2024);
+  --th-card:color-mix(in srgb, var(--th-card) 90%, #202428);
+  --th-raised:color-mix(in srgb, var(--th-raised) 82%, #26292d);
+  --th-nav:color-mix(in srgb, var(--th-raised) 88%, #202326);
+  --th-border:color-mix(in srgb, var(--th-border) 65%, #3a3e42);
+  --th-hover:color-mix(in srgb, var(--th-hover) 55%, #2d3135);
 }
 
 /* Prompt 102: Navbar and NotificationBell render on every signed-in page,

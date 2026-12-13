@@ -12,7 +12,7 @@
   padding: 2px 12px 10px;
 }
 .hc-rooms-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display, 'Cormorant Garamond', Georgia, serif);
   font-size: 1.5rem; font-weight: 600; color: var(--th-text);
   margin: 0; flex: 1; line-height: 1.1;
 }
@@ -59,6 +59,32 @@
 .hc-room-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hc-room-unread {
   width: 7px; height: 7px; border-radius: 50%; background: var(--th-gold-fill); flex-shrink: 0;
+}
+
+/* Update 1: icon consistency across the three room-icon kinds (dedicated
+   room glyph, free-form emoji, lock icon). */
+.hc-room-item svg, .hc-room-item > span[aria-hidden] { flex-shrink: 0; opacity: .85; }
+.hc-room-item--active svg, .hc-room-item--active > span[aria-hidden] { opacity: 1; }
+
+/* Update 1: unobtrusive online-member indicator, bottom-anchored like
+   Manage Hive in the Hive Nav sidebar — .hc-rooms-rail is already a flex
+   column with overflow-y: auto (hive-chat.css), so margin-top: auto pushes
+   this to the bottom instead of needing a second scroll container. */
+.hc-rooms-rail-footer {
+  margin-top: auto;
+  padding: 10px 14px 2px;
+  font-size: .72rem;
+  color: var(--th-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--th-border);
+}
+.hc-rooms-rail-footer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 /* ── Chats section — private pair chats (Prompt 64 Part 1) ─────────────────── */

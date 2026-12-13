@@ -24,6 +24,11 @@
 // decision 6) — owners/admins-only vs members-can-suggest, and owner-approves
 // vs the-Hive-votes. An existing Hive never changes; this only sets the
 // defaults createHive writes for a brand new one.
+// `designDirection` (Update 1): which visual "direction" the Hive workspace
+// (Hive Nav + Rooms sidebars) renders in — see globals.css's
+// `.hdl-wrapper[data-direction="workbench"]` block. Absence means the
+// default Notebook/Workshop pairing; only Professional Networking and
+// Project Collaboration get the cooler, compact Workbench treatment.
 export const CATEGORY_CONFIG = {
   'Social Groups': {
     defaultRooms: ['general', 'weekend-plans', 'food-spots', 'random'],
@@ -41,6 +46,7 @@ export const CATEGORY_CONFIG = {
     labels: { nextPlan: 'Next Session', goal: 'Networking Goal' },
     railModule: 'opportunities',
     planRules: { plan_proposers: 'members', plan_approval: 'owner' },
+    designDirection: 'workbench',
   },
   'Travel Buddies': {
     defaultRooms: ['general', 'trip-planning', 'destinations', 'food', 'photos'],
@@ -55,6 +61,7 @@ export const CATEGORY_CONFIG = {
     labels: { nextPlan: 'Next Milestone', goal: 'Project Goal' },
     railModule: 'recentFiles',
     planRules: { plan_proposers: 'members', plan_approval: 'owner' },
+    designDirection: 'workbench',
   },
   'Event Buddies': {
     defaultRooms: ['general', 'upcoming-events', 'meetup-plans', 'rides'],

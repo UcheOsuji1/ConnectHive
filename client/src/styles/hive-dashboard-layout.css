@@ -1,4 +1,9 @@
 /* ── HDL tokens (extend global palette) ───────────────────────────────────── */
+/* Update 1: the identity rail used to be fixed dark charcoal in both themes
+   (Prompt 102's "pre-approved always-dark chrome" — see the dm-fixed
+   comments throughout this file, most now removed). It is now a real
+   --th-* alias layer, so the rail follows the user's light/dark choice and
+   the .hdl-wrapper[data-direction="workbench"] override in globals.css. */
 :root {
   --hdl-nav-h:      72px;      /* matches globals.css --nav-h */
   --hdl-sidebar-w:  220px;
@@ -8,19 +13,13 @@
   --hdl-surface:    #fffdf8;
   --hdl-border:     rgba(140, 127, 108, 0.25);
   --hdl-border2:    #e9dfcf;
-  --hdl-charcoal:   #17120a;
-  --hdl-gold:       #c49a28;
-  --hdl-gold-dim:   rgba(196, 154, 40, 0.18);
+  --hdl-charcoal:   var(--th-nav);
+  --hdl-gold:       var(--th-gold-fill);
+  --hdl-gold-dim:   color-mix(in srgb, var(--th-gold-fill) 18%, transparent);
   --hdl-muted:      #7a6e5e;
   --hdl-muted2:     #685e54;
   --hdl-ink:        #2d2416;
 }
-/* Prompt 102: every token above except --hdl-charcoal/--hdl-gold/--hdl-gold-dim
-   is "page chrome" — the identity rail stays its own fixed dark charcoal in
-   both modes (same reasoning as the Navbar/CreatePostModal dark chrome), so
-   its own gold accent (tuned for sitting on that charcoal) is untouched too.
-   Everything else repoints to the shared --th-* tokens in dark mode only, so
-   light mode's own values (left alone above) can't drift. */
 :root[data-theme="dark"] {
   --hdl-bg:      var(--th-bg);
   --hdl-ivory:   var(--th-bg);
@@ -86,47 +85,51 @@
 }
 
 /* ── Identity block ──────────────────────────────────────────────────────── */
-.hdl-ident { padding: 16px 16px 4px; position: relative; z-index: 1; }
+.hdl-ident { padding: 0 0 4px; position: relative; z-index: 1; }
 
 .hdl-ident-coverwrap { position: relative; margin-bottom: 26px; }
 
+/* Update 1: full-width fading cover (was a small inset banner with side
+   padding and a border-radius) — padding now lives on the text block below
+   instead of the whole .hdl-ident wrapper. */
 .hdl-ident-cover {
-  height: 130px;
-  border-radius: 12px;
+  height: 160px;
   background-size: cover;
   background-position: center;
-  background-color: #241a08; /* dm-fixed: rail chrome — cover placeholder on the fixed charcoal identity rail, stays dark in both themes */
+  background-color: var(--th-raised);
   position: relative;
+  mask-image: linear-gradient(to bottom, #000 60%, transparent); /* dm-fixed: mask alpha stop, not a displayed color */
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); /* dm-fixed: mask alpha stop, not a displayed color */
 }
-.hdl-ident-cover--fallback { /* dm-fixed: rail chrome — no-photo cover art is a fixed dark-to-gold gradient in both themes */
-  background-image: linear-gradient(135deg, #17120a 0%, #2d200a 55%, #c49a28 190%);
+.hdl-ident-cover--fallback {
+  background-image: linear-gradient(135deg, var(--th-nav) 0%, color-mix(in srgb, var(--th-nav) 55%, var(--th-gold-fill)) 55%, var(--th-gold-fill) 190%);
 }
 
-.hdl-ident-edit { /* dm-fixed: rail chrome — edit button sits on the cover photo/fixed charcoal rail, stays constant in both themes */
+.hdl-ident-edit {
   position: absolute; top: 8px; right: 8px;
   width: 28px; height: 28px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  border: 1px solid rgba(255,255,255,.28); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  background: rgba(23,18,10,.62); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  color: #f3ead5; cursor: pointer; padding: 0; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  border: 1px solid color-mix(in srgb, var(--th-text) 28%, transparent);
+  background: color-mix(in srgb, var(--th-nav) 62%, transparent);
+  color: var(--th-text); cursor: pointer; padding: 0;
   backdrop-filter: blur(3px);
 }
-.hdl-ident-edit:hover:not(:disabled) { background: rgba(23,18,10,.85); border-color: var(--hdl-gold); } /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+.hdl-ident-edit:hover:not(:disabled) { background: color-mix(in srgb, var(--th-nav) 85%, transparent); border-color: var(--hdl-gold); }
 .hdl-ident-edit:disabled { opacity: .6; cursor: default; }
 .hdl-ident-edit:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
-.hdl-ident-edit-wait { /* dm-fixed: rail chrome — spinner on the fixed charcoal rail, stays constant in both themes */
+.hdl-ident-edit-wait {
   width: 12px; height: 12px; border-radius: 50%;
-  border: 2px solid rgba(243,234,213,.35); border-top-color: #f3ead5; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  border: 2px solid color-mix(in srgb, var(--th-text) 35%, transparent); border-top-color: var(--th-text);
   animation: hdl-spin .8s linear infinite;
 }
 @keyframes hdl-spin { to { transform: rotate(360deg); } }
 
 /* Crest overlaps the cover's bottom-left corner, as in the concept. */
-.hdl-ident-crest { /* dm-fixed: rail chrome — crest frame on the fixed charcoal rail, stays constant in both themes */
-  position: absolute; left: 10px; bottom: -22px;
+.hdl-ident-crest {
+  position: absolute; left: 16px; bottom: -22px;
   width: 56px; height: 56px; border-radius: 14px;
-  background: #241a08; border: 2px solid rgba(196,154,40,.75); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: var(--th-raised); border: 2px solid color-mix(in srgb, var(--th-gold-fill) 75%, transparent);
   display: flex; align-items: center; justify-content: center;
   overflow: visible;
 }
@@ -135,44 +138,47 @@
 .hdl-ident-crest-img {
   width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block;
 }
-.hdl-ident-crest-edit { /* dm-fixed: rail chrome — gold badge + dark text, fixed in both themes like the gold-gradient buttons */
+.hdl-ident-crest-edit {
   position: absolute; right: -6px; bottom: -6px;
   width: 22px; height: 22px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: var(--hdl-gold); color: #17120a; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: var(--hdl-gold); color: var(--th-on-gold-fill);
   border: 2px solid var(--hdl-charcoal);
 }
 
-.hdl-ident-error { /* dm-fixed: rail chrome — error banner on the fixed charcoal rail, stays constant in both themes */
-  background: rgba(192,81,42,.18); border: 1px solid rgba(192,81,42,.4); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  color: #f0b9a4; border-radius: 8px; padding: 7px 9px; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  font-size: .72rem; margin-bottom: 10px;
+.hdl-ident-error { /* dm-fixed: upload-error banner stays a fixed translucent red in both themes, not tied to the rail's surface conversion */
+  background: rgba(192,81,42,.18); border: 1px solid rgba(192,81,42,.4);
+  color: #f0b9a4; border-radius: 8px; padding: 7px 9px; /* dm-fixed: fixed translucent red in both themes */
+  font-size: .72rem; margin: 0 16px 10px;
 }
 
-.hdl-ident-name { /* dm-fixed: rail chrome — ivory text on the fixed charcoal rail, stays constant in both themes */
-  font-family: 'Cormorant Garamond', Georgia, serif;
+.hdl-ident-name {
+  font-family: var(--th-font-display, 'Cormorant Garamond', Georgia, serif);
   font-size: 1.45rem; font-weight: 600; line-height: 1.15;
-  color: #f3ead5; margin: 0 0 9px; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: var(--th-text); margin: 0 0 9px;
+  padding: 0 16px;
+  overflow-wrap: anywhere;
 }
 
 .hdl-ident-meta { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
-.hdl-ident-meta-row { /* dm-fixed: rail chrome — muted ivory text on the fixed charcoal rail, stays constant in both themes */
+.hdl-ident-meta-row {
   display: flex; align-items: center; gap: 7px;
-  font-size: .76rem; color: rgba(212,198,168,.72); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  padding: 0 16px;
+  font-size: .76rem; color: var(--th-muted);
   font-family: 'DM Sans', system-ui, sans-serif;
 }
-.hdl-ident-meta-row svg { flex-shrink: 0; color: rgba(196,154,40,.85); } /* dm-fixed: rail chrome — fixed gold accent on the charcoal rail */
+.hdl-ident-meta-row svg { flex-shrink: 0; color: var(--hdl-gold); }
 .hdl-ident-meta-row span {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.hdl-ident-chips { /* dm-fixed: rail chrome — divider on the fixed charcoal rail, stays constant in both themes */
+.hdl-ident-chips {
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
-  padding-bottom: 14px; margin-bottom: 4px;
-  border-bottom: 1px solid rgba(255,255,255,.08); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  padding: 0 16px 14px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--hdl-border);
 }
 
-/* ── Role badge + Hive code, restyled for the dark rail ──────────────────── */
+/* ── Role badge + Hive code ────────────────────────────────────────────── */
 .hdl-role-badge {
   display: inline-flex; align-items: center;
   padding: 2px 8px; border-radius: 999px;
@@ -180,39 +186,40 @@
   text-transform: uppercase;
   font-family: 'DM Sans', system-ui, sans-serif;
 }
-.hdl-badge-owner  { background: var(--hdl-gold-dim); color: var(--hdl-gold); border: 1px solid rgba(196,154,40,.35); } /* dm-fixed: rail chrome — fixed gold badge on the charcoal rail */
-.hdl-badge-admin  { background: rgba(93,202,165,.15); color: #5dcaa5; border: 1px solid rgba(93,202,165,.3); } /* dm-fixed: rail chrome — fixed teal admin badge, matches hive-chat.css's admin-badge teal */
-.hdl-badge-member { background: rgba(255,255,255,.08); color: rgba(200,185,155,.75); border: 1px solid rgba(255,255,255,.12); } /* dm-fixed: rail chrome — fixed badge on the charcoal rail */
+.hdl-badge-owner  { background: var(--hdl-gold-dim); color: var(--hdl-gold); border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent); }
+.hdl-badge-admin  { background: rgba(93,202,165,.15); color: #5dcaa5; border: 1px solid rgba(93,202,165,.3); } /* dm-fixed: fixed teal admin badge, matches hive-chat.css's admin-badge teal, not part of the rail's dark/light surface */
+.hdl-badge-member { background: var(--th-hover); color: var(--th-muted); border: 1px solid var(--th-border); }
 
-.hdl-hive-code { /* dm-fixed: rail chrome — fixed gold chip on the charcoal rail */
+.hdl-hive-code {
   position: relative;
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 8px; border-radius: 999px;
-  background: rgba(196,154,40,.1); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  border: 1px solid rgba(196,154,40,.3); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 30%, transparent);
   color: var(--hdl-gold);
   font-size: .64rem; font-weight: 600; letter-spacing: .04em;
   font-family: 'DM Sans', system-ui, sans-serif;
   cursor: pointer;
 }
-.hdl-hive-code:hover { background: rgba(196,154,40,.2); border-color: rgba(196,154,40,.6); } /* dm-fixed: rail chrome */
+.hdl-hive-code:hover { background: color-mix(in srgb, var(--th-gold-fill) 20%, transparent); border-color: color-mix(in srgb, var(--th-gold-fill) 60%, transparent); }
 .hdl-hive-code:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 .hdl-hive-code svg { flex-shrink: 0; }
-.hdl-hive-code-copied { /* dm-fixed: rail chrome — fixed-dark "Copied" tooltip, stays constant in both themes */
+.hdl-hive-code-copied {
   position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%);
-  background: #17120a; color: #f3ead5; border: 1px solid rgba(255,255,255,.14); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: var(--th-card); color: var(--th-text); border: 1px solid var(--th-border);
   border-radius: 6px; padding: 3px 7px; font-size: .6rem; white-space: nowrap; z-index: 5;
+  box-shadow: var(--th-shadow);
 }
 
 /* ── Per-Hive notification preferences bell (Prompt 58) ──────────────────── */
 .hnp-wrap { position: relative; display: inline-flex; }
-.hnp-bell { /* dm-fixed: rail chrome — bell button on the charcoal rail, stays constant in both themes */
+.hnp-bell {
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; border-radius: 999px;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  color: rgba(212,198,168,.85); cursor: pointer; padding: 0; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: var(--th-hover); border: 1px solid var(--th-border);
+  color: var(--th-muted); cursor: pointer; padding: 0;
 }
-.hnp-bell:hover { background: rgba(255,255,255,.14); color: #fff; } /* dm-fixed: rail chrome */
+.hnp-bell:hover { background: color-mix(in srgb, var(--th-hover) 160%, transparent); color: var(--th-text); }
 .hnp-bell:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: 2px; }
 
 .hnp-panel {
@@ -241,12 +248,12 @@
 .hnp-hint { font-size: .68rem; color: var(--hdl-muted2); margin: 12px 0 0; line-height: 1.5; }
 
 /* Decorative tail — a heavily darkened cover instead of flat charcoal. */
-.hdl-rail-wash { /* dm-fixed: rail chrome — decorative mask on the charcoal rail; #000 here is a mask opacity stop, not a displayed color */
+.hdl-rail-wash {
   position: absolute; left: 0; right: 0; bottom: 0; height: 190px;
   background-size: cover; background-position: center;
   opacity: .16; pointer-events: none; z-index: 0;
-  mask-image: linear-gradient(to bottom, transparent, #000 70%); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome — mask alpha stop, not a displayed color */
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome — mask alpha stop, not a displayed color */
+  mask-image: linear-gradient(to bottom, transparent, #000 70%); /* dm-fixed: mask alpha stop, not a displayed color */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%); /* dm-fixed: mask alpha stop, not a displayed color */
 }
 
 .hdl-nav-group {
@@ -259,16 +266,25 @@
   z-index: 1;
 }
 
-.hdl-nav-section-label { /* dm-fixed: rail chrome — fixed gold label on the charcoal rail */
+/* Update 1: anchor Manage Hive near the bottom of the rail, like the
+   approved prototype's .hive-footer, without changing its disclosure
+   behavior. .hdl-sidebar is already display:flex;flex-direction:column. */
+.hdl-nav-group--manage {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--hdl-border);
+}
+
+.hdl-nav-section-label {
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(196,154,40,.6); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: color-mix(in srgb, var(--th-gold-fill) 60%, transparent);
   padding: 12px 8px 5px;
 }
 
-.hdl-nav-item { /* dm-fixed: rail chrome — nav row text on the charcoal rail, stays constant in both themes */
+.hdl-nav-item {
   position: relative;
   display: flex;
   align-items: center;
@@ -277,7 +293,7 @@
   padding: 8px 12px;
   border-radius: 9px;
   font-size: 0.86rem;
-  color: rgba(212,198,168,.78); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: var(--th-muted);
   text-decoration: none;
   font-family: 'DM Sans', system-ui, sans-serif;
   transition: background 0.12s, color 0.12s;
@@ -286,25 +302,26 @@
 .hdl-nav-ico { flex-shrink: 0; opacity: .85; }
 
 /* ── "Finish setting up" — reachable until the onboarding checklist is done ── */
-.hdl-finish-setup { /* dm-fixed: rail chrome — fixed gold banner on the charcoal rail, stays constant in both themes */
+.hdl-finish-setup {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 2px 14px 10px;
   padding: 9px 12px;
   border-radius: 9px;
-  background: rgba(196, 154, 40, 0.14); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  border: 1px solid rgba(196, 154, 40, 0.35); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  color: #e8c84a; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: color-mix(in srgb, var(--th-gold-fill) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 35%, transparent);
+  color: var(--hdl-gold);
   font-size: 0.8rem;
   font-weight: 600;
   text-decoration: none;
 }
-.hdl-finish-setup:hover { background: rgba(196, 154, 40, 0.22); } /* dm-fixed: rail chrome */
+.hdl-finish-setup:hover { background: color-mix(in srgb, var(--th-gold-fill) 22%, transparent); }
 .hdl-finish-setup-icon { flex-shrink: 0; }
 
-/* ── Manage Hive: owner/admin sections collapsed behind one entry ─────────── */
-.hdl-manage-toggle { /* dm-fixed: rail chrome — toggle text on the charcoal rail, stays constant in both themes */
+/* ── Manage Hive: owner/admin sections collapsed behind one entry, anchored
+   to the bottom of the rail (Update 1). ─────────────────────────────────── */
+.hdl-manage-toggle {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -316,12 +333,11 @@
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 0.86rem;
   min-height: 42px;
-  color: rgba(212,198,168,.78); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: var(--th-muted);
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
-/* Matches .hdl-nav-item:hover / .hdl-nav-active on the charcoal rail. */
-.hdl-manage-toggle:hover { background: rgba(255,255,255,.06); color: #f3ead5; } /* dm-fixed: rail chrome */
+.hdl-manage-toggle:hover { background: var(--th-hover); color: var(--th-text); }
 .hdl-manage-toggle:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: -2px; }
 .hdl-manage-toggle--active { color: var(--hdl-gold); font-weight: 600; }
 
@@ -334,13 +350,13 @@
 
 /* Indented so the sections read as children of Manage Hive rather than as
    more top-level destinations. */
-.hdl-manage-list { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+.hdl-manage-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-left: 10px;
   padding-left: 8px;
-  border-left: 1px solid rgba(255,255,255,.12); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  border-left: 1px solid var(--hdl-border);
 }
 /* An author `display` declaration beats the UA stylesheet's [hidden] rule, so
    without this the group renders expanded even when hidden={true}. */
@@ -349,16 +365,16 @@
 @media (prefers-reduced-motion: reduce) {
   .hdl-manage-chev { transition: none; }
 }
-.hdl-nav-item:hover:not(.hdl-nav-soon) { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  background: rgba(255,255,255,.06);
-  color: #f3ead5; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+.hdl-nav-item:hover:not(.hdl-nav-soon) {
+  background: var(--th-hover);
+  color: var(--th-text);
 }
 .hdl-nav-item:focus-visible,
 .hdl-manage-toggle:focus-visible { outline: 2px solid var(--hdl-gold); outline-offset: -2px; }
-/* Gold-tinted fill, gold left bar, ivory text — as in the concept. */
-.hdl-nav-active { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  background: rgba(196,154,40,.16) !important;
-  color: #f7efdc !important; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+/* Gold-tinted fill, gold left bar, high-contrast text — as in the concept. */
+.hdl-nav-active {
+  background: color-mix(in srgb, var(--th-gold-fill) 16%, transparent) !important;
+  color: var(--th-text) !important;
   font-weight: 600;
 }
 .hdl-nav-active .hdl-nav-ico { color: var(--hdl-gold); opacity: 1; }
@@ -371,30 +387,43 @@
   cursor: default;
   opacity: 0.6;
 }
-.hdl-nav-label { flex: 1; }
-.hdl-nav-badge { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+.hdl-nav-label { flex: 1; overflow-wrap: anywhere; }
+.hdl-nav-badge {
   font-size: 0.67rem;
   font-weight: 700;
   background: var(--hdl-gold);
-  color: #17120a; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  color: var(--th-on-gold-fill);
   border-radius: 99px;
   padding: 1px 6px;
   min-width: 18px;
   text-align: center;
 }
-.hdl-nav-badge--danger { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  background: #b93636;
-  color: #fff; /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+.hdl-nav-badge--danger {
+  background: var(--th-danger);
+  color: #fff; /* dm-fixed: white text on the solid danger-red fill in both themes */
 }
-.hdl-soon-pill { /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+.hdl-soon-pill {
   font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  background: rgba(255,255,255,.1); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
-  color: rgba(212,198,168,.7); /* dm-fixed: .hdl-sidebar is pre-approved always-dark chrome */
+  background: var(--th-hover);
+  color: var(--th-muted);
   border-radius: 99px;
   padding: 1px 5px;
+}
+
+/* Update 1: Workbench direction — cooler, denser rail (Professional
+   Networking / Project Collaboration Hives only). Layered on top of the
+   base rail rules above; see globals.css for the token overrides this
+   selector relies on. */
+.hdl-wrapper[data-direction="workbench"] .hdl-nav-item,
+.hdl-wrapper[data-direction="workbench"] .hdl-manage-toggle {
+  min-height: 34px;
+  font-size: 0.82rem;
+}
+.hdl-wrapper[data-direction="workbench"] .hdl-ident-name {
+  font-size: 1.25rem;
 }
 
 /* Pro Tip card */
@@ -536,11 +565,11 @@
   .hdl-ident-cover { display: none; }
   .hdl-ident-crest { position: static; width: 44px; height: 44px; border-radius: 11px; }
   .hdl-ident-crest-edit { width: 18px; height: 18px; right: -5px; bottom: -5px; }
-  .hdl-ident-name { grid-area: text; font-size: 1.15rem; margin: 0; }
+  .hdl-ident-name { grid-area: text; font-size: 1.15rem; margin: 0; padding: 0; }
   .hdl-ident-meta { display: none; }
   .hdl-ident-chips {
     grid-area: text; grid-row: 2;
-    padding-bottom: 0; margin: 0; border-bottom: none;
+    padding: 0; margin: 0; border-bottom: none;
   }
   .hdl-ident-error { grid-column: 1 / -1; margin: 0; }
 
@@ -560,12 +589,16 @@
     min-width: 0;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    border-bottom: 1px solid rgba(255,255,255,.1); /* dm-fixed: rail chrome divider, fixed charcoal rail per file-top comment */
+    border-bottom: 1px solid var(--hdl-border);
   }
   .hdl-nav-group::-webkit-scrollbar { display: none; }
   .hdl-nav-section-label { display: none; }
-  .hdl-nav-item { max-width: 100%; min-height: 36px; padding: 8px 13px; border-radius: 999px; }
-  .hdl-nav-label { flex: 0 1 auto; overflow-wrap: anywhere; }
+  /* flex: 0 0 auto (not the default shrink) keeps each pill at its natural
+     content width so the row scrolls horizontally instead of squeezing
+     items down to where overflow-wrap:anywhere (set on .hdl-nav-label at
+     base) forces one-character-per-line wrapping. */
+  .hdl-nav-item { max-width: 100%; min-height: 36px; padding: 8px 13px; border-radius: 999px; flex: 0 0 auto; }
+  .hdl-nav-label { flex: 0 1 auto; overflow-wrap: normal; white-space: nowrap; }
   .hdl-nav-active::before { display: none; }
 
   /* Manage Hive stays a disclosure, below the tabs. */
@@ -594,7 +627,7 @@
   .hdl-chat-nav-toggle {
     display: block; align-self: flex-start; order: 1;
     margin: 0 14px 8px; padding: 5px 8px;
-    color: #f2deb5; background: transparent; border: 1px solid #826a42; /* dm-fixed: rail chrome — toggle button on the fixed charcoal rail, stays constant in both themes */
+    color: var(--hdl-gold); background: transparent; border: 1px solid var(--hdl-border);
     border-radius: 6px; font: inherit; font-size: .76rem;
   }
   .hdl-sidebar--chat-collapsed > :is(.hdl-nav-group,.hdl-finish-setup) { display: none; }
