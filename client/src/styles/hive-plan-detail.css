@@ -23,7 +23,7 @@
   align-self: flex-start; font-family: 'DM Sans', sans-serif; font-size: 0.68rem; font-weight: 700;
   color: var(--th-on-gold); background: var(--hdl-gold); padding: 4px 10px; border-radius: 100px;
 }
-.pd-hero-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.9rem; color: #fff; margin: 0; } /* dm-fixed: white text on photo */
+.pd-hero-title { font-family: var(--th-font-display); font-size: 1.9rem; color: #fff; margin: 0; } /* dm-fixed: white text on photo */
 .pd-hero-meta { display: flex; flex-wrap: wrap; gap: 14px; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: rgba(255,255,255,.88); } /* dm-fixed: text on photo */
 .pd-hero-host { display: flex; align-items: center; gap: 10px; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: #fff; } /* dm-fixed: white text on photo */
 .pd-hero-desc { font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: rgba(255,255,255,.85); max-width: 560px; margin: 0; } /* dm-fixed: text on photo */
