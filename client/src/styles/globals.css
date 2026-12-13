@@ -182,25 +182,36 @@
 }
 
 /* Workbench direction — Professional Networking and Project Collaboration
-   Hives only (Update 1; reusable scope since Prompt 107 / Design A1).
-   Any element with data-direction="workbench" gets these tokens for itself
-   and its children: today the Hive workspace (.hdl-wrapper in
-   HiveDashboardLayout.jsx, from categoryConfig's designDirection). Later
-   increments put the same attribute on any Hive card or post root whose
-   Hive category's designDirection is "workbench", so those keep their
-   Workbench identity in mixed feeds. Owner appearance settings (cover image
-   and logo today) still win where they're supported. Never set this
-   attribute on <html>, <body>, the app root or the global header — the
-   shared header stays in the site's Notebook/Workshop theme. The exact
-   value match ("workbench") is deliberate: hive-chat-redesign.css uses
-   data-direction='down' for an unrelated menu.
-   --th-edge and --th-hover are re-declared because the :root ones are
-   computed on <html> from the Notebook/Workshop values. The dark block sets
-   every color the light block sets, so no light value survives into dark;
-   --th-font-display is shared by both. Status tokens are inherited. */
+   Hives only (reusable scope since Prompt 107 / Design A1). Any element
+   with data-direction="workbench" gets these tokens for itself and its
+   children: the Hive workspace (.hdl-wrapper in HiveDashboardLayout.jsx,
+   from categoryConfig's designDirection), and any Hive card or post root
+   whose Hive category's designDirection is "workbench" (Design B/C), so
+   those keep their Workbench identity in mixed feeds. Owner appearance
+   settings (cover image and logo today) still win where they're supported.
+   Never set this attribute on <html>, <body>, the app root or the global
+   header — the shared header stays in the site's Notebook/Workshop theme.
+   The exact value match ("workbench") is deliberate: hive-chat-redesign.css
+   uses data-direction='down' for an unrelated menu.
+   Update 2: --th-bg/--th-card/--th-raised/--th-nav/--th-border are the
+   literal Workbench Light/Dark surface values from the approved prototype
+   (docs/prototypes/workspaces/workspace.css,
+   html[data-direction=workbench][data-theme=light|dark]) — the owner's
+   production screenshots of a Professional Networking Hive showed the
+   previous surfaces weren't visually distinct enough from Notebook/
+   Workshop. The rest of the token set (text/muted/gold/gold-fill/input/
+   chip/soft variants) is untouched from Design A1: other components that
+   already read this selector (HiveCard, PostCard) depend on that full set
+   staying put. --th-edge and --th-hover stay derived (color-mix from
+   --th-border/--th-highlight, re-declared because the :root ones are
+   computed on <html> from the Notebook/Workshop values) rather than new
+   flat literals, so they keep tracking whichever border/highlight the
+   direction actually has. The dark block sets every color the light block
+   sets, so no light value survives into dark; --th-font-display is shared
+   by both. Status tokens are inherited. */
 [data-direction="workbench"] {
-  --th-bg:#F1F1EB; --th-card:#FAFAF6; --th-raised:#F5F5EF; --th-nav:#F5F5EF;
-  --th-border:#E2E2DA; --th-text:#242724; --th-muted:#5F655F;
+  --th-bg:#f5f3ed; --th-card:#f9f6ee; --th-raised:#e5e0d2; --th-nav:#ebe9e0;
+  --th-border:#ded7c7; --th-text:#242724; --th-muted:#5F655F;
   --th-gold:#7D5F25; --th-highlight:#AD853B; --th-gold-fill:#AD853B; --th-on-gold-fill:#1B1D1B;
   --th-input-bg:#FFFFFF; --th-input-border:#D4D4CC; --th-chip-bg:#EDEDE6;
   --th-text-soft:#3D423D; --th-bio-text:#3D423D;
@@ -209,8 +220,8 @@
   --th-font-display:'DM Sans', system-ui, sans-serif;
 }
 html[data-theme="dark"] [data-direction="workbench"] {
-  --th-bg:#191B1D; --th-card:#222529; --th-raised:#292D31; --th-nav:#1F2225;
-  --th-border:#363B40; --th-text:#F1F0EA; --th-muted:#A9ADB0;
+  --th-bg:#151719; --th-card:#232629; --th-raised:#2b2d30; --th-nav:#202225;
+  --th-border:#3b3c40; --th-text:#F1F0EA; --th-muted:#A9ADB0;
   --th-gold:#E9BE70; --th-highlight:#C9A45E; --th-gold-fill:#E9BE70; --th-on-gold-fill:#1B1D1F;
   --th-input-bg:#292D31; --th-input-border:#444A50; --th-chip-bg:#292D31;
   --th-text-soft:#E4E4E0; --th-bio-text:#E4E4E0;

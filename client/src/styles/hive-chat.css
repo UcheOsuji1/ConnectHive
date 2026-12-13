@@ -5,10 +5,15 @@
 /* ── Root: three-pane flex container ────────────────────────────────────── */
 .hc-root {
   display: flex;
-  /* break out of hdl-content's default padding */
-  margin: -28px -32px -120px;
-  height: calc(100vh - var(--hdl-nav-h) - 260px);
-  min-height: 480px;
+  /* Update 2: .hdl-content:has(.hc-root) (hive-dashboard-layout.css) now
+     supplies padding:0 and display:flex;flex-direction:column itself when
+     Chat is on screen, so .hc-root just fills it via flex:1 instead of
+     cancelling a fixed padding with a negative margin and guessing a
+     viewport-height subtraction. */
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  margin: 0;
   border: 1px solid var(--th-border);
   border-radius: 10px;
   overflow: hidden;
@@ -18,7 +23,6 @@
 
 @media (max-width: 768px) {
   .hc-root {
-    margin: -28px -16px -120px;
     border-radius: 0;
     border-left: none;
     border-right: none;

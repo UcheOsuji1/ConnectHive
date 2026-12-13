@@ -653,6 +653,23 @@
 .hdl-wrapper:has(.hc-root) .hdl-ident-name { overflow-wrap: anywhere; }
 .hdl-chat-nav-toggle { display: none; }
 
+/* Update 2: Chat is the one page in this layout that should never scroll at
+   the document level — each pane inside .hc-root (Rooms rail, messages,
+   Members rail) scrolls on its own. .hdl-wrapper already reserves
+   padding-top:var(--hdl-nav-h) for the fixed global navbar (box-sizing:
+   border-box, see globals.css), so pinning its height to exactly 100dvh
+   here still clears the navbar correctly — the content area underneath
+   just gets the exact remainder instead of flex-growing past the viewport
+   and forcing a page scroll. .hdl-body's own align-items:flex-start (line
+   66) means .hdl-content doesn't stretch to fill it by default, hence the
+   explicit align-self below. This generalizes, with no pixel guessing, what
+   the mobile chat-collapsed state previously proved on its own. */
+.hdl-wrapper:has(.hc-root) { height: 100dvh; min-height: 0; }
+.hdl-content:has(.hc-root) {
+  display: flex; flex-direction: column; align-self: stretch;
+  min-height: 0; padding: 0;
+}
+
 @media (max-width: 768px) {
   .hdl-chat-nav-toggle {
     display: block; align-self: flex-start; order: 1;
@@ -661,11 +678,5 @@
     border-radius: 6px; font: inherit; font-size: .76rem;
   }
   .hdl-sidebar--chat-collapsed > :is(.hdl-nav-group,.hdl-finish-setup) { display: none; }
-  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed):has(.hc-root) { height: 100dvh; min-height: 0; }
-  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed) .hdl-content:has(.hc-root) {
-    display: flex; flex-direction: column; min-height: 0; padding: 6px 8px;
-  }
-  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed) .hc-root {
-    flex: 1; height: auto; min-height: 0; margin: 0;
-  }
+  .hdl-wrapper:has(.hdl-sidebar--chat-collapsed) .hdl-content:has(.hc-root) { padding: 6px 8px; }
 }
