@@ -6,7 +6,7 @@
 .mts-page { display: flex; flex-direction: column; gap: 18px; }
 .mts-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .mts-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0;
 }
 .mts-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
@@ -94,7 +94,7 @@
   max-height: 85vh; overflow-y: auto; padding: 0;
 }
 .mts-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--hdl-border2); }
-.mts-modal-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.2rem; margin: 0; color: var(--hdl-ink); }
+.mts-modal-title { font-family: var(--th-font-display); font-size: 1.2rem; margin: 0; color: var(--hdl-ink); }
 .mts-modal-x { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--hdl-muted); min-height: 44px; min-width: 44px; }
 .mts-form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
 .mts-field { display: flex; flex-direction: column; gap: 6px; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-ink); font-weight: 600; }

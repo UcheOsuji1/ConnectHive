@@ -39,7 +39,7 @@
 /* ── Rides hub (Tools -> Rides overview) ── */
 .rd-page { display: flex; flex-direction: column; gap: 16px; }
 .rd-head { display: flex; flex-direction: column; gap: 4px; }
-.rd-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0; }
+.rd-title { font-family: var(--th-font-display); font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0; }
 .rd-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 0; }
 .rd-empty { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); }
 .rd-skel { height: 220px; border-radius: 12px; background: var(--hdl-ivory); }
@@ -49,7 +49,7 @@
   background: var(--th-card); border: 1px solid var(--hdl-border2); border-radius: 10px; padding: 12px 16px;
 }
 .rd-plan-head:hover { border-color: var(--hdl-gold); }
-.rd-plan-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
+.rd-plan-title { font-family: var(--th-font-display); font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
 .rd-plan-meta { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .rd-plan-counts { font-family: 'DM Sans', sans-serif; font-size: 0.74rem; color: var(--hdl-muted); background: var(--hdl-ivory); border-radius: 100px; padding: 4px 10px; }
 

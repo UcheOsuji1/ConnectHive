@@ -28,7 +28,7 @@
    which is what the mockup does at 390 as well as 1440. */
 .plans-headtext { flex: 1 1 150px; min-width: 0; }
 .plans-title {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 2.1rem; font-weight: 600; color: var(--hdl-ink);
   line-height: 1.1; margin: 0 0 4px;
 }
@@ -182,7 +182,7 @@
   gap: 12px; margin-bottom: 12px;
 }
 .plans-secttitle {
-  font-family: 'Cormorant Garamond', serif; font-size: 1.35rem;
+  font-family: var(--th-font-display); font-size: 1.35rem;
   font-weight: 600; color: var(--hdl-ink); margin: 0;
 }
 .plans-sectmeta { font-size: .76rem; color: var(--hdl-muted); }
@@ -260,7 +260,7 @@
 }
 .plans-card-cover--nocover { background-image: linear-gradient(135deg,#2d200a,#5a4214 60%,#c49a28 140%); } /* dm-fixed: same fixed gold-to-dark placeholder gradient as .plans-hero--nocover */
 .plans-cover-word {
-  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-family: var(--th-font-display); font-style: italic;
   font-size: 1.3rem; color: rgba(255,255,255,.92); /* dm-fixed: sits on the cover photo/gradient, stays light */
 }
 .plans-tag {
@@ -273,7 +273,7 @@
 
 .plans-card-body { padding: 14px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
 .plans-card-title {
-  font-family: 'Cormorant Garamond', serif; font-size: 1.15rem;
+  font-family: var(--th-font-display); font-size: 1.15rem;
   font-weight: 600; color: var(--hdl-ink); margin: 0; line-height: 1.2;
 }
 .plans-card-meta { font-size: .76rem; color: var(--hdl-muted); }
@@ -330,7 +330,7 @@
 }
 .plans-panel--dim { opacity: .45; }
 .plans-paneltitle {
-  font-family: 'Cormorant Garamond', serif; font-size: 1.15rem;
+  font-family: var(--th-font-display); font-size: 1.15rem;
   font-weight: 600; color: var(--hdl-ink); margin: 0 0 11px;
 }
 .plans-panelbody { font-size: .82rem; color: var(--hdl-muted); line-height: 1.55; margin: 0; }
@@ -342,7 +342,7 @@
 }
 .plans-stat--wide { grid-column: 1 / -1; }
 .plans-stat b {
-  font-family: 'Cormorant Garamond', serif; font-size: 1.6rem;
+  font-family: var(--th-font-display); font-size: 1.6rem;
   font-weight: 700; color: var(--hdl-ink); line-height: 1;
 }
 .plans-stat span { font-size: .72rem; color: var(--hdl-muted); line-height: 1.3; }
@@ -372,7 +372,7 @@
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
 }
 .plans-empty-title {
-  font-family: 'Cormorant Garamond', serif; font-size: 1.5rem;
+  font-family: var(--th-font-display); font-size: 1.5rem;
   font-weight: 600; color: var(--hdl-ink); margin: 0 0 8px;
 }
 .plans-empty-sub {
@@ -419,7 +419,7 @@
   gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid color-mix(in srgb, var(--th-text) 8%, transparent);
 }
 .plans-drawer-title {
-  font-family: 'Cormorant Garamond', serif; font-size: 1.2rem;
+  font-family: var(--th-font-display); font-size: 1.2rem;
   font-weight: 600; color: var(--hdl-ink);
 }
 .plans-drawer-date { font-size: .76rem; color: var(--hdl-muted); }
@@ -461,7 +461,7 @@
   padding: 16px 18px 10px;
 }
 .plans-modal-title {
-  font-family: 'Cormorant Garamond', serif; font-size: 1.4rem;
+  font-family: var(--th-font-display); font-size: 1.4rem;
   font-weight: 600; color: var(--hdl-ink); margin: 0;
 }
 .plans-form { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }

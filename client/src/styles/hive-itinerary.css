@@ -2,12 +2,12 @@
 
 .it-page { display: flex; flex-direction: column; gap: 16px; }
 .it-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.it-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0; }
+.it-title { font-family: var(--th-font-display); font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0; }
 .it-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .it-empty { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); }
 .it-skel { height: 260px; border-radius: 12px; background: var(--hdl-ivory); }
 .it-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--th-danger); margin: 0; }
-.it-section-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0 0 8px; }
+.it-section-title { font-family: var(--th-font-display); font-size: 1.05rem; color: var(--hdl-ink); margin: 0 0 8px; }
 .it-back { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-muted); text-decoration: none; }
 .it-back:hover { color: var(--hdl-ink); }
 
@@ -42,7 +42,7 @@
   text-decoration: none; color: inherit;
 }
 .it-trip-card:hover { border-color: var(--hdl-gold); }
-.it-trip-card-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
+.it-trip-card-title { font-family: var(--th-font-display); font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
 .it-trip-card-meta { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .it-trip-card-count { font-family: 'DM Sans', sans-serif; font-size: 0.74rem; color: var(--hdl-muted); background: var(--hdl-ivory); border-radius: 100px; padding: 4px 10px; flex-shrink: 0; }
 
@@ -58,7 +58,7 @@
 .it-days { display: flex; flex-direction: column; gap: 20px; }
 .it-day-section { display: flex; flex-direction: column; gap: 10px; }
 .it-day-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--hdl-border2); padding-bottom: 6px; }
-.it-day-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
+.it-day-title { font-family: var(--th-font-display); font-size: 1.05rem; color: var(--hdl-ink); margin: 0; }
 .it-today-chip { font-family: 'DM Sans', sans-serif; font-size: 0.68rem; font-weight: 700; color: var(--th-on-gold); background: var(--hdl-gold); border-radius: 100px; padding: 1px 8px; margin-left: 8px; }
 .it-day-empty { padding: 4px 0; }
 .it-item-list { display: flex; flex-direction: column; gap: 8px; min-height: 10px; }
@@ -87,7 +87,7 @@
   max-height: 86vh; overflow-y: auto;
 }
 .it-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.it-modal-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.15rem; color: var(--hdl-ink); margin: 0; }
+.it-modal-title { font-family: var(--th-font-display); font-size: 1.15rem; color: var(--hdl-ink); margin: 0; }
 .it-modal-x { background: none; border: none; font-size: 1.3rem; color: var(--hdl-muted); cursor: pointer; line-height: 1; }
 .it-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .it-form { display: flex; flex-direction: column; gap: 12px; }

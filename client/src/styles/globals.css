@@ -215,7 +215,7 @@
   --th-gold:#7D5F25; --th-highlight:#AD853B; --th-gold-fill:#AD853B; --th-on-gold-fill:#1B1D1B;
   --th-input-bg:#FFFFFF; --th-input-border:#D4D4CC; --th-chip-bg:#EDEDE6;
   --th-text-soft:#3D423D; --th-bio-text:#3D423D;
-  --th-muted-soft:#666C66; --th-muted-soft-2:#686E68; --th-muted-soft-3:#6A706A; --th-faint:#8C918B;
+  --th-muted-soft:#5B615B; --th-muted-soft-2:#5D635D; --th-muted-soft-3:#5F655F; --th-faint:#777C76; /* Design D: re-checked on Update 2's raised #e5e0d2 — >=4.5:1 (soft) / >=3:1 (faint) */
   --th-edge:color-mix(in srgb,var(--th-border) 72%,transparent); --th-hover:color-mix(in srgb,var(--th-highlight) 10%,transparent);
   --th-font-display:'DM Sans', system-ui, sans-serif;
 }

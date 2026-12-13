@@ -44,7 +44,7 @@
 
 .hiv-modal-title {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 30px;
   font-weight: 700;
   line-height: 1.1;

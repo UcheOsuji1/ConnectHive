@@ -95,7 +95,7 @@
   padding: 14px 16px 10px;
 }
 .hh-card-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.16rem; font-weight: 600; color: var(--hdl-ink); margin: 0;
 }
 .hh-card-head svg { color: var(--hdl-gold); flex-shrink: 0; }
@@ -112,7 +112,7 @@
   font-size: .85rem; color: var(--hdl-muted); line-height: 1.6;
 }
 .hh-empty-strong {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.2rem; color: var(--hdl-ink); margin-bottom: 6px;
 }
 
@@ -153,14 +153,14 @@
   text-transform: uppercase; color: var(--hdl-gold);
 }
 .hh-datetile-date {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.3rem; font-weight: 700; color: var(--hdl-ink);
 }
 .hh-datetile-time { font-size: .66rem; color: var(--hdl-muted); }
 
 .hh-plan-title {
   position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 1;
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.5rem; font-weight: 600; color: #fff; line-height: 1.15; margin: 0; /* dm-fixed: white text sits directly on the plan cover photo (over the scrim) */
 }
 .hh-plan-meta {
@@ -221,7 +221,7 @@
   display: flex; flex-direction: column; gap: 2px;
 }
 .hh-tile-num {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.62rem; font-weight: 700; color: var(--hdl-ink); line-height: 1;
 }
 .hh-tile-num small { font-size: .9rem; font-weight: 600; color: var(--hdl-muted); }
@@ -234,7 +234,7 @@
 
 /* ── Goal ────────────────────────────────────────────────────────────────── */
 .hh-goal-text {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.24rem; font-weight: 600; color: var(--hdl-ink);
   line-height: 1.3; padding: 0 16px 16px; margin: 0;
 }
@@ -242,7 +242,7 @@
 /* Featured Goal's live progress bar (Prompt 63 Part 2). */
 .hh-goal-live { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px; }
 .hh-goal-live-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.1rem; font-weight: 600; color: var(--hdl-ink); margin: 0;
 }
 .hh-goal-bar { height: 8px; border-radius: 100px; background: var(--hdl-ivory); overflow: hidden; }
@@ -267,7 +267,7 @@
 /* "Next Milestone" card body (Prompt 65 Part 2) — reuses .hh-goal-bar. */
 .hh-milestone-body { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .hh-milestone-title {
-  font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.15rem; font-weight: 600;
+  font-family: var(--th-font-display); font-size: 1.15rem; font-weight: 600;
   color: var(--hdl-ink); margin: 0;
 }
 .hh-milestone-meta { font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--hdl-muted); margin: 0; }
@@ -325,7 +325,7 @@
 
 /* ── Category featured module (spec §11) ─────────────────────────────────── */
 .hh-featured-plan-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.05rem; font-weight: 600; color: var(--hdl-ink); margin: 0 0 10px;
 }
 .hh-featured-attendees { display: flex; align-items: center; gap: -6px; flex-wrap: wrap; }
@@ -370,7 +370,7 @@
 }
 .hh-host-date { font-size: .7rem; color: var(--hdl-muted2); }
 .hh-host-headline {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.1rem; font-weight: 600; color: var(--hdl-ink);
   padding: 0 16px 4px; margin: 0;
 }
@@ -407,7 +407,7 @@
   display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
 }
 .hh-updates-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.5rem; font-weight: 600; color: var(--hdl-ink); margin: 0;
 }
 .hh-updates-head .hh-btn { margin: 0 0 0 auto; }

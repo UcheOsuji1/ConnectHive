@@ -87,7 +87,7 @@
 .hmf-section { display: flex; flex-direction: column; gap: 12px; }
 .hmf-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .hmf-section-head h2 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.3rem; font-weight: 700; margin: 0;
   display: flex; align-items: center; gap: 8px;
 }

@@ -58,7 +58,7 @@
 .pd-attendee-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .pd-attendee { display: block; }
 
-.pd-section-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; color: var(--hdl-ink); margin: 0 0 10px; }
+.pd-section-title { font-family: var(--th-font-display); font-size: 1.1rem; color: var(--hdl-ink); margin: 0 0 10px; }
 .pd-discussion { display: flex; flex-direction: column; gap: 12px; }
 .pd-react-row { display: flex; align-items: center; gap: 10px; }
 .pd-react-wrap { position: relative; }
@@ -147,7 +147,7 @@
   position: fixed; top: 50%; left: 50%; translate: -50% -50%; z-index: 91; background: var(--th-card); border-radius: 14px;
   width: min(420px, calc(100vw - 32px)); padding: 20px;
 }
-.pd-cancel-modal h3 { font-family: 'Cormorant Garamond', Georgia, serif; margin: 0 0 8px; color: var(--hdl-ink); }
+.pd-cancel-modal h3 { font-family: var(--th-font-display); margin: 0 0 8px; color: var(--hdl-ink); }
 .pd-cancel-modal p { font-family: 'DM Sans', sans-serif; font-size: 0.84rem; color: var(--hdl-muted); margin: 0 0 16px; }
 .pd-cancel-actions { display: flex; flex-direction: column; gap: 8px; }
 .pd-cancel-btn {

@@ -9,7 +9,7 @@
 .hdc-back { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-gold); text-decoration: none; display: inline-block; margin-bottom: 4px; }
 .hdc-back:hover { text-decoration: underline; }
 .hdc-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: var(--th-font-display);
   font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0;
 }
 .hdc-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
@@ -54,7 +54,7 @@
   max-height: 85vh; overflow-y: auto; padding: 0;
 }
 .hdc-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--hdl-border2); }
-.hdc-modal-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.2rem; margin: 0; color: var(--hdl-ink); }
+.hdc-modal-title { font-family: var(--th-font-display); font-size: 1.2rem; margin: 0; color: var(--hdl-ink); }
 .hdc-modal-x { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--hdl-muted); min-height: 44px; min-width: 44px; }
 .hdc-form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
 .hdc-field { display: flex; flex-direction: column; gap: 5px; font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-ink); font-weight: 600; }
@@ -76,7 +76,7 @@
   font-family: 'DM Sans', sans-serif; font-size: 0.9rem; color: var(--hdl-ink); line-height: 1.6;
   max-width: 100%; overflow-wrap: break-word;
 }
-.hdc-render h1, .hdc-render h2, .hdc-render h3 { font-family: 'Cormorant Garamond', Georgia, serif; color: var(--hdl-ink); }
+.hdc-render h1, .hdc-render h2, .hdc-render h3 { font-family: var(--th-font-display); color: var(--hdl-ink); }
 .hdc-render a { color: var(--hdl-gold); }
 .hdc-render pre { background: var(--hdl-ivory); border-radius: 8px; padding: 10px; overflow-x: auto; }
 .hdc-render code { background: var(--hdl-ivory); border-radius: 4px; padding: 1px 5px; }
@@ -108,7 +108,7 @@
 .hdc-conflict {
   background: var(--hdl-surface); border: 1.5px solid var(--th-danger); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px;
 }
-.hdc-conflict-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; color: var(--hdl-ink); margin: 0; }
+.hdc-conflict-title { font-family: var(--th-font-display); font-size: 1.1rem; color: var(--hdl-ink); margin: 0; }
 .hdc-conflict-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 0; }
 .hdc-conflict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .hdc-conflict-col { min-width: 0; }

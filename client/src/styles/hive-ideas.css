@@ -2,12 +2,12 @@
 
 .id-page { display: flex; flex-direction: column; gap: 16px; }
 .id-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.id-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0; }
+.id-title { font-family: var(--th-font-display); font-size: 1.4rem; font-weight: 700; color: var(--hdl-ink); margin: 0; }
 .id-sub { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); margin: 4px 0 0; }
 .id-empty { font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--hdl-muted); }
 .id-skel { height: 260px; border-radius: 12px; background: var(--hdl-ivory); }
 .id-form-error { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--th-danger); margin: 0; }
-.id-section-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.05rem; color: var(--hdl-ink); margin: 4px 0 0; }
+.id-section-title { font-family: var(--th-font-display); font-size: 1.05rem; color: var(--hdl-ink); margin: 4px 0 0; }
 .id-plan-msg { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; color: var(--hdl-ink); background: color-mix(in srgb, var(--th-gold-fill) 12%, transparent); border-radius: 8px; padding: 8px 12px; margin: 0; }
 
 .id-btn-gold {
@@ -76,7 +76,7 @@
   max-height: 86vh; overflow-y: auto;
 }
 .id-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.id-modal-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.15rem; color: var(--hdl-ink); margin: 0; }
+.id-modal-title { font-family: var(--th-font-display); font-size: 1.15rem; color: var(--hdl-ink); margin: 0; }
 .id-modal-x { background: none; border: none; font-size: 1.3rem; color: var(--hdl-muted); cursor: pointer; line-height: 1; }
 .id-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .id-form { display: flex; flex-direction: column; gap: 12px; }

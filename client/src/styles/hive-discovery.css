@@ -111,7 +111,7 @@
 }
 
 .hd-headline {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 34px;
   font-weight: 500;
   color: var(--th-text);
@@ -282,7 +282,7 @@
 
 /* ── Text block ─────────────────────────────────────────────── */
 .es-headline {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 33px;
   font-weight: 500;
   color: var(--th-text);
@@ -363,7 +363,7 @@
 }
 
 .es-card-title {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 21px;
   font-weight: 500;
   color: var(--th-text);
@@ -481,7 +481,7 @@
   flex-shrink: 0;
 }
 .es-queue-num {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 20px;
   font-weight: 600;
   color: var(--th-gold-fill);
@@ -572,7 +572,7 @@
 .hmd-results-columns > * { min-width: 0; }
 .hmd-founder-panel { position: sticky; top: calc(var(--nav-h, 72px) + 20px); }
 .hmd-create-panel { padding: 24px; background: var(--th-nav); border: 1px solid var(--th-input-border); border-radius: 16px; }
-.hmd-create-panel h2 { font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 500; color: var(--th-text); margin: 16px 0 10px; }
+.hmd-create-panel h2 { font-family: var(--th-font-display); font-size: 28px; font-weight: 500; color: var(--th-text); margin: 16px 0 10px; }
 .hmd-create-panel p, .hmd-outside-copy { font-family: 'DM Sans', sans-serif; font-size: 13px; line-height: 1.7; color: var(--th-muted); }
 .hmd-search-summary { font: 12px/1.6 'DM Sans', sans-serif; margin: 20px 0; }
 .hmd-search-summary div { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 8px; margin: 8px 0; }
@@ -621,7 +621,7 @@
   flex: 1;
 }
 .hmd-hive-name {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 20px;
   font-weight: 600;
   color: var(--th-text);
@@ -1116,7 +1116,7 @@
   margin: 0;
 }
 .hd-results-ph-count {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--th-font-display);
   font-size: 30px;
   font-weight: 500;
   color: var(--th-text);
