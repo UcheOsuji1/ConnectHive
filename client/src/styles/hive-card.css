@@ -1,0 +1,135 @@
+/* Design B (Prompt 109): the shared Hive discovery card family — Find Your
+   Hive "Might suit you" and Hive Discovery. Both keep their .hmd-card shell
+   (hive-discovery.css); this file adds the shared cover, Workbench previews
+   and the editorial type that every card in the family shares.
+   Token-only: every color is a --th-* token, so a card follows Notebook /
+   Workshop by default and Workbench Light / Dark when its root carries
+   data-direction="workbench" (set from lib/designDirection.js). */
+
+/* ── Card shell ──────────────────────────────────────────────────────────── */
+.hmd-card.thc {
+  --thc-pad-y: 20px; --thc-pad-x: 22px; /* matches .hmd-card's padding so the cover bleeds edge to edge */
+  overflow: hidden;
+  background: var(--th-card);
+  border-color: var(--th-border);
+  color: var(--th-text);
+}
+.hmd-card.thc .hmd-hive-name {
+  font-family: var(--th-font-display);
+  font-size: 22px;
+  line-height: 1.15;
+}
+.hmd-card.thc .hmd-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Cover ───────────────────────────────────────────────────────────────── */
+.thc-cover {
+  position: relative;
+  height: 108px;
+  margin: calc(-1 * var(--thc-pad-y)) calc(-1 * var(--thc-pad-x)) 18px;
+  background: var(--th-raised);
+  border-bottom: 1px solid var(--th-border);
+  flex-shrink: 0;
+}
+.thc-cover-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+.thc-cover-fallback {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--th-raised) 0%, color-mix(in srgb, var(--th-raised) 70%, var(--th-gold-fill)) 100%);
+}
+.thc-cover-hc {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  opacity: .22;
+}
+.thc-score {
+  position: absolute; top: 12px; right: 12px;
+  font: 600 12px/1 'DM Sans', sans-serif;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--th-success-text);
+  background: var(--th-success-bg);
+  border: 1px solid var(--th-success-border);
+}
+.thc-logo {
+  position: absolute; left: 18px; bottom: -18px;
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  display: grid; place-items: center;
+  overflow: hidden;
+  font: 600 14px 'DM Sans', sans-serif;
+  color: var(--th-gold);
+  background: var(--th-card);
+  border: 2px solid var(--th-card);
+  outline: 1px solid var(--th-border);
+}
+.thc-logo img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ── Workbench previews ──────────────────────────────────────────────────── */
+.thc-collab { display: flex; flex-direction: column; gap: 10px; }
+.thc-collab-sec { display: flex; flex-direction: column; gap: 6px; }
+.thc-sec-label {
+  font: 600 11px 'DM Sans', sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--th-muted);
+}
+.thc-sec-count { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.thc-roles, .thc-skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.thc-role {
+  display: inline-flex; align-items: center; gap: 5px;
+  font: 400 12px/1.2 'DM Sans', sans-serif;
+  padding: 6px 9px;
+  border-radius: 8px;
+  color: var(--th-text);
+  background: var(--th-raised);
+  border: 1px solid var(--th-border);
+}
+.thc-role b { font-weight: 600; }
+.thc-role-open { color: var(--th-muted); }
+.thc-role--best { border-color: var(--th-gold-fill); }
+.thc-role-fit {
+  font-size: 10px; font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase;
+  color: var(--th-gold);
+}
+.thc-role--more { color: var(--th-muted); }
+.thc-skill {
+  font: 400 12px/1.2 'DM Sans', sans-serif;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: var(--th-text-soft);
+  background: var(--th-chip-bg);
+  border: 1px solid var(--th-border);
+}
+.thc-skill--more { color: var(--th-muted); }
+.thc-facts {
+  margin: 0;
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  font: 400 12.5px/1.4 'DM Sans', sans-serif;
+}
+.thc-fact { display: flex; gap: 6px; min-width: 0; }
+.thc-fact dt { color: var(--th-muted); font-weight: 500; }
+.thc-fact dd { margin: 0; color: var(--th-text); }
+
+/* ── Workbench: structured and slightly denser, same interaction model ── */
+[data-direction="workbench"].hmd-card.thc { border-radius: 10px; gap: 10px; }
+[data-direction="workbench"] .thc-cover { height: 84px; }
+[data-direction="workbench"] .thc-logo { width: 38px; height: 38px; border-radius: 8px; bottom: -15px; }
+[data-direction="workbench"] .thc-score { border-radius: 6px; }
+[data-direction="workbench"].hmd-card.thc .hmd-hive-name { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+[data-direction="workbench"] .thc-skill { border-radius: 6px; }
+
+@media (max-width: 560px) {
+  .hmd-card.thc { --thc-pad-y: 16px; --thc-pad-x: 16px; } /* .hmd-card drops to 16px here (hive-discovery.css) */
+  .thc-cover { height: 92px; }
+  [data-direction="workbench"] .thc-cover { height: 76px; }
+}
