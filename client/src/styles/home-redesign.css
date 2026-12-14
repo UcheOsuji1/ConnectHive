@@ -263,3 +263,9 @@
   .navbar.app-navbar .nav-links.app-main-nav { gap:10px; }
   .navbar.app-navbar .nav-links.app-main-nav a { gap:4px; font-size:12px; }
 }
+/* 901–1000px: inline labels are wider than the old stacked buttons and were
+   squeezing the search box (57px at 901px vs 88px before). Labels only in
+   this narrow band gives the search its room back; icons return above it. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .navbar.app-navbar .nav-links.app-main-nav a > svg { display:none; }
+}
