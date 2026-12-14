@@ -510,6 +510,10 @@ export default function PostCard({ post: initialPost, variant, homeLayout = fals
     // Workbench in a Notebook/Workshop feed. Personal posts have no Hive and
     // stay in the site theme.
     <div className={`post-card${variant === 'light' ? ' post-card--light' : ''}${hasBanner ? ' post-card--banner' : ''}`} data-direction={personal ? undefined : hiveDirection(post.category_name)}>
+      {/* The originating Hive's cover photo, across the top of the post in
+          the Home feed too (the Hive-page layout already draws it below).
+          BannerStrip hides itself if the image fails to load. */}
+      {homeLayout && hasBanner && <BannerStrip url={post.banner_url} />}
       {actionError && <p role="alert" className="th-feedback">{actionError}</p>}
       {shareStatus && <p role="status">{shareStatus}</p>}
       {!homeLayout && !personal && <div className="th-post-tools">
