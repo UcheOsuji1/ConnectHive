@@ -26,6 +26,7 @@ import { api, apiUrl } from '../../lib/api.js';
 import { socket, joinHive, leaveHive, onHiveJoinAck } from '../../lib/socket.js';
 import BlockModal from '../../components/BlockModal.jsx';
 import ReportModal from '../../components/ReportModal.jsx';
+import HiveInviteModal from '../../components/HiveInviteModal.jsx';
 import HiddenPlaceholder from '../../components/HiddenPlaceholder.jsx';
 import useBlockedIds from '../../hooks/useBlockedIds.js';
 import '../../styles/hive-chat.css';
@@ -38,6 +39,53 @@ const AUTO_AWAY_MS          = 5 * 60 * 1000;
 const CHAT_TOOL_NAMES = {
   split_costs: 'Split costs', signups: 'Sign-up lists', docs: 'Hive docs',
   goals: 'Goals', coffee_chats: 'Meet someone new', ideas: 'Ideas board',
+  opportunities: 'Opportunities board',
+};
+
+// Update 3: category-aware empty-room shortcuts. Every entry maps to an
+// existing trigger already wired up elsewhere in this file (seed the
+// composer, open an existing modal, or link to an already-enabled tool) —
+// nothing here is new functionality, and each is simply omitted (never
+// shown disabled) when its own gating condition doesn't hold.
+const EMPTY_SHORTCUTS = {
+  'Social Groups': [
+    { action: 'seed', icon: 'reply', label: 'Say hello', text: 'Hey everyone! Excited to be part of this Hive 👋' },
+    { action: 'icebreaker', icon: 'thread', label: 'Start an icebreaker' },
+    { action: 'plan', icon: 'calendar', label: 'Plan something fun' },
+    { action: 'invite', icon: 'users', label: 'Invite members' },
+  ],
+  'Professional Networking': [
+    { action: 'seed', icon: 'reply', label: 'Introduce yourself', text: "Hi all — glad to join. Here's a bit about me and what I'm hoping to connect on." },
+    { action: 'plan', icon: 'calendar', label: 'Plan a networking event' },
+    { action: 'tool', icon: 'note', label: 'Grow your professional network', toolKey: 'coffee_chats' },
+    { action: 'tool', icon: 'note', label: 'Share an opportunity', toolKey: 'opportunities' },
+    { action: 'invite', icon: 'users', label: 'Invite members' },
+  ],
+  'Travel Buddies': [
+    { action: 'seed', icon: 'reply', label: 'Say hello', text: 'Hey fellow travelers! Looking forward to planning something with you.' },
+    { action: 'plan', icon: 'calendar', label: 'Plan an adventure' },
+    { action: 'findtime', icon: 'calendar', label: 'Find a time' },
+    { action: 'invite', icon: 'users', label: 'Invite travel buddies' },
+  ],
+  'Project Collaboration': [
+    { action: 'seed', icon: 'reply', label: 'Introduce your project', text: "Here's a quick intro to what we're building and where things stand." },
+    { action: 'plan', icon: 'calendar', label: 'Create a plan' },
+    { action: 'tool', icon: 'note', label: 'Set a project goal', toolKey: 'goals' },
+    { action: 'tool', icon: 'note', label: 'Share a resource', toolKey: 'docs' },
+    { action: 'invite', icon: 'users', label: 'Invite collaborators' },
+  ],
+  'Event Buddies': [
+    { action: 'seed', icon: 'reply', label: 'Say hello', text: 'Hey everyone! Excited for what we have planned.' },
+    { action: 'icebreaker', icon: 'thread', label: 'Start an icebreaker' },
+    { action: 'plan', icon: 'calendar', label: 'Plan an adventure' },
+    { action: 'invite', icon: 'users', label: 'Invite members' },
+  ],
+  'Specialized Groups': [
+    { action: 'seed', icon: 'reply', label: 'Introduce yourself', text: 'Hi everyone, glad to be here!' },
+    { action: 'icebreaker', icon: 'thread', label: 'Start an icebreaker' },
+    { action: 'tool', icon: 'note', label: 'Share a resource', toolKey: 'docs' },
+    { action: 'invite', icon: 'users', label: 'Invite members' },
+  ],
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -702,14 +750,14 @@ function MessageRow({
                     </button>
                   );
                 })}
-                {!isTemp && (
-                  <EmojiPicker onSelect={emoji => onReaction(msg.message_id, emoji)} />
-                )}
               </div>
             )}
 
             {!isDeleted && (
               <div className="hc-msg-actions">
+                {!isTemp && (
+                  <EmojiPicker onSelect={emoji => onReaction(msg.message_id, emoji)} />
+                )}
                 <button className="hc-action-btn" aria-label="Reply" title="Reply" onClick={() => onReply(msg)}><Ico name="reply" /></button>
                 {!isTemp && <button className="hc-action-btn" aria-label="View thread" title="View thread" onClick={() => onThread(msg)}><Ico name="thread" /></button>}
                 <details className="hc-action-overflow" onToggle={event => {
@@ -796,6 +844,8 @@ const RAIL_ICONS = {
   users:    <><path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 20v-2a4 4 0 0 0-3-3.9" /></>,
   image:    <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.8" /><path d="m21 16-5-5L5 20" /></>,
   note:     <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /></>,
+  search:   <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></>,
+  bell:     <><path d="M6 8a6 6 0 0 1 12 0c0 4 1.5 6 2 7H4c.5-1 2-3 2-7Z" /><path d="M9 17a3 3 0 0 0 6 0" /></>,
 };
 
 function Ico({ name, size = 15 }) {
@@ -1129,6 +1179,12 @@ export default function HiveChatPage() {
   const planModalMode  = isOwner ? (voteMode ? 'propose' : 'create') : (canSuggestPlan ? 'suggest' : null);
   const planMenuLabel  = planModalMode === 'propose' ? '📅 Propose a plan'
     : planModalMode === 'suggest' ? '📅 Suggest a plan' : '📅 Create a plan';
+  const emptyShortcuts = (EMPTY_SHORTCUTS[hive?.category_name] ?? []).filter(item => {
+    if (item.action === 'plan') return !!planModalMode;
+    if (item.action === 'findtime') return findTimeOn;
+    if (item.action === 'tool') return toolShortcuts.some(t => t.key === item.toolKey);
+    return true;
+  });
 
   // Channels
   const [channels,          setChannels]          = useState([]);
@@ -1142,6 +1198,8 @@ export default function HiveChatPage() {
   const [thread, setThread] = useState(null);
   const [bookmarkFeedback, setBookmarkFeedback] = useState('');
   const [messageLinkError, setMessageLinkError] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const searchTrigger = useRef(null);
 
   async function saveBookmark(messageId) {
@@ -1285,6 +1343,7 @@ export default function HiveChatPage() {
   const [planSource, setPlanSource] = useState(null);
   const [findTimeOpen, setFindTimeOpen] = useState(false);
   const [pollOpen,    setPollOpen]    = useState(false);
+  const [inviteOpen,  setInviteOpen]  = useState(false);
   // @mention autocomplete
   const [mentionQuery, setMentionQuery] = useState(null); // null = closed
   const [mentionIdx,   setMentionIdx]   = useState(0);
@@ -1534,6 +1593,7 @@ export default function HiveChatPage() {
 
     setLoading(true);
     setMessageLinkError('');
+    setLoadError(false);
     setMessages([]);
     let current = true;
     api.get(`/api/hives/${hiveId}/messages?channel_id=${activeChannelId}&limit=50${messageTarget ? `&around=${encodeURIComponent(messageTarget)}` : ''}`)
@@ -1544,7 +1604,9 @@ export default function HiveChatPage() {
         setHasMore(data.has_more ?? false);
         if (!messageTarget) msgCacheRef.current.set(activeChannelId, { messages: msgs, hasMore: data.has_more ?? false });
       }).catch(error => {
-        if (current && messageTarget) setMessageLinkError(error.message);
+        if (!current) return;
+        if (messageTarget) setMessageLinkError(error.message);
+        else setLoadError(true);
       }).finally(() => {
         if (!current) return;
         setLoading(false);
@@ -1554,7 +1616,7 @@ export default function HiveChatPage() {
     loadChats(); // zeroes this chat's unread badge in the Chats section once opened
     setMetPromptDismissed(false);
     return () => { current = false; };
-  }, [activeChannelId, hiveId, messageTarget, dedicatedRoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeChannelId, hiveId, messageTarget, dedicatedRoom, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Join/leave channel socket room on channel switch ──────────────────────
   useEffect(() => {
@@ -2434,6 +2496,15 @@ export default function HiveChatPage() {
         />
       )}
 
+      {inviteOpen && (
+        <HiveInviteModal
+          hiveId={hiveId}
+          hiveName={hive?.hive_name}
+          isOwnerOrAdmin={isOwner}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
+
       {findTimeOpen && (
         <CreateTimePollModal
           hiveId={hiveId}
@@ -2577,7 +2648,7 @@ export default function HiveChatPage() {
           </div>
 
           <div className="hc-header-actions">
-            <button type="button" className="hc-header-members"
+            <button type="button" className="hc-header-icon-btn"
               aria-label="Chat appearance" title="Chat appearance" onClick={() => appearanceDialog.current?.showModal()}>
               <Ico name="appearance" />
             </button>
@@ -2589,20 +2660,25 @@ export default function HiveChatPage() {
               })}>Join live room</button>
             )}
 
-            {!dedicatedRoom && activeChannelId && <button type="button" className="hc-header-members"
-              onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>}
-            {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
-              onClick={() => { setThread(null); setSearchOpen(open => !open); }}>Find messages</button>}
+            {!dedicatedRoom && activeChannelId && <button type="button" className="hc-header-icon-btn"
+              aria-label="Room notifications" title="Room notifications" onClick={() => setPreferencesRoom(activeChannelId)}>
+              <Ico name="bell" />
+            </button>}
+            {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-icon-btn" aria-expanded={searchOpen}
+              aria-label="Find messages" title="Find messages" onClick={() => { setThread(null); setSearchOpen(open => !open); }}>
+              <Ico name="search" />
+            </button>}
 
             {!isPairActive && !dedicatedRoom && (
               <button
                 type="button"
-                className="hc-header-members"
+                className="hc-header-icon-btn hc-header-icon-btn--wide"
                 onClick={() => setShowContext(v => !v)}
                 aria-label={showContext ? 'Hide the context rail' : 'Show the context rail'}
                 aria-expanded={showContext}
+                title={showContext ? 'Hide members' : 'Show members'}
               >
-                {memberCount} member{memberCount === 1 ? '' : 's'} <span aria-hidden="true">›</span>
+                <Ico name="users" /> {memberCount} <span aria-hidden="true">›</span>
               </button>
             )}
           </div>
@@ -2662,7 +2738,14 @@ export default function HiveChatPage() {
             {loadingOlder && <div className="hc-load-older">Loading older messages…</div>}
             {loading && <MessageSkeleton />}
 
-            {!loading && annotated.length === 0 && (
+            {!loading && loadError && (
+              <div className="hc-socket-error" role="status">
+                This room's messages couldn't be loaded.
+                <button type="button" onClick={() => setReloadKey(k => k + 1)}>Try again</button>
+              </div>
+            )}
+
+            {!loading && !loadError && annotated.length === 0 && (
               <div className="hc-empty">
                 <div className="hc-empty-glyph">⬡</div>
                 <h2 className="hc-empty-title">
@@ -2688,6 +2771,28 @@ export default function HiveChatPage() {
                     >
                       Use this icebreaker
                     </button>
+                  </div>
+                )}
+                {!isPairActive && canPost && !announcementReadOnly && emptyShortcuts.length > 0 && (
+                  <div className="hc-empty-shortcuts">
+                    {emptyShortcuts.map(item => item.action === 'tool' ? (
+                      <Link key={item.label} to={`/hive/${hiveId}/tools/${item.toolKey}`} className="hc-empty-shortcut">
+                        <Ico name={item.icon} /> {item.label}
+                      </Link>
+                    ) : (
+                      <button key={item.label} type="button" className="hc-empty-shortcut" onClick={() => {
+                        if (item.action === 'seed') {
+                          setDraftText(item.text);
+                          composerRef.current?.focus();
+                          autoResize(composerRef.current);
+                        } else if (item.action === 'icebreaker') setIcebreakerOpen(true);
+                        else if (item.action === 'plan') setPlanOpen(true);
+                        else if (item.action === 'findtime') setFindTimeOpen(true);
+                        else if (item.action === 'invite') setInviteOpen(true);
+                      }}>
+                        <Ico name={item.icon} /> {item.label}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
