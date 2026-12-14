@@ -84,11 +84,15 @@ export default function Navbar() {
           {loading ? null : user ? (
             <>
               <form className="app-nav-search" role="search" onSubmit={e => { e.preventDefault(); if (search.trim().length > 1) navigate(`/search?q=${encodeURIComponent(search.trim())}`); }}><HomeIcon name="search" size={19} /><input aria-label="Search Hives" placeholder="Search TrueHive…" value={search} onChange={e => setSearch(e.target.value)} minLength={2} /></form>
-              <ul className="nav-links" role="list">
+              <ul className="nav-links app-main-nav" role="list">
                 {AUTH_NAV.map(({ to, label }, index) => (
                   <li key={label}>
                     <Link to={to} className={isActive(to, label) ? 'app-nav-active' : undefined} aria-current={isActive(to, label) ? 'page' : undefined}>
-                      <HomeIcon name={['home', 'hive', 'people', 'calendar', 'message'][index]} />
+                      {index === 1 || index === 2 ? (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          {index === 1 ? <><circle cx="12" cy="12" r="9" /><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z" /></> : <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z" />}
+                        </svg>
+                      ) : <HomeIcon name={['home', 'hive', 'people', 'calendar', 'message'][index]} size={16} />}
                       <span className="app-nav-label">{label}{countBadge(label)}</span>
                     </Link>
                   </li>
