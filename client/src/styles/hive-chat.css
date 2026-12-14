@@ -39,6 +39,7 @@
   flex-direction: column;
   padding: 16px 0 12px;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .hc-rail-section-label {
@@ -360,6 +361,7 @@
   display: flex;
   flex-direction: column;
   scroll-behavior: smooth;
+  scrollbar-width: thin;
 }
 
 .hc-load-older {
@@ -614,25 +616,21 @@
   color: var(--th-gold);
 }
 
-/* EmojiPicker trigger inside reactions */
-.hc-reactions .ep-wrap { position: relative; }
-.hc-reactions .ep-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.72rem;
-  width: 26px;
-  height: 22px;
+/* EmojiPicker trigger — the "add reaction" control, folded into the
+   floating .hc-msg-actions toolbar (Update 3) so it only costs layout space
+   when that toolbar is visible, instead of permanently reserving a strip
+   under every message. Sizing is overridden to match .hc-action-btn in
+   hive-chat-redesign.css. */
+.hc-msg-actions .ep-wrap { position: relative; }
+.hc-msg-actions .ep-trigger {
+  font-size: 0.85rem;
   padding: 0;
-  border-radius: 99px;
-  border: 1px dashed color-mix(in srgb, var(--th-gold-fill) 55%, transparent);
-  background: transparent;
+  border: none;
+  background: none;
   cursor: pointer;
-  color: var(--th-gold-fill);
   transition: background 0.1s;
 }
-.hc-reactions .ep-trigger:hover { background: color-mix(in srgb, var(--th-gold-fill) 10%, transparent); }
-.hc-reactions .ep-grid {
+.hc-msg-actions .ep-grid {
   position: absolute;
   bottom: 100%;
   left: 0;
@@ -650,13 +648,13 @@
 }
 /* A reaction picker on one of the first messages in a scrolled-up room has
    no room to open upward — EmojiPicker measures this and adds --down. */
-.hc-reactions .ep-grid--down {
+.hc-msg-actions .ep-grid--down {
   bottom: auto;
   top: 100%;
   margin-bottom: 0;
   margin-top: 4px;
 }
-.hc-reactions .ep-emoji {
+.hc-msg-actions .ep-emoji {
   width: 28px;
   height: 28px;
   border: none;
@@ -669,7 +667,7 @@
   justify-content: center;
   transition: background 0.1s;
 }
-.hc-reactions .ep-emoji:hover { background: var(--th-chip-bg); }
+.hc-msg-actions .ep-emoji:hover { background: var(--th-chip-bg); }
 
 /* ── Hover actions ────────────────────────────────────────────────────────── */
 .hc-msg-actions {
@@ -769,6 +767,20 @@
   font-family: 'DM Sans', system-ui, sans-serif;
 }
 .hc-icebreaker-btn:hover { background: var(--th-gold); }
+
+.hc-empty-shortcuts {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  margin-top: 14px; max-width: 420px;
+}
+.hc-empty-shortcut {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: 'DM Sans', system-ui, sans-serif; font-size: 0.8rem; font-weight: 600;
+  background: var(--hc-surface, var(--th-chip-bg)); color: var(--th-text);
+  border: 1.5px solid var(--th-border); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; text-decoration: none; transition: border-color 0.15s;
+}
+.hc-empty-shortcut:hover { border-color: var(--th-gold-fill); color: var(--th-gold-fill); }
+.hc-empty-shortcut svg { flex-shrink: 0; }
 
 /* ── New messages pill ────────────────────────────────────────────────────── */
 .hc-new-pill {
@@ -951,6 +963,7 @@
   flex-direction: column;
   gap: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding: 14px 0 12px;
 }
 

@@ -144,6 +144,19 @@
 .hc-header-members:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: -2px; }
 .hc-header-rooms-btn { display: none; }
 
+.hc-header-icon-btn {
+  display: inline-grid; place-items: center;
+  flex-shrink: 0; min-height: 38px; min-width: 38px; padding: 0 9px;
+  border: none; background: none; border-radius: 8px;
+  color: var(--th-muted); cursor: pointer; align-self: center;
+}
+.hc-header-icon-btn:hover { background: color-mix(in srgb, var(--th-text) 6%, transparent); color: var(--th-text); }
+.hc-header-icon-btn:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: -2px; }
+.hc-header-icon-btn--wide {
+  display: inline-flex; align-items: center; gap: 5px; width: auto; padding: 0 12px;
+  font-family: 'DM Sans', system-ui, sans-serif; font-size: .82rem;
+}
+
 /* ── Typing ──────────────────────────────────────────────────────────────── */
 .hc-typing { display: flex; align-items: center; gap: 8px; }
 .hc-typing-avatars { display: flex; }
@@ -190,7 +203,10 @@
   background: linear-gradient(120deg, #e8c84a 0%, #c49a28 100%); /* dm-fixed: brand gold gradient button */
   color: #17120a; cursor: pointer; /* dm-fixed: dark text paired with the fixed gold gradient above */
 }
-.hc-send-btn:disabled { opacity: .4; cursor: default; }
+/* A clearly neutral disabled state, not just a faded gold gradient — the
+   icon color is fixed (currentColor on the SVG), so the background has to
+   carry the "inactive" read on its own. */
+.hc-send-btn:disabled { background: var(--th-raised); color: var(--th-muted); cursor: default; }
 .hc-send-btn:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 2px; }
 
 /* ── Context rail ────────────────────────────────────────────────────────── */
@@ -209,7 +225,7 @@
    etc., which keep .hc-ctx-card as-is) — matches the approved prototype's
    .people column, which has no card wrapper around the member list at all.
    Reuses .hc-ctx-head/.hc-ctx-title/.hc-ctx-meta/.hc-ctx-dot unchanged. */
-.hc-ctx-members { padding: 0; }
+.hc-ctx-members { padding: 0; margin-top: -4px; }
 .hc-ctx-head { display: flex; align-items: center; gap: 8px; margin-bottom: 11px; }
 .hc-ctx-head svg { color: var(--th-gold-fill); flex-shrink: 0; }
 .hc-ctx-title {
@@ -380,15 +396,15 @@
 /* The conversation column sits above both rails, so a popover that opens from
    a message (the add-reaction panel) stays clickable where it overlaps them. */
 .hc-center { position: relative; z-index: 3; }
-.hc-reactions { position: relative; z-index: 2; }
 /* .ep-wrap had no positioning, so the panel's `left: 0` resolved against a
    distant ancestor and opened ~60px left of the message column, under the
-   rooms rail. Anchor it to its own trigger. */
-.hc-reactions .ep-wrap { position: relative; }
+   rooms rail. Anchor it to its own trigger. (Update 3: the trigger now lives
+   in .hc-msg-actions, not .hc-reactions — see hive-chat.css.) */
+.hc-msg-actions .ep-wrap { position: relative; }
 /* post.css centres the panel on its trigger with translateX(-50%). In chat that
    put its left half outside .hc-messages, which clips (overflow:auto) — the
    emoji there were unclickable. Open it from the trigger instead. */
-.hc-reactions .ep-grid { z-index: 120; transform: none; left: 0; right: auto; }
+.hc-msg-actions .ep-grid { z-index: 120; transform: none; left: 0; right: auto; }
 
 /* ── Pinned messages ─────────────────────────────────────────────────────── */
 .hc-pin-mark { font-size: .72rem; line-height: 1; }
@@ -690,14 +706,18 @@
 .hc-root :focus-visible { outline: 2px solid var(--th-gold); outline-offset: 2px; }
 .hc-room-item--active { box-shadow: inset 2px 0 var(--th-gold); }
 .hc-member-filter {
-  width: 100%; padding: 7px 9px; border: 1px solid var(--th-input-border);
-  border-radius: 8px; background: var(--th-input-bg); color: var(--th-text); font: inherit;
+  width: 100%; padding: 8px 12px; border: 1.5px solid var(--th-input-border);
+  border-radius: 10px; background: var(--th-input-bg); color: var(--th-text);
+  font-family: 'DM Sans', system-ui, sans-serif; font-size: .84rem;
 }
 .hc-member-filter::placeholder { color: var(--th-muted); }
-.hc-member-group { display: grid; gap: 3px; padding-top: 8px; }
-.hc-member-group h4 { margin: 0; font: 600 .76rem 'DM Sans', sans-serif; color: var(--th-muted); }
+.hc-member-group { display: grid; gap: 4px; padding-top: 14px; }
+.hc-member-group h4 {
+  margin: 0; font-size: .64rem; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--th-muted);
+}
 .hc-member-profile {
-  display: flex; gap: 8px; align-items: center; min-width: 0; padding: 5px;
+  display: flex; gap: 9px; align-items: center; min-width: 0;
   color: var(--th-text); border-radius: 6px; overflow-wrap: anywhere;
 }
 .hc-member-profile:hover { background: var(--th-hover); }
@@ -927,6 +947,7 @@
   .hc-header-actions { flex-basis: 100%; }
   .hc-header-actions:empty { display: none; }
   .hc-header-actions .hc-header-members { min-height: 32px; }
+  .hc-header-actions .hc-header-icon-btn { min-height: 32px; min-width: 32px; }
 }
 
 @media (max-width: 768px) {
@@ -948,12 +969,21 @@
   border-radius: 14px;
 }
 html[data-theme="dark"] .hc-root {
-  /* Workshop dark: warm charcoal instead of near-black --th-bg, with
-     restrained antique-gold accents — built entirely from existing semantic
-     tokens (dark --th-highlight is already a muted amber/gold), no new
-     hardcoded hex, no new brand exception. */
-  background: color-mix(in srgb, var(--th-bg) 85%, var(--th-highlight) 15%);
-  --hc-rail: color-mix(in srgb, var(--th-card) 88%, var(--th-highlight) 12%);
+  /* Update 3: the original 15%/12% gold (--th-highlight) blends here made
+     the Rooms/Members/header/composer surface read as saturated amber/brown
+     rather than the approved prototype's warm-but-restrained charcoal
+     (docs/prototypes/workspaces/workspace.css's
+     html[data-direction=notebook][data-theme=dark] --rail:#24211e,
+     --raised:#2e2823). Canvas keeps only a token touch of gold (warm, not
+     flat-black); the rail now blends toward --th-raised — the token the
+     rest of the site already uses for "elevated surface," not the much
+     more saturated --th-highlight — which lands within a point or two of
+     the prototype's own --rail value. Gold stays reserved for actual
+     highlight usage (borders, active states, the send button) instead of
+     being diluted into every surface fill. Still color-mix() off existing
+     --th-* tokens only, no new hex literals. */
+  background: color-mix(in srgb, var(--th-bg) 96%, var(--th-highlight) 4%);
+  --hc-rail: color-mix(in srgb, var(--th-card) 80%, var(--th-raised) 20%);
 }
 /* Workbench already pulls its own cooler, prototype-matched --th-bg/--th-card
    (globals.css) — reuse those plain tokens as-is (skip the gold blend above)
@@ -975,6 +1005,9 @@ html[data-theme="dark"] .hdl-wrapper[data-direction="workbench"] .hc-root {
    separate override. */
 .hc-root :is(.hc-msg-row, .hc-day-divider) { max-width: var(--hc-col-max); margin-inline: auto; width: 100%; }
 .hc-root .hc-composer-row { max-width: var(--hc-col-max); margin-inline: auto; }
+/* The footer hint/formatting/char-count row sat full-bleed under the
+   composer pill above it, instead of lining up with its edges. */
+.hc-root .hc-composer-meta { max-width: var(--hc-col-max); margin-inline: auto; }
 /* Workbench: compact, structured spacing — tighter row/header rhythm than
    Notebook/Workshop, matching the prototype's denser --sp:11px direction. */
 .hdl-wrapper[data-direction="workbench"] .hc-root .hc-msg-row { padding-block: 2px; }
@@ -1003,13 +1036,14 @@ html[data-theme="dark"] .hdl-wrapper[data-direction="workbench"] .hc-root {
   background: var(--th-card); border: 1px solid var(--th-border);
   border-radius: 7px; padding: 2px;
 }
-.hc-msg-actions :is(.hc-action-btn,summary) {
+.hc-msg-actions :is(.hc-action-btn,summary,.ep-trigger) {
   display: inline-grid; place-items: center; min-height: 28px; min-width: 28px;
   border-radius: 6px; color: var(--th-muted); cursor: pointer;
 }
-.hc-msg-actions :is(.hc-action-btn,summary):hover { background: var(--th-raised); color: var(--th-text); }
+.hc-msg-actions :is(.hc-action-btn,summary,.ep-trigger):hover { background: var(--th-raised); color: var(--th-text); }
 .hc-action-btn:focus-visible,
-.hc-action-overflow summary:focus-visible {
+.hc-action-overflow summary:focus-visible,
+.hc-msg-actions .ep-trigger:focus-visible {
   outline: 2px solid var(--th-gold-fill); outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -1049,7 +1083,7 @@ html[data-theme="dark"] .hdl-wrapper[data-direction="workbench"] .hc-root {
 .hc-composer-group h3 { margin: 4px 7px; font-size: .72rem; color: var(--th-muted); }
 .hc-composer-group .hc-plus-item { width: 100%; min-height: 34px; }
 .hc-composer-group a { text-decoration: none; }
-.hc-root .hc-member-profile { position: relative; padding: 7px 6px; border-radius: 8px; text-decoration: none; }
+.hc-root .hc-member-profile { position: relative; padding: 7px; border-radius: 8px; text-decoration: none; }
 .hc-root .hc-member-profile:hover { background: var(--th-raised); }
 .hc-member-presence { position: absolute; width: 9px; height: 9px; border: 2px solid var(--hc-rail); border-radius: 50%; left: 26px; bottom: 7px; }
 .hc-root :is(.hc-plancard,.hc-link-preview) { background: var(--hc-surface); border: 1px solid var(--th-border); padding: 12px; }
@@ -1077,7 +1111,8 @@ html[data-theme="dark"] .hdl-wrapper[data-direction="workbench"] .hc-root {
 @media (max-width: 768px) {
   .hc-root .hc-header-actions { gap: 2px; }
   .hc-root .hc-header-members { padding-inline: 5px; }
-  .hc-msg-actions :is(.hc-action-btn,summary) { min-height: 34px; min-width: 34px; }
+  .hc-root .hc-header-icon-btn { padding-inline: 6px; }
+  .hc-msg-actions :is(.hc-action-btn,summary,.ep-trigger) { min-height: 34px; min-width: 34px; }
 }
 .hc-root .ep-asset-tabs { display: flex; gap: 6px; }
 .hc-root .ep-asset-tabs button {
