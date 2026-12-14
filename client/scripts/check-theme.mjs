@@ -28,6 +28,7 @@ const REPO_ROOT = join(__dirname, '..', '..');
 // those were accepted without this linter and re-auditing them retroactively
 // is a separate task, not what running check:theme on new work means.
 const CONVERTED_FILES = [
+  'client/src/styles/discovery-engine.css',
   'client/src/styles/hive-chat.css',
   'client/src/styles/hive-plans.css',
   'client/src/styles/hive-members.css',

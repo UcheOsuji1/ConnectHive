@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useReducer, useCallback } from 'react';
 import { GenderBadge, NotForYouButton } from '../components/GenderPolicyBits.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
@@ -11,6 +11,11 @@ import UpgradeSheet from '../components/billing/UpgradeSheet.jsx';
 import '../styles/hive-discovery.css';
 import { HiveCardCover, HiveCollabPreview } from '../components/hive-card/HiveCardParts.jsx';
 import { hiveDirection } from '../lib/designDirection.js';
+import DiscoveryEngine from '../components/discovery/DiscoveryEngine.jsx';
+import {
+  CATEGORY_NAMES, searchReducer, initialSearchState, searchContextChips, selectedTags,
+  searchSignature, pacingKind, pacingFor, SLOW_AFTER_MS, SEEN_KEY, LAST_KEY,
+} from '../lib/discoveryEngine.js';
 
 // The six collab reasons buildReasons (Prompt 81) prepends — matched by
 // content, since the API sends plain reason strings, not tagged objects.
@@ -32,23 +37,6 @@ const CATEGORY_LABELS = {
   specialized:  'Specialized Groups',
 };
 
-const TIPS = [
-  'Looking for available Hives matching your preferences near you...',
-  'Always meet new Hive members in public spaces for your first few hangouts.',
-  'The more specific your answers, the stronger your first match — accuracy beats speed.',
-  'Great groups form around shared rhythms, not just shared interests.',
-  'Checking compatibility scores across active Hives in your selected category...',
-  "You can always create your own Hive if you don't find the perfect fit.",
-];
-
-const BAR_CONFIG = [
-  { label: 'Category',     target: 25 },
-  { label: 'Interests',    target: 18 },
-  { label: 'Goals',        target: 19 },
-  { label: 'Skills',       target: 12 },
-  { label: 'Availability', target: 5  },
-];
-
 const BG_HEXES = [
   { left: '7%',  top: '16%', size: 52 },
   { left: '3%',  top: '54%', size: 36 },
@@ -58,9 +46,23 @@ const BG_HEXES = [
   { left: '12%', top: '74%', size: 46 },
 ];
 
-// Tune these to change animation feel or protect against slow AI calls
-const MATCH_FLOOR_MS   = 2500;
-const MATCH_CEILING_MS = 25000;
+// Presentation pacing and the slow-search threshold live in
+// lib/discoveryEngine.js (PACING_MS, SLOW_AFTER_MS). Neither ever delays the
+// request itself — see the search effect in HiveDiscoveryPage below.
+
+// prefers-reduced-motion, live-updating.
+function usePrefersReducedMotion() {
+  const query = '(prefers-reduced-motion: reduce)';
+  const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(query);
+    if (!m) return undefined;
+    const on = () => setReduced(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return reduced;
+}
 
 // Every category's "What city or area are you in?" question id — only one
 // is ever populated per search, since only one category's deep-dive runs.
@@ -109,8 +111,12 @@ function HexOutline({ size }) {
 async function runMatching(category, prefillData) {
   try {
     return await api.post('/api/hives/match', { category, ...prefillData });
-  } catch {
-    return { hives: [], waitingCount: 0 };
+  } catch (err) {
+    // Same empty shape as before, now flagged: a failed request must never be
+    // shown as "no Hives found" (Discovery Engine spec §8). A 4xx carries the
+    // server's own user-facing message (e.g. the gender-preference checks).
+    const clientError = err?.status >= 400 && err?.status < 500;
+    return { hives: [], waitingCount: 0, error: true, errorMessage: clientError ? (err.data?.error ?? null) : null };
   }
 }
 // ──────────────────────────────────────────────────────────────────────────────
@@ -660,11 +666,6 @@ export default function HiveDiscoveryPage() {
 
   const categoryLabel = CATEGORY_LABELS[category] ?? 'Hive';
   const city = searchPlaceLabel || textValues['social-city'] || textValues['event-city'] || textValues['professional-city'] || textValues['travel-city'] || textValues['project-city'] || textValues['spec-city'] || null;
-  const scanLine = city
-    ? `Scanning ${categoryLabel} Hives near ${city}`
-    : category
-    ? `Scanning ${categoryLabel} Hives near you`
-    : 'Scanning Hives near you';
 
   // ── Matching flow state ───────────────────────────────────────
   const [status,      setStatus]      = useState('loading');
@@ -679,114 +680,118 @@ export default function HiveDiscoveryPage() {
   const outsideLaunch = searchMode !== 'online' && area && matchResult.isLaunchArea === false && !matchResult.hives.some(h => h.location_type === 'in-person' || h.location_type === 'hybrid');
   const questionState = { category, chips, cards, textValues, metroKeys, placeLabels, refineFilters: state.refineFilters, genderPref: state.genderPref ?? 'none' };
 
+  // ── Search lifecycle (Discovery Engine spec §8) ──────────────
+  // One request per intentional action (mount, "Widen to…", "Try again"),
+  // tagged with an id so a stale response — after navigation, cancel, retry
+  // or a newer search — can never land. The request starts immediately; the
+  // engine's pacing is presentation only and never gates it.
+  const navigate = useNavigate();
+  const reducedMotion = usePrefersReducedMotion();
+  const [search, dispatch] = useReducer(searchReducer, initialSearchState);
+  const searchRef = useRef(search);
+  searchRef.current = search;
+  const requestSeq = useRef(0);
+  const deliveredId = useRef(0);
+  const retryRef = useRef(false);
+  const mountedAt = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
+  const [attempt, setAttempt] = useState(0);
+  const [handoff, setHandoff] = useState(false);
+  const signature = searchSignature(category, prefillData, maxDistance);
+  // First visit 10–12s, new category 5–8s, changed answers 3–5s, repeat 1–3s
+  // (spec §4); a retry always gets the short repeat pacing.
+  const computePacing = () => {
+    let seenBefore = false; let last = null;
+    try {
+      seenBefore = localStorage.getItem(SEEN_KEY) === '1';
+      last = JSON.parse(sessionStorage.getItem(LAST_KEY) || 'null');
+    } catch { /* storage unavailable: treat as a first visit */ }
+    const kind = retryRef.current ? 'repeat' : pacingKind({ seenBefore, last, category, signature });
+    return pacingFor(kind, reducedMotion);
+  };
+  const [pacingMs, setPacingMs] = useState(computePacing);
+
   useEffect(() => {
-    let cancelled = false;
-    const timers  = [];
+    const requestId = ++requestSeq.current;
     const searchPayload = { ...prefillData, refineFilters: { ...prefillData.refineFilters, maxDistance } };
 
-    // Gate 1 — minimum floor: loading animation always plays fully
-    const floor = new Promise(resolve => {
-      const t = setTimeout(resolve, MATCH_FLOOR_MS);
-      timers.push(t);
-    });
+    setPacingMs(computePacing());
+    retryRef.current = false;
+    setHandoff(false);
+    setStatus('loading');
+    dispatch({ type: 'start', requestId, now: performance.now() });
 
-    // Gate 2 — maximum ceiling: abandon and treat as no results after 25s
-    const ceiling = new Promise(resolve => {
-      const t = setTimeout(() => resolve({ hives: [], waitingCount: 0 }), MATCH_CEILING_MS);
-      timers.push(t);
-    });
-
-    Promise.all([
-      Promise.race([runMatching(category, searchPayload), ceiling]),
-      floor,
-    ]).then(([result]) => {
-      if (cancelled) return;
-      setMatchResult(result);
-      if (result.needsProfile) return setStatus('needs_profile');
-      setStatus(result.hives.length > 0 ? 'results' : 'empty');
-    });
+    let live = true;
+    // Deferred one tick so React StrictMode's dev-only mount→unmount→mount
+    // doesn't fire a duplicate request: the first mount's timer is cleared.
+    const kickoff = setTimeout(() => {
+      runMatching(category, searchPayload).then(result => {
+        if (!live || requestId !== requestSeq.current) return; // stale
+        dispatch({ type: 'response', requestId, result, now: performance.now() });
+      });
+    }, 0);
+    // Honest slow state — never converted into an empty result.
+    const slow = setTimeout(() => dispatch({ type: 'slow', requestId }), SLOW_AFTER_MS);
 
     return () => {
-      cancelled = true;
-      timers.forEach(clearTimeout);
+      live = false;
+      clearTimeout(kickoff);
+      clearTimeout(slow);
     };
     // category & prefillData are stable route state — only maxDistance
-    // (moved by "Widen to...") re-triggers this.
+    // (moved by "Widen to...") and an explicit "Try again" re-trigger this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxDistance]);
+  }, [maxDistance, attempt]);
 
-  // ── Tip cycling ──────────────────────────────────────────────
-  const [tipIndex,   setTipIndex]   = useState(0);
-  const [tipVisible, setTipVisible] = useState(true);
+  // Hand the finished search to the existing result views — exactly once per
+  // request, with the original payload, and the same status mapping as before.
+  const deliver = useCallback(() => {
+    const s = searchRef.current;
+    if (!s.result || deliveredId.current === s.requestId) return;
+    deliveredId.current = s.requestId;
+    const result = s.result;
+    setMatchResult(result);
+    setHandoff(!reducedMotion);
+    if (result.needsProfile) setStatus('needs_profile');
+    else setStatus(result.hives.length > 0 ? 'results' : 'empty');
+    try {
+      localStorage.setItem(SEEN_KEY, '1');
+      sessionStorage.setItem(LAST_KEY, JSON.stringify({ category, signature }));
+    } catch { /* storage unavailable */ }
+  }, [category, signature, reducedMotion]);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setTipVisible(false);
-      setTimeout(() => {
-        setTipIndex(prev => (prev + 1) % TIPS.length);
-        setTipVisible(true);
-      }, 420);
-    }, 3600);
-    return () => clearInterval(id);
-  }, []);
+    if (search.phase === 'needs_profile') deliver();
+  }, [search.phase, deliver]);
 
-  // ── Bar animation loop ────────────────────────────────────────
-  const [barValues, setBarValues] = useState(BAR_CONFIG.map(() => 0));
+  const cancelSearch = () => {
+    dispatch({ type: 'cancel' });
+    requestSeq.current += 1; // anything still in flight is now stale
+    if (category) navigate('/category-deep-dive', { state: questionState });
+    else navigate('/find-your-hive');
+  };
+  const retrySearch = () => {
+    retryRef.current = true;
+    setAttempt(a => a + 1);
+  };
 
-  useEffect(() => {
-    const CYCLE_MS     = 3000;
-    const STAGGER_MS   = 180;
-    const FILL_STEPS   = 28;
-    const FILL_MS      = 900;
-
-    const tos = [];
-    const ivs = [];
-
-    const clearAll = () => {
-      tos.forEach(clearTimeout);
-      ivs.forEach(clearInterval);
-      tos.length = 0;
-      ivs.length = 0;
-    };
-
-    const runCycle = () => {
-      clearAll();
-      setBarValues(BAR_CONFIG.map(() => 0));
-
-      BAR_CONFIG.forEach(({ target }, i) => {
-        const t = setTimeout(() => {
-          let step = 0;
-          const iv = setInterval(() => {
-            step++;
-            setBarValues(prev => {
-              const next = [...prev];
-              next[i] = Math.min(Math.round((target * step) / FILL_STEPS), target);
-              return next;
-            });
-            if (step >= FILL_STEPS) clearInterval(iv);
-          }, FILL_MS / FILL_STEPS);
-          ivs.push(iv);
-        }, i * STAGGER_MS);
-        tos.push(t);
-      });
-    };
-
-    runCycle();
-    const cycleId = setInterval(runCycle, CYCLE_MS);
-
-    return () => {
-      clearInterval(cycleId);
-      clearAll();
-    };
-  }, []);
+  const engineChips = searchContextChips({ category, prefill: prefillData, city, maxDistance });
+  const engineTags = selectedTags(category, chips, cards);
+  const engineCategory = CATEGORY_NAMES[category] ?? null;
+  const engineContextLine = prefillData.searchMode === 'online'
+    ? 'This search includes online Hives only.'
+    : city
+    ? `This search includes Hives near ${city}, plus online Hives.`
+    : null;
+  const enginePhase = ['idle', 'cancelled', 'needs_profile'].includes(search.phase) ? 'searching' : search.phase;
 
   return (
     <div className="hd-root">
       <Navbar />
 
-      <div className={`hd-page${status !== 'loading' ? ' hd-page--finished' : ''}`}>
+      <div className={`hd-page${status !== 'loading' ? ' hd-page--finished' : ' hd-page--engine'}${handoff && status !== 'loading' ? ' hd-page--handoff' : ''}`}>
 
-        {/* Decorative background hexagons */}
+        {/* Decorative background hexagons (the engine draws its own drifting set) */}
+        {status !== 'loading' && (
         <div className="hd-bg-hexes">
           {BG_HEXES.map((h, i) => (
             <div key={i} style={{ position: 'absolute', left: h.left, top: h.top, opacity: 0.5 }}>
@@ -794,6 +799,7 @@ export default function HiveDiscoveryPage() {
             </div>
           ))}
         </div>
+        )}
 
         {status === 'needs_profile' && (
           <div className="hmd-needs-profile">
@@ -854,65 +860,22 @@ export default function HiveDiscoveryPage() {
         )}
 
         {status === 'loading' && (
-        <div className="hd-stage">
-
-          {/* ── Ring + logo cluster ── */}
-          <div className="hd-ring-wrap">
-            <div className="hd-ring-outer" />
-            <div className="hd-ring-scan" />
-            <TrueHiveMark size={96} className="hd-logo-svg" />
-          </div>
-
-          {/* ── Eyebrow ── */}
-          <div className="hd-eyebrow">
-            <div className="hd-eyebrow-line" />
-            <span className="hd-eyebrow-text">AI Matchmaking in Progress</span>
-          </div>
-
-          {/* ── Headline with blinking dots ── */}
-          <h1 className="hd-headline">
-            Searching for your <em>people</em>
-            <span className="hd-dot" style={{ animationDelay: '0s' }}>.</span>
-            <span className="hd-dot" style={{ animationDelay: '0.2s' }}>.</span>
-            <span className="hd-dot" style={{ animationDelay: '0.4s' }}>.</span>
-          </h1>
-
-          {/* ── Dynamic scan sub-line ── */}
-          <p className="hd-subline">{scanLine}</p>
-
-          {/* ── Compatibility card ── */}
-          <div className="hd-card">
-            <div className="hd-card-header">
-              <div className="hd-card-icon">
-                <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
-                  <rect x="0"   y="9"   width="3.5" height="6"  rx="0.7" fill="#c49a28" />
-                  <rect x="5.8" y="5.5" width="3.5" height="9.5" rx="0.7" fill="#c49a28" opacity="0.75" />
-                  <rect x="11.5" y="1.5" width="3.5" height="13.5" rx="0.7" fill="#c49a28" opacity="0.5" />
-                </svg>
-              </div>
-              <span className="hd-card-header-text">Calculating Compatibility</span>
-            </div>
-
-            {BAR_CONFIG.map(({ label, target }, i) => (
-              <div className="hd-bar-row" key={label}>
-                <span className="hd-bar-label">{label}</span>
-                <div className="hd-bar-track">
-                  <div
-                    className="hd-bar-fill"
-                    style={{ width: `${(barValues[i] / 25) * 100}%` }}
-                  />
-                </div>
-                <span className="hd-bar-pct">{barValues[i]}%</span>
-              </div>
-            ))}
-          </div>
-
-          {/* ── Cycling tip (outside card) ── */}
-          <p className="hd-tip" style={{ opacity: tipVisible ? 1 : 0 }}>
-            {TIPS[tipIndex]}
-          </p>
-
-        </div>
+          <DiscoveryEngine
+            phase={enginePhase}
+            startedAt={search.startedAt || mountedAt.current}
+            pacingMs={pacingMs}
+            category={category}
+            contextChips={engineChips}
+            tags={engineTags}
+            contextLine={engineContextLine}
+            hasAges={prefillData.ageBands.some(b => b !== 'Any age')}
+            resultCount={search.result?.hives?.length ?? 0}
+            errorMessage={search.error}
+            reducedMotion={reducedMotion}
+            onDeliver={deliver}
+            onCancel={cancelSearch}
+            onRetry={retrySearch}
+          />
         )}
       </div>
     </div>
