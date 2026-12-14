@@ -48,7 +48,13 @@ function LeftSidebar({ user, profile, hives, requests, loading, onSaved, network
   const requestLink = requests[0] ? `/hive/${requests[0].hive_id}/requests` : '/my-hive';
   return <aside className="th-left" aria-label="Your profile and shortcuts">
     <section className="th-profile th-panel">
-      <div className="th-profile-cover" aria-hidden="true"><TrueHiveMark size={88} className="th-profile-cover-mark" /></div>
+      {/* The cover photo set on the profile page; the honeycomb mark only
+          when there isn't one. */}
+      <div className={`th-profile-cover${profile?.cover_photo_url ? ' th-profile-cover--photo' : ''}`} aria-hidden="true">
+        {profile?.cover_photo_url
+          ? <img src={profile.cover_photo_url} alt="" />
+          : <TrueHiveMark size={88} className="th-profile-cover-mark" />}
+      </div>
       <div className="th-profile-avatar"><Avatar name={name} src={profile?.profile_photo_url || user?.profilePhotoUrl} size={88} /></div>
       <h2>{name}</h2><p>{profile?.location || 'Add your city to find local Hives'}</p>
       <p className="th-profile-bio">{profile?.headline || profile?.bio || 'Make room for meaningful connections.'}</p>

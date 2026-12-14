@@ -238,3 +238,14 @@
 /* The small Follow in the Network panel is the mockup's gold outline. */
 .fpb--outline:not(.fpb--on) { background:transparent; color:var(--th-gold); }
 :root[data-theme="dark"] .fpb--outline:not(.fpb--on) { color:var(--th-gold); }
+
+/* Your own cover photo (set on the profile page) on the Home profile card. */
+.th-profile-cover--photo { position:relative; }
+.th-profile-cover--photo::before { display:none; }
+.th-profile-cover--photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+
+/* A Hive's cover photo across the top of its posts in the Home feed. The
+   strip bleeds to the card's edges (the card is 17px 18px of padding here,
+   14px on phones) and takes the card's top corners. */
+.th-feed .post-card .post-banner-strip { height:96px; margin:-17px -18px 14px; border-radius:14px 14px 0 0; }
+@media(max-width:720px) { .th-feed .post-card .post-banner-strip { height:80px; margin:-14px -14px 12px; } }
