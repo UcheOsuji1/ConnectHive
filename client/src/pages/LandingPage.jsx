@@ -76,7 +76,7 @@ export default function LandingPage() {
           background: 'radial-gradient(ellipse at left,rgba(201,162,74,.16),transparent 70%), #0d0907',
           border: '1px solid rgba(201,162,74,.25)', borderRadius: 28, padding: '36px 44px', flexWrap: 'wrap',
         }}>
-          <TrueHiveMark size={56} />
+          <TrueHiveMark tone="dark" size={56} />
           <div style={{ flex: 1, minWidth: 320, color: '#f5f0e8', fontFamily: "'DM Sans',system-ui,sans-serif" }}>
             <h2 style={{ fontFamily: "'Cormorant Garamond',Georgia,serif", fontSize: 36, fontWeight: 600, margin: '0 0 6px', color: '#f5f0e8' }}>
               Free to join. <em style={{ color: '#e8c84a', fontStyle: 'italic' }}>Plus when you lead.</em>

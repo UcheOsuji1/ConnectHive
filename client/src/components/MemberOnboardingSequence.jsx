@@ -22,7 +22,7 @@ function firstName(fullName) {
 // A starter Hive's "founder" is the TrueHive Team house account — never a
 // real person, so it never gets a name/avatar/initials, only the mark.
 function FounderAvatar({ founder, size }) {
-  if (founder?.is_system) return <TrueHiveMark size={size} />;
+  if (founder?.is_system) return <TrueHiveMark tone="dark" size={size} />;
   return <Avatar name={founder?.full_name} src={founder?.profile_photo_url} size={size} />;
 }
 
@@ -338,7 +338,7 @@ function Screen5({ data, hiveId, onEnter, entering, headingRef }) {
         <div className="mos-avatar-stack">
           {[data.founder, ...others].filter(Boolean).slice(0, 5).map((p, i) => (
             p.is_system
-              ? <TrueHiveMark key={p.user_id ?? i} size={40} className="mos-stack-avatar" />
+              ? <TrueHiveMark tone="dark" key={p.user_id ?? i} size={40} className="mos-stack-avatar" />
               : <Avatar key={p.user_id ?? i} name={p.full_name} src={p.profile_photo_url} size={40} className="mos-stack-avatar" />
           ))}
         </div>
