@@ -121,7 +121,7 @@ export default function LoginPage() {
           {/* Logo + wordmark — links back to landing page */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <Link to="/" className="si-brand">
-              <TrueHiveMark size={36} />
+              <TrueHiveMark tone="dark" size={36} />
               <TrueHiveWordmark variant="dark" className="th-wordmark--auth" />
             </Link>
             <EarlyAccessTag dark={false} />

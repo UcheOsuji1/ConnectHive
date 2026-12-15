@@ -524,7 +524,7 @@ function CelebrationScreen({ fullName, initials, avatarPreview, typeLine, tags, 
           <div id="ps-orbit-dots" className="ps-celeb-orbit-dots" />
           <div className="ps-celeb-outer-ring" />
           <div className="ps-celeb-inner-circle">
-            <TrueHiveMark size={44} />
+            <TrueHiveMark tone="dark" size={44} />
           </div>
           <span className="ps-celeb-sparkle" style={{top:'4px',right:'10px',animationDelay:'0s'}}>✦</span>
           <span className="ps-celeb-sparkle" style={{bottom:'6px',left:'8px',animationDelay:'0.7s'}}>✦</span>
@@ -551,7 +551,7 @@ function CelebrationScreen({ fullName, initials, avatarPreview, typeLine, tags, 
 
         <div className="ps-celeb-card">
           <div className="ps-celeb-card-glow" />
-          <TrueHiveMark size={120} className="ps-celeb-card-wm" />
+          <TrueHiveMark tone="dark" size={120} className="ps-celeb-card-wm" />
           <div className="ps-celeb-card-top">
             <div className="ps-celeb-avatar">
               <div className="ps-celeb-avatar-ring" />
@@ -887,7 +887,7 @@ export default function ProfileSetupPage() {
     return (
       <div className="ps-page">
         <div className="ps-topbar">
-          <Link to="/" className="ps-brand"><TrueHiveMark size={28} /><TrueHiveWordmark variant="dark" className="th-wordmark--compact" /></Link>
+          <Link to="/" className="ps-brand"><TrueHiveMark tone="dark" size={28} /><TrueHiveWordmark variant="dark" className="th-wordmark--compact" /></Link>
         </div>
         <div className="ps-card" style={{ textAlign: 'center', padding: '60px 24px', color: 'var(--th-muted)' }}>
           Loading your profile…
@@ -905,7 +905,7 @@ export default function ProfileSetupPage() {
       {/* ── Top bar ── */}
       <div className="ps-topbar">
         <Link to="/" className="ps-brand">
-          <TrueHiveMark size={28} />
+          <TrueHiveMark tone="dark" size={28} />
           <TrueHiveWordmark variant="dark" className="th-wordmark--compact" />
         </Link>
         {isEdit

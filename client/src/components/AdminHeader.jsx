@@ -31,7 +31,7 @@ export default function AdminHeader({ active }) {
     <header style={{ background: ADMIN_INK, color: ADMIN_CREAM }}>
       <div style={{ maxWidth: 1280, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <TrueHiveMark size={26} />
+          <TrueHiveMark tone="dark" size={26} />
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <TrueHiveWordmark variant="dark" size={22} />
             <span style={{ fontSize: 13, color: `color-mix(in srgb, ${ADMIN_CREAM} 73%, ${ADMIN_MUTED} 27%)`, fontWeight: 500 }}>Admin</span>

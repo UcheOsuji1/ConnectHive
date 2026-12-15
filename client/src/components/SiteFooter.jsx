@@ -11,7 +11,7 @@ export default function SiteFooter() {
 
             <div className="footer-brand">
               <div className="footer-logo">
-                <TrueHiveMark size={30} />
+                <TrueHiveMark tone="dark" size={30} />
                 <TrueHiveWordmark variant="dark" className="th-wordmark--footer" />
               </div>
               <p className="footer-tagline">Find your Hive. Build meaningful connections with people who share your purpose.</p>

@@ -237,7 +237,7 @@ export default function HiveInvitePage() {
       <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap', fontFamily: "'DM Sans', sans-serif", color: INK, background: PAPER }}>
         <div style={{ flex: '1 1 420px', background: INK, color: PAPER, padding: 48, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 40 }}>
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }} aria-label="TrueHive home">
-            <TrueHiveMark size={36} />
+            <TrueHiveMark tone="dark" size={36} />
             <TrueHiveWordmark variant="dark" />
           </Link>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 460 }}>

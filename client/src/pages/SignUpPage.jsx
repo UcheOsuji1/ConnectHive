@@ -134,7 +134,7 @@ export default function SignUpPage() {
           {/* Logo — links to landing page */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <Link to="/" className="su-brand">
-              <TrueHiveMark size={36} />
+              <TrueHiveMark tone="dark" size={36} />
               <TrueHiveWordmark variant="dark" className="th-wordmark--auth" />
             </Link>
             <EarlyAccessTag dark={false} />
