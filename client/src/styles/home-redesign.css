@@ -249,3 +249,23 @@
    14px on phones) and takes the card's top corners. */
 .th-feed .post-card .post-banner-strip { height:96px; margin:-17px -18px 14px; border-radius:14px 14px 0 0; }
 @media(max-width:720px) { .th-feed .post-card .post-banner-strip { height:80px; margin:-14px -14px 12px; } }
+
+/* Signed-in desktop navigation: compact inline icon and label. */
+@media (min-width: 901px) {
+  .navbar.app-navbar .nav-links.app-main-nav { gap:22px; }
+  .navbar.app-navbar .nav-links.app-main-nav a { flex-direction:row; gap:6px; min-width:0; padding:10px 0; font-family:'DM Sans',sans-serif; font-size:13px; white-space:nowrap; color:var(--th-muted); }
+  .navbar.app-navbar .nav-links.app-main-nav a > svg { width:16px; height:16px; flex:none; }
+  .navbar.app-navbar .nav-links.app-main-nav a:hover { color:var(--th-text); }
+  .navbar.app-navbar .nav-links.app-main-nav a.app-nav-active { color:var(--th-gold); }
+  .navbar.app-navbar .nav-links.app-main-nav a.app-nav-active::after { height:2px; left:0; right:0; }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .navbar.app-navbar .nav-links.app-main-nav { gap:10px; }
+  .navbar.app-navbar .nav-links.app-main-nav a { gap:4px; font-size:12px; }
+}
+/* 901–1000px: inline labels are wider than the old stacked buttons and were
+   squeezing the search box (57px at 901px vs 88px before). Labels only in
+   this narrow band gives the search its room back; icons return above it. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .navbar.app-navbar .nav-links.app-main-nav a > svg { display:none; }
+}
