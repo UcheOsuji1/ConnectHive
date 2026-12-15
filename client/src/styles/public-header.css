@@ -18,8 +18,7 @@
   display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff;
   font: 700 clamp(24px, 2.2vw, 32px) 'Cormorant Garamond', Georgia, serif; white-space: nowrap; letter-spacing: -.01em;
 }
-.th-ph-logo svg { width: 34px; height: 34px; flex-shrink: 0; }
-.th-ph-logo em { color: #e6b75d; font-style: normal; }
+.th-ph-logo .th-ph-symbol { width: 36px; height: 36px; flex-shrink: 0; }
 
 .th-ph-links {
   display: flex; gap: clamp(12px, 1.65vw, 30px); justify-content: space-between; align-items: center;
@@ -58,14 +57,14 @@
 }
 @media (max-width: 420px) {
   .th-ph-logo { font-size: 20px; gap: 8px; }
-  .th-ph-logo svg { width: 28px; height: 28px; }
+  .th-ph-logo .th-ph-symbol { width: 30px; height: 30px; }
   .th-public-header .th-ph-signin { padding: 8px 6px; }
   .th-public-header .th-ph-cta { padding: 9px 11px; letter-spacing: .05em; }
 }
 @media (max-width: 350px) {
   .th-public-header { padding: 15px 14px; column-gap: 8px; }
   .th-ph-logo { font-size: 17px; gap: 6px; }
-  .th-ph-logo svg { width: 24px; height: 24px; }
+  .th-ph-logo .th-ph-symbol { width: 26px; height: 26px; }
   .th-public-header .th-ph-signin { padding: 8px 4px; font-size: .8rem; }
   .th-public-header .th-ph-cta { padding: 8px 9px; font-size: .64rem; letter-spacing: .04em; }
 }

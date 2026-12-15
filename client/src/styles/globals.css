@@ -246,7 +246,6 @@ html[data-theme="dark"] [data-direction="workbench"] {
    --ivory/--gold already gave the navbar before this rule existed. */
 .app-navbar :is(button,a,input,select):focus-visible { outline:2px solid var(--th-gold); outline-offset:4px; }
 .app-navbar { background:var(--th-bg); border-bottom:1px solid var(--th-border); color:var(--th-text); }
-.app-navbar .th-true { color:var(--th-text); -webkit-text-stroke:0; }
 .app-navbar .nav-links a { color:var(--th-text); }
 .app-navbar .nav-user-btn { color:var(--th-text); }
 .app-nav-search { color:var(--th-muted); border:1px solid var(--th-border); background:var(--th-raised); }
@@ -256,7 +255,6 @@ html[data-theme="dark"] [data-direction="workbench"] {
 .app-navbar :is(.nav-user-menu-item,.nav-user-menu-name) { color:var(--th-text); }
 .app-theme-control select { color:var(--th-text); background:var(--th-raised); border:1px solid var(--th-border); }
 .app-navbar .hamburger span { background:var(--th-text); }
-.navbar.app-navbar .th-wordmark .th-true { color:var(--th-text); -webkit-text-stroke:0; }
 .navbar.app-navbar .nav-user-btn:hover,.navbar.app-navbar .nav-user-menu-item:hover { background:var(--th-raised); }
 .navbar.app-navbar :is(.nav-user-name,.nb-bell,.nb-title,.nb-panel-title) { color:var(--th-text); }
 .navbar.app-navbar :is(.nb-panel,.nb-row) { background:var(--th-card); border-color:var(--th-border); }

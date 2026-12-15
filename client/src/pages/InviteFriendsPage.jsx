@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
 import { copyLinkToClipboard } from '../lib/shareLink.js';
 import Navbar from '../components/Navbar.jsx';
+import '../styles/truehive-brand.css';
 import '../styles/hive-invite.css';
 
 const GOLD = '#c49a28';
@@ -80,7 +81,7 @@ export default function InviteFriendsPage() {
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 720 }}>
           <h1 style={{ margin: 0, fontFamily: "'Cormorant Garamond', serif", fontSize: 52, lineHeight: 1.04, fontWeight: 700 }}>
-            Invite friends to <span style={{ color: GOLD }}>TrueHive</span>
+            Invite friends to <span className="th-oldgold-text th-oldgold-text--deep">TrueHive</span>
           </h1>
           <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, color: '#4a443b' }}>
             Bring 25 friends and get a free month on a paid Hive you own.
