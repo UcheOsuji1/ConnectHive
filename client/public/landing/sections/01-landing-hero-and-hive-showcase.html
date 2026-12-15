@@ -4,26 +4,26 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#050505" />
-<title>TrueHive | Animated Hive Hero</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+<title>TrueHive | Animated Hive Hero</title>
 <style>
 :root{color-scheme:dark;--gold:#e6b75d;--ink:#050505}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:#050505}
-body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
+body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff}
 .hero-page{position:relative;isolation:isolate;overflow:hidden;background:#050505;color:#fff;min-height:100svh}
 #hive-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .overlay{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.70) 0%,rgba(0,0,0,.32) 46%,rgba(0,0,0,.04) 100%)}
 .shell{position:relative;z-index:2;min-height:100svh;display:flex;flex-direction:column}
 nav{display:flex;justify-content:space-between;align-items:center;padding:24px clamp(20px,4vw,72px);gap:12px}
-.logo{display:flex;align-items:center;gap:10px;font:700 clamp(22px,2vw,29px) Georgia,serif;white-space:nowrap;letter-spacing:-.025em}.logo svg{width:34px;height:34px;flex-shrink:0}.logo em{color:var(--gold);font-style:normal}
+.logo{display:flex;align-items:center;gap:10px;font:700 clamp(24px,2.2vw,32px) 'Cormorant Garamond',Georgia,serif;white-space:nowrap;letter-spacing:-.01em}.logo svg{width:34px;height:34px;flex-shrink:0}.logo em{color:var(--gold);font-style:normal}
 .links{display:flex;gap:clamp(12px,2vw,30px);align-items:center;font-size:13px;font-weight:600}
 a{text-decoration:none;color:inherit}.links>a:not(.navcta):hover{color:#f5cd85}.navcta{background:var(--gold);color:#160f06!important;border-radius:10px;padding:12px 20px;white-space:nowrap}
 main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40px clamp(24px,6%,110px) 55px}
 .eyebrow{color:#eccc87;display:flex;align-items:center;gap:12px;font-size:clamp(10px,1vw,14px);letter-spacing:.13em;font-weight:750}.square{width:10px;height:10px;background:#e7b45a;box-shadow:0 0 15px #e4ad43;flex-shrink:0}
-h1{font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:clamp(46px,6.9vw,114px);font-weight:600;letter-spacing:-.012em;line-height:1.02;max-width:1350px;min-height:2.4em;margin:27px 0 23px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.65);overflow-wrap:break-word;text-wrap:pretty}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,6.9vw,114px);font-weight:600;letter-spacing:-.012em;line-height:1.02;max-width:1350px;min-height:2.4em;margin:27px 0 23px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.65);overflow-wrap:break-word;text-wrap:pretty}
 #hive-name{color:#edbf66;font-style:italic}.cursor{display:inline-block;height:.8em;width:2px;background:#e9b75d;vertical-align:-.06em;margin-left:6px;animation:blink .85s step-end infinite;box-shadow:0 0 11px rgba(237,191,102,.8)}@keyframes blink{50%{opacity:0}}
 .desc{max-width:610px;min-height:49px;color:#e6ded0;font-size:clamp(13px,1.45vw,16px);line-height:1.7;margin:0 0 26px;text-shadow:0 1px 9px #000}
 .actions{display:flex;gap:13px;flex-wrap:wrap}.actions a{padding:16px 23px;border-radius:11px;font-size:clamp(13px,1vw,16px);font-weight:750;display:inline-flex;align-items:center;gap:15px;transition:transform .15s ease,filter .15s ease}.actions a:hover{transform:translateY(-2px);filter:brightness(1.06)}.primary{background:linear-gradient(120deg,#f0cb7b,#d9a94c);color:#140e06!important}.secondary{background:rgba(0,0,0,.75);border:1px solid #c7b58d;color:#fff}
@@ -65,14 +65,14 @@ h1{font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:cl
 
 <style>
 /* Added section only. All styles are scoped; original hero is untouched. */
-.hive-showcase{position:relative;overflow:hidden;background:#f7f3ec;color:#211c17;padding:96px clamp(24px,5.7vw,108px) 108px;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+.hive-showcase{position:relative;overflow:hidden;background:#f7f3ec;color:#211c17;padding:96px clamp(24px,5.7vw,108px) 108px;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
 .hive-showcase *{box-sizing:border-box}
 .hive-showcase .showcase-bg{position:absolute;inset:0;pointer-events:none;opacity:.55;background:radial-gradient(ellipse at 50% 40%,#fffdf8 0%,transparent 63%),radial-gradient(ellipse at 2% 96%,#e9dbc0 0%,transparent 47%)}
 .hive-showcase .showcase-top,.hive-showcase .showcase-stage{position:relative;max-width:1430px;margin:0 auto}
 .hive-showcase .showcase-top{display:flex;justify-content:space-between;gap:40px;align-items:end;margin-bottom:36px}
 .hive-showcase .kicker{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:800;letter-spacing:.18em;color:#a37a2c;text-transform:uppercase;margin-bottom:16px}
 .hive-showcase .kicker:before{content:'';width:9px;height:9px;background:#d6a54c;transform:rotate(45deg)}
-.hive-showcase h2{font:normal clamp(38px,5vw,70px)/1.07 Georgia,'Times New Roman',serif;letter-spacing:-.045em;margin:0;max-width:780px;color:#201c18}
+.hive-showcase h2{font:600 clamp(38px,5vw,70px)/1.07 'Cormorant Garamond',Georgia,serif;letter-spacing:-.015em;margin:0;max-width:780px;color:#201c18}
 .hive-showcase h2 em{font-style:italic;color:#b58635}
 .hive-showcase .intro{font-size:15px;line-height:1.75;color:#756e65;max-width:350px;margin:0 0 5px}
 .hive-showcase .showcase-stage{border:1px solid #e4d8c4;border-radius:27px;background:linear-gradient(140deg,#f0e9db,#faf8f2 54%,#eee3ce);min-height:515px;padding:48px;isolation:isolate;box-shadow:0 30px 70px rgba(57,39,10,.08)}
@@ -94,7 +94,7 @@ h1{font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:cl
 @keyframes hiveFloatC{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .hive-showcase .small-card{padding:18px 20px}.hive-showcase .small-eyebrow{font-size:10px;color:#a18b68;letter-spacing:.1em;font-weight:800;text-transform:uppercase}
 .hive-showcase .row-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.hive-showcase .small-card strong{font:normal 22px/1.15 Georgia,serif;display:block;margin:10px 0 8px;color:#252018}
+.hive-showcase .small-card strong{font:600 22px/1.15 'Cormorant Garamond',Georgia,serif;display:block;margin:10px 0 8px;color:#252018}
 .hive-showcase .small-card p{color:#8c8377;font-size:12px;margin:0 0 12px;line-height:1.5}
 .hive-showcase .tiny-tags{display:flex;flex-wrap:wrap;gap:5px}.hive-showcase .tiny-tags span{font-size:10px;color:#9e7b3f;background:#f5eedf;padding:6px 9px;border-radius:30px}
 .hive-showcase .green-pill{font-size:11px;background:#e1f5e8;color:#16844d;border-radius:22px;padding:7px 9px;white-space:nowrap;font-weight:800}
@@ -105,7 +105,7 @@ h1{font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:cl
 .hive-showcase .photo-label{position:absolute;bottom:17px;left:22px;color:#fff;text-transform:uppercase;letter-spacing:.14em;font-size:10px;font-weight:750}
 .hive-showcase .feature-body{padding:25px 26px 26px}
 .hive-showcase .feature-heading{display:flex;justify-content:space-between;align-items:start;gap:10px}
-.hive-showcase .feature-heading h3{font:normal clamp(25px,2.5vw,34px)/1.14 Georgia,serif;letter-spacing:-.025em;margin:0;color:#242019}
+.hive-showcase .feature-heading h3{font:600 clamp(25px,2.5vw,34px)/1.14 'Cormorant Garamond',Georgia,serif;letter-spacing:-.025em;margin:0;color:#242019}
 .hive-showcase .match{background:#e1f5e9;color:#16864a;border:1px solid #9bdcba;border-radius:30px;white-space:nowrap;padding:8px 11px;font-size:12px;font-weight:800}
 .hive-showcase .category{color:#967638;letter-spacing:.12em;font-weight:750;font-size:10px;text-transform:uppercase;margin:12px 0 14px}
 .hive-showcase .paid-hive-badge{display:none;align-items:center;gap:6px;width:max-content;margin:0 0 13px;padding:7px 12px;border:1px solid #d6af58;background:linear-gradient(110deg,#fff6df,#f5e3bb);color:#785212;border-radius:25px;font-size:11px;font-weight:800;letter-spacing:.035em}
