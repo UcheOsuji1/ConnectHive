@@ -202,6 +202,8 @@
 .mos-avatar-stack { display: flex; margin: 14px 0 6px; }
 .mos-stack-avatar { margin-left: -10px; border: 2.5px solid #1a130a; border-radius: 50%; } /* dm-fixed: matches the fixed photo backdrop color */
 .mos-stack-avatar:first-child { margin-left: 0; }
+/* TrueHiveMark renders a light and a dark artwork; in dark mode the visible one is second */
+.mos-stack-avatar.th-mark-art--light:first-child + .mos-stack-avatar { margin-left: 0; }
 
 .mos-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap: 12px; width: 100%; margin: 24px 0; }
 .mos-tile {

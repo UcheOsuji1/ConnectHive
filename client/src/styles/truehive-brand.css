@@ -89,3 +89,8 @@ html[data-theme="dark"] .th-wordmark--fixed-light {
 
 /* Compact bars (profile setup, category deep dive) */
 .th-wordmark--compact { font-size: 13px; }
+
+/* ── symbol artwork switch (TrueHiveMark tone="auto") ───────────────────── */
+/* Deeper mark on light backgrounds, bright champagne symbol in dark mode. */
+html:not([data-theme="dark"]) .th-mark-art--dark { display: none !important; }
+html[data-theme="dark"] .th-mark-art--light { display: none !important; }
