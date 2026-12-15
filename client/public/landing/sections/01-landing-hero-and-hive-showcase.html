@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#050505" />
 <title>TrueHive | Animated Hive Hero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
 <style>
 :root{color-scheme:dark;--gold:#e6b75d;--ink:#050505}
 *{box-sizing:border-box}
@@ -20,12 +23,12 @@ nav{display:flex;justify-content:space-between;align-items:center;padding:24px c
 a{text-decoration:none;color:inherit}.links>a:not(.navcta):hover{color:#f5cd85}.navcta{background:var(--gold);color:#160f06!important;border-radius:10px;padding:12px 20px;white-space:nowrap}
 main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40px clamp(24px,6%,110px) 55px}
 .eyebrow{color:#eccc87;display:flex;align-items:center;gap:12px;font-size:clamp(10px,1vw,14px);letter-spacing:.13em;font-weight:750}.square{width:10px;height:10px;background:#e7b45a;box-shadow:0 0 15px #e4ad43;flex-shrink:0}
-h1{font-size:clamp(43px,6.35vw,106px);font-weight:750;letter-spacing:-.065em;line-height:1.09;max-width:1350px;min-height:2.4em;margin:27px 0 23px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.65);overflow-wrap:break-word;text-wrap:pretty}
-#hive-name{color:#edbf66}.cursor{display:inline-block;height:.87em;width:3px;background:#e9b75d;vertical-align:-.07em;margin-left:3px;animation:blink .85s step-end infinite;box-shadow:0 0 11px rgba(237,191,102,.8)}@keyframes blink{50%{opacity:0}}
+h1{font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:clamp(46px,6.9vw,114px);font-weight:600;letter-spacing:-.012em;line-height:1.02;max-width:1350px;min-height:2.4em;margin:27px 0 23px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.65);overflow-wrap:break-word;text-wrap:pretty}
+#hive-name{color:#edbf66;font-style:italic}.cursor{display:inline-block;height:.8em;width:2px;background:#e9b75d;vertical-align:-.06em;margin-left:6px;animation:blink .85s step-end infinite;box-shadow:0 0 11px rgba(237,191,102,.8)}@keyframes blink{50%{opacity:0}}
 .desc{max-width:610px;min-height:49px;color:#e6ded0;font-size:clamp(13px,1.45vw,16px);line-height:1.7;margin:0 0 26px;text-shadow:0 1px 9px #000}
 .actions{display:flex;gap:13px;flex-wrap:wrap}.actions a{padding:16px 23px;border-radius:11px;font-size:clamp(13px,1vw,16px);font-weight:750;display:inline-flex;align-items:center;gap:15px;transition:transform .15s ease,filter .15s ease}.actions a:hover{transform:translateY(-2px);filter:brightness(1.06)}.primary{background:linear-gradient(120deg,#f0cb7b,#d9a94c);color:#140e06!important}.secondary{background:rgba(0,0,0,.75);border:1px solid #c7b58d;color:#fff}
 .actions a:focus-visible,.links a:focus-visible{outline:2px solid #f4d894;outline-offset:4px}
-@media(max-width:700px){.hero-page,.shell{min-height:700px}nav{padding:21px 20px}.logo{font-size:22px}.links>a:not(.navcta){display:none}.links .navcta{padding:10px 13px}main{padding:70px 23px 30px}h1{font-size:clamp(40px,8.6vw,61px);min-height:3.6em}.desc{font-size:13px}}
+@media(max-width:700px){.hero-page,.shell{min-height:700px}nav{padding:21px 20px}.logo{font-size:22px}.links>a:not(.navcta){display:none}.links .navcta{padding:10px 13px}main{padding:70px 23px 30px}h1{font-size:clamp(42px,9.4vw,66px);min-height:3.6em}.desc{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.cursor{animation:none}.actions a{transition:none}}
 
 /* Requested header-only changes: spread navigation to page edges and use Tinder's labels. */
