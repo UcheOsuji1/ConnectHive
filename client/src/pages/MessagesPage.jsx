@@ -12,6 +12,7 @@ import { api, apiUrl } from '../lib/api.js';
 import { socket } from '../lib/socket.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDirectCalls } from '../components/chat/DirectCallsProvider.jsx';
+import { dmDraftKey, loadDraft, saveDraft, clearDraft, scanDmDrafts } from '../lib/draftStorage.js';
 import '../styles/messages.css';
 import '../styles/safety.css';
 
@@ -111,13 +112,37 @@ function NewMessageModal({ onClose, onPick }) {
 }
 
 // ── One message bubble ───────────────────────────────────────────────────────
-function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark, me, seen }) {
+function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark, me, seen, convId }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.body ?? '');
+  const [linkCopied, setLinkCopied] = useState(false);
   const actionRef = useRef(null);
   const triggerRef = useRef(null);
   const canEdit = mine && !m.deleted && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
+
+  // Same deep-link route the search panel already navigates to
+  // (?message=<id> on /messages/:conversationId) — sharing it never grants
+  // access beyond what the recipient's own membership already allows.
+  async function copyLink() {
+    const url = `${window.location.origin}/messages/${convId}?message=${m.message_id}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1500);
+    } catch { /* clipboard unavailable — menu simply stays open */ }
+  }
 
   useEffect(() => {
     if (!menu) return;
@@ -172,6 +197,7 @@ function Bubble({ m, mine, onEdit, onDelete, onReport, onRemind, onReply, onMark
           <button ref={triggerRef} className="dm-action-trigger" type="button" aria-label="Message actions"
             aria-expanded={menu} onClick={() => setMenu(open => !open)}>...</button>
           {menu && <div className="dm-msg-actions" role="group" aria-label="Message actions">
+            {convId && <button type="button" onClick={copyLink}>{linkCopied ? 'Copied!' : 'Copy message link'}</button>}
             {canEdit && m.body !== null && <button type="button" onClick={() => { setMenu(false); setDraft(m.body ?? ''); setEditing(true); }}>Edit</button>}
             {mine && <button type="button" onClick={() => { setMenu(false); onDelete(m); }}>Delete</button>}
             {onReply && <>
@@ -225,6 +251,14 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   const fileRef = useRef(null);
   const typingTimer = useRef(null);
   const lastTypingEmit = useRef(0);
+  const textRef = useRef('');
+  const meRef = useRef(me);
+  useEffect(() => { meRef.current = me; }, [me]);
+  // Tracks which convId's stored draft has already been loaded into `text`,
+  // so the hydration effect below (which must re-run once `me` resolves
+  // after mount) never clobbers text the member already typed in the
+  // meantime by reloading from storage a second time for the same room.
+  const hydratedDraftConvRef = useRef(null);
   const convId = view.conversation_id;
   const [searchParams] = useSearchParams();
   const messageTarget = searchParams.get('message');
@@ -240,7 +274,10 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   // Load messages for this conversation.
   useEffect(() => {
     let cancelled = false;
-    setMessages([]); setHasMore(false); setError(null); setText(''); setMarkdown(false); setFormatting(false); setTyping(false);
+    setMessages([]); setHasMore(false); setError(null); setMarkdown(false); setFormatting(false); setTyping(false);
+    textRef.current = '';
+    setText('');
+    hydratedDraftConvRef.current = null;
     if (!convId) { setLoading(false); return undefined; }
     setLoading(true);
     api.get(`/api/dm/conversations/${convId}/messages`)
@@ -248,8 +285,39 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
       .catch(() => { if (!cancelled) onGone(); })
       .finally(() => { if (!cancelled) setLoading(false); });
     markRead();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (meRef.current) saveDraft(dmDraftKey(meRef.current, convId), textRef.current);
+    };
   }, [convId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Hydrate the stored draft once both the conversation and `me` are known.
+  // `me` can still be undefined on a fresh page load (AuthContext hasn't
+  // resolved yet), so this must be its own effect, re-running once `me`
+  // arrives — but only loads once per convId (via the ref above), so it
+  // never overwrites text the member already typed in that window.
+  useEffect(() => {
+    if (!convId || !me || hydratedDraftConvRef.current === convId) return;
+    hydratedDraftConvRef.current = convId;
+    if (textRef.current) return; // already typed something before `me` resolved — don't clobber it
+    const loaded = loadDraft(dmDraftKey(me, convId));
+    if (!loaded) return;
+    textRef.current = loaded;
+    setText(loaded);
+  }, [convId, me]);
+
+  // Debounced write-through to storage so a draft survives a reload even
+  // without switching conversations. `textRef` is kept current by every
+  // writer of `text` directly (onInput, send-success, hydration above) —
+  // this effect must not also assign it from its own `text` closure, since
+  // on mount it runs in the same flush as the hydration effect above with a
+  // stale pre-hydration closure, and would stomp the just-hydrated ref
+  // before that value ever reaches a render.
+  useEffect(() => {
+    if (!convId || !meRef.current || hydratedDraftConvRef.current !== convId) return undefined;
+    const timer = setTimeout(() => saveDraft(dmDraftKey(meRef.current, convId), text), 400);
+    return () => clearTimeout(timer);
+  }, [text, convId]);
 
   // Stick to the bottom as messages arrive.
   useEffect(() => {
@@ -376,10 +444,11 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
   async function submit() {
     const body = text.trim();
     if (!body) return;
-    if (await send({ body })) { setText(''); setMarkdown(false); }
+    if (await send({ body })) { textRef.current = ''; setText(''); setMarkdown(false); if (convId) clearDraft(dmDraftKey(me, convId)); }
   }
 
   function onInput(e) {
+    textRef.current = e.target.value;
     setText(e.target.value);
     const now = Date.now();
     if (convId && now - lastTypingEmit.current > TYPING_EMIT_MS) {
@@ -408,6 +477,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message ?? 'Upload failed.');
       await send({ body: text.trim() || null, image_url: data.secure_url });
+      textRef.current = '';
       setText('');
     } catch (err) {
       setError(err?.data?.error ?? err?.message ?? 'Upload failed.');
@@ -533,7 +603,7 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
           return [
             divider,
             <Bubble key={m.message_id} m={m} mine={m.sender_id === me}
-                    seen={m.message_id === seenId}
+                    seen={m.message_id === seenId} convId={convId}
                     me={me} onMark={markMessage} onReply={view.status === 'active' ? setReply : null}
                     onRemind={view.status === 'active' ? () => setActions({ kind: 'reminder', sourceId: m.message_id }) : null} onEdit={editMessage} onDelete={deleteMessage}
                     onReport={(msg) => setReport({ targetType: 'dm_message', targetId: msg.message_id })} />,
@@ -577,9 +647,9 @@ function Conversation({ me, view, setView, onBack, onChanged, onGone }) {
         draft={text} markdown={markdown} prepareAttachment={recording && actions.kind === 'schedule' ? async () => {
           const file = await api.post('/api/dm/conversations/' + convId + '/recordings?pending=1', recording);
           return file.private_image_id;
-        } : null} onScheduled={() => { setText(''); setMarkdown(false); setRecording(null); }}
+        } : null} onScheduled={() => { textRef.current = ''; setText(''); setMarkdown(false); setRecording(null); if (convId) clearDraft(dmDraftKey(me, convId)); }}
         onClose={() => setActions(null)} />}
-      {formatting && <MessageFormatTools field={formatField} value={text} onChange={setText} onFormat={() => setMarkdown(true)} />}
+      {formatting && <MessageFormatTools field={formatField} value={text} onChange={v => { textRef.current = v; setText(v); }} onFormat={() => setMarkdown(true)} />}
       <form className="dm-composer" onSubmit={e => { e.preventDefault(); submit(); }}>
         <button type="button" className="dm-icon-btn dm-img-btn" aria-label="Send a photo"
                 disabled={composerDisabled} onClick={() => fileRef.current?.click()}><ImageIcon /></button>
@@ -632,6 +702,7 @@ export default function MessagesPage() {
   const [viewError, setViewError] = useState(null);
   const [showNew, setShowNew] = useState(false);
   const [hasHives, setHasHives] = useState(true);
+  const [draftConvIds, setDraftConvIds] = useState(() => new Set(Object.keys(scanDmDrafts(me))));
 
   const loadLists = useCallback(() => {
     Promise.all([
@@ -687,6 +758,12 @@ export default function MessagesPage() {
     if (view?.incoming_request) setTab('requests');
   }, [view?.conversation_id, view?.incoming_request]);
 
+  // Re-scan drafts whenever the open conversation changes, since switching
+  // away from one is what persists or clears its stored draft.
+  useEffect(() => {
+    setDraftConvIds(new Set(Object.keys(scanDmDrafts(me))));
+  }, [me, conversationId]);
+
   const rows = useMemo(() => {
     const list = lists[tab] ?? [];
     const f = filter.trim().toLowerCase();
@@ -737,7 +814,11 @@ export default function MessagesPage() {
                     <span className="dm-row-ctx">{c.request_sent ? 'Request sent' : c.context}</span>
                     <span className="dm-row-preview">{c.preview}</span>
                   </span>
-                  {c.unread > 0 && <span className="dm-dot" aria-label="Unread" />}
+                  {c.unread > 0 ? (
+                    <span className="dm-dot" aria-label="Unread" />
+                  ) : draftConvIds.has(c.conversation_id) ? (
+                    <span className="dm-row-draft" aria-label="Draft message saved" />
+                  ) : null}
                 </Link>
               ))}
           </div>

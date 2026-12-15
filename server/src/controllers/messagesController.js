@@ -530,6 +530,65 @@ export async function announceScheduledMessage(job, messageId) {
   });
 }
 
+// ── Mentions — shared by send (createMessage) and edit (updateMessage) ──────
+// Only active members of this Hive are stored; anything else is dropped
+// silently, so a crafted id cannot notify a stranger or leave a row behind.
+// Inside a pair chat the candidate pool narrows further, to the pair's own
+// members — a mention can never reach outside the conversation it was typed in.
+async function resolveMentionCandidates({ channelKind, channelId, hiveId, wantedIds }) {
+  if (!wantedIds.length) return [];
+  const { rows } = channelKind === 'pair'
+    ? await query(
+        `SELECT hcm.user_id, pr.full_name
+           FROM hive_channel_members hcm
+           LEFT JOIN profiles pr ON pr.user_id = hcm.user_id
+          WHERE hcm.channel_id = $1 AND hcm.user_id = ANY($2)`,
+        [channelId, wantedIds],
+      )
+    : await query(
+        `SELECT hm.user_id, pr.full_name
+           FROM hive_members hm
+           LEFT JOIN profiles pr ON pr.user_id = hm.user_id
+          WHERE hm.hive_id = $1 AND hm.membership_status = 'active'
+            AND hm.user_id = ANY($2)`,
+        [hiveId, wantedIds],
+      );
+  return rows;
+}
+
+// One notification per newly-mentioned member, never to yourself. Callers
+// control "newly" — createMessage passes every resolved mention (the
+// message is brand new), updateMessage passes only the ids that weren't
+// already in message_mentions (so resaving unchanged text, or a mention
+// that was already present, never renotifies).
+async function notifyMentionedUsers({
+  mentioned, channelKind, hiveWide, channelId, hiveId, actorUserId, actorName,
+  messageId, text, replyToMessageId = null,
+}) {
+  if (!mentioned.length || !(channelKind === 'pair' || hiveWide)) return;
+  const { rows: [ch] } = await query(
+    `SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]);
+  const { rows: muted } = await query(
+    `SELECT user_id FROM hive_room_message_prefs WHERE channel_id = $1 AND mode = 'muted'
+     UNION SELECT user_id FROM users WHERE user_id = ANY($2::uuid[]) AND message_notifications = 'muted'
+     UNION SELECT user_id FROM hive_thread_message_prefs WHERE message_id = $3 AND mode = 'muted'`,
+    [channelId, mentioned.map(person => person.user_id), replyToMessageId],
+  );
+  const mutedIds = new Set(muted.map(row => row.user_id));
+  await Promise.all(mentioned
+    .filter(r => r.user_id !== actorUserId && !mutedIds.has(r.user_id))
+    .map(r => createNotification({
+      userId: r.user_id,
+      type: 'mention', category: 'mentions',
+      title: `${actorName} mentioned you in ${channelKind === 'pair' ? 'a private chat' : ch?.name ?? 'chat'}`,
+      body: text ? text.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 140) : null,
+      hiveId,
+      actorUserId,
+      link: `/hive/${hiveId}/chat/${channelId}?message=${messageId}`,
+    }))
+    .map(p => p.catch(e => console.error('[messages/mention-notify]', e))));
+}
+
 export const createMessage = async (req, res) => {
   try {
     const hiveId = req.params.id;
@@ -705,70 +764,26 @@ export const createMessage = async (req, res) => {
     }
 
     // ── Mentions ──────────────────────────────────────────────────────────────
-    // Only active members of this Hive are stored; anything else is dropped
-    // silently, so a crafted id cannot notify a stranger or leave a row behind.
-    // Inside a pair chat the candidate pool narrows further, to the pair's
-    // own members — a mention can never reach outside the conversation it
-    // was typed in.
     const wanted = [...new Set((Array.isArray(mentionUserIds) ? mentionUserIds : [])
       .filter(id => typeof id === 'string' && id))];
-    let mentioned = [];
-    if (wanted.length) {
-      const { rows } = channelKind === 'pair'
-        ? await query(
-            `SELECT hcm.user_id, pr.full_name
-               FROM hive_channel_members hcm
-               LEFT JOIN profiles pr ON pr.user_id = hcm.user_id
-              WHERE hcm.channel_id = $1 AND hcm.user_id = ANY($2)`,
-            [channelId, wanted],
-          )
-        : await query(
-            `SELECT hm.user_id, pr.full_name
-               FROM hive_members hm
-               LEFT JOIN profiles pr ON pr.user_id = hm.user_id
-              WHERE hm.hive_id = $1 AND hm.membership_status = 'active'
-                AND hm.user_id = ANY($2)`,
-            [hiveId, wanted],
-          );
-      mentioned = rows;
-      if (mentioned.length) {
-        await query(
-          `INSERT INTO message_mentions (message_id, user_id)
-           SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING`,
-          [ins.message_id, mentioned.map(r => r.user_id)],
-        );
-      }
+    const mentioned = await resolveMentionCandidates({ channelKind, channelId, hiveId, wantedIds: wanted });
+    if (mentioned.length) {
+      await query(
+        `INSERT INTO message_mentions (message_id, user_id)
+         SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING`,
+        [ins.message_id, mentioned.map(r => r.user_id)],
+      );
     }
 
     const { msg, hiveWide } = await publishChatMessage({
       hiveId, channelId, messageId: ins.message_id, userId: req.userId, channelKind, nonce,
     });
 
-    // One notification per mentioned member, never to yourself.
-    if (mentioned.length && (channelKind === 'pair' || hiveWide)) {
-      const { rows: [ch] } = await query(
-        `SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]);
-      const who = msg.sender?.full_name ?? 'Someone';
-      const { rows: muted } = await query(
-        `SELECT user_id FROM hive_room_message_prefs WHERE channel_id = $1 AND mode = 'muted'
-         UNION SELECT user_id FROM users WHERE user_id = ANY($2::uuid[]) AND message_notifications = 'muted'
-         UNION SELECT user_id FROM hive_thread_message_prefs WHERE message_id = $3 AND mode = 'muted'`,
-        [channelId, mentioned.map(person => person.user_id), reply_to_message_id ?? null],
-      );
-      const mutedIds = new Set(muted.map(row => row.user_id));
-      await Promise.all(mentioned
-        .filter(r => r.user_id !== req.userId && !mutedIds.has(r.user_id))
-        .map(r => createNotification({
-          userId: r.user_id,
-          type: 'mention', category: 'mentions',
-          title: `${who} mentioned you in ${channelKind === 'pair' ? 'a private chat' : ch?.name ?? 'chat'}`,
-          body: text ? text.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 140) : null,
-          hiveId,
-          actorUserId: req.userId,
-          link: `/hive/${hiveId}/chat/${channelId}`,
-        }))
-        .map(p => p.catch(e => console.error('[messages/mention-notify]', e))));
-    }
+    await notifyMentionedUsers({
+      mentioned, channelKind, hiveWide, channelId, hiveId,
+      actorUserId: req.userId, actorName: msg.sender?.full_name ?? 'Someone',
+      messageId: ins.message_id, text, replyToMessageId: reply_to_message_id ?? null,
+    });
 
     res.status(201).json(msg);
     if (reply_to_message_id) setImmediate(async () => {
@@ -824,13 +839,15 @@ export const createMessage = async (req, res) => {
 export const updateMessage = async (req, res) => {
   try {
     const { messageId } = req.params;
-    const text = ((req.body ?? {}).message_text ?? '').trim();
+    const { message_text, mentionUserIds } = req.body ?? {};
+    const text = (message_text ?? '').trim();
     if (!text || text.length > 2000) {
       return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
     }
 
     const { rows: [existing] } = await query(
-      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at, message_text FROM messages WHERE message_id = $1`,
+      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at, message_text, reply_to_message_id
+         FROM messages WHERE message_id = $1`,
       [messageId],
     );
     if (!existing)           return res.status(404).json({ error: 'Message not found.' });
@@ -840,8 +857,9 @@ export const updateMessage = async (req, res) => {
     }
 
     const membership = await requireMembership(existing.hive_id, req.userId);
+    let channel = null;
     if (existing.channel_id) {
-      const channel = await requireChannelAccess(existing.hive_id, existing.channel_id, req.userId);
+      channel = await requireChannelAccess(existing.hive_id, existing.channel_id, req.userId);
       if (!canPostInChannel(channel, membership.role) || (channel.attachments_disabled && /:hive-sticker-/i.test(text))) {
         return res.status(403).json({ error: 'You cannot edit messages in this room.' });
       }
@@ -852,7 +870,54 @@ export const updateMessage = async (req, res) => {
       [text, messageId],
     );
 
+    // ── Mentions — reconcile against message_mentions, notify only what's new ──
+    // Edit reuses the exact same candidate-resolution/notify helpers the
+    // compose path uses. Diffing against the mentions already on this
+    // message (rather than re-notifying everyone in mentionUserIds) means a
+    // resave of unchanged text, or a mention that was already present,
+    // never renotifies — only ids newly added by this edit do.
+    let addedMentions = [];
+    if (channel) {
+      const wanted = [...new Set((Array.isArray(mentionUserIds) ? mentionUserIds : [])
+        .filter(id => typeof id === 'string' && id))];
+      const resolved = await resolveMentionCandidates({
+        channelKind: channel.kind, channelId: existing.channel_id, hiveId: existing.hive_id, wantedIds: wanted,
+      });
+      const { rows: currentRows } = await query(
+        `SELECT user_id FROM message_mentions WHERE message_id = $1`, [messageId],
+      );
+      const currentIds = new Set(currentRows.map(r => r.user_id));
+      const toRemove = [...currentIds].filter(id => !resolved.some(r => r.user_id === id));
+      addedMentions = resolved.filter(r => !currentIds.has(r.user_id));
+
+      if (toRemove.length) {
+        await query(`DELETE FROM message_mentions WHERE message_id = $1 AND user_id = ANY($2::uuid[])`, [messageId, toRemove]);
+      }
+      if (addedMentions.length) {
+        await query(
+          `INSERT INTO message_mentions (message_id, user_id) SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING`,
+          [messageId, addedMentions.map(r => r.user_id)],
+        );
+      }
+    }
+
     const [msg] = await _runEnriched(`WHERE m.message_id = $1`, [messageId], req.userId);
+
+    if (addedMentions.length) {
+      await notifyMentionedUsers({
+        mentioned: addedMentions,
+        channelKind: channel.kind,
+        hiveWide: channel.kind === 'room' && channel.access_mode === 'all',
+        channelId: existing.channel_id,
+        hiveId: existing.hive_id,
+        actorUserId: req.userId,
+        actorName: msg.sender?.full_name ?? 'Someone',
+        messageId,
+        text,
+        replyToMessageId: existing.reply_to_message_id,
+      });
+    }
+
     try {
       const room = existing.channel_id
         ? `hive:${existing.hive_id}:ch:${existing.channel_id}`

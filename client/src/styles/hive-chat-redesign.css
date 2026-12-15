@@ -60,6 +60,9 @@
 .hc-room-unread {
   width: 7px; height: 7px; border-radius: 50%; background: var(--th-gold-fill); flex-shrink: 0;
 }
+.hc-room-draft {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--th-muted); opacity: .6; flex-shrink: 0;
+}
 
 /* Update 1: icon consistency across the three room-icon kinds (dedicated
    room glyph, free-form emoji, lock icon). */
@@ -431,6 +434,16 @@
 .hc-pin-row:last-child { border-bottom: none; }
 .hc-pin-row-body { min-width: 0; flex: 1; }
 .hc-pin-row-top { display: flex; align-items: baseline; gap: 8px; }
+
+.hc-ctx-pinned--clickable, .hc-pin-row--clickable {
+  cursor: pointer; border-radius: 10px; transition: background-color .12s ease;
+}
+.hc-ctx-pinned--clickable:hover, .hc-pin-row--clickable:hover {
+  background: color-mix(in srgb, var(--th-text) 6%, transparent);
+}
+.hc-ctx-pinned--clickable:focus-visible, .hc-pin-row--clickable:focus-visible {
+  outline: 2px solid var(--th-gold-fill); outline-offset: 1px;
+}
 
 /* ── Composer + menu ─────────────────────────────────────────────────────── */
 .hc-plus-wrap { position: relative; flex-shrink: 0; }
@@ -1136,6 +1149,10 @@ html[data-theme="dark"] .hdl-wrapper[data-direction="workbench"] .hc-root {
   background: transparent; color: var(--th-muted); font: inherit; cursor: pointer;
 }
 .hc-format-shortcut:hover { color: var(--th-text); text-decoration: underline; }
+.hc-discard-draft {
+  padding: 2px 6px; border: 0; background: transparent; color: var(--th-muted); font: inherit; cursor: pointer;
+}
+.hc-discard-draft:hover { color: var(--th-text); text-decoration: underline; }
 .hc-root .ep-manage { color: var(--th-gold); font-size: .78rem; }
 .hc-modal-hint { font-size: .8rem; color: var(--th-muted); }
 .hc-resource-actions progress { accent-color: var(--hc-accent,var(--th-gold)); width: min(16rem,100%); }
