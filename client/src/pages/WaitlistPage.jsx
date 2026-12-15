@@ -167,7 +167,7 @@ export default function WaitlistPage() {
         <div style={{ maxWidth: 1120, margin: '0 auto', padding: isMobile ? '14px 18px' : '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 10, textDecoration: 'none' }} aria-label="TrueHive home">
             <TrueHiveMark size={isMobile ? 30 : 36} />
-            <TrueHiveWordmark variant="light" size={isMobile ? 22 : 26} />
+            <TrueHiveWordmark variant="light" className="th-wordmark--fixed-light" size={isMobile ? 22 : 26} />
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             {!isMobile && (

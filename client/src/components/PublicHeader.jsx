@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { goToFindYourHive } from './FindYourHiveCTA.jsx';
 import EarlyAccessBar, { EarlyAccessTag, EARLY_ACCESS_BAR_HEIGHT } from './EarlyAccessBar.jsx';
 import '../styles/public-header.css';
+import '../styles/truehive-brand.css';
 
 // The signed-out header, shared by the landing page and every public page
 // (Navbar renders this whenever nobody is signed in). It matches the header in
@@ -68,10 +69,13 @@ export default function PublicHeader({ overlay = false }) {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <Link to="/" className="th-ph-logo" aria-label="TrueHive home">
-            <svg viewBox="0 0 40 40" fill="none" stroke="#e8b756" strokeWidth="2" aria-hidden="true">
-              <path d="M11.5 2 21 7.5v11L11.5 24 2 18.5v-11z M28.5 2 38 7.5v11L28.5 24 19 18.5v-11z M20 18l9.5 5.5v11L20 40l-9.5-5.5v-11z" />
-            </svg>
-            <span>True<em>Hive</em></span>
+            <img
+              className="th-ph-symbol"
+              src="/brand/truehive-symbol-128.png"
+              srcSet="/brand/truehive-symbol-128.png 1x, /brand/truehive-symbol-256.png 2x, /brand/truehive-symbol-512.png 3x"
+              width="36" height="36" alt="" aria-hidden="true" draggable="false"
+            />
+            <span className="th-oldgold-text">TrueHive</span>
           </Link>
           <EarlyAccessTag />
         </div>

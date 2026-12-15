@@ -20,12 +20,6 @@
   margin-bottom: 32px;
 }
 
-/* Prompt 102d: .cdd-topbar has no background of its own and sits directly
-   on the page body — the wordmark's --charcoal "True" text (set in
-   truehive-brand.css, fixed regardless of theme) is illegible once the
-   page goes dark. Same scoped-override precedent as globals.css's own
-   `.app-navbar .th-true` rule. */
-.cdd-topbar .th-wordmark--light .th-true { color: var(--th-text); }
 
 .cdd-logo {
   display: flex;

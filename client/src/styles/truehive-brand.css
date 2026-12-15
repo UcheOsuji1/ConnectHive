@@ -1,42 +1,79 @@
 /* ── TrueHive brand components ──────────────────────────────────────────────── */
 
+/*
+ * The wordmark is one metallic old-gold surface (Dec 2026 brand update):
+ * "True" and "Hive" share a single brushed-gold gradient, sampled from the
+ * Champagne-Gold logo. The gradient sits on the wrapper and is clipped to all
+ * of its text, so the shine runs across the whole word instead of restarting
+ * on each half.
+ *
+ * Two strengths, picked by the background the mark sits on:
+ *   --th-oldgold-bright  dark backgrounds (dark variant, and any variant in dark mode)
+ *   --th-oldgold-deep    light backgrounds (light variant in light mode); darker so
+ *                        it keeps contrast on ivory
+ *
+ * Reuse .th-oldgold-text for any other place the brand name is set as a logo.
+ */
+:root {
+  /* dm-fixed: brand wordmark gradient, same in every theme */
+  --th-oldgold-bright: linear-gradient(172deg, #F3E6C8 0%, #E3CB9C 24%, #CDAC6E 46%, #B48D4E 62%, #D8BA82 80%, #A07F45 100%);
+  /* dm-fixed: brand wordmark gradient for light backgrounds */
+  --th-oldgold-deep: linear-gradient(172deg, #BE9A5C 0%, #A47E40 30%, #8A6428 55%, #A9844A 78%, #74531F 100%);
+  /* dm-fixed: solid fallback where background-clip:text is unsupported */
+  --th-oldgold-solid: #C9A86B;
+}
+
 /* Shared wordmark base */
 .th-wordmark {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 700;
   letter-spacing: .01em;
   white-space: nowrap;
   font-size: 1.3rem;
   line-height: 1;
-  display: inline;
+  display: inline-block;
+  padding-bottom: .06em; /* keeps descender-free text from clipping the gradient */
 }
 
-/* ── "Hive" — gold gradient, both variants ────────────────────────────────── */
-.th-wordmark .th-hive {
-  /* dm-fixed: brand wordmark, stays the same regardless of theme */
-  background: linear-gradient(135deg, #F2D89A 0%, #E8C56A 25%, #C9A24A 55%, #D4B267 80%, #9A7830 100%);
+.th-wordmark,
+.th-oldgold-text {
+  color: var(--th-oldgold-solid);
+  background-image: var(--th-oldgold-bright);
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
-/* ── dark variant: "True" in white with a gold outline ───────────────────── */
-.th-wordmark--dark .th-true {
-  color: #FFFFFF; /* dm-fixed: brand wordmark, stays the same regardless of theme */
-  -webkit-text-stroke: 0.6px var(--gold);
-  paint-order: stroke fill;
+/* Both halves take the wrapper's gradient */
+.th-wordmark .th-true,
+.th-wordmark .th-hive {
+  color: inherit;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0;
+  background: none;
 }
 
-/* ── light variant: "True" in charcoal with a gold outline ───────────────── */
-.th-wordmark--light .th-true {
-  color: var(--charcoal); /* dm-fixed: brand wordmark, stays the same regardless of theme — public palette var, intentionally kept everywhere this mark appears */
-  -webkit-text-stroke: 0.6px var(--gold);
-  paint-order: stroke fill;
+/* Light backgrounds: deeper old gold (light mode only) */
+.th-wordmark--light,
+.th-oldgold-text--auto {
+  background-image: var(--th-oldgold-deep);
+}
+html[data-theme="dark"] .th-wordmark--light,
+html[data-theme="dark"] .th-oldgold-text--auto {
+  background-image: var(--th-oldgold-bright);
 }
 
-/* At 13px the 0.6px stroke is too large a fraction of the stem — thin it down */
-.th-wordmark--compact.th-wordmark--light .th-true {
-  -webkit-text-stroke: 0.4px var(--gold);
+/* Always-light surfaces (pages that stay ivory in dark mode) */
+.th-oldgold-text--deep,
+html[data-theme="dark"] .th-oldgold-text--deep,
+.th-wordmark--fixed-light,
+html[data-theme="dark"] .th-wordmark--fixed-light {
+  background-image: var(--th-oldgold-deep);
+}
+
+.th-oldgold-text {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
 }
 
 /* ── size overrides for each placement ───────────────────────────────────── */
