@@ -49,9 +49,23 @@ export default function RequireAuth() {
   }
 
   // Let in but hasn't seen the "You're in" screen yet — route there first,
-  // same way requireConsent routes to /confirm-details above.
-  if (user.youreInPending && !inSettings && location.pathname !== '/youre-in') {
-    return <Navigate to="/youre-in" replace />;
+  // same way requireConsent routes to /confirm-details above. Behind
+  // appOnboardingV2, screen 01 of the new journey takes over this moment
+  // instead (Prompt 110).
+  if (user.youreInPending && !inSettings) {
+    const dest = user.appOnboardingV2 ? '/onboarding' : '/youre-in';
+    if (location.pathname !== dest) return <Navigate to={dest} replace />;
+  }
+
+  // Signed in, let in, no profile yet — send through the new onboarding
+  // journey (Prompt 110), only while the flag is on for this user. Off, or
+  // with a profile already, this rule does nothing: existing per-page
+  // navigate('/profile-setup') calls (firstRunPath.js) are what has always
+  // driven first-run users there.
+  if (user.appOnboardingV2 && !user.hasProfile && !inSettings &&
+      location.pathname !== '/onboarding' && location.pathname !== '/profile-setup' &&
+      !location.pathname.startsWith('/i/')) {
+    return <Navigate to="/onboarding" replace />;
   }
 
   // Hive invite (Prompt 90) — a remembered invite (from sign-up through a

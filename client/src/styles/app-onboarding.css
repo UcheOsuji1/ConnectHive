@@ -1,0 +1,333 @@
+/* Prompt 110 — App onboarding v2 (distinct from hive-onboarding-page.css /
+   onboarding-sequence.css, which style a Hive's own member onboarding).
+   Every color here resolves through a --th-* token so dark mode is free. */
+
+@media (prefers-reduced-motion: reduce) {
+  /* Killing the animation alone would strand onb-welcome-fade/onb-hex-animate
+     at their opacity:0 starting keyframe forever (the "forwards" fill mode
+     that normally carries them to opacity:1 never runs) — content shown at
+     once means the end state, not nothing. */
+  .onb-shell * { animation: none !important; transition: none !important; }
+  .onb-welcome-fade, .onb-hex-animate { opacity: 1 !important; transform: none !important; }
+}
+
+/* ── Shell ─────────────────────────────────────────────────────────────── */
+
+.onb-shell {
+  min-height: 100vh;
+  background: var(--th-bg);
+  color: var(--th-text);
+  display: flex;
+  flex-direction: column;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.onb-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 0;
+}
+.onb-topbar-progress { flex: 1; }
+.onb-skip-link {
+  background: none; border: none; cursor: pointer; padding: 8px 4px;
+  font: 600 14px 'DM Sans', sans-serif; color: var(--th-gold);
+}
+.onb-skip-link:hover { text-decoration: underline; }
+
+.onb-back-btn {
+  width: 44px; height: 44px; flex: 0 0 44px;
+  border-radius: 50%;
+  background: var(--th-card);
+  border: 1px solid var(--th-border);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: var(--th-text);
+}
+.onb-back-btn:hover { background: var(--th-hover); }
+
+.onb-progress-track {
+  height: 4px; border-radius: 4px; background: var(--th-chip-bg); overflow: hidden;
+}
+.onb-progress-fill {
+  height: 100%; border-radius: 4px; background: var(--th-gold-fill);
+  transition: width .3s ease;
+}
+.onb-progress-time {
+  margin: 6px 0 0; font-size: 12px; color: var(--th-muted);
+}
+
+.onb-resume-banner {
+  margin: 10px 20px 0; padding: 10px 14px; border-radius: 10px;
+  background: var(--th-chip-bg); color: var(--th-muted-soft);
+  font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.onb-resume-dismiss {
+  background: none; border: none; cursor: pointer; color: var(--th-muted); font-size: 16px; line-height: 1;
+}
+
+.onb-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 24px 20px 120px;
+  box-sizing: border-box;
+}
+
+.onb-sticky-actions {
+  position: sticky;
+  bottom: 0;
+  left: 0; right: 0;
+  background: var(--th-card);
+  border-top: 1px solid var(--th-border);
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.onb-primary-btn {
+  width: 100%;
+  max-width: 440px;
+  height: 52px;
+  border-radius: 999px;
+  border: none;
+  background: var(--th-gold-fill);
+  color: var(--th-on-gold-fill);
+  font: 600 16px 'DM Sans', sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer;
+}
+.onb-primary-btn:hover { filter: brightness(1.04); }
+.onb-primary-btn:disabled {
+  background: var(--th-chip-bg); color: var(--th-muted); cursor: not-allowed;
+}
+.onb-sub-note { font-size: 13px; color: var(--th-muted); margin: 0; text-align: center; }
+
+.onb-shell button:focus-visible,
+.onb-shell a:focus-visible {
+  outline: 2px solid var(--th-gold-fill);
+  outline-offset: 3px;
+}
+
+.onb-eyebrow {
+  font: 600 12px 'DM Sans', sans-serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--th-gold);
+  text-align: center;
+}
+.onb-h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 700;
+  line-height: 1.08;
+  text-align: center;
+  margin: 10px 0 0;
+}
+.onb-body-text {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--th-muted);
+  text-align: center;
+  max-width: 320px;
+  margin: 12px auto 0;
+}
+
+/* Screen transitions */
+.onb-screen {
+  width: 100%;
+  animation: onb-fade-slide .4s ease both;
+}
+@keyframes onb-fade-slide {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Universe (SVG) ───────────────────────────────────────────────────── */
+
+.onb-hex polygon {
+  stroke-width: 1.2;
+  transition: fill .2s ease, stroke .2s ease, opacity .2s ease;
+}
+.onb-hex-off polygon { fill: var(--th-hex-off); stroke: var(--th-input-border); }
+.onb-hex-lit polygon { fill: var(--th-gold-fill); stroke: var(--th-gold-fill); }
+.onb-hex-soft polygon { fill: var(--th-select-bg); stroke: var(--th-gold-fill); stroke-width: 1.4; }
+.onb-hex-centre polygon { fill: var(--th-card); stroke: var(--th-gold-fill); stroke-width: 1.6; }
+.onb-hex-soft-centre polygon { fill: var(--th-select-bg); stroke: var(--th-gold-fill); stroke-width: 1.6; }
+
+.onb-hex-label {
+  font: 600 11px 'DM Sans', sans-serif;
+  pointer-events: none;
+}
+.onb-hex-off .onb-hex-label { fill: var(--th-muted); }
+.onb-hex-lit .onb-hex-label { fill: var(--th-on-gold-fill); }
+
+.onb-hex-animate {
+  opacity: 0;
+  transform-origin: center;
+  transform-box: fill-box;
+  transform: scale(.6);
+  animation: onb-hex-in .4s ease-out forwards;
+}
+@keyframes onb-hex-in {
+  from { opacity: 0; transform: scale(.6); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ── 01 Welcome ───────────────────────────────────────────────────────── */
+
+.onb-welcome { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.onb-welcome-brand {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+}
+.onb-welcome-universe { margin: 8px 0 20px; }
+.onb-welcome-reason { font-size: 14px; color: var(--th-muted); margin: 4px 0 0; }
+.onb-welcome-fade {
+  opacity: 0;
+  animation: onb-fade-up 1s ease forwards;
+}
+@keyframes onb-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 02 Purpose ───────────────────────────────────────────────────────── */
+
+.onb-purpose-head {
+  display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 8px;
+}
+.onb-purpose-head .onb-h1 { text-align: left; margin: 0; font-size: 29px; }
+
+.onb-purpose-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+.onb-purpose-card {
+  min-height: 100px;
+  border-radius: 16px;
+  padding: 14px;
+  background: var(--th-card);
+  border: 1.5px solid var(--th-border);
+  display: flex; flex-direction: column; gap: 8px; justify-content: space-between;
+  cursor: pointer;
+  text-align: left;
+  position: relative;
+  font-family: 'DM Sans', sans-serif;
+}
+.onb-purpose-card svg { color: var(--th-gold); flex-shrink: 0; }
+.onb-purpose-card[aria-pressed="true"] {
+  border-color: var(--th-gold-fill);
+  background: var(--th-select-bg);
+}
+.onb-purpose-card-label { font: 600 15px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-purpose-card-category { font-size: 12px; color: var(--th-muted); }
+.onb-purpose-check {
+  position: absolute; top: 10px; right: 10px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--th-gold-fill); color: var(--th-on-gold-fill);
+  display: flex; align-items: center; justify-content: center;
+}
+
+.onb-explore-pill {
+  width: 100%;
+  height: 50px;
+  margin-top: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--th-border);
+  background: var(--th-card);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer;
+  font: 600 15px 'DM Sans', sans-serif;
+  color: var(--th-text);
+}
+.onb-explore-pill[aria-pressed="true"] {
+  border-color: var(--th-gold-fill);
+  background: var(--th-select-bg);
+}
+
+/* Mobile-first: single column, no split panel, sticky bottom bar instead of
+   the desktop inline Continue button. */
+.onb-split { display: flex; flex-direction: column; flex: 1; width: 100%; }
+.onb-split-left { display: none; }
+.onb-split-right {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 0 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.onb-split-bottom { display: none; }
+.onb-mobile-only { display: flex; }
+
+@media (min-width: 1024px) {
+  .onb-split { flex-direction: row; }
+  .onb-split-left {
+    display: flex;
+    flex: 0 0 500px;
+    background: var(--th-raised);
+    border-right: 1px solid var(--th-border);
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px; gap: 18px; text-align: center;
+  }
+  .onb-split-right {
+    flex: 1;
+    padding: 40px 48px 32px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .onb-split-right .onb-purpose-head { max-width: 480px; }
+  .onb-split-right .onb-purpose-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 600px; }
+  .onb-split-right .onb-explore-pill { max-width: 280px; }
+  .onb-split-bottom {
+    display: flex;
+    width: 100%; max-width: 600px;
+    align-items: center; justify-content: space-between; gap: 16px;
+    margin-top: auto; padding-top: 24px;
+  }
+  .onb-split-bottom .onb-primary-btn { width: 220px; }
+  .onb-mobile-only { display: none; }
+}
+.onb-split-left-title { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 26px; margin: 0; }
+.onb-split-left-body { font-size: 15px; color: var(--th-muted); max-width: 320px; margin: 0; }
+
+/* ── 03 Life chapter ──────────────────────────────────────────────────── */
+
+.onb-life-head {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+}
+.onb-pills {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px;
+}
+.onb-pill {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  border: 1.5px solid var(--th-border);
+  background: var(--th-card);
+  color: var(--th-text);
+  font: 500 15px 'DM Sans', sans-serif;
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer;
+}
+.onb-pill[aria-pressed="true"] {
+  border-color: var(--th-gold-fill);
+  background: var(--th-select-bg);
+}
+.onb-pill-check { color: var(--th-gold-fill); display: flex; }
+
+.onb-private-note {
+  margin-top: 20px;
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--th-muted);
+}
+
+@media (min-width: 1024px) {
+  .onb-content:not(.onb-content-desktop-split) { max-width: 560px; }
+}

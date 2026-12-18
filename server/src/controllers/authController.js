@@ -25,6 +25,14 @@ const SALT_ROUNDS = 10;
 const isProd       = process.env.NODE_ENV === 'production';
 const CLIENT_URL   = process.env.CLIENT_URL;
 
+// Prompt 110 — app onboarding v2 is gated until part 113 ships. Site admins
+// see it in production regardless, so Uche can test on truehive.app with
+// his own account while every real user keeps today's flow.
+const APP_ONBOARDING_V2_ON = process.env.APP_ONBOARDING_V2 === 'true';
+function appOnboardingV2For(email) {
+  return APP_ONBOARDING_V2_ON || siteAdminEmails().includes(email.toLowerCase());
+}
+
 // Sign-in history (Prompt 91) — fire-and-forget on every successful sign-in
 // path (password login, Google sign-in, the auto sign-in after email
 // verification). Never awaited by a caller: a failed insert here must never
@@ -423,6 +431,7 @@ export async function getMe(req, res) {
         hasGoogle:       googleResult.rows.length > 0,
         pendingHiveInvite: pending ? { code: pending.code, hiveId: pending.hiveId, hiveName: pending.hiveName } : null,
         isSiteAdmin:     siteAdminEmails().includes(user.email.toLowerCase()),
+        appOnboardingV2: appOnboardingV2For(user.email),
         isPlus,
       },
     });

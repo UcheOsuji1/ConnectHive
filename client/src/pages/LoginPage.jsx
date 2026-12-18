@@ -7,6 +7,7 @@ import '../styles/signin.css';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import EarlyAccessBar, { EarlyAccessTag, EARLY_ACCESS_BAR_HEIGHT } from '../components/EarlyAccessBar.jsx';
+import { firstRunPath } from '../lib/firstRunPath.js';
 
 export default function LoginPage() {
   const [showPw,     setShowPw]     = useState(false);
@@ -67,7 +68,7 @@ export default function LoginPage() {
       if (next?.startsWith('/') && !/^\/[/\\]/.test(next)) {
         navigate(next, { replace: true });
       } else if (!user.hasProfile) {
-        navigate('/profile-setup');
+        navigate(firstRunPath(user));
       } else if (!user.hasActiveHive) {
         navigate('/find-your-hive');
       } else {

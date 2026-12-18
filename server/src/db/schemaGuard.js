@@ -127,6 +127,10 @@ const REQUIRED = {
   sign_in_events: [],
   user_active_days: [],
   user_checkins: [],
+  // Prompt 110 — app onboarding v2. New tables, empty column list still
+  // catches "table absent" via the same loop.
+  app_onboarding_journeys: [],
+  app_onboarding_responses: [],
 };
 
 // What breaks for a user when a given column is absent. Generic guidance is

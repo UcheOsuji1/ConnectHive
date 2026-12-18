@@ -1,0 +1,434 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../../lib/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useTheme } from '../../context/ThemeContext.jsx';
+import { trackOnboarding } from '../../lib/onboardingEvents.js';
+import { PURPOSES, LIFE_CHAPTER_OPTIONS } from './onboardingData.js';
+import Universe from '../../components/onboarding/Universe.jsx';
+import TrueHiveMark from '../../components/TrueHiveMark.jsx';
+import TrueHiveWordmark from '../../components/TrueHiveWordmark.jsx';
+import '../../styles/app-onboarding.css';
+
+// Planned screen count used only to render a progress bar that isn't a lie:
+// 3 real screens from this prompt + 6 placeholders for parts 111-112's
+// screens 04-09 (adaptive question, story, demo, essentials, identity,
+// Hive picks). Updated as later prompts land real screens in their place.
+const PLANNED_SCREEN_COUNT = 9;
+const SCREEN_INDEX = { welcome: 0, purpose: 1, life_chapter: 2 };
+
+function BackIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <path d="M11 4l-5 5 5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function ArrowRightIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function CheckIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function LockIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+      <rect x="2.5" y="5.5" width="8" height="6" rx="1.3" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M4.3 5.5V4a2.2 2.2 0 1 1 4.4 0v1.5" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+function SearchIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="5.2" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M15 15l-3-3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function progressLabel(screen) {
+  const idx = SCREEN_INDEX[screen] ?? 0;
+  const fraction = (idx + 1) / PLANNED_SCREEN_COUNT;
+  return { fraction, label: fraction < 2 / 3 ? 'About 2 min left' : 'About 1 min left' };
+}
+
+export default function OnboardingFlow() {
+  const navigate = useNavigate();
+  const { user, refreshUser } = useAuth();
+  const { theme } = useTheme();
+  const resolvedDark = theme === 'dark' ||
+    (theme === 'system' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const [loading, setLoading] = useState(true);
+  const [screen, setScreen] = useState('welcome');
+  const [purposes, setPurposes] = useState([]);
+  const [chapters, setChapters] = useState([]);
+  const [resumed, setResumed] = useState(false);
+  const [resumeDismissed, setResumeDismissed] = useState(false);
+  const [youreInView, setYoureInView] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const purposesAtScreenEntry = useRef([]);
+  const screenRenderedAt = useRef(Date.now());
+  const headingRef = useRef(null);
+
+  function elapsed() { return Date.now() - screenRenderedAt.current; }
+  function fire(event, props = {}) {
+    trackOnboarding(event, { screen_id: screen, elapsed_ms: elapsed(), ...props });
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get('/api/app-onboarding').then(data => {
+      if (cancelled) return;
+      setScreen(data.currentScreen);
+      setPurposes(data.purposes ?? []);
+      purposesAtScreenEntry.current = data.purposes ?? [];
+      setChapters(Array.isArray(data.responses?.L1?.answer) ? data.responses.L1.answer : []);
+      setResumed(data.resumed);
+      screenRenderedAt.current = Date.now();
+      if (data.resumed) trackOnboarding('onboarding_resumed', { screen_id: data.currentScreen, elapsed_ms: 0 });
+      else trackOnboarding('onboarding_started', { screen_id: data.currentScreen, elapsed_ms: 0 });
+    }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (user?.youreInPending) {
+      api.get('/api/waitlist/youre-in').then(v => { if (!loading) setYoureInView(v); }).catch(() => {});
+    }
+  }, [user?.youreInPending, loading]);
+
+  // Screen-change bookkeeping: reset the per-screen clock, announce the new
+  // heading to screen readers, fire screen_viewed once the screen actually
+  // rendered.
+  useEffect(() => {
+    if (loading) return;
+    screenRenderedAt.current = Date.now();
+    purposesAtScreenEntry.current = purposes;
+    headingRef.current?.focus();
+    trackOnboarding('screen_viewed', { screen_id: screen, elapsed_ms: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, loading]);
+
+  const persistState = useCallback(async (patch) => {
+    setSaving(true);
+    try { await api.put('/api/app-onboarding/state', patch); }
+    finally { setSaving(false); }
+  }, []);
+
+  async function goTo(nextScreen) {
+    await persistState({ currentScreen: nextScreen });
+    setScreen(nextScreen);
+  }
+
+  async function handleBegin() {
+    try {
+      if (user?.youreInPending) await api.post('/api/waitlist/youre-in/seen');
+    } catch { /* non-blocking */ }
+    await refreshUser();
+    fire('screen_completed');
+    await goTo('purpose');
+  }
+
+  function handleBackFromPurpose() {
+    fire('back_navigation_used');
+    setScreen('welcome');
+  }
+  function handleBackFromLifeChapter() {
+    fire('back_navigation_used');
+    setScreen('purpose');
+  }
+
+  async function handlePurposeContinue() {
+    const changed = JSON.stringify([...purposesAtScreenEntry.current].sort()) !== JSON.stringify([...purposes].sort());
+    fire('purpose_selected', { purposes, count: purposes.length });
+    if (changed) fire('purpose_changed', { purposes, count: purposes.length });
+    fire('screen_completed');
+    await persistState({ currentScreen: 'life_chapter', purposes });
+    setScreen('life_chapter');
+  }
+
+  function toggleExplore() {
+    setPurposes(p => (p.includes('explore') ? [] : ['explore']));
+  }
+  function togglePurpose(id) {
+    setPurposes(p => {
+      const withoutExplore = p.filter(x => x !== 'explore');
+      if (withoutExplore.includes(id)) return withoutExplore.filter(x => x !== id);
+      if (withoutExplore.length >= 6) return withoutExplore;
+      return [...withoutExplore, id];
+    });
+  }
+
+  function toggleChapter(id) {
+    setChapters(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]));
+  }
+
+  async function finishLifeChapter(skipped) {
+    fire(skipped ? 'question_skipped' : 'question_answered', { question_id: 'L1', option_count: chapters.length });
+    fire('screen_completed');
+    try {
+      if (skipped) await api.put('/api/app-onboarding/answers/L1', { skipped: true });
+      else await api.put('/api/app-onboarding/answers/L1', { answer: chapters });
+    } catch (err) {
+      fire('onboarding_error', { code: 'answer_save_failed' });
+      console.error('[onboarding] failed to save life-chapter answer', err);
+    }
+    try {
+      const { next } = await api.post('/api/app-onboarding/complete-handoff');
+      navigate(next);
+    } catch (err) {
+      fire('onboarding_error', { code: 'handoff_failed' });
+      console.error('[onboarding] handoff failed', err);
+      navigate('/profile-setup?from=onboarding');
+    }
+  }
+  function handleSkipLifeChapter() {
+    fire('screen_skipped');
+    finishLifeChapter(true);
+  }
+
+  if (loading) {
+    return (
+      <div className="onb-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="40" height="40" viewBox="0 0 40 40" style={{ animation: 'spin 0.8s linear infinite' }} aria-label="Loading">
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          <circle cx="20" cy="20" r="16" fill="none" stroke="var(--th-border)" strokeWidth="3" />
+          <path d="M20 4 a16 16 0 0 1 16 16" fill="none" stroke="var(--th-gold-fill)" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      </div>
+    );
+  }
+
+  const progress = progressLabel(screen);
+  const wordmarkVariant = resolvedDark ? 'dark' : 'light';
+
+  return (
+    <div className="onb-shell">
+      {screen !== 'welcome' && screen !== 'purpose_desktop' && (
+        <div className="onb-topbar">
+          <button type="button" className="onb-back-btn" aria-label="Back"
+            onClick={screen === 'purpose' ? handleBackFromPurpose : handleBackFromLifeChapter}>
+            <BackIcon />
+          </button>
+          <div className="onb-topbar-progress">
+            <div className="onb-progress-track"><div className="onb-progress-fill" style={{ width: `${progress.fraction * 100}%` }} /></div>
+            <p className="onb-progress-time">{progress.label}</p>
+          </div>
+          {screen === 'life_chapter' && (
+            <button type="button" className="onb-skip-link" onClick={handleSkipLifeChapter}>Skip</button>
+          )}
+        </div>
+      )}
+
+      {resumed && !resumeDismissed && (
+        <div className="onb-resume-banner" role="status">
+          <span>Welcome back. Picking up where you left off.</span>
+          <button type="button" className="onb-resume-dismiss" aria-label="Dismiss" onClick={() => setResumeDismissed(true)}>×</button>
+        </div>
+      )}
+
+      {screen === 'welcome' && (
+        <div className="onb-content">
+          <div className="onb-screen onb-welcome">
+            <div className="onb-welcome-brand">
+              <TrueHiveMark size={26} />
+              <TrueHiveWordmark size={22} variant={wordmarkVariant} />
+            </div>
+            <Universe lit={[]} size="large" soft labels animate />
+            <h1 ref={headingRef} tabIndex={-1} className="onb-h1" style={{ fontSize: 38, outline: 'none' }}>
+              The right people can change everything.
+            </h1>
+            <p className="onb-eyebrow" style={{ order: -1, marginBottom: 6 }}>
+              {user?.pendingHiveInvite ? "You're in" : "You're off the waitlist"}
+            </p>
+            {youreInView?.reason && (
+              <p className="onb-welcome-reason">{youreInReasonLine(youreInView)}</p>
+            )}
+            <p className="onb-body-text">
+              Tell us what you want more of. In about two minutes we'll show you real Hives worth joining — no long forms.
+            </p>
+            <button type="button" className="onb-primary-btn onb-welcome-fade" style={{ marginTop: 28, animationDelay: '1.5s' }} onClick={handleBegin}>
+              Begin your journey <ArrowRightIcon />
+            </button>
+            <p className="onb-sub-note onb-welcome-fade" style={{ marginTop: 10, animationDelay: '1.8s' }}>
+              About 2 minutes · Your progress saves as you go
+            </p>
+          </div>
+        </div>
+      )}
+
+      {screen === 'purpose' && (
+        <PurposeScreen
+          purposes={purposes} togglePurpose={togglePurpose} toggleExplore={toggleExplore}
+          onContinue={handlePurposeContinue} saving={saving} headingRef={headingRef}
+        />
+      )}
+
+      {screen === 'life_chapter' && (
+        <div className="onb-content">
+          <div className="onb-screen">
+            <div className="onb-life-head">
+              <Universe lit={purposes} size="mini" />
+            </div>
+            <p className="onb-eyebrow" style={{ marginTop: 16 }}>Optional</p>
+            <h1 ref={headingRef} tabIndex={-1} className="onb-h1" style={{ fontSize: 31, outline: 'none' }}>
+              What chapter of life are you in right now?
+            </h1>
+            <p className="onb-body-text" style={{ maxWidth: 310 }}>
+              Choose any that fit. It helps us show you stories and Hives that feel relevant.
+            </p>
+            <div className="onb-pills">
+              {LIFE_CHAPTER_OPTIONS.map(opt => (
+                <button key={opt.id} type="button" className="onb-pill" aria-pressed={chapters.includes(opt.id)}
+                  onClick={() => toggleChapter(opt.id)}>
+                  {chapters.includes(opt.id) && <span className="onb-pill-check"><CheckIcon /></span>}
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="onb-private-note"><LockIcon /> Private. Never shown on your profile.</p>
+          </div>
+        </div>
+      )}
+
+      {(screen === 'welcome' || screen === 'life_chapter') && (
+        <div className="onb-sticky-actions">
+          {screen === 'life_chapter' && (
+            <button type="button" className="onb-primary-btn" onClick={() => finishLifeChapter(false)}>
+              {chapters.length ? 'Continue' : 'Continue without choosing'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function youreInReasonLine(view) {
+  if (view.reason === 'group') {
+    const today = view.letInAt && new Date(view.letInAt).toDateString() === new Date().toDateString();
+    return `You're one of ${view.groupCount} people we let in ${today ? 'today' : 'this week'}.`;
+  }
+  if (view.reason === 'referrals_10') return `You brought ${view.credits} friends, so you skipped the line.`;
+  return null;
+}
+
+const PURPOSE_ICONS = {
+  friends: (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <circle cx="8" cy="7" r="2.6" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="15" cy="8.5" r="2.1" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M3 17c0-3 2.5-5 5-5s5 2 5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M13 13.3c2.4.3 4 2 4 3.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  ),
+  career: (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <rect x="3" y="8" width="16" height="10" rx="1.6" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  ),
+  travel: (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <circle cx="11" cy="11" r="8" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M14.5 7.5l-2.2 5.2-5.2 2.2 2.2-5.2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  ),
+  projects: (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path d="M11 3c3 0 5 2.3 5 5.3 0 2.2-1.3 3.4-2.2 4.3-.6.6-.8 1-.8 1.9h-4c0-.9-.2-1.3-.8-1.9-.9-.9-2.2-2.1-2.2-4.3C6 5.3 8 3 11 3z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M9 17.5h4M9.5 19.5h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  ),
+  events: (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path d="M4 9a2 2 0 1 0 0 4v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3a2 2 0 1 1 0-4V6a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M9 5v12" stroke="currentColor" strokeWidth="1.4" strokeDasharray="2 2" />
+    </svg>
+  ),
+  passions: (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path d="M11 18s-7-4.3-7-9.3A4 4 0 0 1 11 6a4 4 0 0 1 7 2.7C18 13.7 11 18 11 18z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+    </svg>
+  ),
+};
+
+function PurposeScreen({ purposes, togglePurpose, toggleExplore, onContinue, saving, headingRef }) {
+  const isExplore = purposes.includes('explore');
+  const canContinue = purposes.length > 0 && !saving;
+  return (
+    <div className="onb-content onb-content-desktop-split" style={{ maxWidth: '100%', padding: 0 }}>
+      <div className="onb-screen" style={{ width: '100%' }}>
+        <div className="onb-split">
+          <div className="onb-split-left">
+            <div className="onb-welcome-brand">
+              <TrueHiveMark size={24} />
+              <TrueHiveWordmark size={20} />
+            </div>
+            <Universe lit={purposes} size="large" labels soft={isExplore} />
+            <p className="onb-eyebrow">Your Universe</p>
+            <h2 className="onb-split-left-title">One life. Many communities.</h2>
+            <p className="onb-split-left-body">
+              Each part of your life can have its own circle. Pick what matters now — you can change it any time.
+            </p>
+          </div>
+          <div className="onb-split-right">
+            <div className="onb-content" style={{ padding: '24px 0 0', maxWidth: 480 }}>
+              <div className="onb-purpose-head">
+                <Universe lit={purposes} size="mini" soft={isExplore} />
+                <h1 ref={headingRef} tabIndex={-1} className="onb-h1" style={{ outline: 'none' }}>
+                  What would you like more of in your life?
+                </h1>
+              </div>
+              <p className="onb-body-text" style={{ textAlign: 'left', margin: '8px 0 0', maxWidth: 'none' }}>
+                Pick as many as you like. Your Universe lights up as you choose.
+              </p>
+              <div className="onb-purpose-grid">
+                {PURPOSES.filter(p => p.id !== 'explore').map(p => (
+                  <button key={p.id} type="button" className="onb-purpose-card" aria-pressed={purposes.includes(p.id)}
+                    onClick={() => togglePurpose(p.id)}>
+                    {PURPOSE_ICONS[p.id]}
+                    <span className="onb-purpose-card-label">{p.label}</span>
+                    <span className="onb-purpose-card-category">{p.category}</span>
+                    {purposes.includes(p.id) && <span className="onb-purpose-check"><CheckIcon /></span>}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="onb-explore-pill" aria-pressed={isExplore} onClick={toggleExplore}>
+                <SearchIcon /> I'm just exploring
+              </button>
+            </div>
+            <div className="onb-split-bottom">
+              <p className="onb-sub-note">Your progress saves as you go</p>
+              <button type="button" className="onb-primary-btn" disabled={!canContinue} onClick={onContinue}>
+                {purposes.length === 0 ? 'Pick at least one' : 'Continue'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <MobilePurposeActions canContinue={canContinue} purposes={purposes} onContinue={onContinue} />
+    </div>
+  );
+}
+
+function MobilePurposeActions({ canContinue, purposes, onContinue }) {
+  return (
+    <div className="onb-sticky-actions onb-mobile-only">
+      <button type="button" className="onb-primary-btn" disabled={!canContinue} onClick={onContinue}>
+        {purposes.length === 0 ? 'Pick at least one' : 'Continue'}
+      </button>
+    </div>
+  );
+}

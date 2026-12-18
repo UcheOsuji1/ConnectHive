@@ -2298,6 +2298,32 @@ CREATE TABLE IF NOT EXISTS user_checkins (
 -- never moves it forward.
 INSERT INTO site_settings (key, value) VALUES ('checkin_since', to_jsonb(NOW())) ON CONFLICT DO NOTHING;
 
+-- Prompt 110 — app onboarding v2 (distinct from hive_onboarding_* / a Hive's
+-- own onboarding for new members). One journey row per user; responses are
+-- their own table because some answers (life chapter, later pain points)
+-- are private and must never be echoed on a profile or sent to analytics.
+CREATE TABLE IF NOT EXISTS app_onboarding_journeys (
+  user_id         UUID PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+  journey_id      UUID NOT NULL DEFAULT gen_random_uuid(),
+  version         TEXT NOT NULL DEFAULT 'v1',
+  status          TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','completed')),
+  current_screen  TEXT NOT NULL DEFAULT 'welcome',
+  purposes        JSONB NOT NULL DEFAULT '[]',
+  started_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at    TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS app_onboarding_responses (
+  user_id      UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  question_id  TEXT NOT NULL,
+  answer       JSONB,          -- NULL = explicitly skipped
+  skipped      BOOLEAN NOT NULL DEFAULT FALSE,
+  version      TEXT NOT NULL DEFAULT 'v1',
+  answered_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, question_id)
+);
+
 -- Account security. Session handles are only usable inside a signed cookie.
 CREATE TABLE IF NOT EXISTS account_sessions (
   session_id UUID PRIMARY KEY,
