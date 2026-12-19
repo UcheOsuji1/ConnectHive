@@ -8,10 +8,18 @@ import { getOpenMetros } from '../lib/siteWaitlist.js';
 import { resolveLocationMetro } from '../lib/metros.js';
 import { geocode } from '../services/geocode.js';
 import { profileFinishedSql } from '../lib/profileFinished.js';
+import { computeIdentity, IDENTITY_IDS } from '../lib/appOnboardingIdentity.js';
 import {
   ALL_INTERESTS, MEET_PREFS, SOCIAL_MEET_PREF,
   suggestInterests, connectionPurposesFor, mergeInterests,
 } from '../lib/appOnboardingEssentials.js';
+
+async function loadResponseMap(userId) {
+  const { rows } = await query(
+    'SELECT question_id, answer, skipped FROM app_onboarding_responses WHERE user_id = $1', [userId],
+  );
+  return Object.fromEntries(rows.map(r => [r.question_id, { answer: r.answer, skipped: r.skipped }]));
+}
 
 export async function loadJourneyRow(userId) {
   const { rows: [row] } = await query('SELECT * FROM app_onboarding_journeys WHERE user_id = $1', [userId]);
@@ -188,5 +196,64 @@ export async function postEssentials(req, res) {
   } catch (err) {
     console.error('[appOnboarding/postEssentials]', err);
     res.status(500).json({ error: 'Failed to save your details.' });
+  }
+}
+
+// POST /api/app-onboarding/identity — computes and stores the identity.
+// Once the person has changed it themselves, it is never rescored.
+export async function postIdentity(req, res) {
+  try {
+    const userId = req.userId;
+    const journey = await loadJourneyRow(userId);
+    if (!journey) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    const [responses, { rows: [profile] }] = await Promise.all([
+      loadResponseMap(userId),
+      query('SELECT interests FROM profiles WHERE user_id = $1', [userId]),
+    ]);
+    const topInterests = (profile?.interests ?? []).filter(i => typeof i === 'string').slice(0, 3);
+    if (journey.identity_overridden && journey.identity_primary) {
+      return res.json({ primary: journey.identity_primary, secondary: journey.identity_secondary, overridden: true, interests: topInterests });
+    }
+    const l1 = responses.L1;
+    const { primary, secondary } = computeIdentity({
+      purposes: journey.purposes ?? [],
+      responses,
+      interests: profile?.interests ?? [],
+      lifeChapter: l1 && !l1.skipped && Array.isArray(l1.answer) ? l1.answer : [],
+      hasDraft: journey.hive_draft != null,
+    });
+    await query(
+      `UPDATE app_onboarding_journeys SET identity_primary = $2, identity_secondary = $3, last_seen_at = NOW()
+        WHERE user_id = $1`,
+      [userId, primary, secondary],
+    );
+    res.json({ primary, secondary, overridden: false, interests: topInterests });
+  } catch (err) {
+    console.error('[appOnboarding/postIdentity]', err);
+    res.status(500).json({ error: 'Failed to work out your identity.' });
+  }
+}
+
+// PUT /api/app-onboarding/identity — { primary, secondary|null }, the
+// person's own choice from "Not quite you? Change it".
+export async function putIdentity(req, res) {
+  try {
+    const userId = req.userId;
+    const { primary, secondary = null } = req.body ?? {};
+    if (!IDENTITY_IDS.has(primary)) return res.status(400).json({ error: 'Unknown identity.' });
+    if (secondary !== null && (!IDENTITY_IDS.has(secondary) || secondary === primary)) {
+      return res.status(400).json({ error: 'Choose a different second identity.' });
+    }
+    const { rows } = await query(
+      `UPDATE app_onboarding_journeys
+          SET identity_primary = $2, identity_secondary = $3, identity_overridden = TRUE, last_seen_at = NOW()
+        WHERE user_id = $1 RETURNING user_id`,
+      [userId, primary, secondary],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    res.json({ primary, secondary, overridden: true });
+  } catch (err) {
+    console.error('[appOnboarding/putIdentity]', err);
+    res.status(500).json({ error: 'Failed to save your identity.' });
   }
 }

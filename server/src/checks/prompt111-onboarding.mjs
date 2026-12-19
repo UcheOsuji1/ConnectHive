@@ -393,4 +393,57 @@ async function finishProfile(userId) {
   check(pv.status === 200 && pv.data.preview === true && adminProfile.length === 0, 'preview journey: essentials validates but writes no profile');
 }
 
+// ── Phase 5: identity (Appendix D) ──────────────────────────────────────
+{
+  const { computeIdentity } = await import('../lib/appOnboardingIdentity.js');
+  const { postIdentity, putIdentity } = await import('../controllers/appOnboardingStepsController.js');
+  const ans = answer => ({ answer, skipped: false });
+
+  const c1 = computeIdentity({ purposes: ['friends', 'career'] });
+  check(c1.primary === 'social_connector' && c1.secondary === 'ambitious_networker',
+    'Appendix D case 1: friends + career -> Social Connector / Ambitious Networker');
+  const c2 = computeIdentity({ purposes: ['projects'], responses: { P2: ans(['startup']) }, interests: ['🚀 Startups'] });
+  check(c2.primary === 'visionary' && c2.secondary === null && c2.scores.visionary === 10,
+    'Appendix D case 2: projects + P2 startup + Startups interest -> Visionary, no secondary');
+  const c3 = computeIdentity({ purposes: ['friends', 'career', 'travel', 'events'] });
+  check(c3.primary === 'multidimensional' && c3.secondary === 'social_connector',
+    'Appendix D case 3: four purposes -> Multidimensional / Social Connector (tie-break)');
+  const c4 = computeIdentity({ purposes: ['explore'], responses: { S1: ans('new') } });
+  check(c4.primary === 'explorer' && c4.secondary === null, 'Appendix D case 4: explore -> Explorer, no secondary');
+  const c5 = computeIdentity({ purposes: ['friends', 'career'], responses: { N2: ans(['mentors']) } });
+  check(c5.primary === 'ambitious_networker' && c5.scores.ambitious_networker === 7 && c5.secondary === 'social_connector',
+    'Appendix D case 5: N2 mentors -> Ambitious Networker (7) over Social Connector (5)');
+  const c6 = computeIdentity({ purposes: ['travel'], responses: { T2: ans(['beach']) }, lifeChapter: ['moved'] });
+  check(c6.primary === 'adventurer' && c6.secondary === null && c6.scores.social_connector === 1,
+    'secondary needs a score of at least 3 (moved gives Social Connector only 1)');
+  const c7 = computeIdentity({ purposes: ['friends'], responses: { S1: ans('new') }, lifeChapter: ['business'], hasDraft: true });
+  check(c7.scores.social_connector === 6 && c7.scores.visionary === 2 && c7.scores.community_builder === 1,
+    'S1 new +1, L1 business +2 visionary, a saved draft +1 community builder');
+  const c8 = computeIdentity({ purposes: ['career'], responses: { N2: { answer: ['mentors'], skipped: true } } });
+  check(c8.scores.ambitious_networker === 5, 'a skipped answer scores nothing');
+
+  const ivy = await seedUser('ivy');
+  await call(getJourney, ivy);
+  await call(putState, ivy, { purposes: ['friends', 'career'] });
+  await pool.query(`INSERT INTO profiles (user_id, full_name, interests) VALUES ($1, 'Ivy', '["☕ Coffee culture","🎲 Board Games","🧘 Yoga","🎨 Painting"]'::jsonb)`, [ivy]);
+  const r1 = await call(postIdentity, ivy);
+  const { rows: [j1] } = await pool.query('SELECT identity_primary, identity_secondary, identity_overridden FROM app_onboarding_journeys WHERE user_id = $1', [ivy]);
+  check(r1.status === 200 && r1.data.primary === 'social_connector' && j1.identity_secondary === 'ambitious_networker' && j1.identity_overridden === false,
+    'POST /identity computes and stores the identity');
+  check(r1.data.interests.length === 3 && r1.data.interests[0] === '☕ Coffee culture', 'POST /identity returns up to 3 interests');
+
+  const bad1 = await call(putIdentity, ivy, { primary: 'wizard', secondary: null });
+  const bad2 = await call(putIdentity, ivy, { primary: 'adventurer', secondary: 'adventurer' });
+  const bad3 = await call(putIdentity, ivy, { primary: 'adventurer', secondary: 'nope' });
+  check(bad1.status === 400 && bad2.status === 400 && bad3.status === 400, 'PUT /identity rejects unknown ids and secondary = primary');
+  const ok = await call(putIdentity, ivy, { primary: 'adventurer', secondary: null });
+  check(ok.status === 200 && ok.data.overridden === true, 'PUT /identity saves the person\'s own choice');
+  await call(putState, ivy, { purposes: ['friends', 'career', 'projects'] });
+  const r2 = await call(postIdentity, ivy);
+  check(r2.data.primary === 'adventurer' && r2.data.secondary === null && r2.data.overridden === true,
+    'an overridden identity is never rescored');
+  const noJourney = await call(putIdentity, await seedUser('nojourney'), { primary: 'adventurer' });
+  check(noJourney.status === 404, 'PUT /identity with no journey -> 404');
+}
+
 console.log(`\n${checks} checks passed.`);

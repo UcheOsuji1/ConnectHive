@@ -6,6 +6,7 @@ import BirthdayInput from '../../../components/BirthdayInput.jsx';
 import Segmented from '../../../components/onboarding/Segmented.jsx';
 import { INTEREST_CATS } from '../../../data/interestTaxonomy.js';
 import { CheckIcon, PinIcon } from '../../../components/onboarding/icons.jsx';
+import { interestLabel } from '../labels.js';
 
 const MAX_INTERESTS = 5;
 const MIN_INTERESTS = 3;
@@ -14,11 +15,6 @@ const MEET_OPTIONS = [
   { value: 'online', label: 'Online' },
   { value: 'both', label: 'Both' },
 ];
-
-// "☕ Coffee culture" → "Coffee culture"; the stored value keeps the emoji.
-export function interestLabel(chip) {
-  return String(chip).replace(/^\S+\s+/, '');
-}
 
 function InterestPill({ chip, selected, disabled, onToggle }) {
   return (

@@ -198,6 +198,30 @@ export default function OnboardingFlow() {
   const advance = useCallback(() => goToStep(stepIndex + 1), [goToStep, stepIndex]);
   const goBack = useCallback(() => goToStep(Math.max(stepIndex - 1, FIXED_PREFIX_LEN)), [goToStep, stepIndex]);
 
+  const indexOfScreen = useCallback(id => route.findIndex(s => s.screen === id), [route]);
+  const goToScreen = useCallback(id => {
+    const i = indexOfScreen(id);
+    return i >= 0 ? goToStep(i) : undefined;
+  }, [indexOfScreen, goToStep]);
+
+  // Screen 08's "Share my card" detours to 11; Back and Continue there then
+  // return to 09 instead of moving on to 12.
+  const [shareReturnIdx, setShareReturnIdx] = useState(null);
+  const openShareFromUniverse = useCallback(() => {
+    const shareIdx = indexOfScreen('share');
+    if (shareIdx < 0) return undefined;
+    setShareReturnIdx(indexOfScreen('discover'));
+    return goToStep(shareIdx);
+  }, [indexOfScreen, goToStep]);
+  const leaveShare = useCallback((toFinal = false) => {
+    if (shareReturnIdx != null && shareReturnIdx >= 0) {
+      const target = shareReturnIdx;
+      setShareReturnIdx(null);
+      return goToStep(target);
+    }
+    return toFinal ? goToScreen('welcome_final') : advance();
+  }, [shareReturnIdx, goToStep, goToScreen, advance]);
+
   // Marks a story shown so a different slot in the same journey (primary vs.
   // insight) never repeats it — see stories.js's selectStory. Left un-marked
   // while the screen is still showing (computed fresh each render below) so
@@ -342,7 +366,8 @@ export default function OnboardingFlow() {
   const sharedCtx = {
     purposes, chapters, route, stepIndex, primaryPurpose, isPreview, responses, user,
     fire, advance, goBack, goToStep, saveAnswer, saving, headingRef, theme: resolvedDark ? 'dark' : 'light',
-    storiesShown, markStoryShown,
+    storiesShown, markStoryShown, goToScreen, openShareFromUniverse, leaveShare,
+    sharedFromUniverse: shareReturnIdx != null,
   };
 
   return (
@@ -357,7 +382,7 @@ export default function OnboardingFlow() {
         </div>
       )}
 
-      {screen !== 'welcome' && screen !== 'purpose_desktop' && (
+      {screen !== 'welcome' && screen !== 'purpose_desktop' && screen !== 'welcome_final' && (
         <div className="onb-topbar">
           {screen === 'universe' ? (
             <div className="onb-welcome-brand onb-topbar-brand">
@@ -366,14 +391,23 @@ export default function OnboardingFlow() {
             </div>
           ) : (
             <button type="button" className="onb-back-btn" aria-label="Back"
-              onClick={screen === 'purpose' ? handleBackFromPurpose : screen === 'life_chapter' ? handleBackFromLifeChapter : goBack}>
+              onClick={screen === 'purpose' ? handleBackFromPurpose
+                : screen === 'life_chapter' ? handleBackFromLifeChapter
+                : screen === 'share' && shareReturnIdx != null ? () => leaveShare()
+                : screen === 'membership' ? () => { fire('paywall_dismissed'); goBack(); }
+                : goBack}>
               <BackIcon />
             </button>
           )}
-          <div className="onb-topbar-progress">
-            <div className="onb-progress-track"><div className="onb-progress-fill" style={{ width: `${progress.fraction * 100}%` }} /></div>
-            <p className="onb-progress-time">{progress.label}</p>
-          </div>
+          {screen !== 'universe' && (
+            <div className="onb-topbar-progress">
+              <div className="onb-progress-track"><div className="onb-progress-fill" style={{ width: `${progress.fraction * 100}%` }} /></div>
+              <p className="onb-progress-time">{progress.label}</p>
+            </div>
+          )}
+          {screen === 'share' && (
+            <button type="button" className="onb-skip-link onb-skip-right" onClick={() => { fire('screen_skipped'); leaveShare(true); }}>Not now</button>
+          )}
           {screen === 'life_chapter' && (
             <button type="button" className="onb-skip-link" onClick={handleSkipLifeChapter}>Skip</button>
           )}
@@ -383,8 +417,11 @@ export default function OnboardingFlow() {
           {screen === 'demo' && (
             <button type="button" className="onb-skip-link" onClick={handleSkipDemo}>Skip demo</button>
           )}
-          {(screen === 'story' || screen === 'universe') && (
+          {screen === 'story' && (
             <button type="button" className="onb-skip-link" onClick={handleSkipForward}>Skip</button>
+          )}
+          {screen === 'universe' && (
+            <button type="button" className="onb-skip-link onb-skip-right" onClick={handleSkipForward}>Skip</button>
           )}
         </div>
       )}

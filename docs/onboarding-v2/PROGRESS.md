@@ -208,10 +208,40 @@ These override `PROMPT_111.md` wherever they differ:
   meet_pref, online-only, explore → six keys, needs_birthday, preview writes
   nothing); build passes; `check:theme` 0.
 
+## Phase 5 — Universe and identity, screen 08 (done)
+
+- `server/src/lib/appOnboardingIdentity.js`: `computeIdentity` implements
+  every Appendix D rule; ties follow the canonical order through a stable
+  sort. `POST /identity` computes and stores it (and returns up to 3 of the
+  person's interests for the chips); `PUT /identity` validates both ids,
+  rejects secondary = primary, and sets `identity_overridden`. An overridden
+  identity is never rescored.
+- `UniverseScreen.jsx`: large Universe (soft for explore), staggered reveal,
+  "Change it" sheet (main side + optional second side incl. "No second
+  side"), "See Hives picked for you" and "Share my card". Desktop split
+  with the Universe at 1.4×.
+- Shell: the top row on 08 is logo + wordmark and "Skip" (no progress bar).
+  "Share my card" jumps to 11 and remembers 09 as the return point; on 11,
+  Back, Continue and "Not now" go back to 09 in that case. Otherwise "Not
+  now" goes to `welcome_final`. The return point is in memory only: a
+  refresh on 11 falls back to the normal order (decision: not worth a new
+  column).
+- **Decision:** the +1 community-builder point for a saved draft is applied
+  whenever `POST /identity` runs with a draft on the journey and the
+  identity isn't overridden. In the normal order the draft is saved on 09,
+  after 08, so it only counts on a later re-run; no rescoring happens at the
+  share step to avoid the identity changing under the person after reveal.
+- New `client/src/pages/onboarding/labels.js` → `interestLabel` (only strips
+  a leading non-letter token, so a free-text interest from an older profile
+  isn't cut).
+- Checks: `prompt111-onboarding.mjs` 132/132 (14 new: the five Appendix D
+  cases, the 3-point secondary threshold, the minor rules, skipped answers,
+  POST/PUT /identity storage, validation, no rescoring after an override,
+  404 without a journey); build passes; `check:theme` 0.
+
 ## Next
 
-Phase 5
-(identity/Universe reveal), Phase 6 (discovery + ranking extraction +
+Phase 6 (discovery + ranking extraction +
 fallback + drafts + community alerts), Phase 7 (membership from live
 billing), Phase 8 (share/referral card), Phase 9 (completion + homepage
 module), Phase 10 (event registry + founder-dashboard switch and tools),
