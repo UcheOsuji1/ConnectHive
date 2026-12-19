@@ -4,6 +4,7 @@ import { getNewsletterStatus, testNewsletter, sendNewsletter } from '../controll
 import { getSignupFunnel } from '../controllers/funnelController.js';
 import { getWaitlistQueue, updateWaitlistSettings, letInNextBatch, letInOne, updateOpenMetros } from '../controllers/adminWaitlistController.js';
 import { getDashboard, getPeople, getPeopleCsv, getPerson, setExcluded } from '../controllers/adminDashboardController.js';
+import { getOnboardingAdmin, putOnboardingSettings } from '../controllers/adminOnboardingController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireSiteAdmin } from '../lib/siteAdmin.js';
 import { isUuid } from '../lib/isUuid.js';
@@ -36,6 +37,8 @@ router.post('/newsletter/send',   sendNewsletter);
 router.get('/funnel', getSignupFunnel);
 
 router.get('/dashboard',       getDashboard);
+router.get('/onboarding',      getOnboardingAdmin);
+router.put('/onboarding/settings', putOnboardingSettings);
 router.get('/people',          getPeople);
 router.get('/people.csv',      getPeopleCsv);
 router.put('/people/exclude',  setExcluded);

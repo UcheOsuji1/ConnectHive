@@ -101,10 +101,16 @@ export default function OnboardingFlow() {
   const headingRef = useRef(null);
   const hiddenSinceRef = useRef(null);
   const pausedFiredRef = useRef(false);
+  const journeyIdRef = useRef(null);
+
+  // Every flow event carries the journey id (Prompt 111 §10.1).
+  function track(event, props) {
+    trackOnboarding(event, { journey_id: journeyIdRef.current, ...props });
+  }
 
   function elapsed() { return Date.now() - screenRenderedAt.current; }
   function fire(event, props = {}) {
-    trackOnboarding(event, {
+    track(event, {
       screen_id: screen, elapsed_ms: elapsed(), step_index: stepIndex,
       ...(isPreview ? { is_preview: true } : {}), ...props,
     });
@@ -115,6 +121,7 @@ export default function OnboardingFlow() {
     const preview = searchParams.get('preview') === '1' ? '?preview=1' : '';
     api.get(`/api/app-onboarding${preview}`).then(data => {
       if (cancelled) return;
+      journeyIdRef.current = data.journeyId ?? null;
       setScreen(data.currentScreen);
       setPurposes(data.purposes ?? []);
       purposesAtScreenEntry.current = data.purposes ?? [];
@@ -127,8 +134,9 @@ export default function OnboardingFlow() {
       setStoriesShown(Array.isArray(data.storiesShown) ? data.storiesShown : []);
       setResumed(data.resumed);
       screenRenderedAt.current = Date.now();
-      if (data.resumed) trackOnboarding('onboarding_resumed', { screen_id: data.currentScreen, elapsed_ms: 0, step_index: data.stepIndex ?? 0 });
-      else trackOnboarding('onboarding_started', { screen_id: data.currentScreen, elapsed_ms: 0, step_index: data.stepIndex ?? 0 });
+      const base = { screen_id: data.currentScreen, elapsed_ms: 0, step_index: data.stepIndex ?? 0, ...(data.isPreview ? { is_preview: true } : {}) };
+      if (data.resumed) track('onboarding_resumed', base);
+      else track('onboarding_started', base);
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,7 +157,7 @@ export default function OnboardingFlow() {
     purposesAtScreenEntry.current = purposes;
     pausedFiredRef.current = false;
     headingRef.current?.focus();
-    trackOnboarding('screen_viewed', { screen_id: screen, elapsed_ms: 0, step_index: stepIndex, ...(isPreview ? { is_preview: true } : {}) });
+    track('screen_viewed', { screen_id: screen, elapsed_ms: 0, step_index: stepIndex, ...(isPreview ? { is_preview: true } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, stepIndex, loading]);
 
@@ -379,6 +387,7 @@ export default function OnboardingFlow() {
         <div className="onb-preview-banner" role="status">
           Preview mode · nothing on your profile changes
           <button type="button" className="onb-preview-restart" onClick={async () => {
+            fire('onboarding_restarted');
             await api.delete('/api/app-onboarding');
             window.location.reload();
           }}>Restart</button>

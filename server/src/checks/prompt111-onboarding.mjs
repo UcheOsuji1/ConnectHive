@@ -821,4 +821,37 @@ async function finishProfile(userId) {
   check((await call(getHome, plain)).data.show === false, 'GET /home: v2 off for a normal account under "testers" -> hidden');
 }
 
+// ── Phase 10: founder-dashboard switch (site admin only) ─────────────────
+{
+  const { requireSiteAdmin } = await import('../lib/siteAdmin.js');
+  const { getOnboardingAdmin, putOnboardingSettings } = await import('../controllers/adminOnboardingController.js');
+  const { getSetting } = await import('../lib/siteWaitlist.js');
+  const { rows: [adm] } = await pool.query(
+    `INSERT INTO users (email, password_hash, access_status) VALUES ('admin@p111.invalid', NULL, 'active')
+     ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING user_id`);
+  const joe = await seedUser('joe10');
+  const tester = await seedUser('tester10', { excludeFromStats: true });
+  async function guarded(handler, userId, body = {}) {
+    let status = 200, data, passed = false;
+    const res = { status(n) { status = n; return this; }, json(v) { data = v; return this; } };
+    const req = { userId, body, params: {}, query: {} };
+    await requireSiteAdmin(req, res, () => { passed = true; });
+    if (passed) await handler(req, res);
+    return { status, data };
+  }
+  check((await guarded(getOnboardingAdmin, joe)).status === 404 && (await guarded(getOnboardingAdmin, tester)).status === 404,
+    'GET /api/admin/onboarding: 404 for a normal account and for a non-admin tester');
+  check((await guarded(putOnboardingSettings, joe, { mode: 'everyone' })).status === 404 && (await getSetting('app_onboarding_v2')) === 'testers',
+    'PUT /api/admin/onboarding/settings: 404 for non-admins and the setting is unchanged');
+  const got = await guarded(getOnboardingAdmin, adm.user_id);
+  check(got.status === 200 && got.data.mode === 'testers' && got.data.envOverride === false, 'site admin reads the switch');
+  const bad = await guarded(putOnboardingSettings, adm.user_id, { mode: 'all' });
+  const ok = await guarded(putOnboardingSettings, adm.user_id, { mode: 'everyone' });
+  check(bad.status === 400 && ok.status === 200 && ok.data.mode === 'everyone' && (await getSetting('app_onboarding_v2')) === 'everyone',
+    'site admin flips the switch; an unknown mode is rejected');
+  check(await appOnboardingV2For({ email: 'joe10@p111.invalid', excludeFromStats: false }) === true, '"everyone" turns v2 on for a normal account');
+  await guarded(putOnboardingSettings, adm.user_id, { mode: 'testers' });
+  check(await appOnboardingV2For({ email: 'joe10@p111.invalid', excludeFromStats: false }) === false, 'back to "testers" turns it off again');
+}
+
 console.log(`\n${checks} checks passed.`);

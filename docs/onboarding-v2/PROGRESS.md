@@ -445,7 +445,38 @@ These override `PROMPT_111.md` wherever they differ:
   hides, dismiss, v2-off hides); client check 38/38; build passes;
   `check:theme` 0.
 
+## Phase 10 — events and the founder-dashboard switch (done)
+
+- `ONBOARDING_EVENTS` already matched Appendix E exactly (54 names, no
+  aliases); unchanged. The wrapper still drops unknown names.
+- Every event from the flow now carries `journey_id` (a local `track` wrapper
+  in `OnboardingFlow.jsx`, fed by `GET /api/app-onboarding`'s `journeyId`),
+  plus `onboarding_version`, `screen_id`, `elapsed_ms`, `step_index` and
+  `is_preview` in preview (started/resumed now include it too). Homepage
+  events carry the journey id from `GET /home`.
+- `onboarding_restarted` fires from the preview banner's "Restart" and from
+  the dashboard's "Reset my journey".
+- **Decision:** `onboarding_paused` was deferred by the lean run, but Prompt
+  110 already fires it (tab hidden > 30s mid-journey, once). Left as it is
+  rather than removed; nothing new was built for it.
+- `GET /api/admin/onboarding` and `PUT /api/admin/onboarding/settings`
+  (`server/src/controllers/adminOnboardingController.js`), mounted under
+  `/api/admin`, so `requireSiteAdmin` 404s everyone else. Returns `mode` and
+  `envOverride` (the dashboard says when `APP_ONBOARDING_V2=true` overrides
+  the switch). Each change is logged with the admin's user id.
+- `AdminDashboardPage.jsx`: an "Onboarding" section above the stats with the
+  Off / Testers only / Everyone switch (`aria-pressed` buttons). "Everyone"
+  opens an in-page confirm ("Every newly let-in person will go through the
+  new onboarding.") instead of `window.confirm`. "Preview onboarding" opens
+  `/onboarding?preview=1` in a new tab; "Reset my journey" calls
+  `DELETE /api/app-onboarding`.
+- Deferred per the lean run: the numbers and the unmet-demand table (so the
+  small-cohort suppression check has nothing to test yet).
+- Checks: `prompt111-onboarding.mjs` 195/195 (6 new: 404 for a normal
+  account and for a non-admin tester on both endpoints, setting unchanged,
+  admin read, admin write + invalid mode, the switch actually changes
+  `appOnboardingV2For`); build passes; `check:theme` 0.
+
 ## Next
 
-Phase 10 (event registry + founder-dashboard switch and tools),
-Phase 11 (lean verification pass).
+Phase 11 (lean verification pass), then the PR.
