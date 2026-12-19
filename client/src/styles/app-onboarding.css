@@ -895,3 +895,60 @@
   .onb-plan-details { max-width: 900px; }
 }
 
+
+/* ── Screen 11: share card and invite ────────────────────────────────── */
+
+.onb-share-screen { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.onb-share-h1 { font-size: 34px; }
+/* The identity card is always dark, whatever the theme (it's an image
+   people post), so its colours are fixed values. */
+.onb-idcard {
+  position: relative; overflow: hidden; box-sizing: border-box;
+  width: 200px; height: 356px; margin-top: 22px; padding: 22px 14px 16px; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  /* dm-fixed: the story card is dark in both themes (Workshop canvas) */
+  background: #191611;
+  /* dm-fixed: champagne hairline on the fixed dark card */
+  border: 1px solid #3A3024;
+}
+.onb-idcard-logo { display: flex; margin-bottom: 14px; }
+.onb-idcard-eyebrow {
+  margin: 0; font: 600 10px 'DM Sans', sans-serif; letter-spacing: .14em; text-transform: uppercase;
+  /* dm-fixed: muted text on the fixed dark card */
+  color: #B9AB93;
+}
+.onb-idcard-primary {
+  margin: 8px 0 0; font: 700 28px/1.05 'Cormorant Garamond', serif; overflow-wrap: anywhere;
+  /* dm-fixed: champagne gold on the fixed dark card */
+  color: #DDB46A;
+}
+.onb-idcard-secondary, .onb-idcard-name {
+  margin: 6px 0 0; font-size: 12px;
+  /* dm-fixed: light text on the fixed dark card */
+  color: #EFE7D8;
+}
+.onb-idcard-name { font-weight: 600; font-size: 13px; }
+.onb-idcard-chips { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.onb-idcard-chips li {
+  padding: 4px 8px; border-radius: 999px; font-size: 10px;
+  /* dm-fixed: chip fill on the fixed dark card */
+  background: #30271D;
+  /* dm-fixed: light text on the fixed dark card */
+  color: #EFE7D8;
+}
+.onb-idcard-foot {
+  margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px;
+  /* dm-fixed: muted text on the fixed dark card */
+  color: #B9AB93;
+}
+.onb-idcard-wordmark { font-size: 18px; }
+.onb-share-switch { display: flex; align-items: center; gap: 12px; margin-top: 18px; min-height: 44px; cursor: pointer; position: relative; font-size: 14px; color: var(--th-text); }
+.onb-share-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 14px; }
+.onb-share-btn { width: 100%; max-width: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.onb-share-status { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: var(--th-gold); text-align: center; }
+.onb-reward { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 14px 16px; border-radius: 16px; background: var(--th-raised); }
+.onb-reward-title { margin: 0; font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-reward-track { margin-top: 10px; height: 6px; border-radius: 999px; background: var(--th-chip-bg); overflow: hidden; }
+.onb-reward-fill { height: 100%; background: var(--th-gold-fill); border-radius: 999px; }
+.onb-reward-line { margin: 8px 0 0; font-size: 13px; color: var(--th-muted); }
+.onb-share-privacy { margin: 14px 0 0; font-size: 12px; color: var(--th-muted); text-align: center; }

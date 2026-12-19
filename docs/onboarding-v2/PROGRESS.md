@@ -226,11 +226,12 @@ These override `PROMPT_111.md` wherever they differ:
   now" goes to `welcome_final`. The return point is in memory only: a
   refresh on 11 falls back to the normal order (decision: not worth a new
   column).
-- **Decision:** the +1 community-builder point for a saved draft is applied
-  whenever `POST /identity` runs with a draft on the journey and the
-  identity isn't overridden. In the normal order the draft is saved on 09,
-  after 08, so it only counts on a later re-run; no rescoring happens at the
-  share step to avoid the identity changing under the person after reveal.
+- **Decision (revised in Phase 8):** the +1 community-builder point for a
+  saved draft is applied whenever `POST /identity` runs with a draft on the
+  journey and the identity isn't overridden. Screen 11 calls it again, which
+  is the "re-evaluated at the share step" Appendix D asks for. With X3 not
+  routed, community builder can reach at most 1 point, so in practice this
+  never changes what was revealed on 08.
 - New `client/src/pages/onboarding/labels.js` → `interestLabel` (only strips
   a leading non-letter token, so a free-text interest from an older profile
   isn't cut).
@@ -365,8 +366,31 @@ These override `PROMPT_111.md` wherever they differ:
   Subscriptions is replaced by the word-for-word copy check (lean run:
   Subscriptions isn't in the reduced screenshot set).
 
+## Phase 8 — share and invite, screen 11 (done)
+
+- `ShareScreen.jsx`: the always-dark 200×356 identity card (fixed colours in
+  `app-onboarding.css`, each marked `dm-fixed`), the "Show my first name"
+  switch (off by default), "Share card", "Copy invite link", the 25-friend
+  reward panel only, and the privacy line.
+- "Share card" draws a 1080×1920 PNG with the canvas 2D API (no new
+  dependency): waits for the fonts, draws the hexagon motif, the champagne
+  logo from `/brand/truehive-symbol-512.png`, the identity, the optional
+  first name, up to 3 interest chips (labels without emoji), and the
+  wordmark + "truehive.app". Uses `navigator.share({ files })` when
+  `canShare` allows it, otherwise downloads `truehive-identity.png`. A
+  cancelled share sheet isn't counted as shared.
+- "Copy invite link" copies `referralLink` from `GET /api/invites/me` (with
+  a `execCommand('copy')` fallback) and shows "Link copied".
+- Reward: "{credits} of 25 friends have joined with your link." from
+  `credits`; "You've earned a free paid-Hive month." once
+  `freeMonth.earned` (or reached). The 3/10 tiers aren't shown.
+- From 08's "Share my card", Back / Continue / "Not now" return to 09 (shell
+  logic from Phase 5); otherwise Continue goes on and "Not now" goes to 12.
+- Deferred per the lean run: the "More sizes" menu (1080×1350).
+- Checks: build passes; `check:theme` 0. No server change in this phase.
+
 ## Next
 
-Phase 8 (share/referral card), Phase 9 (completion + homepage
+Phase 9 (completion + homepage
 module), Phase 10 (event registry + founder-dashboard switch and tools),
 Phase 11 (lean verification pass).
