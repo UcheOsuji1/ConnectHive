@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { track } from '../lib/analytics.js';
+import { firstRunPath } from '../lib/firstRunPath.js';
 
 // Where "Find Your Hive" sends someone, shared by this button and the
 // buttons inside the landing page sections (pages/LandingPage.jsx).
@@ -10,7 +11,7 @@ export function goToFindYourHive({ user, navigate, label = 'Find Your Hive', cat
     const next = '/find-your-hive' + (category ? `?cat=${category}` : '');
     destination = `/signup?next=${encodeURIComponent(next)}`;
   } else if (!user.hasProfile) {
-    destination = '/profile-setup';
+    destination = firstRunPath(user);
   } else {
     destination = '/find-your-hive' + (category ? `?cat=${category}` : '');
   }

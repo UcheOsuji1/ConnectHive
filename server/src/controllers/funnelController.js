@@ -6,6 +6,7 @@
 import { query } from '../db/index.js';
 import { getSystemUserId } from '../lib/systemUser.js';
 import { excludedEmails } from '../lib/statsExclude.js';
+import { profileFinishedSql } from '../lib/profileFinished.js';
 
 const STUCK_CAP = 50;
 
@@ -46,15 +47,7 @@ export async function getSignupFunnel(req, res) {
       `SELECT
          u.user_id, u.created_at AS signed_up_at, u.email_verified, u.last_login,
          p.full_name,
-         (
-           p.user_id IS NOT NULL
-           AND p.full_name IS NOT NULL AND p.full_name <> ''
-           AND p.age IS NOT NULL
-           AND COALESCE(p.location, '') <> ''
-           AND COALESCE(jsonb_array_length(p.interests), 0) > 0
-           AND COALESCE(jsonb_array_length(p.skills), 0) > 0
-           AND COALESCE(jsonb_array_length(p.connection_purposes), 0) > 0
-         ) AS profile_finished,
+         ${profileFinishedSql('p')} AS profile_finished,
          p.updated_at AS profile_updated_at,
          hmj.first_active_join_at,
          hmj.only_via_create,

@@ -728,16 +728,30 @@ export default function ProfileSetupPage() {
   // except the waitlist's singular 'event' vs this page's plural 'events'.
   // Interests/skills are NOT prefilled: those are hobby/skill vocabularies,
   // not group-type categories, so there's no obvious mapping to carry over.
+  const fromOnboarding = new URLSearchParams(location.search).get('from') === 'onboarding';
+
   useEffect(() => {
     if (isEdit) return;
     api.get('/api/waitlist')
       .then(view => {
         const { city, wants } = view.answers ?? {};
         if (city) setForm1(f => f.location ? f : { ...f, location: city });
-        if (Array.isArray(wants) && wants.length) {
+        // Prompt 110: a journey that reached this page already asked its own
+        // purpose question (screen 02) — that supersedes the waitlist's
+        // coarser "what kind of group" answer rather than racing it.
+        if (!fromOnboarding && Array.isArray(wants) && wants.length) {
           setPurposes(wants.map(w => (w === 'event' ? 'events' : w)));
         }
       })
+      .catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Prompt 110 hand-off (?from=onboarding) — preselect step 2 from the
+  // journey's own purpose screen, then the wizard proceeds exactly as today.
+  useEffect(() => {
+    if (isEdit || !fromOnboarding) return;
+    api.get('/api/app-onboarding/prefill')
+      .then(data => { if (Array.isArray(data.purposes) && data.purposes.length) setPurposes(data.purposes); })
       .catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

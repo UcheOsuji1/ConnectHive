@@ -49,18 +49,41 @@ export default function RequireAuth() {
   }
 
   // Let in but hasn't seen the "You're in" screen yet — route there first,
-  // same way requireConsent routes to /confirm-details above.
-  if (user.youreInPending && !inSettings && location.pathname !== '/youre-in') {
-    return <Navigate to="/youre-in" replace />;
+  // same way requireConsent routes to /confirm-details above. Behind
+  // appOnboardingV2, screen 01 of the new journey takes over this moment
+  // instead (Prompt 110).
+  if (user.youreInPending && !inSettings) {
+    const dest = user.appOnboardingV2 ? '/onboarding' : '/youre-in';
+    if (location.pathname !== dest) return <Navigate to={dest} replace />;
+  }
+
+  // Signed in, let in, onboarding not finished — send through the new
+  // onboarding journey (Prompt 111 §0.2). `onboarding.needed` is the real
+  // signal (flag on, not waitlisted, journey not completed, profile not
+  // finished) — it replaces 110's `!hasProfile` check, which never fired for
+  // waitlist sign-ups (the waitlist already writes a `profiles.full_name`
+  // row, so `hasProfile` was true for almost everyone and nobody who left
+  // mid-journey was ever brought back). The exclusion list covers every
+  // place onboarding itself, its hand-off, Settings, a Hive invite link, the
+  // consent screen and the billing-return page need to render without being
+  // bounced straight back.
+  const EXCLUDED_PREFIXES = ['/onboarding', '/profile-setup', '/i/', '/confirm-details', '/logout'];
+  if (user.onboarding?.needed && !inSettings &&
+      !EXCLUDED_PREFIXES.some(p => location.pathname === p || location.pathname.startsWith(p))) {
+    return <Navigate to="/onboarding" replace />;
   }
 
   // Hive invite (Prompt 90) — a remembered invite (from sign-up through a
   // Hive's link, or from using one once already active) is finished once
   // the profile is set up. Redirected to once per session only, keyed by
   // the code itself, so a user who navigates away to browse first isn't
-  // trapped into bouncing back here on every render.
+  // trapped into bouncing back here on every render. Never mid-journey:
+  // screen 07 writes the profile, which would otherwise yank an invite user
+  // out of onboarding at 08 (Prompt 111 §9.4). Screen 12's "Enter TrueHive"
+  // sends them to the invite itself.
   if (user.pendingHiveInvite && user.hasProfile &&
       !inSettings && location.pathname !== '/profile-setup' &&
+      !location.pathname.startsWith('/onboarding') &&
       !location.pathname.startsWith('/i/')) {
     let alreadyRedirected = false;
     try { alreadyRedirected = sessionStorage.getItem('th_hi_redirected') === user.pendingHiveInvite.code; } catch { /* ignore */ }

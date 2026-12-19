@@ -39,6 +39,7 @@ import waitlistRoutes from './routes/waitlist.js';
 import hiveInvitesRoutes from './routes/hiveInvites.js';
 import invitesRoutes from './routes/invites.js';
 import checkinRoutes from './routes/checkin.js';
+import appOnboardingRoutes from './routes/appOnboarding.js';
 import { startRsvpReminderJob } from './jobs/rsvpReminderJob.js';
 import { startPlanSuggestionJob } from './jobs/planSuggestionJob.js';
 import { startCostNudgeJob } from './jobs/costNudgeJob.js';
@@ -201,6 +202,7 @@ app.use('/api',               requireConsent);
 // pass-through pattern. Exempts /api/waitlist/* and /api/account/* itself.
 app.use('/api',               requireAccess);
 app.use('/api/waitlist',      waitlistRoutes);
+app.use('/api/app-onboarding', appOnboardingRoutes);
 app.use('/api/hive-invites',  hiveInvitesRoutes);
 app.use('/api/invites',       invitesRoutes);
 app.use('/api/hives',         hiveRoutes);

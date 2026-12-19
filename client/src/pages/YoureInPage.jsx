@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
+import { firstRunPath } from '../lib/firstRunPath.js';
 
 const INK = '#1e1b18';
 const PAPER = '#f5f0e8';
@@ -35,8 +36,8 @@ export default function YoureInPage() {
 
   const handleSetupProfile = async () => {
     try { await api.post('/api/waitlist/youre-in/seen'); } catch { /* non-blocking */ }
-    await refreshUser();
-    navigate('/profile-setup');
+    const me = await refreshUser();
+    navigate(firstRunPath(me));
   };
 
   if (error) return <div style={{ padding: 40 }}>{error}</div>;

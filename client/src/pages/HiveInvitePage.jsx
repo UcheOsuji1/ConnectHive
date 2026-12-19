@@ -11,6 +11,7 @@ import UpgradeSheet from '../components/billing/UpgradeSheet.jsx';
 import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import '../styles/hive-invite.css';
+import { firstRunPath } from '../lib/firstRunPath.js';
 
 const GOLD = '#c49a28';
 const INK = '#1e1b18';
@@ -90,8 +91,8 @@ export default function HiveInvitePage() {
         // Active now, but no profile yet — same next step a brand new
         // sign-up gets. The remembered invite brings them back here once
         // profile setup is done.
-        await refreshUser();
-        navigate('/profile-setup');
+        const me = await refreshUser();
+        navigate(firstRunPath(me));
         return;
       }
       if (isPostHogEnabled) posthog.capture('hive_invite_accepted', { skippedLine: Boolean(result.skippedLine), paid: Boolean(result.paid) });

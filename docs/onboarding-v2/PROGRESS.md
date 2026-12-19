@@ -1,0 +1,544 @@
+# Onboarding v2 — build progress log
+
+**Resume protocol:** the full Prompt 111 execution document (context,
+decisions, shared visual spec, all 11 phases, Appendices A-E) is saved
+verbatim at `docs/onboarding-v2/PROMPT_111.md`. On any context reset or
+restart, read that file and this one before doing anything else — the
+appendices are the approved copy; use them exactly, never reconstruct
+them from memory.
+
+Branch: `prompt-111`, based on `origin/prompt-110` (`ba4e3ea` — not yet merged
+to `main` as of this phase). Working tree: `C:\Users\osuji\ConnectHive1-prompt111`
+(a separate git worktree; `node_modules` for `client/` and `server/` are
+Windows junctions into the sibling `ConnectHive1-prompt110` worktree's copies,
+since their `package-lock.json`s are byte-identical).
+
+Per the prompt's own instruction: ambiguous calls are decided here and the
+build keeps going; only production data, billing/checkout code, or the
+locked landing page would stop it outright. None of those were touched.
+
+## Phase 0 — foundation fixes + flag (done)
+
+- **`app_onboarding_v2` site setting** (`'off' | 'testers' | 'everyone'`,
+  default `'testers'`) replaces Prompt 110's env-only flag.
+  `server/src/lib/appOnboardingAccess.js`: `isPrivilegedTester(user)` (site
+  admin / `+alias` of a site admin / `exclude_from_stats` account) and
+  `appOnboardingV2For(user)` (env override → setting → tester bypass under
+  `'testers'`). `APP_ONBOARDING_V2=true` env still hard-overrides everything,
+  same convention as other env flags in this codebase.
+- **`onboarding.needed`** replaces Prompt 110's `!hasProfile` redirect
+  trigger. Real waitlist sign-ups write a `profiles.full_name` row immediately
+  on joining, so `hasProfile` was true almost right away and the old redirect
+  rarely fired. `needed` is now server-computed in `authController.js`'s
+  `getMe`: `appOnboardingV2 && accessStatus !== 'waiting' && journeyStatus !==
+  'completed' && !profileFinished`. `client/src/components/RequireAuth.jsx`
+  and `client/src/lib/firstRunPath.js` both switched from `!hasProfile` to
+  `onboarding.needed`.
+- **Decision:** `profileFinishedSql(alias)` (new `server/src/lib/
+  profileFinished.js`) is shared between `getMe` and the signup funnel
+  (`funnelController.js`), and drops the `skills` requirement that the
+  funnel's old inline copy had — onboarding v2 defers skills entirely to the
+  homepage checklist (Phase 9), so "finished" can't require something
+  onboarding itself never asks for.
+- **Schema**: 14 new `app_onboarding_journeys` columns (route/step
+  tracking, identity, saved Hives/drafts, plan choice, rec count, alert
+  opt-in, stories shown, preview flag, home-dismissed timestamp), all via
+  idempotent `ADD COLUMN IF NOT EXISTS`; `community_alerts` table (Phase 6,
+  added early since it colocated cleanly); `app_onboarding_v2` site-setting
+  seed row. `schemaGuard.js` updated to check all 14 new columns at boot.
+- **Preview mode** (`GET /api/app-onboarding?preview=1`): silently ignored
+  for anyone who isn't a privileged tester, so the query param itself never
+  leaks who's privileged. Sticky once set (`is_preview = is_preview OR
+  $2::boolean`).
+- **`DELETE /api/app-onboarding`**: own journey + responses, tester/admin
+  only — 403 (not 404) for anyone else, since this endpoint's existence
+  isn't sensitive the way a disabled tool or a pair-chat is.
+- **Removed**: `POST /app-onboarding/complete-handoff` and its route/
+  controller — v2 users never leave the journey after `life_chapter` into
+  `/profile-setup`; that hand-off only existed because Prompt 110 stopped at
+  screen 03. `prompt110-onboarding.mjs` updated to drop its now-dead
+  complete-handoff test block and the stale path from its 403-sweep.
+
+## Phase 1 — question bank + adaptive route + screen 04 (done)
+
+- **`QUESTIONS`** (`server/src/lib/appOnboarding.js`) expanded to the full
+  Appendix A bank (`U2, L1, S1-S3, N1-N3, T1-T3, P1-P3, E1-E3, X1-X3`).
+  **Decision:** only `U2, S1, S3, N2, N3, T1, T2, P1, P2, E1, E2, X1, X2`
+  are wired into `buildRoute` (`ROUTED_QUESTION_IDS`) per the spec's "at
+  launch the route uses..." list; `S2, N1, T3, P3, E3, X3` stay registered
+  (validated, available to the future admin Question Manager) without being
+  routed yet.
+- **`buildRoute`/`resolvePrimaryPurpose`** (new `server/src/lib/
+  appOnboardingRoute.js`, mirrored at `client/src/pages/onboarding/
+  route.js` — display-only on the client, never trusted for writes): 1-2
+  purposes skip U2 entirely (primary = canonical-first); 3+ purposes ask U2,
+  and an answered/selected U2 wins over canonical-first. Verified the
+  7-question-screen budget holds for 1/2/6-purpose and `explore` routes
+  (max observed: 5, for 6 purposes).
+  `server/src/controllers/appOnboardingController.js`'s `putState`/
+  `putAnswer` recompute `route`/`primary_purpose` server-side on every
+  purpose change or U2 answer, prune stale responses outside the new route
+  (`questionsForRoute`), and reject any answer for a question outside the
+  current route.
+- **Screen 04** (`client/src/pages/onboarding/screens/QuestionScreen.jsx`)
+  is a real implementation: single-choice (`role="radio"`) vs. multi-select
+  (`role="checkbox"`) rows, U2's dynamic purpose-based options, a "Then one
+  question about X" hint computed from the remaining route.
+- **Decision:** screens 05–12 (`StoryScreen`, `DemoScreen`,
+  `EssentialsScreen`, `UniverseScreen`, `DiscoverScreen`,
+  `MembershipScreen`, `ShareScreen`, `FinalWelcomeScreen`) are placeholder
+  components for this phase only — a heading plus one `ctx.advance`-wired
+  button — purely to keep `OnboardingFlow.jsx`'s route-aware shell
+  buildable while later phases replace them one at a time. Each carries a
+  `// Placeholder pending Phase N` comment.
+
+## Verification run after Phase 0 + 1
+
+- `node --check` clean on all touched/new server files.
+- `server/src/checks/prompt110-onboarding.mjs`: 26/26 (updated for the
+  removed hand-off).
+- `server/src/checks/prompt111-onboarding.mjs` (new): 84/84 — flag matrix
+  (setting × admin/+alias/excluded/normal), `onboarding.needed`
+  transitions, `DELETE /` tester-only, route building for 1/2/6 purposes +
+  explore, question-budget cap, pruning on purpose/U2 change, out-of-route
+  rejection, option validation (including U2's dynamic options and E3's
+  exclusive-option combination rule).
+- `prompt92-plan.mjs` (33/33) and `prompt93-trial.mjs` (49/49) still pass —
+  confirms Phase 0/1 didn't touch billing/trial code paths.
+- Client: `npm run build` succeeds (only the pre-existing chunk-size
+  warning); `node scripts/check-theme.mjs` passes across 70 files.
+
+## Lean-run overrides (from Uche's "Resume Prompt 111 (lean run)" header)
+
+These override `PROMPT_111.md` wherever they differ:
+
+- One agent only: no subagents or background agents. Narrow reads. One
+  fix pass per phase: build, check once, fix, check once more, commit.
+- **Phase 11 screenshots (reduced):** every new screen at 390×844 in
+  Notebook (light); screens 05, 09 and 10 also at 1440×900 and in Workshop
+  (dark); the homepage module once per theme. Review once, fix real
+  problems only.
+- **PGlite:** one test file (`prompt111-onboarding.mjs`), Phase 11.3 cases.
+- **Deferred (report as follow-ups, don't build):** 9.3 profile Universe
+  panel; 10.2 founder-dashboard numbers and unmet-demand table (the
+  Off/Testers/Everyone switch, "Preview onboarding" and "Reset my journey"
+  are still built); 8's "More sizes" menu (1080×1920 only); 6.5's "Hive
+  alerts" settings row (table, screen-09 switch and firing still built);
+  10.1's `onboarding_paused`.
+
+## Phase 2 — story engine + screen 05 (done)
+
+- `client/src/pages/onboarding/stories.js`: the Appendix B library verbatim
+  plus `selectStory({ slot, purposes, primaryPurpose, responses,
+  lifeChapter, shown, preview })`. Five format components under
+  `client/src/components/onboarding/stories/` (Honeycomb, Chat, Statistic,
+  Aspirational, Insight). `StoryScreen.jsx` renders the because-chip, the
+  format body, the two-line headline (second line gold) and the body.
+- `stories_shown` round-trips through `GET /` and `PUT /state` (validated:
+  array of ≤20 strings). A story is marked shown only when the person leaves
+  the screen (Continue/Skip), so a refresh mid-screen re-picks the same one.
+- **Decision:** Appendix B gives the two statistics (`social.stat`,
+  `career.stat`) no trigger. In preview only, the primary slot for
+  friends/career surfaces the statistic first so an admin can actually
+  review it with its "Draft · verify source" badge; outside preview,
+  unverified statistics are never returned. At most one statistic per
+  journey either way.
+- **Decision:** `travel.solo`, `projects.who`, `events.together` and
+  `passions.grow` have no because-chip in Appendix B, so none is invented;
+  a default-fallback story drops its chip when the triggering question was
+  skipped.
+- Checks: `client/src/checks/prompt111-stories.mjs` 31/31; build passes;
+  `check:theme` 0 across 70 files.
+
+## Phase 3 — product demo, screen 06 (done)
+
+- `DemoScreen.jsx` with Match · Chat · Plan tabs; Appendix C content
+  verbatim in `client/src/pages/onboarding/demoContent.js`, picked by
+  primary purpose (explore or none → friends). The Example badge is always
+  visible; initials only, no photos; "Request to join", "I'm in" and
+  "Maybe" are inert (`aria-hidden`) so nothing looks actionable.
+- New shared `components/onboarding/Segmented.jsx` (real buttons,
+  `aria-pressed`), reused by screens 07 and 10.
+- **Fix:** the progress label's "Almost done" now starts at screen 09
+  (`discover`) as the shared spec says; it previously started two steps
+  from the end (screen 11).
+- **Fix:** `StoryScreen` now fires `screen_completed` on Continue, like
+  every other screen.
+- Checks: build passes; `check:theme` 0. Visual review is in Phase 11.
+
+## Phase 4 — essentials + profile write, screen 07 (done)
+
+- `GET/POST /api/app-onboarding/essentials` in the new
+  `server/src/controllers/appOnboardingStepsController.js` (all Phase 4+
+  endpoints live there). Helpers in `server/src/lib/appOnboardingEssentials.js`
+  (suggestions, taxonomy set, purpose/meet-pref mappings, interest merge).
+- `server/src/lib/interestTaxonomy.js`: a server mirror of
+  `client/src/data/interestTaxonomy.js` (same pattern as
+  `collabVocabulary.js`); the check asserts the two stay identical.
+- Profile write touches only full_name, age, location, latitude/longitude,
+  interests, connection_purposes, social_preferences, deep_dive_answers,
+  updated_at. Photo, bio, skills, links etc. are never in the statement.
+- Place validation reuses `resolveLocationMetro` (rejects a metro key that
+  doesn't match the text) plus `getOpenMetros()`.
+- **Decision:** preview writes nothing whenever the journey is `is_preview`
+  (not only when the profile was already finished at journey start; that
+  state isn't stored and preview is tester-only anyway).
+- **Decision:** `GET /essentials` also returns `selectedInterests` (the
+  person's existing taxonomy interests, max 5) so a re-run starts with them
+  picked; otherwise the merge rule would silently drop existing interests
+  that happen to be in the suggestion set. It also returns `industry`
+  (existing Deep Dive industry) and `openMetroKeys` so the area picker can
+  flag an out-of-area place before submitting.
+- **Decision:** an existing `deep_dive_answers.professional` keeps every
+  other answer and only gets `industries` replaced; with none, the object is
+  built through `normalizeDeepDive('professional', …)` so it has the exact
+  Deep Dive shape.
+- **Decision:** `needs_birthday` is built as specified (409, inline
+  `BirthdayInput`, POST `/api/auth/consent`, retry) but is effectively
+  unreachable: `requireConsent` already blocks every `/api` call from an
+  account with no birth date.
+- Prompt 109's "Who matches you" cache isn't on this branch, so there's
+  nothing to invalidate.
+- New shared `components/onboarding/icons.jsx` (check, pin, chevron,
+  bookmark, share, pencil) for screens 07–12.
+- Checks: `prompt111-onboarding.mjs` 118/118 (34 new: taxonomy mirror,
+  suggestions, validation of every field, merge keeps photo/bio/skills/
+  links, age from DOB, geocode via cache, interest merge, purpose and
+  meet-pref mapping, industry in Deep Dive with other answers kept, waitlist
+  meet_pref, online-only, explore → six keys, needs_birthday, preview writes
+  nothing); build passes; `check:theme` 0.
+
+## Phase 5 — Universe and identity, screen 08 (done)
+
+- `server/src/lib/appOnboardingIdentity.js`: `computeIdentity` implements
+  every Appendix D rule; ties follow the canonical order through a stable
+  sort. `POST /identity` computes and stores it (and returns up to 3 of the
+  person's interests for the chips); `PUT /identity` validates both ids,
+  rejects secondary = primary, and sets `identity_overridden`. An overridden
+  identity is never rescored.
+- `UniverseScreen.jsx`: large Universe (soft for explore), staggered reveal,
+  "Change it" sheet (main side + optional second side incl. "No second
+  side"), "See Hives picked for you" and "Share my card". Desktop split
+  with the Universe at 1.4×.
+- Shell: the top row on 08 is logo + wordmark and "Skip" (no progress bar).
+  "Share my card" jumps to 11 and remembers 09 as the return point; on 11,
+  Back, Continue and "Not now" go back to 09 in that case. Otherwise "Not
+  now" goes to `welcome_final`. The return point is in memory only: a
+  refresh on 11 falls back to the normal order (decision: not worth a new
+  column).
+- **Decision (revised in Phase 8):** the +1 community-builder point for a
+  saved draft is applied whenever `POST /identity` runs with a draft on the
+  journey and the identity isn't overridden. Screen 11 calls it again, which
+  is the "re-evaluated at the share step" Appendix D asks for. With X3 not
+  routed, community builder can reach at most 1 point, so in practice this
+  never changes what was revealed on 08.
+- New `client/src/pages/onboarding/labels.js` → `interestLabel` (only strips
+  a leading non-letter token, so a free-text interest from an older profile
+  isn't cut).
+- Checks: `prompt111-onboarding.mjs` 132/132 (14 new: the five Appendix D
+  cases, the 3-point secondary threshold, the minor rules, skipped answers,
+  POST/PUT /identity storage, validation, no rescoring after an override,
+  404 without a journey); build passes; `check:theme` 0.
+
+## Phase 6 — Hive picks, fallback, drafts, alerts, screen 09 (done)
+
+- **Ranking extraction (§6.1):** `server/src/lib/hiveRanking.js` holds
+  getSuggestions' candidate query, distance filter and scoring, moved
+  verbatim. `getSuggestions` is now: `rankHivesForUser` (top 15) → sample 3
+  → `presentRankedHives` → `withPaidOffers`. The new options
+  (`categoryKeys`, `radius: 'none'`, `areaMetroKeys`, `onlineOnly`,
+  `limit: null`) are no-ops at their defaults. No scoring function, weight or
+  sampling rule changed.
+- **Decision:** `rankHivesForUser` returns the scored entries; the display
+  rows (members loaded, rescored, reasons, collab) come from
+  `presentRankedHives`, only for the Hives actually shown, exactly as before.
+  Building full rows for all 15 would add a member query per Hive.
+- **Decision:** `hiveRanking.js` imports `CATEGORY_KEY_FOR_NAME`,
+  `resolveCollabAnswers`, `loadRolesByHive` and `buildCollabCardData` (now
+  exported, unchanged) from `hivesController.js`, which imports it back. The
+  cycle is safe because neither module uses the other's exports while it's
+  being evaluated; moving those helpers would have meant a much larger diff
+  in a 3,600-line controller.
+- **Equivalence check:** a frozen copy of the pre-extraction getSuggestions
+  lives in the check; both run with the same seeded `Math.random` on a
+  6-Hive fixture, with and without a refine query, and the JSON must match
+  byte for byte. `prompt71b.mjs` (30/30) also still passes.
+- **Recommendations (§6.2):** top 3 sorted by score with a hive_id
+  tie-break (deterministic). Response carries display fields only
+  (`toDisplayHive`); reasons go through `sanitizeReasons` (drops anything
+  mentioning a score or a percentage, max 3). `?scope=widen|online` serves
+  "Widen your area" / "Meet online" in place.
+- **Decision:** a person whose profile location is "Online" (chose online
+  only on 07) gets online Hives only, and no widen/online fallback rows.
+- **Decision:** purpose → Hive category key uses `event` for events (the
+  Hive category key), while `connection_purposes` keeps `events` (the
+  profile key), as each existing table already does.
+- **Decision:** area short names: "Long Beach" for Long Beach, "OC" for a
+  small list of Orange County cities, "LA" for the rest of the
+  `los-angeles` metro (the metros table has no short names or counties).
+  "Widen your area" names the launch metro "LA, Orange County and Long
+  Beach".
+- **Draft names (§6.4):** emoji stripped, the part after " / " dropped,
+  filler words dropped (culture, scene, lovers, trying, new, …), first two
+  words kept, title-cased with acronyms kept. "☕ Coffee culture" in LA →
+  "LA Coffee Club"; "🤖 AI / Machine Learning" in OC → "OC AI Network";
+  online-only → "Online … Circle" with "online every week". Explore with no
+  primary purpose → a Social "Club". A saved draft replaces the suggestion.
+- `CreateHivePage.jsx`: one `useEffect`, only when `?fromDraft=onboarding`
+  is present, fills name, category, description, tags and meeting type from
+  `GET /api/app-onboarding` (which now also returns `hiveDraft`,
+  `savedHiveIds`, `identity`, `planChoice`, `alertOptIn`). Nothing else in
+  Create Hive changed.
+- **Alerts (§6.5):** `server/src/lib/communityAlerts.js`.
+  `fireCommunityAlerts(hiveId)` is called after `createHive` commits and when
+  `updateHive` sets `discoverable = true`; it never awaits and never throws,
+  and a failure is logged at error level with the Hive id. Each alert is
+  claimed (`notified_at`) before its notification is sent, so two firings
+  can't both notify. Title uses short labels: "A new Travel Hive just opened
+  near you".
+- **Not wired (follow-up):** paid-Hive publish. A paid Hive becomes
+  discoverable when its `hive_monetization.state` turns `active`, which
+  happens in the billing webhook/`billingService.js` path this prompt
+  forbids changing. Such a Hive will notify alerts the next time the owner
+  saves it as discoverable, but not at the moment it publishes.
+- **Decision:** in preview, `PUT /alerts` only flips `alert_opt_in` on the
+  journey; no `community_alerts` rows are written (they're outside the
+  journey row). Off deletes all of the person's onboarding-source alerts.
+- **Decision:** the alert switch is shown in `partial` and `none` modes (on
+  by default in `none`, committed on Continue); `matches` mode doesn't show
+  it. The draft card is shown in `none` mode only; `partial` shows the
+  fallback rows under "Want more options?".
+- **Decision:** "Related communities" opens `/find-your-hive?cat=<key>` in a
+  new tab, the convention `FindHivePage` already uses. `FindYourHivePage`
+  doesn't read `?cat` today, so it opens unfiltered (follow-up). Hive names
+  open `/hive/:id` in a new tab.
+- **Fix:** desktop split screens (05, 08, 09) were capped at the 440px
+  mobile column, which would clip screen 05's 560px visual panel. They now
+  get up to 1120px on desktop.
+- Deferred per the lean run: the "Hive alerts" row in notification settings.
+- Checks: `prompt111-onboarding.mjs` 174/174 (42 new: draft names and
+  area names, reason sanitising, getSuggestions equivalence ×2, recommendation
+  modes and fields, no score fields in the JSON, fallback counts for widen /
+  online / related, determinism, rec_count, scopes, profile_required,
+  saves incl. >10 / hidden / malformed ids and "not a join request", draft
+  validation and GET round-trip, alerts on/off/no duplicates, firing for the
+  same category+metro, blocks, 24h cap, owner exclusion, online alerts,
+  fire-once, a throwing notifier, and `createHive` succeeding while the
+  alerts table is missing); `prompt71b.mjs` 30/30; build passes;
+  `check:theme` 0.
+
+## Phase 7 — membership, screen 10 (done)
+
+- `client/src/lib/planCopy.js`: the Free and Plus card copy (names,
+  taglines, perks as `{ strong, text }`), `money`, `annualSavings`.
+  `SubscriptionsPage.jsx` now renders its cards and the two numeric rows of
+  its comparison table from it; the DOM it produces is unchanged (same
+  `<b>` + trailing text). The client check asserts every perk, name and
+  tagline matches the old strings word for word.
+- `GET /api/billing/plan` gains `planLimits: { free, plus }` straight from
+  `PLAN_LIMITS` (read-only; the only change to `routes/billing.js`).
+  `billingService.js`, checkout, webhooks and prices are untouched.
+  `prompt92-plan` 33/33 and `prompt93-trial` 49/49 still pass.
+- `MembershipScreen.jsx`: Monthly/Annual (percentage rounded down, as
+  specified; Subscriptions keeps its own rounding), Plus card first on
+  mobile, Free left / Plus right on desktop, trial pill, notes, terms,
+  "What's a paid Hive?" disclosure, founding line. Already on Plus → "You're
+  on TrueHive Plus" + perks + Continue, no checkout events.
+- `PUT /state` accepts `planChoice` (`free` | `plus_checkout`), validated
+  against the column's CHECK values. Plus saves `plan_choice`,
+  `current_screen = 'share'` and the share step index before calling the
+  existing `startPlusCheckout`, so the journey resumes at 11.
+- New `GET /api/app-onboarding/summary` (first name, area short name,
+  identity, 3 interests, still-visible saved Hive names, draft name, plan
+  choice) shared by screens 10–12.
+- `SettingsBillingPage.jsx`: when `user.onboarding.status === 'active'` and
+  `?billing=activating`, a `bill-notice` line "Plus is activating. Continue
+  setting up your TrueHive →" links to `/onboarding`. Display only.
+- **Decision:** the banner lives on `SettingsBillingPage` (where
+  `/settings?billing=activating` lands), not inside `BillingPanel`, to keep
+  the billing component itself untouched.
+- **Decision:** in preview both buttons just continue; `plan_choice` isn't
+  written (nothing to record for a preview run).
+- **Decision:** the terms keep "One trial per account." in the no-trial
+  variant too, since the prompt only drops the first two sentences.
+- Checks: `prompt111-onboarding.mjs` 178/178 (4 new); client check 38/38
+  (7 new); build passes; `check:theme` 0. The screenshot comparison of
+  Subscriptions is replaced by the word-for-word copy check (lean run:
+  Subscriptions isn't in the reduced screenshot set).
+
+## Phase 8 — share and invite, screen 11 (done)
+
+- `ShareScreen.jsx`: the always-dark 200×356 identity card (fixed colours in
+  `app-onboarding.css`, each marked `dm-fixed`), the "Show my first name"
+  switch (off by default), "Share card", "Copy invite link", the 25-friend
+  reward panel only, and the privacy line.
+- "Share card" draws a 1080×1920 PNG with the canvas 2D API (no new
+  dependency): waits for the fonts, draws the hexagon motif, the champagne
+  logo from `/brand/truehive-symbol-512.png`, the identity, the optional
+  first name, up to 3 interest chips (labels without emoji), and the
+  wordmark + "truehive.app". Uses `navigator.share({ files })` when
+  `canShare` allows it, otherwise downloads `truehive-identity.png`. A
+  cancelled share sheet isn't counted as shared.
+- "Copy invite link" copies `referralLink` from `GET /api/invites/me` (with
+  a `execCommand('copy')` fallback) and shows "Link copied".
+- Reward: "{credits} of 25 friends have joined with your link." from
+  `credits`; "You've earned a free paid-Hive month." once
+  `freeMonth.earned` (or reached). The 3/10 tiers aren't shown.
+- From 08's "Share my card", Back / Continue / "Not now" return to 09 (shell
+  logic from Phase 5); otherwise Continue goes on and "Not now" goes to 12.
+- Deferred per the lean run: the "More sizes" menu (1080×1350).
+- Checks: build passes; `check:theme` 0. No server change in this phase.
+
+## Phase 9 — completion and homepage module, screen 12 (done)
+
+- `POST /api/app-onboarding/complete`: `status = 'completed'`,
+  `completed_at = COALESCE(completed_at, NOW())` (idempotent),
+  `current_screen = 'welcome_final'`, step index on that step. Returns
+  `durationMs` (completed − started) for the `onboarding_completed` event.
+  Preview marks only the journey (nothing else is written here).
+- `FinalWelcomeScreen.jsx`: glow + 120px `TrueHiveMark` scaling in, "Welcome
+  to TrueHive, {first}.", the body line, and the summary list (saved Hives,
+  plan, draft). "Enter TrueHive" completes, fires `onboarding_completed`
+  (`duration_ms`, `route_length`, `purpose_count`) and `homepage_entered`,
+  refreshes the user (so `onboarding.needed` turns off), then goes to
+  `/i/{code}` for an invite user or `/home?welcome=1`.
+- **Decision:** the plan line reads the live plan (`usePlan`), not
+  `plan_choice`: someone who opened checkout and backed out is still Free.
+- **Fix (§9.4):** `RequireAuth`'s pending-Hive-invite redirect now skips
+  `/onboarding`. Screen 07 writes the profile, so `hasProfile` turned true
+  mid-journey and an invite user would have been pulled out at 08. Screen 12
+  sends them to the invite and sets the same once-per-session flag.
+- **Fix:** `OnboardingFlow.jsx` called `useMemo` (the current story) after
+  the `if (loading) return` early exit, so the hook count changed once
+  loading finished, which React rejects. Moved above the early return.
+- `GET /api/app-onboarding/home` + `POST /home/dismiss`, and
+  `components/onboarding/HomeOnboardingModule.jsx` placed after
+  `CheckInCard` on `HomePage.jsx`; the "Complete your profile" line is hidden
+  while the module shows. Active journey → mini Universe + "Finish your
+  welcome · about {n} min left" + Continue. Completed → identity, "Getting
+  started · {done} of {total}" with the checklist, "Picked for you" cards
+  using the existing `POST /api/hives/:id/request` (UpgradeSheet on
+  `plan_limit_joins`), the draft card, Dismiss. Rises in once on `?welcome=1`.
+- Checklist from data: photo/bio (`/profile/edit#ps-s1`), skills only for
+  career/projects (`#ps-s4`), explore = a pending request or an active
+  membership, join = an active membership, introduce = any `hive_posts` row
+  authored by the person.
+- **Decision:** personal posts are `hive_posts` rows with `hive_id IS NULL`
+  (`visibility = 'personal'`), so one `hive_posts.author_user_id` check covers
+  both "Hive post or personal post".
+- **Decision:** "Introduce yourself" opens the homepage composer; "Explore
+  Hives picked for you" scrolls to the module's picks row, or opens Find Your
+  Hive when nothing was saved; "Join or create" opens Find Your Hive.
+- **Decision:** saved Hives on the homepage are shown when still discoverable
+  and published, or when the person is already a member (a Hive that went
+  private after being saved is hidden from non-members).
+- **Decision:** preview journeys also get the module, so Uche can review it
+  after a preview run; Dismiss or "Reset my journey" clears it.
+- Events: `personalized_homepage_viewed` on each load, `tutorial_started`
+  the first time per journey, `tutorial_step_completed` with `step` for each
+  item that flipped to done since the last load (previous state kept in
+  localStorage per journey). Each carries `journey_id`, `screen_id: 'home'`.
+- Deferred per the lean run: 9.3 (own-profile Universe panel).
+- Checks: `prompt111-onboarding.mjs` 189/189 (11 new: active module,
+  completion idempotent, 404 without a journey, checklist from data incl.
+  flips and recomputation, saved-Hive join state, 30-day window, all-done
+  hides, dismiss, v2-off hides); client check 38/38; build passes;
+  `check:theme` 0.
+
+## Phase 10 — events and the founder-dashboard switch (done)
+
+- `ONBOARDING_EVENTS` already matched Appendix E exactly (54 names, no
+  aliases); unchanged. The wrapper still drops unknown names.
+- Every event from the flow now carries `journey_id` (a local `track` wrapper
+  in `OnboardingFlow.jsx`, fed by `GET /api/app-onboarding`'s `journeyId`),
+  plus `onboarding_version`, `screen_id`, `elapsed_ms`, `step_index` and
+  `is_preview` in preview (started/resumed now include it too). Homepage
+  events carry the journey id from `GET /home`.
+- `onboarding_restarted` fires from the preview banner's "Restart" and from
+  the dashboard's "Reset my journey".
+- **Decision:** `onboarding_paused` was deferred by the lean run, but Prompt
+  110 already fires it (tab hidden > 30s mid-journey, once). Left as it is
+  rather than removed; nothing new was built for it.
+- `GET /api/admin/onboarding` and `PUT /api/admin/onboarding/settings`
+  (`server/src/controllers/adminOnboardingController.js`), mounted under
+  `/api/admin`, so `requireSiteAdmin` 404s everyone else. Returns `mode` and
+  `envOverride` (the dashboard says when `APP_ONBOARDING_V2=true` overrides
+  the switch). Each change is logged with the admin's user id.
+- `AdminDashboardPage.jsx`: an "Onboarding" section above the stats with the
+  Off / Testers only / Everyone switch (`aria-pressed` buttons). "Everyone"
+  opens an in-page confirm ("Every newly let-in person will go through the
+  new onboarding.") instead of `window.confirm`. "Preview onboarding" opens
+  `/onboarding?preview=1` in a new tab; "Reset my journey" calls
+  `DELETE /api/app-onboarding`.
+- Deferred per the lean run: the numbers and the unmet-demand table (so the
+  small-cohort suppression check has nothing to test yet).
+- Checks: `prompt111-onboarding.mjs` 195/195 (6 new: 404 for a normal
+  account and for a non-admin tester on both endpoints, setting unchanged,
+  admin read, admin write + invalid mode, the switch actually changes
+  `appOnboardingV2For`); build passes; `check:theme` 0.
+
+## Phase 11 — lean verification (done)
+
+**Checks (all on this branch, no real database touched):**
+
+- `node --check` on every server file changed since `prompt-110`: clean.
+- `server/src/checks/prompt111-onboarding.mjs` (PGlite): **195/195**. The
+  only error lines in its output are the three deliberate failure cases
+  (alerts table renamed, a notifier throwing `boom` / `async boom`).
+- `prompt110-onboarding` 26/26, `prompt92-plan` 33/33, `prompt93-trial`
+  49/49, `prompt71b` 30/30, `collabMatching.check` 29/29,
+  `collabVocabulary.check` 83/83, `prompt81-collab-match.integration`
+  passes (0 stray rows).
+- `prompt78-collab` fails at "reviewRequest: concurrent accepts for the last
+  spot — exactly one wins". **The same failure on the untouched base
+  `ba4e3ea`**: it's a concurrency check written for the real dev database,
+  and single-connection PGlite can't run two transactions at once. Not
+  caused by this branch; not run against the dev DB (forbidden here).
+- Client: `npm run build` passes (only the existing chunk-size warning);
+  `check:theme` 0 across 70 files; `check:light-regressions` lists 114
+  entries on both this branch and the base, none from onboarding files, so
+  no new tokens; `prompt111-stories.mjs` 38/38.
+- Event payloads: every `fire`/`track` call reviewed. **Fix:**
+  `personalization_saved` sent `meet_pref` (the person's answer); it now
+  sends `has_meet_pref` (boolean). The rebuilt bundle's only `meet_pref`
+  string is that flag. No event sends a name, email, interest string or
+  answer value. `purpose_selected`/`purpose_changed` still send the purpose
+  ids, as Prompt 110 shipped them (screen 02's selection, not an
+  `app_onboarding_responses` answer); left unchanged and listed in the report.
+
+**Screenshots** (`docs/onboarding-v2/screenshots/`, mocked API, Playwright):
+screens 04–12 at 390×844 Notebook; 05, 09, 10 also at 1440×900 and in
+Workshop (both sizes); the homepage module at 1440×900 Notebook and 390×844
+Workshop. One review pass, one re-shoot. No page errors; no element outside
+the viewport on any onboarding screen (bounds checked per element, not
+`scrollWidth`). The only overflow flagged is the existing navbar hamburger on
+mobile Home (`button.hamburger` at x 383–427 in a 390 viewport), which this
+branch doesn't touch: follow-up.
+
+**Fixed from the review:**
+
+- The bottom action bar shrank to the button and floated mid-screen as a
+  small card-coloured box (a flex child of the centred column, from 110's
+  shell). It now stretches to the column edges and sits at the bottom of the
+  viewport on mobile; on desktop it's inline, centred, max 440px, not sticky,
+  as the shared spec says.
+- Desktop progress bar was full width; now 280px inline with the right-side
+  link pushed to the edge (the "fix 110's full-width bar" item).
+- Homepage module: `.th-home p` and `.th-home button { font: inherit }`
+  overrode the module's type (the identity name showed at 13px). Rules are
+  now scoped under `.onb-home`. **Decision:** the module title uses the
+  homepage's own panel heading style, like "Your Hive Pulse" beside it.
+- **Decision:** screen 08's "Change it" link and action buttons now rise in
+  at 0.4s instead of 3.2–3.3s, so no control waits for the reveal ("No
+  control waits for an animation"). The identity text keeps its staggered
+  reveal.
+
+## Final state
+
+Phases 0–11 are done, minus the lean run's deferred items: 9.3 own-profile
+Universe panel; 10.2 numbers and unmet-demand table; 8's "More sizes" menu;
+6.5's "Hive alerts" settings row; 10.1 `onboarding_paused` (already fired by
+110's code, nothing new built). Other follow-ups: paid-Hive publish doesn't
+fire alerts (billing path off-limits); `FindYourHivePage` ignores `?cat`;
+navbar hamburger overflow on mobile Home; `prompt78-collab`'s concurrency
+case can't run on PGlite.

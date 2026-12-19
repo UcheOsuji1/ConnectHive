@@ -10,7 +10,7 @@ import { stripe, stripeOptions } from '../lib/stripe.js';
 import * as service from '../lib/billingService.js';
 import { lockSubscription, hasPlus, requireOwner, fail, audit, transaction, plusTrialEligible } from '../lib/billingStore.js';
 import { getPlanUsage } from '../lib/planUsage.js';
-import { PLUS_PRICES } from '../lib/billingPolicy.js';
+import { PLUS_PRICES, PLAN_LIMITS } from '../lib/billingPolicy.js';
 
 export const handle = fn => async (req, res) => {
   try { const result = await fn(req, res); if (!res.headersSent) res.json(result); }
@@ -76,6 +76,9 @@ export async function getPlan(req) {
     prices: PLUS_PRICES,
     trial: { available: trialEligible, days: 7, endsAt: plus?.status === 'trialing' ? plus.accessUntil : null },
     purchasesEnabled: billingAvailability().purchasesEnabled,
+    // Prompt 111 §7.1: read-only, so the plan cards (Subscriptions and
+    // onboarding screen 10) quote the server's own limits.
+    planLimits: { free: PLAN_LIMITS.free, plus: PLAN_LIMITS.plus },
   };
 }
 router.get('/plan', handle(getPlan));

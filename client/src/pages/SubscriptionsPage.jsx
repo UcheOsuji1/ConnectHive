@@ -6,9 +6,8 @@ import SiteFooter from '../components/SiteFooter.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { usePlan, startPlusCheckout } from '../lib/plan.js';
 import { api } from '../lib/api.js';
+import { planCopy, planLimitsFrom, money, annualSavings } from '../lib/planCopy.js';
 import '../styles/subscriptions.css';
-
-function money(cents) { return `$${(cents / 100).toFixed(2)}`; }
 
 export default function SubscriptionsPage() {
   const { user, config, siteStatus } = useAuth();
@@ -33,16 +32,9 @@ export default function SubscriptionsPage() {
     }
   }, [user, plan?.plan]);
 
-  const annual = useMemo(() => {
-    if (!prices) return null;
-    const monthlyOverYear = prices.month * 12;
-    const savingsCents = monthlyOverYear - prices.year;
-    return {
-      percent: Math.round((savingsCents / monthlyOverYear) * 100),
-      savingsLabel: money(savingsCents),
-      perMonthLabel: money(Math.round(prices.year / 12)),
-    };
-  }, [prices]);
+  const annual = useMemo(() => annualSavings(prices), [prices]);
+  const limits = planLimitsFrom(plan);
+  const copy = planCopy(limits);
 
   async function handleUpgrade() {
     setError('');
@@ -96,9 +88,9 @@ export default function SubscriptionsPage() {
       <section className="subs-cards">
         <div className="subs-card">
           <div>
-            <div style={{ fontSize: 13, letterSpacing: '.14em', textTransform: 'uppercase', color: '#a89c88' }}>Free</div>
-            <h2 className="subs-serif" style={{ fontSize: 40, fontWeight: 600, margin: '8px 0 6px' }}>Member</h2>
-            <p style={{ margin: 0, color: '#a89c88', fontSize: 15, lineHeight: 1.5 }}>Find your people and start your first Hive.</p>
+            <div style={{ fontSize: 13, letterSpacing: '.14em', textTransform: 'uppercase', color: '#a89c88' }}>{copy.free.label}</div>
+            <h2 className="subs-serif" style={{ fontSize: 40, fontWeight: 600, margin: '8px 0 6px' }}>{copy.free.name}</h2>
+            <p style={{ margin: 0, color: '#a89c88', fontSize: 15, lineHeight: 1.5 }}>{copy.free.tagline}</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span className="subs-serif" style={{ fontSize: 64, fontWeight: 600 }}>$0</span><span style={{ color: '#a89c88' }}>forever</span>
@@ -109,19 +101,18 @@ export default function SubscriptionsPage() {
             <span className="subs-cta subs-cta--outline" aria-disabled="true">{plan?.plan === 'plus' ? 'Included in Plus' : 'Your current plan'}</span>
           )}
           <ul className="subs-feature-list">
-            <li><Check /><span><b style={{ color: '#f5f0e8' }}>Create 1</b> active Hive</span></li>
-            <li><Check /><span><b style={{ color: '#f5f0e8' }}>Join up to 5</b> free Hives</span></li>
-            <li><Check /><span>AI matching, chat, plans and every Hive tool</span></li>
-            <li><Check /><span>Join paid Hives (priced by each owner)</span></li>
+            {copy.free.perks.map(p => (
+              <li key={p.text}><Check /><span>{p.strong && <b style={{ color: '#f5f0e8' }}>{p.strong}</b>}{p.text}</span></li>
+            ))}
           </ul>
         </div>
 
         <div className="subs-card subs-card--plus">
           {trial.available && <div className="subs-trial-pill">{trial.days}-day{trial.days === 1 ? '' : 's'} free</div>}
           <div>
-            <div style={{ fontSize: 13, letterSpacing: '.14em', textTransform: 'uppercase', color: '#e8c84a' }}>TrueHive Plus</div>
-            <h2 className="subs-serif" style={{ fontSize: 40, fontWeight: 600, margin: '8px 0 6px' }}>Organizer</h2>
-            <p style={{ margin: 0, color: '#cfc6b6', fontSize: 15, lineHeight: 1.5 }}>More Hives, unlimited joining, and paid memberships.</p>
+            <div style={{ fontSize: 13, letterSpacing: '.14em', textTransform: 'uppercase', color: '#e8c84a' }}>{copy.plus.label}</div>
+            <h2 className="subs-serif" style={{ fontSize: 40, fontWeight: 600, margin: '8px 0 6px' }}>{copy.plus.name}</h2>
+            <p style={{ margin: 0, color: '#cfc6b6', fontSize: 15, lineHeight: 1.5 }}>{copy.plus.tagline}</p>
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -132,11 +123,9 @@ export default function SubscriptionsPage() {
           <PlusCta />
           {trial.available && <p style={{ margin: '-10px 0 0', fontSize: 13, color: '#a89c88', textAlign: 'center' }}>No charge today. We'll remind you 2 days before it ends.</p>}
           <ul className="subs-feature-list">
-            <li><Check gold /><span>Everything in Free</span></li>
-            <li><Check gold /><span><b style={{ color: '#f5f0e8' }}>Create up to 3</b> active Hives</span></li>
-            <li><Check gold /><span><b style={{ color: '#f5f0e8' }}>Join unlimited</b> free Hives</span></li>
-            <li><Check gold /><span><b style={{ color: '#f5f0e8' }}>Run paid Hives</b>: keep 90% of every membership, minus card processing</span></li>
-            <li><Check gold /><span>Plus badge on your profile and Hives</span></li>
+            {copy.plus.perks.map(p => (
+              <li key={p.text}><Check gold /><span>{p.strong && <b style={{ color: '#f5f0e8' }}>{p.strong}</b>}{p.text}</span></li>
+            ))}
           </ul>
         </div>
 
@@ -159,8 +148,8 @@ export default function SubscriptionsPage() {
           <table>
             <thead><tr><th scope="col"></th><th scope="col">Free</th><th scope="col" style={{ color: '#e8c84a' }}>Plus</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Active Hives you can create</th><td>1</td><td style={{ color: '#f5f0e8', fontWeight: 600 }}>3</td></tr>
-              <tr><th scope="row">Free Hives you can join</th><td>5</td><td style={{ color: '#f5f0e8', fontWeight: 600 }}>Unlimited</td></tr>
+              <tr><th scope="row">Active Hives you can create</th><td>{limits.free.ownedHives}</td><td style={{ color: '#f5f0e8', fontWeight: 600 }}>{limits.plus.ownedHives}</td></tr>
+              <tr><th scope="row">Free Hives you can join</th><td>{limits.free.freeHiveJoins ?? 'Unlimited'}</td><td style={{ color: '#f5f0e8', fontWeight: 600 }}>{limits.plus.freeHiveJoins ?? 'Unlimited'}</td></tr>
               <tr><th scope="row">AI matching, chat, plans, Hive tools</th><td>Included</td><td>Included</td></tr>
               <tr><th scope="row">Join paid Hives</th><td>Yes</td><td>Yes</td></tr>
               <tr><th scope="row">Run a paid Hive and get paid</th><td style={{ color: '#7d7262' }}>Not included</td><td style={{ color: '#f5f0e8', fontWeight: 600 }}>Keep 90%</td></tr>
