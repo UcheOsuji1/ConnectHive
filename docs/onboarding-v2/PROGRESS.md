@@ -1,0 +1,111 @@
+# Onboarding v2 — build progress log
+
+Branch: `prompt-111`, based on `origin/prompt-110` (`ba4e3ea` — not yet merged
+to `main` as of this phase). Working tree: `C:\Users\osuji\ConnectHive1-prompt111`
+(a separate git worktree; `node_modules` for `client/` and `server/` are
+Windows junctions into the sibling `ConnectHive1-prompt110` worktree's copies,
+since their `package-lock.json`s are byte-identical).
+
+Per the prompt's own instruction: ambiguous calls are decided here and the
+build keeps going; only production data, billing/checkout code, or the
+locked landing page would stop it outright. None of those were touched.
+
+## Phase 0 — foundation fixes + flag (done)
+
+- **`app_onboarding_v2` site setting** (`'off' | 'testers' | 'everyone'`,
+  default `'testers'`) replaces Prompt 110's env-only flag.
+  `server/src/lib/appOnboardingAccess.js`: `isPrivilegedTester(user)` (site
+  admin / `+alias` of a site admin / `exclude_from_stats` account) and
+  `appOnboardingV2For(user)` (env override → setting → tester bypass under
+  `'testers'`). `APP_ONBOARDING_V2=true` env still hard-overrides everything,
+  same convention as other env flags in this codebase.
+- **`onboarding.needed`** replaces Prompt 110's `!hasProfile` redirect
+  trigger. Real waitlist sign-ups write a `profiles.full_name` row immediately
+  on joining, so `hasProfile` was true almost right away and the old redirect
+  rarely fired. `needed` is now server-computed in `authController.js`'s
+  `getMe`: `appOnboardingV2 && accessStatus !== 'waiting' && journeyStatus !==
+  'completed' && !profileFinished`. `client/src/components/RequireAuth.jsx`
+  and `client/src/lib/firstRunPath.js` both switched from `!hasProfile` to
+  `onboarding.needed`.
+- **Decision:** `profileFinishedSql(alias)` (new `server/src/lib/
+  profileFinished.js`) is shared between `getMe` and the signup funnel
+  (`funnelController.js`), and drops the `skills` requirement that the
+  funnel's old inline copy had — onboarding v2 defers skills entirely to the
+  homepage checklist (Phase 9), so "finished" can't require something
+  onboarding itself never asks for.
+- **Schema**: 14 new `app_onboarding_journeys` columns (route/step
+  tracking, identity, saved Hives/drafts, plan choice, rec count, alert
+  opt-in, stories shown, preview flag, home-dismissed timestamp), all via
+  idempotent `ADD COLUMN IF NOT EXISTS`; `community_alerts` table (Phase 6,
+  added early since it colocated cleanly); `app_onboarding_v2` site-setting
+  seed row. `schemaGuard.js` updated to check all 14 new columns at boot.
+- **Preview mode** (`GET /api/app-onboarding?preview=1`): silently ignored
+  for anyone who isn't a privileged tester, so the query param itself never
+  leaks who's privileged. Sticky once set (`is_preview = is_preview OR
+  $2::boolean`).
+- **`DELETE /api/app-onboarding`**: own journey + responses, tester/admin
+  only — 403 (not 404) for anyone else, since this endpoint's existence
+  isn't sensitive the way a disabled tool or a pair-chat is.
+- **Removed**: `POST /app-onboarding/complete-handoff` and its route/
+  controller — v2 users never leave the journey after `life_chapter` into
+  `/profile-setup`; that hand-off only existed because Prompt 110 stopped at
+  screen 03. `prompt110-onboarding.mjs` updated to drop its now-dead
+  complete-handoff test block and the stale path from its 403-sweep.
+
+## Phase 1 — question bank + adaptive route + screen 04 (done)
+
+- **`QUESTIONS`** (`server/src/lib/appOnboarding.js`) expanded to the full
+  Appendix A bank (`U2, L1, S1-S3, N1-N3, T1-T3, P1-P3, E1-E3, X1-X3`).
+  **Decision:** only `U2, S1, S3, N2, N3, T1, T2, P1, P2, E1, E2, X1, X2`
+  are wired into `buildRoute` (`ROUTED_QUESTION_IDS`) per the spec's "at
+  launch the route uses..." list; `S2, N1, T3, P3, E3, X3` stay registered
+  (validated, available to the future admin Question Manager) without being
+  routed yet.
+- **`buildRoute`/`resolvePrimaryPurpose`** (new `server/src/lib/
+  appOnboardingRoute.js`, mirrored at `client/src/pages/onboarding/
+  route.js` — display-only on the client, never trusted for writes): 1-2
+  purposes skip U2 entirely (primary = canonical-first); 3+ purposes ask U2,
+  and an answered/selected U2 wins over canonical-first. Verified the
+  7-question-screen budget holds for 1/2/6-purpose and `explore` routes
+  (max observed: 5, for 6 purposes).
+  `server/src/controllers/appOnboardingController.js`'s `putState`/
+  `putAnswer` recompute `route`/`primary_purpose` server-side on every
+  purpose change or U2 answer, prune stale responses outside the new route
+  (`questionsForRoute`), and reject any answer for a question outside the
+  current route.
+- **Screen 04** (`client/src/pages/onboarding/screens/QuestionScreen.jsx`)
+  is a real implementation: single-choice (`role="radio"`) vs. multi-select
+  (`role="checkbox"`) rows, U2's dynamic purpose-based options, a "Then one
+  question about X" hint computed from the remaining route.
+- **Decision:** screens 05–12 (`StoryScreen`, `DemoScreen`,
+  `EssentialsScreen`, `UniverseScreen`, `DiscoverScreen`,
+  `MembershipScreen`, `ShareScreen`, `FinalWelcomeScreen`) are placeholder
+  components for this phase only — a heading plus one `ctx.advance`-wired
+  button — purely to keep `OnboardingFlow.jsx`'s route-aware shell
+  buildable while later phases replace them one at a time. Each carries a
+  `// Placeholder pending Phase N` comment.
+
+## Verification run after Phase 0 + 1
+
+- `node --check` clean on all touched/new server files.
+- `server/src/checks/prompt110-onboarding.mjs`: 26/26 (updated for the
+  removed hand-off).
+- `server/src/checks/prompt111-onboarding.mjs` (new): 84/84 — flag matrix
+  (setting × admin/+alias/excluded/normal), `onboarding.needed`
+  transitions, `DELETE /` tester-only, route building for 1/2/6 purposes +
+  explore, question-budget cap, pruning on purpose/U2 change, out-of-route
+  rejection, option validation (including U2's dynamic options and E3's
+  exclusive-option combination rule).
+- `prompt92-plan.mjs` (33/33) and `prompt93-trial.mjs` (49/49) still pass —
+  confirms Phase 0/1 didn't touch billing/trial code paths.
+- Client: `npm run build` succeeds (only the pre-existing chunk-size
+  warning); `node scripts/check-theme.mjs` passes across 70 files.
+
+## Next
+
+Phase 2 (story engine, 5 formats), Phase 3 (demo), Phase 4 (essentials +
+profile write), Phase 5 (identity/Universe reveal), Phase 6 (discovery +
+ranking extraction + fallback + drafts + community alerts), Phase 7
+(membership from live billing), Phase 8 (share/referral card), Phase 9
+(completion + homepage module + profile Universe panel), Phase 10
+(analytics audit + founder dashboard), Phase 11 (full verification pass).

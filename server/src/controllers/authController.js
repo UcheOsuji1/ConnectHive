@@ -18,20 +18,14 @@ import { POLICY_VERSION, MIN_AGE, ageFromDob } from '../lib/policy.js';
 import { isWaitlistOn, createEntry, recordReferral, creditReferral, checkReferralTiers, letIn } from '../lib/siteWaitlist.js';
 import { resolveCode as resolveHiveInviteCode, trySkipSpot, getPendingInvite } from '../lib/hiveInvites.js';
 import { siteAdminEmails } from '../lib/siteAdmin.js';
+import { appOnboardingV2For } from '../lib/appOnboardingAccess.js';
+import { profileFinishedSql } from '../lib/profileFinished.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const SALT_ROUNDS = 10;
 const isProd       = process.env.NODE_ENV === 'production';
 const CLIENT_URL   = process.env.CLIENT_URL;
-
-// Prompt 110 — app onboarding v2 is gated until part 113 ships. Site admins
-// see it in production regardless, so Uche can test on truehive.app with
-// his own account while every real user keeps today's flow.
-const APP_ONBOARDING_V2_ON = process.env.APP_ONBOARDING_V2 === 'true';
-function appOnboardingV2For(email) {
-  return APP_ONBOARDING_V2_ON || siteAdminEmails().includes(email.toLowerCase());
-}
 
 // Sign-in history (Prompt 91) — fire-and-forget on every successful sign-in
 // path (password login, Google sign-in, the auto sign-in after email
@@ -377,7 +371,7 @@ export async function getMe(req, res) {
     const userId = req.userId;
 
     const userResult = await query(
-      `SELECT user_id, email, account_status, access_status, created_at, member_id, email_verified
+      `SELECT user_id, email, account_status, access_status, created_at, member_id, email_verified, exclude_from_stats
        FROM users WHERE user_id = $1`,
       [userId],
     );
@@ -394,10 +388,22 @@ export async function getMe(req, res) {
     const youreInPending = Boolean(waitlistEntry && waitlistEntry.status === 'let_in' && !waitlistEntry.youre_in_seen_at);
 
     const profileResult = await query(
-      'SELECT profile_id, full_name, profile_photo_url FROM profiles WHERE user_id = $1 LIMIT 1',
+      `SELECT profile_id, full_name, profile_photo_url, ${profileFinishedSql('profiles')} AS finished
+       FROM profiles WHERE user_id = $1 LIMIT 1`,
       [userId],
     );
     const profile = profileResult.rows[0];
+    const profileFinished = Boolean(profile?.finished);
+
+    const journeyResult = await query(
+      `SELECT status, current_screen FROM app_onboarding_journeys WHERE user_id = $1`,
+      [userId],
+    );
+    const journey = journeyResult.rows[0];
+    const appOnboardingV2 = await appOnboardingV2For(user);
+    const onboardingStatus = journey?.status ?? 'none';
+    const onboardingNeeded = appOnboardingV2 && user.access_status !== 'waiting' &&
+      onboardingStatus !== 'completed' && !profileFinished;
 
     const hiveResult = await query(
       `SELECT hive_member_id FROM hive_members
@@ -431,7 +437,13 @@ export async function getMe(req, res) {
         hasGoogle:       googleResult.rows.length > 0,
         pendingHiveInvite: pending ? { code: pending.code, hiveId: pending.hiveId, hiveName: pending.hiveName } : null,
         isSiteAdmin:     siteAdminEmails().includes(user.email.toLowerCase()),
-        appOnboardingV2: appOnboardingV2For(user.email),
+        appOnboardingV2,
+        profileFinished,
+        onboarding: {
+          status: onboardingStatus,
+          currentScreen: journey?.current_screen ?? null,
+          needed: onboardingNeeded,
+        },
         isPlus,
       },
     });

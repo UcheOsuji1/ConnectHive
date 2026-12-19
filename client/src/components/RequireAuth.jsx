@@ -57,14 +57,19 @@ export default function RequireAuth() {
     if (location.pathname !== dest) return <Navigate to={dest} replace />;
   }
 
-  // Signed in, let in, no profile yet — send through the new onboarding
-  // journey (Prompt 110), only while the flag is on for this user. Off, or
-  // with a profile already, this rule does nothing: existing per-page
-  // navigate('/profile-setup') calls (firstRunPath.js) are what has always
-  // driven first-run users there.
-  if (user.appOnboardingV2 && !user.hasProfile && !inSettings &&
-      location.pathname !== '/onboarding' && location.pathname !== '/profile-setup' &&
-      !location.pathname.startsWith('/i/')) {
+  // Signed in, let in, onboarding not finished — send through the new
+  // onboarding journey (Prompt 111 §0.2). `onboarding.needed` is the real
+  // signal (flag on, not waitlisted, journey not completed, profile not
+  // finished) — it replaces 110's `!hasProfile` check, which never fired for
+  // waitlist sign-ups (the waitlist already writes a `profiles.full_name`
+  // row, so `hasProfile` was true for almost everyone and nobody who left
+  // mid-journey was ever brought back). The exclusion list covers every
+  // place onboarding itself, its hand-off, Settings, a Hive invite link, the
+  // consent screen and the billing-return page need to render without being
+  // bounced straight back.
+  const EXCLUDED_PREFIXES = ['/onboarding', '/profile-setup', '/i/', '/confirm-details', '/logout'];
+  if (user.onboarding?.needed && !inSettings &&
+      !EXCLUDED_PREFIXES.some(p => location.pathname === p || location.pathname.startsWith(p))) {
     return <Navigate to="/onboarding" replace />;
   }
 

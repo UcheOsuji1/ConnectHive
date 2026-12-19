@@ -1,7 +1,14 @@
 import { query } from '../db/index.js';
-import { PURPOSES, QUESTIONS, isKnownScreen, validatePurposes, validateAnswer, questionsForPurposes } from '../lib/appOnboarding.js';
+import { PURPOSES, QUESTIONS, isKnownScreen, validatePurposes, validateAnswer, questionsForRoute } from '../lib/appOnboarding.js';
+import { buildRoute, resolvePrimaryPurpose } from '../lib/appOnboardingRoute.js';
+import { isPrivilegedTester } from '../lib/appOnboardingAccess.js';
 
 const PURPOSE_KEY_BY_ID = new Map(PURPOSES.filter(p => p.purposeKey).map(p => [p.id, p.purposeKey]));
+
+async function loadUserForAccess(userId) {
+  const { rows } = await query('SELECT email, exclude_from_stats AS "excludeFromStats" FROM users WHERE user_id = $1', [userId]);
+  return rows[0] ?? null;
+}
 
 async function loadResponses(userId) {
   const { rows } = await query(
@@ -16,23 +23,40 @@ async function loadResponses(userId) {
 // GET /api/app-onboarding — creates the journey row lazily, bumps
 // last_seen_at, and reports whether this is a resume (the row already
 // existed and had moved past the welcome screen).
+//
+// ?preview=1 (Prompt 111 §0.4): only takes effect for a privileged tester
+// (site admin, a +alias of one, or an exclude_from_stats test account) —
+// silently ignored for anyone else, so the query param itself never leaks
+// who's privileged. Preview marks the journey `is_preview`, which screens
+// 07/10/12 (Phases 4/7/9) read to skip real profile/billing/completion
+// writes, and which RequireAuth's `onboarding.needed` redirect does not
+// consult — preview is reached explicitly via the URL, not forced on
+// someone whose profile is already finished.
 export async function getJourney(req, res) {
   try {
     const userId = req.userId;
+    let wantsPreview = req.query?.preview === '1';
+    if (wantsPreview) {
+      const user = await loadUserForAccess(userId);
+      wantsPreview = Boolean(user && isPrivilegedTester(user));
+    }
+
     const inserted = await query(
-      `INSERT INTO app_onboarding_journeys (user_id) VALUES ($1)
+      `INSERT INTO app_onboarding_journeys (user_id, is_preview) VALUES ($1, $2)
        ON CONFLICT (user_id) DO NOTHING
-       RETURNING journey_id, version, status, current_screen, purposes`,
-      [userId],
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview`,
+      [userId, wantsPreview],
     );
 
     let row = inserted.rows[0];
     let resumed = false;
     if (!row) {
       const existing = await query(
-        `UPDATE app_onboarding_journeys SET last_seen_at = NOW() WHERE user_id = $1
-         RETURNING journey_id, version, status, current_screen, purposes`,
-        [userId],
+        `UPDATE app_onboarding_journeys SET last_seen_at = NOW(),
+                is_preview = is_preview OR $2::boolean
+         WHERE user_id = $1
+         RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview`,
+        [userId, wantsPreview],
       );
       row = existing.rows[0];
       resumed = row.current_screen !== 'welcome';
@@ -44,6 +68,10 @@ export async function getJourney(req, res) {
       status: row.status,
       currentScreen: row.current_screen,
       purposes: row.purposes,
+      route: row.route,
+      stepIndex: row.step_index,
+      primaryPurpose: row.primary_purpose,
+      isPreview: row.is_preview,
       responses: await loadResponses(userId),
       resumed,
     });
@@ -53,15 +81,40 @@ export async function getJourney(req, res) {
   }
 }
 
-// PUT /api/app-onboarding/state — advances the current screen and/or the
-// purpose selection. Changing purposes prunes any stored responses for
-// questions that no longer apply to the new selection (none exist besides
-// the universal L1 yet, but the helper is written now so part 111's
-// purpose-scoped questions don't need new pruning logic).
+// DELETE /api/app-onboarding — own journey only, testers/admins only
+// (Prompt 111 §0.4). Regular users get 403, not 404: this endpoint existing
+// isn't sensitive the way a disabled tool or a pair-chat is, it's just not
+// for them. Deletes both tables; responses cascade via the FK, but the
+// explicit DELETE keeps this endpoint correct even if that FK is ever
+// changed to SET NULL instead of CASCADE.
+export async function resetJourney(req, res) {
+  try {
+    const userId = req.userId;
+    const user = await loadUserForAccess(userId);
+    if (!user || !isPrivilegedTester(user)) {
+      return res.status(403).json({ error: 'Not available on this account.' });
+    }
+    await query('DELETE FROM app_onboarding_responses WHERE user_id = $1', [userId]);
+    await query('DELETE FROM app_onboarding_journeys WHERE user_id = $1', [userId]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[appOnboarding/resetJourney]', err);
+    res.status(500).json({ error: 'Failed to reset your onboarding journey.' });
+  }
+}
+
+// PUT /api/app-onboarding/state — advances the current screen, the purpose
+// selection, and/or the route position. The server always recomputes
+// `route` itself from `purposes` (+ the stored U2 answer, if any) via
+// buildRoute() — it never trusts a client-supplied route blob, the same way
+// it never trusts a client-supplied screen/question/option id elsewhere in
+// this file. Changing purposes prunes any stored responses for questions
+// that no longer apply to the new route (questionsForRoute), so Back-ing up
+// to 02 and picking a different set can't leave stale answers behind.
 export async function putState(req, res) {
   try {
     const userId = req.userId;
-    const { currentScreen, purposes } = req.body ?? {};
+    const { currentScreen, purposes, stepIndex } = req.body ?? {};
 
     if (currentScreen !== undefined && !isKnownScreen(currentScreen)) {
       return res.status(400).json({ error: `Unknown screen "${currentScreen}".` });
@@ -70,26 +123,52 @@ export async function putState(req, res) {
       const err = validatePurposes(purposes);
       if (err) return res.status(400).json({ error: err });
     }
+    if (stepIndex !== undefined && (!Number.isInteger(stepIndex) || stepIndex < 0)) {
+      return res.status(400).json({ error: 'stepIndex must be a non-negative integer.' });
+    }
 
-    const { rows } = await query('SELECT 1 FROM app_onboarding_journeys WHERE user_id = $1', [userId]);
+    const { rows } = await query(
+      'SELECT purposes, route, primary_purpose FROM app_onboarding_journeys WHERE user_id = $1',
+      [userId],
+    );
     if (!rows.length) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    const existing = rows[0];
 
-    if (purposes !== undefined) {
-      const keepQuestions = new Set(questionsForPurposes(purposes));
+    let route = existing.route;
+    let primaryPurpose = existing.primary_purpose;
+    const effectivePurposes = purposes !== undefined ? purposes : existing.purposes;
+
+    if (purposes !== undefined || !Array.isArray(route) || route.length === 0) {
+      const { rows: u2rows } = await query(
+        `SELECT answer FROM app_onboarding_responses WHERE user_id = $1 AND question_id = 'U2' AND NOT skipped`,
+        [userId],
+      );
+      primaryPurpose = resolvePrimaryPurpose(effectivePurposes, u2rows[0]?.answer ?? null);
+      route = buildRoute({ purposes: effectivePurposes, primaryPurpose });
+
+      const keepQuestions = questionsForRoute(route);
       await query(
         `DELETE FROM app_onboarding_responses WHERE user_id = $1 AND NOT (question_id = ANY($2::text[]))`,
         [userId, [...keepQuestions]],
       );
     }
 
+    if (stepIndex !== undefined && stepIndex >= route.length) {
+      return res.status(400).json({ error: `stepIndex ${stepIndex} is outside the current route (length ${route.length}).` });
+    }
+
     const { rows: [row] } = await query(
       `UPDATE app_onboarding_journeys SET
-         current_screen = COALESCE($2, current_screen),
-         purposes        = COALESCE($3::jsonb, purposes),
-         last_seen_at    = NOW()
+         current_screen   = COALESCE($2, current_screen),
+         purposes         = COALESCE($3::jsonb, purposes),
+         route            = $4::jsonb,
+         step_index       = COALESCE($5, step_index),
+         primary_purpose  = $6,
+         last_seen_at     = NOW()
        WHERE user_id = $1
-       RETURNING journey_id, version, status, current_screen, purposes`,
-      [userId, currentScreen ?? null, purposes !== undefined ? JSON.stringify(purposes) : null],
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose`,
+      [userId, currentScreen ?? null, purposes !== undefined ? JSON.stringify(purposes) : null,
+       JSON.stringify(route), stepIndex ?? null, primaryPurpose],
     );
 
     res.json({
@@ -98,6 +177,9 @@ export async function putState(req, res) {
       status: row.status,
       currentScreen: row.current_screen,
       purposes: row.purposes,
+      route: row.route,
+      stepIndex: row.step_index,
+      primaryPurpose: row.primary_purpose,
     });
   } catch (err) {
     console.error('[appOnboarding/putState]', err);
@@ -106,6 +188,9 @@ export async function putState(req, res) {
 }
 
 // PUT /api/app-onboarding/answers/:questionId — { answer } or { skipped: true }.
+// Rejects a question that isn't in the caller's own current route (L1 is
+// always allowed — it's universal) so a stale client can't write an answer
+// for a question the route no longer includes.
 export async function putAnswer(req, res) {
   try {
     const userId = req.userId;
@@ -114,6 +199,16 @@ export async function putAnswer(req, res) {
 
     if (!QUESTIONS[questionId]) return res.status(400).json({ error: `Unknown question "${questionId}".` });
 
+    const { rows: journeyRows } = await query(
+      'SELECT purposes, route FROM app_onboarding_journeys WHERE user_id = $1',
+      [userId],
+    );
+    if (!journeyRows.length) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    const { purposes, route } = journeyRows[0];
+    if (questionId !== 'L1' && !questionsForRoute(route).has(questionId)) {
+      return res.status(400).json({ error: `"${questionId}" is not in your current route.` });
+    }
+
     if (skipped === true) {
       await query(
         `INSERT INTO app_onboarding_responses (user_id, question_id, answer, skipped)
@@ -121,40 +216,40 @@ export async function putAnswer(req, res) {
          ON CONFLICT (user_id, question_id) DO UPDATE SET answer = NULL, skipped = TRUE, answered_at = NOW()`,
         [userId, questionId],
       );
-      return res.json({ questionId, answer: null, skipped: true });
+    } else {
+      const err = validateAnswer(questionId, answer, { purposes });
+      if (err) return res.status(400).json({ error: err });
+
+      await query(
+        `INSERT INTO app_onboarding_responses (user_id, question_id, answer, skipped)
+         VALUES ($1, $2, $3::jsonb, FALSE)
+         ON CONFLICT (user_id, question_id) DO UPDATE SET answer = $3::jsonb, skipped = FALSE, answered_at = NOW()`,
+        [userId, questionId, JSON.stringify(answer ?? null)],
+      );
     }
 
-    const err = validateAnswer(questionId, answer);
-    if (err) return res.status(400).json({ error: err });
+    // U2 decides the primary purpose for 3+ selections — re-resolve and
+    // rebuild the route immediately so the very next screen/step the client
+    // asks for already reflects it, rather than waiting for a separate
+    // PUT /state the client might not send until it finishes navigating.
+    if (questionId === 'U2') {
+      const primaryPurpose = resolvePrimaryPurpose(purposes, skipped ? null : answer);
+      const newRoute = buildRoute({ purposes, primaryPurpose });
+      const keepQuestions = questionsForRoute(newRoute);
+      await query(
+        `DELETE FROM app_onboarding_responses WHERE user_id = $1 AND NOT (question_id = ANY($2::text[]))`,
+        [userId, [...keepQuestions]],
+      );
+      await query(
+        `UPDATE app_onboarding_journeys SET route = $2::jsonb, primary_purpose = $3 WHERE user_id = $1`,
+        [userId, JSON.stringify(newRoute), primaryPurpose],
+      );
+    }
 
-    await query(
-      `INSERT INTO app_onboarding_responses (user_id, question_id, answer, skipped)
-       VALUES ($1, $2, $3::jsonb, FALSE)
-       ON CONFLICT (user_id, question_id) DO UPDATE SET answer = $3::jsonb, skipped = FALSE, answered_at = NOW()`,
-      [userId, questionId, JSON.stringify(answer ?? null)],
-    );
-    res.json({ questionId, answer, skipped: false });
+    res.json({ questionId, answer: skipped === true ? null : answer, skipped: skipped === true });
   } catch (err) {
     console.error('[appOnboarding/putAnswer]', err);
     res.status(500).json({ error: 'Failed to save your answer.' });
-  }
-}
-
-// POST /api/app-onboarding/complete-handoff — this prompt only hands off to
-// /profile-setup; it does not mark the journey completed (part 112 does
-// that once it actually writes the profile).
-export async function completeHandoff(req, res) {
-  try {
-    const { rows } = await query(
-      `UPDATE app_onboarding_journeys SET current_screen = 'handoff', last_seen_at = NOW()
-       WHERE user_id = $1 RETURNING user_id`,
-      [req.userId],
-    );
-    if (!rows.length) return res.status(404).json({ error: 'Onboarding journey not found.' });
-    res.json({ next: '/profile-setup?from=onboarding' });
-  } catch (err) {
-    console.error('[appOnboarding/completeHandoff]', err);
-    res.status(500).json({ error: 'Failed to hand off to profile setup.' });
   }
 }
 

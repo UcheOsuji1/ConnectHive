@@ -1,21 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { trackOnboarding } from '../../lib/onboardingEvents.js';
 import { PURPOSES, LIFE_CHAPTER_OPTIONS } from './onboardingData.js';
+import { buildRoute } from './route.js';
 import Universe from '../../components/onboarding/Universe.jsx';
 import TrueHiveMark from '../../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../../components/TrueHiveWordmark.jsx';
+import QuestionScreen from './screens/QuestionScreen.jsx';
+import StoryScreen from './screens/StoryScreen.jsx';
+import DemoScreen from './screens/DemoScreen.jsx';
+import EssentialsScreen from './screens/EssentialsScreen.jsx';
+import UniverseScreen from './screens/UniverseScreen.jsx';
+import DiscoverScreen from './screens/DiscoverScreen.jsx';
+import MembershipScreen from './screens/MembershipScreen.jsx';
+import ShareScreen from './screens/ShareScreen.jsx';
+import FinalWelcomeScreen from './screens/FinalWelcomeScreen.jsx';
 import '../../styles/app-onboarding.css';
 
-// Planned screen count used only to render a progress bar that isn't a lie:
-// 3 real screens from this prompt + 6 placeholders for parts 111-112's
-// screens 04-09 (adaptive question, story, demo, essentials, identity,
-// Hive picks). Updated as later prompts land real screens in their place.
-const PLANNED_SCREEN_COUNT = 9;
-const SCREEN_INDEX = { welcome: 0, purpose: 1, life_chapter: 2 };
+// Fixed prefix every route starts with: welcome(0), purpose(1), life_chapter(2).
+// Everything from index 3 on is adaptive (buildRoute's "middle"), so the
+// progress bar below always divides by the *real* route length once one has
+// been computed — never a guess.
+const FIXED_PREFIX_LEN = 3;
 
 function BackIcon() {
   return (
@@ -55,14 +64,16 @@ function SearchIcon() {
   );
 }
 
-function progressLabel(screen) {
-  const idx = SCREEN_INDEX[screen] ?? 0;
-  const fraction = (idx + 1) / PLANNED_SCREEN_COUNT;
+function progressLabel(stepIndex, routeLength) {
+  const total = Math.max(routeLength, FIXED_PREFIX_LEN + 1);
+  const fraction = Math.min((stepIndex + 1) / total, 1);
+  if (stepIndex >= total - 2) return { fraction, label: 'Almost done' };
   return { fraction, label: fraction < 2 / 3 ? 'About 2 min left' : 'About 1 min left' };
 }
 
 export default function OnboardingFlow() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, refreshUser } = useAuth();
   const { theme } = useTheme();
   const resolvedDark = theme === 'dark' ||
@@ -72,6 +83,11 @@ export default function OnboardingFlow() {
   const [screen, setScreen] = useState('welcome');
   const [purposes, setPurposes] = useState([]);
   const [chapters, setChapters] = useState([]);
+  const [route, setRoute] = useState([]);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [primaryPurpose, setPrimaryPurpose] = useState(null);
+  const [isPreview, setIsPreview] = useState(false);
+  const [responses, setResponses] = useState({});
   const [resumed, setResumed] = useState(false);
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const [youreInView, setYoureInView] = useState(null);
@@ -80,26 +96,38 @@ export default function OnboardingFlow() {
   const purposesAtScreenEntry = useRef([]);
   const screenRenderedAt = useRef(Date.now());
   const headingRef = useRef(null);
+  const hiddenSinceRef = useRef(null);
+  const pausedFiredRef = useRef(false);
 
   function elapsed() { return Date.now() - screenRenderedAt.current; }
   function fire(event, props = {}) {
-    trackOnboarding(event, { screen_id: screen, elapsed_ms: elapsed(), ...props });
+    trackOnboarding(event, {
+      screen_id: screen, elapsed_ms: elapsed(), step_index: stepIndex,
+      ...(isPreview ? { is_preview: true } : {}), ...props,
+    });
   }
 
   useEffect(() => {
     let cancelled = false;
-    api.get('/api/app-onboarding').then(data => {
+    const preview = searchParams.get('preview') === '1' ? '?preview=1' : '';
+    api.get(`/api/app-onboarding${preview}`).then(data => {
       if (cancelled) return;
       setScreen(data.currentScreen);
       setPurposes(data.purposes ?? []);
       purposesAtScreenEntry.current = data.purposes ?? [];
       setChapters(Array.isArray(data.responses?.L1?.answer) ? data.responses.L1.answer : []);
+      setRoute(Array.isArray(data.route) ? data.route : []);
+      setStepIndex(data.stepIndex ?? 0);
+      setPrimaryPurpose(data.primaryPurpose ?? null);
+      setIsPreview(Boolean(data.isPreview));
+      setResponses(data.responses ?? {});
       setResumed(data.resumed);
       screenRenderedAt.current = Date.now();
-      if (data.resumed) trackOnboarding('onboarding_resumed', { screen_id: data.currentScreen, elapsed_ms: 0 });
-      else trackOnboarding('onboarding_started', { screen_id: data.currentScreen, elapsed_ms: 0 });
+      if (data.resumed) trackOnboarding('onboarding_resumed', { screen_id: data.currentScreen, elapsed_ms: 0, step_index: data.stepIndex ?? 0 });
+      else trackOnboarding('onboarding_started', { screen_id: data.currentScreen, elapsed_ms: 0, step_index: data.stepIndex ?? 0 });
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -115,15 +143,65 @@ export default function OnboardingFlow() {
     if (loading) return;
     screenRenderedAt.current = Date.now();
     purposesAtScreenEntry.current = purposes;
+    pausedFiredRef.current = false;
     headingRef.current?.focus();
-    trackOnboarding('screen_viewed', { screen_id: screen, elapsed_ms: 0 });
+    trackOnboarding('screen_viewed', { screen_id: screen, elapsed_ms: 0, step_index: stepIndex, ...(isPreview ? { is_preview: true } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, loading]);
+  }, [screen, stepIndex, loading]);
+
+  // onboarding_paused — tab hidden for more than 30s mid-journey, once per
+  // journey (not once per screen: a person flipping tabs repeatedly on one
+  // screen shouldn't fire this over and over).
+  useEffect(() => {
+    function onVisibility() {
+      if (document.visibilityState === 'hidden') {
+        hiddenSinceRef.current = Date.now();
+      } else if (hiddenSinceRef.current) {
+        const hiddenMs = Date.now() - hiddenSinceRef.current;
+        hiddenSinceRef.current = null;
+        if (hiddenMs > 30_000 && !pausedFiredRef.current && screen !== 'welcome_final') {
+          pausedFiredRef.current = true;
+          fire('onboarding_paused');
+        }
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen]);
 
   const persistState = useCallback(async (patch) => {
     setSaving(true);
-    try { await api.put('/api/app-onboarding/state', patch); }
+    try { return await api.put('/api/app-onboarding/state', patch); }
     finally { setSaving(false); }
+  }, []);
+
+  // Generic "move to a specific step" used by every screen from 04 on.
+  // Always sends stepIndex so the server can reject one outside its own
+  // authoritative route; always trusts the *response's* route/stepIndex
+  // back, never the locally-guessed one, since the server is what actually
+  // decided it (e.g. after a U2 answer changes the primary purpose).
+  const goToStep = useCallback(async (nextIndex) => {
+    const nextStep = route[nextIndex];
+    if (!nextStep) return;
+    const result = await persistState({ currentScreen: nextStep.screen, stepIndex: nextIndex });
+    setRoute(result.route ?? route);
+    setStepIndex(result.stepIndex ?? nextIndex);
+    setPrimaryPurpose(result.primaryPurpose ?? primaryPurpose);
+    setScreen(result.currentScreen ?? nextStep.screen);
+  }, [route, persistState, primaryPurpose]);
+
+  const advance = useCallback(() => goToStep(stepIndex + 1), [goToStep, stepIndex]);
+  const goBack = useCallback(() => goToStep(Math.max(stepIndex - 1, FIXED_PREFIX_LEN)), [goToStep, stepIndex]);
+
+  const saveAnswer = useCallback(async (questionId, answerOrSkip) => {
+    if (answerOrSkip && answerOrSkip.skipped) {
+      await api.put(`/api/app-onboarding/answers/${questionId}`, { skipped: true });
+      setResponses(r => ({ ...r, [questionId]: { answer: null, skipped: true } }));
+    } else {
+      await api.put(`/api/app-onboarding/answers/${questionId}`, { answer: answerOrSkip });
+      setResponses(r => ({ ...r, [questionId]: { answer: answerOrSkip, skipped: false } }));
+    }
   }, []);
 
   async function goTo(nextScreen) {
@@ -154,7 +232,10 @@ export default function OnboardingFlow() {
     fire('purpose_selected', { purposes, count: purposes.length });
     if (changed) fire('purpose_changed', { purposes, count: purposes.length });
     fire('screen_completed');
-    await persistState({ currentScreen: 'life_chapter', purposes });
+    const result = await persistState({ currentScreen: 'life_chapter', purposes, stepIndex: 2 });
+    setRoute(result.route ?? buildRoute({ purposes }));
+    setStepIndex(2);
+    setPrimaryPurpose(result.primaryPurpose ?? null);
     setScreen('life_chapter');
   }
 
@@ -178,24 +259,36 @@ export default function OnboardingFlow() {
     fire(skipped ? 'question_skipped' : 'question_answered', { question_id: 'L1', option_count: chapters.length });
     fire('screen_completed');
     try {
-      if (skipped) await api.put('/api/app-onboarding/answers/L1', { skipped: true });
-      else await api.put('/api/app-onboarding/answers/L1', { answer: chapters });
+      if (skipped) await saveAnswer('L1', { skipped: true });
+      else await saveAnswer('L1', chapters);
     } catch (err) {
       fire('onboarding_error', { code: 'answer_save_failed' });
       console.error('[onboarding] failed to save life-chapter answer', err);
     }
-    try {
-      const { next } = await api.post('/api/app-onboarding/complete-handoff');
-      navigate(next);
-    } catch (err) {
-      fire('onboarding_error', { code: 'handoff_failed' });
-      console.error('[onboarding] handoff failed', err);
-      navigate('/profile-setup?from=onboarding');
-    }
+    await goToStep(FIXED_PREFIX_LEN);
   }
   function handleSkipLifeChapter() {
     fire('screen_skipped');
     finishLifeChapter(true);
+  }
+
+  async function handleSkipQuestion() {
+    const step = route[stepIndex];
+    if (step?.questionId) {
+      fire('question_skipped', { question_id: step.questionId });
+      try { await saveAnswer(step.questionId, { skipped: true }); }
+      catch { fire('onboarding_error', { code: 'answer_save_failed' }); }
+    }
+    fire('screen_skipped');
+    advance();
+  }
+  function handleSkipDemo() {
+    fire('screen_skipped');
+    advance();
+  }
+  function handleSkipForward() {
+    fire('screen_skipped');
+    advance();
   }
 
   if (loading) {
@@ -210,23 +303,55 @@ export default function OnboardingFlow() {
     );
   }
 
-  const progress = progressLabel(screen);
+  const progress = progressLabel(stepIndex, route.length);
   const wordmarkVariant = resolvedDark ? 'dark' : 'light';
+  const currentStep = route[stepIndex] ?? { screen };
+
+  const sharedCtx = {
+    purposes, chapters, route, stepIndex, primaryPurpose, isPreview, responses, user,
+    fire, advance, goBack, goToStep, saveAnswer, saving, headingRef, theme: resolvedDark ? 'dark' : 'light',
+  };
 
   return (
     <div className="onb-shell">
+      {isPreview && (
+        <div className="onb-preview-banner" role="status">
+          Preview mode · nothing on your profile changes
+          <button type="button" className="onb-preview-restart" onClick={async () => {
+            await api.delete('/api/app-onboarding');
+            window.location.reload();
+          }}>Restart</button>
+        </div>
+      )}
+
       {screen !== 'welcome' && screen !== 'purpose_desktop' && (
         <div className="onb-topbar">
-          <button type="button" className="onb-back-btn" aria-label="Back"
-            onClick={screen === 'purpose' ? handleBackFromPurpose : handleBackFromLifeChapter}>
-            <BackIcon />
-          </button>
+          {screen === 'universe' ? (
+            <div className="onb-welcome-brand onb-topbar-brand">
+              <TrueHiveMark size={20} />
+              <TrueHiveWordmark size={16} variant={wordmarkVariant} />
+            </div>
+          ) : (
+            <button type="button" className="onb-back-btn" aria-label="Back"
+              onClick={screen === 'purpose' ? handleBackFromPurpose : screen === 'life_chapter' ? handleBackFromLifeChapter : goBack}>
+              <BackIcon />
+            </button>
+          )}
           <div className="onb-topbar-progress">
             <div className="onb-progress-track"><div className="onb-progress-fill" style={{ width: `${progress.fraction * 100}%` }} /></div>
             <p className="onb-progress-time">{progress.label}</p>
           </div>
           {screen === 'life_chapter' && (
             <button type="button" className="onb-skip-link" onClick={handleSkipLifeChapter}>Skip</button>
+          )}
+          {screen === 'question' && (
+            <button type="button" className="onb-skip-link" onClick={handleSkipQuestion}>Skip</button>
+          )}
+          {screen === 'demo' && (
+            <button type="button" className="onb-skip-link" onClick={handleSkipDemo}>Skip demo</button>
+          )}
+          {(screen === 'story' || screen === 'universe') && (
+            <button type="button" className="onb-skip-link" onClick={handleSkipForward}>Skip</button>
           )}
         </div>
       )}
@@ -301,6 +426,16 @@ export default function OnboardingFlow() {
           </div>
         </div>
       )}
+
+      {screen === 'question' && <QuestionScreen ctx={sharedCtx} step={currentStep} />}
+      {screen === 'story' && <StoryScreen ctx={sharedCtx} step={currentStep} />}
+      {screen === 'demo' && <DemoScreen ctx={sharedCtx} />}
+      {screen === 'essentials' && <EssentialsScreen ctx={sharedCtx} />}
+      {screen === 'universe' && <UniverseScreen ctx={sharedCtx} />}
+      {screen === 'discover' && <DiscoverScreen ctx={sharedCtx} />}
+      {screen === 'membership' && <MembershipScreen ctx={sharedCtx} />}
+      {screen === 'share' && <ShareScreen ctx={sharedCtx} />}
+      {screen === 'welcome_final' && <FinalWelcomeScreen ctx={sharedCtx} />}
 
       {(screen === 'welcome' || screen === 'life_chapter') && (
         <div className="onb-sticky-actions">
@@ -432,3 +567,5 @@ function MobilePurposeActions({ canContinue, purposes, onContinue }) {
     </div>
   );
 }
+
+export { PURPOSE_ICONS };

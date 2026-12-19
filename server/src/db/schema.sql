@@ -2324,6 +2324,48 @@ CREATE TABLE IF NOT EXISTS app_onboarding_responses (
   PRIMARY KEY (user_id, question_id)
 );
 
+-- Prompt 111 — the rest of the journey (route/step, identity, saved Hives,
+-- a draft, plan choice, preview mode). Added via ALTER so a database that
+-- already applied Prompt 110's schema picks these up idempotently.
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS route                JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS step_index           INT   NOT NULL DEFAULT 0;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS primary_purpose      TEXT;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS identity_primary     TEXT;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS identity_secondary   TEXT;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS identity_overridden  BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS saved_hive_ids       JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS hive_draft           JSONB;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS plan_choice          TEXT;
+ALTER TABLE app_onboarding_journeys DROP CONSTRAINT IF EXISTS app_onboarding_journeys_plan_choice_check;
+ALTER TABLE app_onboarding_journeys ADD CONSTRAINT app_onboarding_journeys_plan_choice_check
+  CHECK (plan_choice IS NULL OR plan_choice IN ('free','plus_checkout'));
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS rec_count            INT;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS alert_opt_in         BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS stories_shown        JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS is_preview           BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS home_dismissed_at    TIMESTAMPTZ;
+
+-- Off by default everywhere except for testers, until Uche flips it from the
+-- founder dashboard (Prompt 111 §10.2). ON CONFLICT DO NOTHING so a second
+-- run of this file never resets a switch he's already changed.
+INSERT INTO site_settings (key, value) VALUES ('app_onboarding_v2', '"testers"') ON CONFLICT DO NOTHING;
+
+-- Prompt 111 §6.5 — "tell me when a matching Hive opens near me". One alert
+-- per (user, category, metro); notified once, then left in place (not
+-- deleted) so it never re-fires for the same opening.
+CREATE TABLE IF NOT EXISTS community_alerts (
+  alert_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id      UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  category_key TEXT NOT NULL,
+  metro_key    TEXT REFERENCES metros(metro_key),
+  online_ok    BOOLEAN NOT NULL DEFAULT TRUE,
+  interests    JSONB NOT NULL DEFAULT '[]',
+  source       TEXT NOT NULL DEFAULT 'onboarding',
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  notified_at  TIMESTAMPTZ,
+  UNIQUE (user_id, category_key, metro_key)
+);
+
 -- Account security. Session handles are only usable inside a signed cookie.
 CREATE TABLE IF NOT EXISTS account_sessions (
   session_id UUID PRIMARY KEY,

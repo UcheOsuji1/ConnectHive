@@ -23,7 +23,7 @@ let checks = 0;
 function check(ok, name) { assert.ok(ok, name); checks++; log(`PASS ${name}`); }
 
 const { pool } = await import('../db/index.js');
-const { getJourney, putState, putAnswer, completeHandoff } = await import('../controllers/appOnboardingController.js');
+const { getJourney, putState, putAnswer } = await import('../controllers/appOnboardingController.js');
 const { getMe } = await import('../controllers/authController.js');
 const { requireAccess } = await import('../middleware/access.js');
 
@@ -103,22 +103,17 @@ await call(getJourney, carol);
   check(r.status === 400, 'putAnswer rejects an unknown question id');
 }
 
-// ── complete-handoff ────────────────────────────────────────────────────
-{
-  const r = await call(completeHandoff, carol);
-  check(r.status === 200 && r.data.next === '/profile-setup?from=onboarding', 'complete-handoff returns the profile-setup handoff path');
-  const { rows } = await pool.query('SELECT current_screen, status FROM app_onboarding_journeys WHERE user_id = $1', [carol]);
-  check(rows[0].current_screen === 'handoff' && rows[0].status === 'active', 'complete-handoff sets current_screen=handoff but leaves status active (part 112 completes it)');
-}
-
 // ── a waitlisted account gets 403 on every route (via requireAccess) ────
 // Mounted as app.use('/api/app-onboarding', ...) after app.use('/api',
 // requireAccess) in index.js — Express strips the '/api' prefix before
 // requireAccess runs, same comment as in access.js itself.
+// complete-handoff was removed in Prompt 111 (v2 runs the full 12-screen
+// journey itself rather than handing off to /profile-setup) — see
+// prompt111-onboarding.mjs for route-building and DELETE / reset coverage.
 const dave = await seedUser('dave', { waiting: true });
 {
   const token = jwt.sign({ userId: dave }, process.env.JWT_SECRET);
-  for (const path of ['/app-onboarding', '/app-onboarding/state', '/app-onboarding/answers/L1', '/app-onboarding/complete-handoff', '/app-onboarding/prefill']) {
+  for (const path of ['/app-onboarding', '/app-onboarding/state', '/app-onboarding/answers/L1', '/app-onboarding/prefill']) {
     let status = 200, data;
     const res = { status(n) { status = n; return this; }, json(v) { data = v; return this; } };
     let nextCalled = false;

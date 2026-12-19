@@ -20,7 +20,21 @@
   display: flex;
   flex-direction: column;
   font-family: 'DM Sans', sans-serif;
+  /* Cormorant's old-style figures make "61%" read as "6I%" in the statistic
+     story and anywhere else a number appears in this flow. */
+  font-variant-numeric: lining-nums;
 }
+
+.onb-preview-banner {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  background: var(--th-chip-bg); color: var(--th-muted);
+  font-size: 12px; font-weight: 600; padding: 8px 12px; text-align: center;
+}
+.onb-preview-restart {
+  background: none; border: none; color: var(--th-gold); font: 600 12px 'DM Sans', sans-serif;
+  text-decoration: underline; cursor: pointer; padding: 0;
+}
+.onb-topbar-brand { gap: 8px; }
 
 .onb-topbar {
   display: flex;
@@ -326,6 +340,61 @@
   margin-top: 20px;
   display: flex; align-items: center; gap: 6px;
   font-size: 12px; color: var(--th-muted);
+}
+
+/* ── 04 Adaptive question ─────────────────────────────────────────────── */
+
+.onb-question-context {
+  display: flex; align-items: center; gap: 12px; align-self: flex-start;
+}
+.onb-question-context-text { display: flex; flex-direction: column; gap: 2px; }
+.onb-question-category {
+  font: 700 11px 'DM Sans', sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--th-gold); margin: 0;
+}
+.onb-question-hint { font-size: 13px; color: var(--th-muted); margin: 0; }
+
+.onb-option-rows { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 18px; }
+.onb-option-row {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 58px; padding: 0 16px; width: 100%;
+  border-radius: 16px; border: 1.5px solid var(--th-border);
+  background: var(--th-card); color: var(--th-text);
+  font: 500 16px 'DM Sans', sans-serif; text-align: left; cursor: pointer;
+}
+.onb-option-row[aria-checked="true"] {
+  border-color: var(--th-gold-fill); background: var(--th-select-bg);
+}
+.onb-option-indicator { flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.onb-option-radio {
+  width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--th-input-border);
+}
+.onb-option-row[aria-checked="true"] .onb-option-radio { border-color: var(--th-gold-fill); }
+.onb-option-radio-dot { width: 10px; height: 10px; border-radius: 50%; }
+.onb-option-radio-dot[data-on="true"] { background: var(--th-gold-fill); }
+.onb-option-check {
+  width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--th-input-border);
+  color: var(--th-on-gold-fill);
+}
+.onb-option-row[aria-checked="true"] .onb-option-check {
+  background: var(--th-gold-fill); border-color: var(--th-gold-fill);
+}
+.onb-option-label { flex: 1; }
+
+/* ── Shared: because-chip / example badge (Phases 2–3) ────────────────── */
+
+.onb-because-chip {
+  align-self: center;
+  background: var(--th-chip-bg); border-radius: 999px; padding: 6px 14px;
+  font-size: 12px; color: var(--th-muted); margin: 10px 0;
+}
+.onb-because-chip strong { font-weight: 600; color: var(--th-text); }
+
+.onb-example-badge {
+  display: inline-flex; align-items: center;
+  font: 600 11px 'DM Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--th-gold); border: 1px dashed var(--th-gold-fill); border-radius: 10px;
+  padding: 4px 9px;
 }
 
 @media (min-width: 1024px) {
