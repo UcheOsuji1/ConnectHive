@@ -5,7 +5,15 @@ import { query } from '../db/index.js';
 import { PRO_INDUSTRIES, normalizeDeepDive } from '../lib/collabVocabulary.js';
 import { MIN_AGE, ageFromDob } from '../lib/policy.js';
 import { getOpenMetros } from '../lib/siteWaitlist.js';
-import { resolveLocationMetro } from '../lib/metros.js';
+import { resolveLocationMetro, resolveMetro, metroByKey } from '../lib/metros.js';
+import { PLAN_LIMITS } from '../lib/billingPolicy.js';
+import { genderVisibleClause } from '../lib/genderPolicy.js';
+import { rankHivesForUser, presentRankedHives, loadSuggestionCandidates, filterCandidates } from '../lib/hiveRanking.js';
+import { CATEGORY_KEY_FOR_NAME } from './hivesController.js';
+import {
+  HIVE_CATEGORY_BY_PURPOSE, HIVE_CATEGORY_LABELS, hiveCategoryKeysFor, areaShortFor, areaNamesFor,
+  buildHiveDraft, toDisplayHive,
+} from '../lib/appOnboardingDiscover.js';
 import { geocode } from '../services/geocode.js';
 import { profileFinishedSql } from '../lib/profileFinished.js';
 import { computeIdentity, IDENTITY_IDS } from '../lib/appOnboardingIdentity.js';
@@ -255,5 +263,200 @@ export async function putIdentity(req, res) {
   } catch (err) {
     console.error('[appOnboarding/putIdentity]', err);
     res.status(500).json({ error: 'Failed to save your identity.' });
+  }
+}
+
+// ── Phase 6: screen 09 ──────────────────────────────────────────────────
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_SAVED_HIVES = 10;
+
+// The person's area after screen 07: the profile is the source of truth
+// (07 just wrote it); the waitlist metro is the fallback.
+async function loadUserArea(userId, profile) {
+  const onlineOnly = profile?.location === 'Online';
+  const { rows: [wait] } = await query('SELECT metro_key FROM site_waitlist WHERE user_id = $1', [userId]);
+  let metroKey = null;
+  if (!onlineOnly) metroKey = (await resolveMetro(profile?.location)) ?? wait?.metro_key ?? null;
+  const metro = metroKey ? await metroByKey(metroKey) : null;
+  const placeLabel = onlineOnly ? null : (profile?.location ?? null);
+  return {
+    onlineOnly, metroKey, placeLabel,
+    short: areaShortFor({ placeLabel, metroKey, metroName: metro?.name ?? null }),
+  };
+}
+
+function chosenInterests(profile) {
+  return (Array.isArray(profile?.interests) ? profile.interests : []).filter(i => typeof i === 'string');
+}
+
+// GET /api/app-onboarding/recommendations[?scope=widen|online]
+// Top 3, deterministic, display fields only (no score of any kind).
+export async function getRecommendations(req, res) {
+  try {
+    const userId = req.userId;
+    const journey = await loadJourneyRow(userId);
+    if (!journey) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    const { rows: [profile] } = await query('SELECT * FROM profiles WHERE user_id = $1', [userId]);
+    if (!profile || !chosenInterests(profile).length) {
+      return res.status(409).json({ error: 'Finish your details first.', code: 'profile_required' });
+    }
+    const scope = ['widen', 'online'].includes(req.query?.scope) ? req.query.scope : null;
+    const purposes = journey.purposes ?? [];
+    const categoryKeys = hiveCategoryKeysFor(purposes);
+    const [area, openMetroKeys, candidates] = await Promise.all([
+      loadUserArea(userId, profile), getOpenMetros(), loadSuggestionCandidates(userId),
+    ]);
+
+    const scopeOpts = scope === 'widen' ? { radius: 'none', areaMetroKeys: openMetroKeys }
+      : scope === 'online' || area.onlineOnly ? { onlineOnly: true }
+      : { radius: 'saved' };
+    const ranking = await rankHivesForUser(userId, { ...scopeOpts, categoryKeys, limit: null, profile, candidates });
+    const top = [...ranking.ranked]
+      .sort((a, b) => (b.total - a.total) || String(a.hive.hive_id).localeCompare(String(b.hive.hive_id)))
+      .slice(0, 3);
+    const hives = (await presentRankedHives(userId, profile, top, ranking.collabAnswers)).map(toDisplayHive);
+    const mode = hives.length >= 3 ? 'matches' : hives.length ? 'partial' : 'none';
+
+    // Fallback, always from real counts; a 0 count drops the option.
+    const fallback = {};
+    if (!scope) {
+      const widenCount = filterCandidates(candidates, profile, { radius: 'none', areaMetroKeys: openMetroKeys, categoryKeys }).length;
+      if (widenCount > 0 && !area.onlineOnly) {
+        const { rows: metros } = await query('SELECT metro_key, name FROM metros WHERE metro_key = ANY($1) ORDER BY rank NULLS LAST', [openMetroKeys]);
+        fallback.widen = { count: widenCount, areaNames: areaNamesFor(metros) };
+      }
+      const onlineCount = filterCandidates(candidates, profile, { onlineOnly: true, categoryKeys }).length;
+      if (onlineCount > 0 && !area.onlineOnly) fallback.online = { count: onlineCount };
+      const near = filterCandidates(candidates, profile, area.onlineOnly ? { onlineOnly: true } : { radius: 'saved' });
+      const counts = {};
+      for (const h of near) {
+        const k = CATEGORY_KEY_FOR_NAME[h.category_name];
+        if (k && !categoryKeys.includes(k)) counts[k] = (counts[k] ?? 0) + 1;
+      }
+      const relatedKey = Object.values(HIVE_CATEGORY_BY_PURPOSE)
+        .filter(k => counts[k] > 0)
+        .sort((a, b) => counts[b] - counts[a])[0];
+      if (relatedKey) fallback.related = { categoryKey: relatedKey, label: HIVE_CATEGORY_LABELS[relatedKey], count: counts[relatedKey] };
+      fallback.draft = journey.hive_draft ?? buildHiveDraft({
+        purposes, primaryPurpose: journey.primary_purpose, interests: chosenInterests(profile),
+        areaShort: area.short, onlineOnly: area.onlineOnly,
+      });
+      await query(
+        'UPDATE app_onboarding_journeys SET rec_count = $2, last_seen_at = NOW() WHERE user_id = $1',
+        [userId, hives.length],
+      );
+    }
+
+    res.json({
+      hives, mode, scope, fallback,
+      areaShort: area.short, onlineOnly: area.onlineOnly,
+      savedHiveIds: journey.saved_hive_ids ?? [],
+      draftSaved: journey.hive_draft != null,
+      alertOptIn: journey.alert_opt_in,
+      freeHiveLimit: PLAN_LIMITS.free.ownedHives,
+    });
+  } catch (err) {
+    console.error('[appOnboarding/getRecommendations]', err);
+    res.status(500).json({ error: 'Failed to load Hives for you.' });
+  }
+}
+
+// PUT /api/app-onboarding/saved-hives — { hiveIds }, max 10. Private: not a
+// follow and not a join request.
+export async function putSavedHives(req, res) {
+  try {
+    const userId = req.userId;
+    const ids = req.body?.hiveIds;
+    if (!Array.isArray(ids) || ids.length > MAX_SAVED_HIVES || !ids.every(id => typeof id === 'string' && UUID_RE.test(id))) {
+      return res.status(400).json({ error: `Save up to ${MAX_SAVED_HIVES} Hives.` });
+    }
+    const unique = [...new Set(ids)];
+    if (unique.length) {
+      const { rows } = await query(
+        `SELECT h.hive_id FROM hives h
+          WHERE h.hive_id = ANY($2::uuid[]) AND h.discoverable = TRUE AND h.hive_status = 'active'
+            AND NOT EXISTS (SELECT 1 FROM hive_monetization pm WHERE pm.hive_id = h.hive_id AND pm.state <> 'active')
+            AND ${genderVisibleClause('h', '$1')}`,
+        [userId, unique],
+      );
+      if (rows.length !== unique.length) return res.status(400).json({ error: 'One of those Hives isn’t available.' });
+    }
+    const { rows } = await query(
+      `UPDATE app_onboarding_journeys SET saved_hive_ids = $2::jsonb, last_seen_at = NOW()
+        WHERE user_id = $1 RETURNING saved_hive_ids`,
+      [userId, JSON.stringify(unique)],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    res.json({ savedHiveIds: rows[0].saved_hive_ids });
+  } catch (err) {
+    console.error('[appOnboarding/putSavedHives]', err);
+    res.status(500).json({ error: 'Failed to save that Hive.' });
+  }
+}
+
+// POST /api/app-onboarding/draft — saves the (possibly edited) draft.
+export async function postDraft(req, res) {
+  try {
+    const userId = req.userId;
+    const b = req.body ?? {};
+    const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : '';
+    if (!name || name.length > 60) return badRequest(res, 'name', 'Give your Hive a name (up to 60 characters).');
+    if (!Object.prototype.hasOwnProperty.call(HIVE_CATEGORY_LABELS, b.categoryKey)) return badRequest(res, 'categoryKey', 'Unknown category.');
+    const description = typeof b.description === 'string' ? b.description.trim() : '';
+    if (description.length > 300) return badRequest(res, 'description', 'Keep the description under 300 characters.');
+    const tags = Array.isArray(b.tags) ? b.tags : [];
+    if (tags.length > 3 || !tags.every(t => typeof t === 'string' && t.trim() && t.length <= 40)) {
+      return badRequest(res, 'tags', 'Up to 3 short tags.');
+    }
+    if (!['online', 'in-person', 'hybrid'].includes(b.locationType)) return badRequest(res, 'locationType', 'Unknown meeting type.');
+    const draft = { name, categoryKey: b.categoryKey, description, tags: tags.map(t => t.trim()), locationType: b.locationType };
+    const { rows } = await query(
+      `UPDATE app_onboarding_journeys SET hive_draft = $2::jsonb, last_seen_at = NOW()
+        WHERE user_id = $1 RETURNING hive_draft`,
+      [userId, JSON.stringify(draft)],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    res.json({ draft: rows[0].hive_draft });
+  } catch (err) {
+    console.error('[appOnboarding/postDraft]', err);
+    res.status(500).json({ error: 'Failed to save your draft.' });
+  }
+}
+
+// PUT /api/app-onboarding/alerts — { on }. One alert per selected category
+// for the person's metro (NULL metro = online only). In preview only the
+// journey flag changes; no alert rows are written.
+export async function putAlerts(req, res) {
+  try {
+    const userId = req.userId;
+    const on = req.body?.on;
+    if (typeof on !== 'boolean') return res.status(400).json({ error: 'Send on: true or false.' });
+    const journey = await loadJourneyRow(userId);
+    if (!journey) return res.status(404).json({ error: 'Onboarding journey not found.' });
+
+    if (!journey.is_preview) {
+      if (on) {
+        const { rows: [profile] } = await query('SELECT location, interests FROM profiles WHERE user_id = $1', [userId]);
+        const area = await loadUserArea(userId, profile ?? {});
+        const interests = chosenInterests(profile).slice(0, 5);
+        for (const categoryKey of hiveCategoryKeysFor(journey.purposes ?? [])) {
+          await query(
+            `INSERT INTO community_alerts (user_id, category_key, metro_key, online_ok, interests, source)
+             SELECT $1, $2, $3, TRUE, $4::jsonb, 'onboarding'
+              WHERE NOT EXISTS (SELECT 1 FROM community_alerts
+                                 WHERE user_id = $1 AND category_key = $2 AND metro_key IS NOT DISTINCT FROM $3)`,
+            [userId, categoryKey, area.metroKey, JSON.stringify(interests)],
+          );
+        }
+      } else {
+        await query(`DELETE FROM community_alerts WHERE user_id = $1 AND source = 'onboarding'`, [userId]);
+      }
+    }
+    await query('UPDATE app_onboarding_journeys SET alert_opt_in = $2, last_seen_at = NOW() WHERE user_id = $1', [userId, on]);
+    res.json({ alertOptIn: on });
+  } catch (err) {
+    console.error('[appOnboarding/putAlerts]', err);
+    res.status(500).json({ error: 'Failed to update your alert.' });
   }
 }

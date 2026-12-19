@@ -239,10 +239,96 @@ These override `PROMPT_111.md` wherever they differ:
   POST/PUT /identity storage, validation, no rescoring after an override,
   404 without a journey); build passes; `check:theme` 0.
 
+## Phase 6 — Hive picks, fallback, drafts, alerts, screen 09 (done)
+
+- **Ranking extraction (§6.1):** `server/src/lib/hiveRanking.js` holds
+  getSuggestions' candidate query, distance filter and scoring, moved
+  verbatim. `getSuggestions` is now: `rankHivesForUser` (top 15) → sample 3
+  → `presentRankedHives` → `withPaidOffers`. The new options
+  (`categoryKeys`, `radius: 'none'`, `areaMetroKeys`, `onlineOnly`,
+  `limit: null`) are no-ops at their defaults. No scoring function, weight or
+  sampling rule changed.
+- **Decision:** `rankHivesForUser` returns the scored entries; the display
+  rows (members loaded, rescored, reasons, collab) come from
+  `presentRankedHives`, only for the Hives actually shown, exactly as before.
+  Building full rows for all 15 would add a member query per Hive.
+- **Decision:** `hiveRanking.js` imports `CATEGORY_KEY_FOR_NAME`,
+  `resolveCollabAnswers`, `loadRolesByHive` and `buildCollabCardData` (now
+  exported, unchanged) from `hivesController.js`, which imports it back. The
+  cycle is safe because neither module uses the other's exports while it's
+  being evaluated; moving those helpers would have meant a much larger diff
+  in a 3,600-line controller.
+- **Equivalence check:** a frozen copy of the pre-extraction getSuggestions
+  lives in the check; both run with the same seeded `Math.random` on a
+  6-Hive fixture, with and without a refine query, and the JSON must match
+  byte for byte. `prompt71b.mjs` (30/30) also still passes.
+- **Recommendations (§6.2):** top 3 sorted by score with a hive_id
+  tie-break (deterministic). Response carries display fields only
+  (`toDisplayHive`); reasons go through `sanitizeReasons` (drops anything
+  mentioning a score or a percentage, max 3). `?scope=widen|online` serves
+  "Widen your area" / "Meet online" in place.
+- **Decision:** a person whose profile location is "Online" (chose online
+  only on 07) gets online Hives only, and no widen/online fallback rows.
+- **Decision:** purpose → Hive category key uses `event` for events (the
+  Hive category key), while `connection_purposes` keeps `events` (the
+  profile key), as each existing table already does.
+- **Decision:** area short names: "Long Beach" for Long Beach, "OC" for a
+  small list of Orange County cities, "LA" for the rest of the
+  `los-angeles` metro (the metros table has no short names or counties).
+  "Widen your area" names the launch metro "LA, Orange County and Long
+  Beach".
+- **Draft names (§6.4):** emoji stripped, the part after " / " dropped,
+  filler words dropped (culture, scene, lovers, trying, new, …), first two
+  words kept, title-cased with acronyms kept. "☕ Coffee culture" in LA →
+  "LA Coffee Club"; "🤖 AI / Machine Learning" in OC → "OC AI Network";
+  online-only → "Online … Circle" with "online every week". Explore with no
+  primary purpose → a Social "Club". A saved draft replaces the suggestion.
+- `CreateHivePage.jsx`: one `useEffect`, only when `?fromDraft=onboarding`
+  is present, fills name, category, description, tags and meeting type from
+  `GET /api/app-onboarding` (which now also returns `hiveDraft`,
+  `savedHiveIds`, `identity`, `planChoice`, `alertOptIn`). Nothing else in
+  Create Hive changed.
+- **Alerts (§6.5):** `server/src/lib/communityAlerts.js`.
+  `fireCommunityAlerts(hiveId)` is called after `createHive` commits and when
+  `updateHive` sets `discoverable = true`; it never awaits and never throws,
+  and a failure is logged at error level with the Hive id. Each alert is
+  claimed (`notified_at`) before its notification is sent, so two firings
+  can't both notify. Title uses short labels: "A new Travel Hive just opened
+  near you".
+- **Not wired (follow-up):** paid-Hive publish. A paid Hive becomes
+  discoverable when its `hive_monetization.state` turns `active`, which
+  happens in the billing webhook/`billingService.js` path this prompt
+  forbids changing. Such a Hive will notify alerts the next time the owner
+  saves it as discoverable, but not at the moment it publishes.
+- **Decision:** in preview, `PUT /alerts` only flips `alert_opt_in` on the
+  journey; no `community_alerts` rows are written (they're outside the
+  journey row). Off deletes all of the person's onboarding-source alerts.
+- **Decision:** the alert switch is shown in `partial` and `none` modes (on
+  by default in `none`, committed on Continue); `matches` mode doesn't show
+  it. The draft card is shown in `none` mode only; `partial` shows the
+  fallback rows under "Want more options?".
+- **Decision:** "Related communities" opens `/find-your-hive?cat=<key>` in a
+  new tab, the convention `FindHivePage` already uses. `FindYourHivePage`
+  doesn't read `?cat` today, so it opens unfiltered (follow-up). Hive names
+  open `/hive/:id` in a new tab.
+- **Fix:** desktop split screens (05, 08, 09) were capped at the 440px
+  mobile column, which would clip screen 05's 560px visual panel. They now
+  get up to 1120px on desktop.
+- Deferred per the lean run: the "Hive alerts" row in notification settings.
+- Checks: `prompt111-onboarding.mjs` 174/174 (42 new: draft names and
+  area names, reason sanitising, getSuggestions equivalence ×2, recommendation
+  modes and fields, no score fields in the JSON, fallback counts for widen /
+  online / related, determinism, rec_count, scopes, profile_required,
+  saves incl. >10 / hidden / malformed ids and "not a join request", draft
+  validation and GET round-trip, alerts on/off/no duplicates, firing for the
+  same category+metro, blocks, 24h cap, owner exclusion, online alerts,
+  fire-once, a throwing notifier, and `createHive` succeeding while the
+  alerts table is missing); `prompt71b.mjs` 30/30; build passes;
+  `check:theme` 0.
+
 ## Next
 
-Phase 6 (discovery + ranking extraction +
-fallback + drafts + community alerts), Phase 7 (membership from live
+Phase 7 (membership from live
 billing), Phase 8 (share/referral card), Phase 9 (completion + homepage
 module), Phase 10 (event registry + founder-dashboard switch and tools),
 Phase 11 (lean verification pass).

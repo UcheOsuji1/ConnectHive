@@ -402,6 +402,9 @@
 
 @media (min-width: 1024px) {
   .onb-content:not(.onb-content-desktop-split) { max-width: 560px; }
+  /* Split and multi-column screens (05, 08, 09) need the full desktop width;
+     the 440px mobile column would clip their side-by-side panels. */
+  .onb-content.onb-content-desktop-split { max-width: 1120px; padding-left: 40px; padding-right: 40px; }
 }
 
 /* ── Shared rise-in / stagger utilities (Phases 2+) ──────────────────── */
@@ -743,3 +746,96 @@
 .onb-id-name { font: 600 15px 'DM Sans', sans-serif; }
 .onb-id-phrase { font-size: 13px; color: var(--th-muted); }
 .onb-id-save { margin: 20px auto 0; display: block; }
+
+/* ── Shared switch (screens 09 and 11) ───────────────────────────────── */
+
+.onb-switch-input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.onb-switch {
+  flex: 0 0 44px; width: 44px; height: 26px; border-radius: 999px; position: relative;
+  background: var(--th-chip-bg); border: 1px solid var(--th-border); transition: background .2s ease;
+}
+.onb-switch-knob {
+  position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--th-card); box-shadow: 0 1px 2px var(--th-overlay); transition: transform .2s ease;
+}
+.onb-switch-input:checked + .onb-switch { background: var(--th-gold-fill); border-color: var(--th-gold-fill); }
+.onb-switch-input:checked + .onb-switch .onb-switch-knob { transform: translateX(18px); }
+.onb-switch-input:focus-visible + .onb-switch { outline: 2px solid var(--th-gold-fill); outline-offset: 3px; }
+
+/* ── Screen 09: Hive picks and fallback ──────────────────────────────── */
+
+.onb-disc-screen { width: 100%; display: flex; flex-direction: column; }
+.onb-disc-h1 { font-size: 34px; }
+.onb-disc-h1-none { font-size: 32px; }
+.onb-disc-line { margin: 10px auto 0; max-width: 400px; font-size: 14px; line-height: 1.5; color: var(--th-muted); text-align: center; }
+.onb-disc-error { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 24px; }
+.onb-disc-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 20px; width: 100%; }
+.onb-disc-card {
+  background: var(--th-card); border: 1px solid var(--th-border); border-radius: 18px; padding: 16px; min-width: 0;
+}
+.onb-disc-card-head { display: flex; align-items: flex-start; gap: 12px; }
+.onb-disc-logo { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex: 0 0 40px; }
+.onb-disc-logo-hex { flex: 0 0 40px; }
+.onb-disc-logo-hex path { fill: var(--th-gold-fill); }
+.onb-disc-card-title { flex: 1; min-width: 0; }
+.onb-disc-cat { margin: 0; font: 600 11px 'DM Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--th-gold); }
+.onb-disc-name {
+  display: block; margin-top: 2px; font: 700 21px/1.1 'Cormorant Garamond', serif; color: var(--th-text);
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.onb-disc-name:hover { text-decoration: underline; }
+.onb-disc-meta { margin: 4px 0 0; font-size: 12px; color: var(--th-muted); overflow-wrap: anywhere; }
+.onb-disc-save {
+  flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--th-card); border: 1.5px solid var(--th-border); color: var(--th-text);
+}
+.onb-disc-save.is-saved { background: var(--th-gold-fill); border-color: var(--th-gold-fill); color: var(--th-on-gold-fill); }
+.onb-disc-save:disabled { opacity: .5; cursor: not-allowed; }
+.onb-disc-reasons { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.onb-disc-reasons li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.4; color: var(--th-text); }
+.onb-disc-check { color: var(--th-gold); display: flex; padding-top: 3px; }
+.onb-disc-roles { margin: 10px 0 0; font-size: 13px; color: var(--th-muted); }
+.onb-disc-more { align-self: center; margin-top: 14px; text-decoration: none; }
+.onb-disc-more-options { margin-top: 20px; }
+.onb-disc-section-title { margin: 0 0 10px; font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-disc-rows { display: flex; flex-direction: column; gap: 10px; }
+.onb-disc-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; text-align: left; cursor: pointer;
+  background: var(--th-card); border: 1px solid var(--th-border); border-radius: 16px; color: var(--th-text);
+  text-decoration: none; font: inherit; box-sizing: border-box;
+}
+.onb-disc-row-icon {
+  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--th-chip-bg); color: var(--th-gold);
+}
+.onb-disc-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.onb-disc-row-title { font: 600 15px 'DM Sans', sans-serif; }
+.onb-disc-row-sub { font-size: 13px; color: var(--th-muted); overflow-wrap: anywhere; }
+.onb-disc-row-chev { color: var(--th-muted); display: flex; }
+.onb-disc-fallback { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.onb-disc-scoped-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.onb-disc-draft {
+  border: 1.5px dashed var(--th-gold-fill); background: var(--th-select-bg); border-radius: 18px; padding: 16px;
+}
+.onb-disc-draft-eyebrow { text-align: left; margin: 0; font-size: 11px; }
+.onb-disc-draft-name-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.onb-disc-draft-name { margin: 0; font: 700 22px/1.15 'Cormorant Garamond', serif; color: var(--th-text); overflow-wrap: anywhere; }
+.onb-disc-pencil {
+  flex: 0 0 44px; width: 44px; height: 44px; border: none; background: none; cursor: pointer;
+  color: var(--th-muted); display: flex; align-items: center; justify-content: center;
+}
+.onb-disc-draft-input { margin-top: 6px; }
+.onb-disc-draft-desc { margin: 6px 0 0; font-size: 13px; color: var(--th-muted); line-height: 1.45; }
+.onb-disc-draft-actions { display: flex; gap: 10px; margin-top: 14px; }
+.onb-disc-draft-btn { flex: 1; height: 46px; min-height: 46px; font-size: 15px; }
+.onb-disc-draft-note { margin: 10px 0 0; font-size: 12px; color: var(--th-muted); }
+.onb-disc-alert { display: flex; align-items: center; gap: 12px; margin-top: 18px; cursor: pointer; min-height: 44px; position: relative; }
+.onb-disc-alert-text { font-size: 14px; color: var(--th-text); }
+
+@media (min-width: 1024px) {
+  .onb-disc-content { max-width: 1080px; }
+  .onb-disc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .onb-disc-fallback { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .onb-disc-more-options .onb-disc-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

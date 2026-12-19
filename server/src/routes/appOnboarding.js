@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { getJourney, putState, putAnswer, getPrefill, resetJourney } from '../controllers/appOnboardingController.js';
-import { getEssentials, postEssentials, postIdentity, putIdentity } from '../controllers/appOnboardingStepsController.js';
+import {
+  getEssentials, postEssentials, postIdentity, putIdentity,
+  getRecommendations, putSavedHives, postDraft, putAlerts,
+} from '../controllers/appOnboardingStepsController.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -16,5 +19,9 @@ router.get('/essentials',         getEssentials);
 router.post('/essentials',        postEssentials);
 router.post('/identity',          postIdentity);
 router.put('/identity',           putIdentity);
+router.get('/recommendations',    getRecommendations);
+router.put('/saved-hives',        putSavedHives);
+router.post('/draft',             postDraft);
+router.put('/alerts',             putAlerts);
 
 export default router;

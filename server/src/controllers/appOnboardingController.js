@@ -44,7 +44,8 @@ export async function getJourney(req, res) {
     const inserted = await query(
       `INSERT INTO app_onboarding_journeys (user_id, is_preview) VALUES ($1, $2)
        ON CONFLICT (user_id) DO NOTHING
-       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown`,
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown,
+                 identity_primary, identity_secondary, saved_hive_ids, hive_draft, plan_choice, alert_opt_in`,
       [userId, wantsPreview],
     );
 
@@ -55,7 +56,8 @@ export async function getJourney(req, res) {
         `UPDATE app_onboarding_journeys SET last_seen_at = NOW(),
                 is_preview = is_preview OR $2::boolean
          WHERE user_id = $1
-         RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown`,
+         RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown,
+                 identity_primary, identity_secondary, saved_hive_ids, hive_draft, plan_choice, alert_opt_in`,
         [userId, wantsPreview],
       );
       row = existing.rows[0];
@@ -73,6 +75,11 @@ export async function getJourney(req, res) {
       primaryPurpose: row.primary_purpose,
       isPreview: row.is_preview,
       storiesShown: row.stories_shown,
+      identity: row.identity_primary ? { primary: row.identity_primary, secondary: row.identity_secondary } : null,
+      savedHiveIds: row.saved_hive_ids ?? [],
+      hiveDraft: row.hive_draft ?? null,
+      planChoice: row.plan_choice ?? null,
+      alertOptIn: row.alert_opt_in ?? false,
       responses: await loadResponses(userId),
       resumed,
     });

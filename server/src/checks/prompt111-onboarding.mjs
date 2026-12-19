@@ -446,4 +446,285 @@ async function finishProfile(userId) {
   check(noJourney.status === 404, 'PUT /identity with no journey -> 404');
 }
 
+// ── Phase 6: ranking extraction, recommendations, saves, drafts, alerts ──
+{
+  const hc = await import('../controllers/hivesController.js');
+  const { getRecommendations, putSavedHives, postDraft, putAlerts } = await import('../controllers/appOnboardingStepsController.js');
+  const { buildHiveDraft, draftInterestWord, areaShortFor, sanitizeReasons } = await import('../lib/appOnboardingDiscover.js');
+  const { notifyCommunityAlerts, fireCommunityAlerts } = await import('../lib/communityAlerts.js');
+  const { query } = await import('../db/index.js');
+  const { scorePurpose, aggregatePeopleFit, blendScores, buildReasons } = await import('../lib/compatibility.js');
+  const { readRefineFilters, matchesRefine } = await import('../lib/discoveryFilters.js');
+  const { excludeSystemClause } = await import('../lib/systemUser.js');
+  const { haversineMiles, formatDistance } = await import('../lib/distance.js');
+  const { openRolesClause } = await import('../lib/collab.js');
+  const { fits, genderVisibleClause } = await import('../lib/genderPolicy.js');
+  const { blockedIdsFor } = await import('../lib/blocks.js');
+  const { getPairScore } = await import('../lib/pairScoreCache.js');
+  const { withPaidOffers } = await import('../lib/paidOffers.js');
+
+  // Frozen copy of getSuggestions as it was before the §6.1 extraction
+  // (commit 60ab712), so the shared ranking can be compared against it.
+  async function legacyGetSuggestions(userId, body, reqQuery) {
+    const { rows: [profile] } = await query('SELECT * FROM profiles WHERE user_id = $1', [userId]);
+    if (!profile) return { hives: [] };
+    const { rows: candidates } = await query(
+      `SELECT h.*, c.category_name,
+              COUNT(hm.user_id) FILTER (WHERE hm.membership_status = 'active' AND ${excludeSystemClause('hm')})::int AS member_count
+       FROM hives h
+       LEFT JOIN categories   c  ON c.category_id = h.category_id
+       LEFT JOIN hive_members hm ON hm.hive_id    = h.hive_id
+       WHERE h.discoverable = TRUE AND NOT EXISTS(SELECT 1 FROM hive_monetization pm WHERE pm.hive_id=h.hive_id AND pm.state<>'active') AND h.hive_status = 'active'
+         AND ${openRolesClause('h')}
+         AND ${genderVisibleClause('h', '$1')}
+         AND NOT EXISTS (
+           SELECT 1 FROM hive_members
+           WHERE hive_id = h.hive_id AND user_id = $1 AND membership_status = 'active'
+         )
+       GROUP BY h.hive_id, c.category_id, c.category_name
+       HAVING (h.max_members IS NULL OR
+               COUNT(hm.user_id) FILTER (WHERE hm.membership_status = 'active' AND ${excludeSystemClause('hm')}) < h.max_members)`,
+      [userId],
+    );
+    const origin = profile.latitude != null && profile.longitude != null ? { lat: profile.latitude, lng: profile.longitude } : null;
+    const maxMiles = profile.max_distance_miles ?? null;
+    const withDistance = candidates.map(hive => {
+      const inRange = hive.location_type !== 'online' && hive.latitude != null && hive.longitude != null && origin;
+      const rawMiles = inRange ? haversineMiles(origin.lat, origin.lng, hive.latitude, hive.longitude) : null;
+      return { ...hive, _raw_miles: rawMiles, distance_miles: formatDistance(rawMiles) };
+    });
+    const distanceFiltered = (!origin || maxMiles == null) ? withDistance
+      : withDistance.filter(hive => hive.location_type === 'online' || (hive._raw_miles != null && hive._raw_miles <= maxMiles));
+    const projectAnswers = hc.resolveCollabAnswers('project', profile, body);
+    const professionalAnswers = hc.resolveCollabAnswers('professional', profile, body);
+    const rolesByHive = await hc.loadRolesByHive(distanceFiltered.map(h => h.hive_id));
+    const filters = await readRefineFilters(reqQuery);
+    const scored = distanceFiltered.filter(hive => matchesRefine(hive, filters))
+      .map(hive => {
+        const hiveCategoryKey = hc.CATEGORY_KEY_FOR_NAME[hive.category_name] ?? null;
+        const hiveRoles = rolesByHive[hive.hive_id] ?? [];
+        const openRoles = hiveRoles.filter(r => r.status === 'open' && r.filled < r.slots);
+        const collabAnswers = hiveCategoryKey === 'project' ? projectAnswers : hiveCategoryKey === 'professional' ? professionalAnswers : null;
+        const { factors, total, details } = scorePurpose(profile, hive, null, { answers: collabAnswers?.answers, seekerSkills: collabAnswers?.seekerSkills, openRoles });
+        return { hive, factors, total, details, hiveCategoryKey, hiveRoles };
+      })
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 15);
+    const pool2 = [...scored];
+    const picks = [];
+    while (picks.length < 3 && pool2.length) picks.push(pool2.splice(Math.floor(Math.random() * pool2.length), 1)[0]);
+    const blockedIds = await blockedIdsFor(userId);
+    const results = [];
+    for (const { hive, hiveCategoryKey, hiveRoles } of picks) {
+      const { rows: memberProfiles } = await query(
+        `SELECT p.* FROM hive_members hm
+         JOIN profiles p ON p.user_id = hm.user_id
+         JOIN users u ON u.user_id = hm.user_id AND u.account_status = 'active'
+         WHERE hm.hive_id = $1 AND hm.membership_status = 'active' AND hm.user_id != $2
+           AND hm.user_id != ALL($3) AND NOT u.is_system`,
+        [hive.hive_id, userId, blockedIds],
+      );
+      const openRoles = hiveRoles.filter(r => r.status === 'open' && r.filled < r.slots);
+      const collabAnswers = hiveCategoryKey === 'project' ? projectAnswers : hiveCategoryKey === 'professional' ? professionalAnswers : null;
+      const { factors, total, details } = scorePurpose(profile, hive, null, { answers: collabAnswers?.answers, seekerSkills: collabAnswers?.seekerSkills, openRoles, memberProfiles });
+      const pairResults = [];
+      for (const mp of memberProfiles) {
+        const { total: t } = await getPairScore(profile, mp);
+        pairResults.push({ user_id: mp.user_id, full_name: mp.full_name, pair_score: t });
+      }
+      pairResults.sort((a, b) => b.pair_score - a.pair_score);
+      const peopleFit = aggregatePeopleFit(pairResults.map(p => p.pair_score));
+      const matchScore = blendScores(total, peopleFit);
+      const reasons = buildReasons(factors, peopleFit, pairResults, details);
+      const collab = hc.buildCollabCardData(hiveCategoryKey, hive, hiveRoles, details);
+      results.push({
+        hive_id: hive.hive_id, hive_name: hive.hive_name, hive_code: hive.hive_code, category_name: hive.category_name,
+        description: hive.description, banner_url: hive.banner_url, logo_url: hive.logo_url, tags: hive.tags,
+        member_count: Number(hive.member_count), location: hive.location, location_type: hive.location_type,
+        distance_miles: hive.distance_miles, match_score: matchScore, reasons, ...(collab ? { collab } : {}),
+        is_seed: hive.is_seed, gender_policy: hive.gender_policy, viewer_fits: fits(hive.gender_policy, profile.gender),
+      });
+    }
+    return { hives: await withPaidOffers(results) };
+  }
+
+  // Draft name helper
+  check(draftInterestWord('☕ Coffee culture') === 'Coffee' && draftInterestWord('🤖 AI / Machine Learning') === 'AI'
+    && draftInterestWord('🎲 Board Games') === 'Board Games' && draftInterestWord('🎤 Hip-Hop / Rap') === 'Hip-Hop',
+    'draftInterestWord trims emoji, filler words and the part after " / "');
+  const d1 = buildHiveDraft({ purposes: ['friends'], primaryPurpose: 'friends', interests: ['☕ Coffee culture', '🎲 Board Games'], areaShort: 'LA' });
+  check(d1.name === 'LA Coffee Club' && d1.categoryKey === 'social' && d1.locationType === 'in-person',
+    'draft: friends + Coffee culture in LA -> "LA Coffee Club"');
+  check(d1.description === 'Social Groups · Coffee culture, Board Games · weekly meetups around LA' && d1.tags.length === 2,
+    'draft description: category · tags · weekly meetups around area');
+  check(buildHiveDraft({ purposes: ['career'], interests: ['🤖 AI / Machine Learning'], areaShort: 'OC' }).name === 'OC AI Network',
+    'draft: career + AI in OC -> "OC AI Network"');
+  check(buildHiveDraft({ purposes: ['travel', 'events'], primaryPurpose: 'events', interests: ['🎤 Hip-Hop / Rap'], areaShort: 'Long Beach' }).name === 'Long Beach Hip-Hop Crew',
+    'draft: events primary + Hip-Hop in Long Beach -> "Long Beach Hip-Hop Crew"');
+  const d4 = buildHiveDraft({ purposes: ['passions'], interests: ['🎲 Board Games', '🧘 Yoga', '🎨 Painting', '📚 Books'], onlineOnly: true });
+  check(d4.name === 'Online Board Games Circle' && d4.description.endsWith('online every week') && d4.tags.length === 3 && d4.locationType === 'online',
+    'draft: online-only -> "Online … Circle", "online every week", max 3 tags');
+  check(buildHiveDraft({ purposes: ['explore'], interests: ['🍣 Sushi'], areaShort: 'LA' }).name === 'LA Sushi Club', 'draft: explore falls back to a Social Club');
+  check(areaShortFor({ placeLabel: 'Irvine, CA', metroKey: 'los-angeles' }) === 'OC'
+    && areaShortFor({ placeLabel: 'Long Beach', metroKey: 'los-angeles' }) === 'Long Beach'
+    && areaShortFor({ placeLabel: 'Santa Monica, CA', metroKey: 'los-angeles' }) === 'LA',
+    'areaShort: OC cities -> OC, Long Beach, otherwise LA');
+  check(sanitizeReasons(['Strong interest overlap with this Hive', 'Match score 82', '91% fit', 'Schedule compatibility', 'Great location fit']).join('|')
+    === 'Strong interest overlap with this Hive|Schedule compatibility|Great location fit', 'reasons: score-like lines dropped, max 3');
+
+  // Fixture: one owner, Hives around Santa Monica, one in Miami, one online.
+  await pool.query('ALTER TABLE hives DISABLE TRIGGER billing_hive_creation_limit');
+  const owner = await seedUser('howner');
+  await pool.query(`INSERT INTO profiles (user_id, full_name, age) VALUES ($1, 'Hive Owner', 30)`, [owner]);
+  const catId = async name => (await pool.query('SELECT category_id FROM categories WHERE category_name = $1', [name])).rows[0].category_id;
+  const mkHive = async (name, cat, type, { lat = null, lng = null, metro = null, discoverable = true, tags = [] } = {}) => {
+    const { rows: [h] } = await pool.query(
+      `INSERT INTO hives (creator_user_id, category_id, hive_name, location, location_type, metro_key, latitude, longitude, discoverable, tags, max_members, cadence)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, 20, 'Weekly') RETURNING hive_id`,
+      [owner, await catId(cat), name, type === 'online' ? 'Online' : 'Santa Monica, CA', type, metro, lat, lng, discoverable, JSON.stringify(tags)],
+    );
+    return h.hive_id;
+  };
+  const hikers = await mkHive('Sunday Hikers', 'Social Groups', 'in-person', { lat: 34.02, lng: -118.49, metro: 'los-angeles', tags: ['Hiking'] });
+  const film = await mkHive('Film Club Online', 'Social Groups', 'online', { tags: ['Film'] });
+  const product = await mkHive('Product People', 'Professional Networking', 'in-person', { lat: 34.01, lng: -118.48, metro: 'los-angeles' });
+  const trips = await mkHive('Weekend Trips', 'Travel Buddies', 'in-person', { lat: 34.03, lng: -118.47, metro: 'los-angeles' });
+  const pasadena = await mkHive('Pasadena Socials', 'Social Groups', 'in-person', { lat: 34.15, lng: -118.14, metro: 'los-angeles' });
+  const miami = await mkHive('Miami Socials', 'Social Groups', 'in-person', { lat: 25.79, lng: -80.13, metro: 'miami' });
+  const hidden = await mkHive('Hidden Hive', 'Social Groups', 'in-person', { lat: 34.02, lng: -118.49, metro: 'los-angeles', discoverable: false });
+
+  const vera = await seedUser('vera');
+  await pool.query(
+    `INSERT INTO profiles (user_id, full_name, age, location, latitude, longitude, max_distance_miles, interests, connection_purposes)
+     VALUES ($1, 'Vera', 28, 'Santa Monica, CA', 34.0195, -118.4912, 10, '["🥾 Hiking","☕ Coffee culture","🎬 Film"]'::jsonb, '["social"]'::jsonb)`,
+    [vera],
+  );
+
+  // §6.1 equivalence: same Hive set, same fields, same sample.
+  const realRandom = Math.random;
+  for (const q of [{}, { location: 'Santa Monica, CA' }]) {
+    const seq = [0.9, 0.1, 0.5];
+    let i = 0; Math.random = () => seq[i++ % seq.length];
+    const fresh = await call(hc.getSuggestions, vera, {}, {}, q);
+    i = 0;
+    const legacy = await legacyGetSuggestions(vera, {}, q);
+    Math.random = realRandom;
+    check(fresh.status === 200 && fresh.data.hives.length > 0 && JSON.stringify(fresh.data) === JSON.stringify(legacy),
+      `rankHivesForUser: getSuggestions output identical to the pre-extraction code (query ${JSON.stringify(q)})`);
+  }
+
+  // Recommendations: friends -> social Hives within 10 miles + online.
+  await call(getJourney, vera);
+  await call(putState, vera, { purposes: ['friends'] });
+  const rec = await call(getRecommendations, vera);
+  const ids = rec.data.hives.map(h => h.id);
+  check(rec.status === 200 && rec.data.mode === 'partial' && ids.length === 2 && ids.includes(hikers) && ids.includes(film),
+    'recommendations: saved radius + category -> 2 Hives, mode partial (Pasadena out of radius, Miami out of area)');
+  const recJson = JSON.stringify(rec.data);
+  check(!/match_score|purpose_score|people_score|"score"/.test(recJson), 'recommendations JSON carries no score fields');
+  check(rec.data.hives.every(h => Array.isArray(h.reasons) && h.reasons.length <= 3 && 'viewer_fits' in h && 'member_count' in h),
+    'recommendation cards carry display fields and at most 3 reasons');
+  check(rec.data.fallback.widen?.count === 2 && rec.data.fallback.widen.areaNames === 'LA, Orange County and Long Beach',
+    'fallback.widen counts in-person social Hives across open metros, ignoring the radius');
+  check(rec.data.fallback.online?.count === 1, 'fallback.online counts online Hives in the category');
+  check(rec.data.fallback.related?.categoryKey === 'professional' && rec.data.fallback.related.count === 1,
+    'fallback.related: the other nearby category with the most Hives (ties in canonical order)');
+  check(rec.data.fallback.draft?.name === 'LA Hiking Club' && rec.data.freeHiveLimit === 1, 'fallback.draft generated; free Hive limit from PLAN_LIMITS');
+  const rec2 = await call(getRecommendations, vera);
+  check(JSON.stringify(rec2.data.hives.map(h => h.id)) === JSON.stringify(ids), 'recommendations are deterministic (no sampling)');
+  const { rows: [vj] } = await pool.query('SELECT rec_count FROM app_onboarding_journeys WHERE user_id = $1', [vera]);
+  check(vj.rec_count === 2, 'rec_count stored on the journey');
+  const widened = await call(getRecommendations, vera, {}, {}, { scope: 'widen' });
+  check(widened.data.hives.map(h => h.id).sort().join() === [hikers, pasadena].sort().join(), 'scope=widen: radius ignored, open metros only, no online');
+  const onlineScope = await call(getRecommendations, vera, {}, {}, { scope: 'online' });
+  check(onlineScope.data.hives.length === 1 && onlineScope.data.hives[0].id === film, 'scope=online: online Hives only');
+
+  const walt = await seedUser('walt');
+  await pool.query(`INSERT INTO profiles (user_id, full_name, age, location, latitude, longitude, max_distance_miles, interests)
+                    VALUES ($1, 'Walt', 30, 'Santa Monica, CA', 34.0195, -118.4912, 10, '["🎲 Board Games"]'::jsonb)`, [walt]);
+  await call(getJourney, walt);
+  await call(putState, walt, { purposes: ['passions'] });
+  const none = await call(getRecommendations, walt);
+  check(none.data.mode === 'none' && none.data.hives.length === 0 && !none.data.fallback.widen && !none.data.fallback.online,
+    'mode none: zero-count fallback options are omitted');
+  check(none.data.fallback.related?.count >= 1 && none.data.fallback.draft?.name === 'LA Board Games Circle', 'mode none still offers related + draft');
+  const xena = await seedUser('xena');
+  await call(getJourney, xena);
+  check((await call(getRecommendations, xena)).status === 409, 'recommendations need a profile with interests (409)');
+
+  // §6.3 saves
+  const sv = await call(putSavedHives, vera, { hiveIds: [hikers, film] });
+  const { rows: [vs] } = await pool.query('SELECT saved_hive_ids FROM app_onboarding_journeys WHERE user_id = $1', [vera]);
+  check(sv.status === 200 && vs.saved_hive_ids.length === 2, 'saved-hives stores the ids on the journey');
+  const tooMany = await call(putSavedHives, vera, { hiveIds: Array.from({ length: 11 }, () => hikers) });
+  const hiddenSave = await call(putSavedHives, vera, { hiveIds: [hidden] });
+  const badId = await call(putSavedHives, vera, { hiveIds: ['not-a-uuid'] });
+  check(tooMany.status === 400 && hiddenSave.status === 400 && badId.status === 400,
+    'saved-hives rejects >10, non-discoverable Hives and malformed ids');
+  const { rows: noJoin } = await pool.query(`SELECT 1 FROM join_requests WHERE user_id = $1`, [vera]);
+  check(noJoin.length === 0, 'saving is not a join request');
+
+  // §6.4 drafts
+  const dOk = await call(postDraft, vera, { name: 'Santa Monica Hikers', categoryKey: 'social', description: 'Weekend hikes', tags: ['Hiking'], locationType: 'in-person' });
+  const dLong = await call(postDraft, vera, { name: 'x'.repeat(61), categoryKey: 'social', tags: [], locationType: 'in-person' });
+  const dCat = await call(postDraft, vera, { name: 'Fine', categoryKey: 'nope', tags: [], locationType: 'in-person' });
+  const { rows: [vd] } = await pool.query('SELECT hive_draft FROM app_onboarding_journeys WHERE user_id = $1', [vera]);
+  check(dOk.status === 200 && vd.hive_draft.name === 'Santa Monica Hikers' && dLong.status === 400 && dCat.status === 400,
+    'draft saved to hive_draft; long names and unknown categories rejected');
+  const gj = await call(getJourney, vera);
+  check(gj.data.hiveDraft?.name === 'Santa Monica Hikers', 'GET /api/app-onboarding returns hiveDraft for the Create Hive prefill');
+  check((await call(getRecommendations, vera)).data.fallback.draft.name === 'Santa Monica Hikers', 'a saved draft replaces the suggested one');
+
+  // §6.5 alerts
+  const alertRows = async uid => (await pool.query('SELECT category_key, metro_key, online_ok FROM community_alerts WHERE user_id = $1', [uid])).rows;
+  const al = await call(putAlerts, vera, { on: true });
+  const va = await alertRows(vera);
+  check(al.status === 200 && va.length === 1 && va[0].category_key === 'social' && va[0].metro_key === 'los-angeles',
+    'alerts on: one alert per category for the person\'s metro');
+  await call(putAlerts, vera, { on: true });
+  check((await alertRows(vera)).length === 1, 'alerts on twice does not duplicate');
+  await call(putAlerts, vera, { on: false });
+  const { rows: [voff] } = await pool.query('SELECT alert_opt_in FROM app_onboarding_journeys WHERE user_id = $1', [vera]);
+  check((await alertRows(vera)).length === 0 && voff.alert_opt_in === false, 'alerts off deletes them and clears alert_opt_in');
+
+  // Recipients
+  const mkAlert = async (uid, cat, metro, onlineOk = true) => pool.query(
+    'INSERT INTO community_alerts (user_id, category_key, metro_key, online_ok) VALUES ($1, $2, $3, $4)', [uid, cat, metro, onlineOk]);
+  const amy = await seedUser('amy'), bo = await seedUser('bo'), cy = await seedUser('cy'), di = await seedUser('di'), ed = await seedUser('ed');
+  await mkAlert(amy, 'social', 'los-angeles');
+  await mkAlert(bo, 'social', 'los-angeles');
+  await pool.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [bo, owner]);
+  await mkAlert(cy, 'social', 'los-angeles');
+  await pool.query(`INSERT INTO community_alerts (user_id, category_key, metro_key, notified_at) VALUES ($1, 'travel', 'los-angeles', NOW() - INTERVAL '2 hours')`, [cy]);
+  await mkAlert(di, 'travel', 'los-angeles');
+  await mkAlert(ed, 'social', null);
+  await mkAlert(owner, 'social', 'los-angeles');
+  const fresh1 = await mkHive('Brand New Social', 'Social Groups', 'in-person', { lat: 34.02, lng: -118.49, metro: 'los-angeles' });
+  const sent1 = await notifyCommunityAlerts(fresh1);
+  const notes = async uid => (await pool.query(`SELECT title, body, link FROM notifications WHERE user_id = $1 AND type = 'community_alert'`, [uid])).rows;
+  const amyNotes = await notes(amy);
+  check(sent1 === 1 && amyNotes.length === 1 && amyNotes[0].link === `/hive/${fresh1}` && amyNotes[0].body === 'Brand New Social'
+    && amyNotes[0].title === 'A new Social Hive just opened near you',
+    'alert fires for the same category and metro, with the Hive name and link');
+  check((await notes(bo)).length === 0, 'alerts respect blocks with the Hive owner');
+  check((await notes(cy)).length === 0, 'alerts respect the 24h cap per person');
+  check((await notes(owner)).length === 0 && (await notes(di)).length === 0 && (await notes(ed)).length === 0,
+    'owner excluded; other categories and online-only alerts skip an in-person Hive');
+  check(await notifyCommunityAlerts(fresh1) === 0 && (await notes(amy)).length === 1, 'an alert fires once (re-running notifies nobody)');
+  const fresh2 = await mkHive('Online Socials', 'Social Groups', 'online');
+  await notifyCommunityAlerts(fresh2);
+  check((await notes(ed)).length === 1 && (await notes(amy)).length === 1, 'online Hive notifies online_ok alerts; amy is inside her 24h cap');
+
+  // Never breaks the caller.
+  let threwSync = false;
+  try { fireCommunityAlerts(fresh2, () => { throw new Error('boom (expected in this check)'); }); } catch { threwSync = true; }
+  fireCommunityAlerts(fresh2, async () => { throw new Error('async boom (expected in this check)'); });
+  check(!threwSync, 'fireCommunityAlerts swallows a throwing notifier (logged, never thrown)');
+  await pool.query('ALTER TABLE community_alerts RENAME TO community_alerts_moved');
+  const created = await call(hc.createHive, owner, { name: 'Alerts Broken Hive', location: 'Santa Monica, CA', meetingType: 'in-person', metroKey: 'los-angeles', category: 'social', cadence: 'Weekly', maxMembers: 10 });
+  await new Promise(r => setTimeout(r, 300));
+  await pool.query('ALTER TABLE community_alerts_moved RENAME TO community_alerts');
+  check(created.status === 201, 'createHive still succeeds when the alert step fails');
+}
+
 console.log(`\n${checks} checks passed.`);

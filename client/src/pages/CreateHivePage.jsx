@@ -366,6 +366,25 @@ export default function CreateHivePage() {
   const [metroKey,    setMetroKey]    = useState(prefillMetroKey || null);
   const [cadence,     setCadence]     = useState(prefillCadence || '');
 
+  // Onboarding v2 (Prompt 111 §6.4): "Edit draft" on screen 09 lands here
+  // with ?fromDraft=onboarding. Only then, fill the fields the draft has;
+  // every creation rule (identity/email checks, plan limits) is unchanged.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('fromDraft') !== 'onboarding') return;
+    let alive = true;
+    api.get('/api/app-onboarding').then(d => {
+      const draft = d?.hiveDraft;
+      if (!alive || !draft) return;
+      if (draft.name) setHiveName(draft.name);
+      if (draft.categoryKey && CATEGORY_META[draft.categoryKey]) setSelectedCat(draft.categoryKey);
+      if (draft.description) setDescription(draft.description);
+      if (Array.isArray(draft.tags)) setTags(draft.tags);
+      if (draft.locationType) setMeetType({ online: 'Online', hybrid: 'Hybrid', 'in-person': 'In-person' }[draft.locationType] ?? '');
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ── Section 5 ──────────────────────────────────────────────────
   const [hiveValues,  setHiveValues]  = useState([]);
   const [pinnedGoal,  setPinnedGoal]  = useState('');
