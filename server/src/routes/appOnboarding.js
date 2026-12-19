@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getJourney, putState, putAnswer, getPrefill, resetJourney } from '../controllers/appOnboardingController.js';
+import { getEssentials, postEssentials } from '../controllers/appOnboardingStepsController.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -11,5 +12,7 @@ router.delete('/',                resetJourney);
 router.put('/state',              putState);
 router.put('/answers/:questionId', putAnswer);
 router.get('/prefill',            getPrefill);
+router.get('/essentials',         getEssentials);
+router.post('/essentials',        postEssentials);
 
 export default router;

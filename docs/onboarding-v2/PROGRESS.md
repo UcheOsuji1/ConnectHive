@@ -166,9 +166,51 @@ These override `PROMPT_111.md` wherever they differ:
   every other screen.
 - Checks: build passes; `check:theme` 0. Visual review is in Phase 11.
 
+## Phase 4 — essentials + profile write, screen 07 (done)
+
+- `GET/POST /api/app-onboarding/essentials` in the new
+  `server/src/controllers/appOnboardingStepsController.js` (all Phase 4+
+  endpoints live there). Helpers in `server/src/lib/appOnboardingEssentials.js`
+  (suggestions, taxonomy set, purpose/meet-pref mappings, interest merge).
+- `server/src/lib/interestTaxonomy.js`: a server mirror of
+  `client/src/data/interestTaxonomy.js` (same pattern as
+  `collabVocabulary.js`); the check asserts the two stay identical.
+- Profile write touches only full_name, age, location, latitude/longitude,
+  interests, connection_purposes, social_preferences, deep_dive_answers,
+  updated_at. Photo, bio, skills, links etc. are never in the statement.
+- Place validation reuses `resolveLocationMetro` (rejects a metro key that
+  doesn't match the text) plus `getOpenMetros()`.
+- **Decision:** preview writes nothing whenever the journey is `is_preview`
+  (not only when the profile was already finished at journey start; that
+  state isn't stored and preview is tester-only anyway).
+- **Decision:** `GET /essentials` also returns `selectedInterests` (the
+  person's existing taxonomy interests, max 5) so a re-run starts with them
+  picked; otherwise the merge rule would silently drop existing interests
+  that happen to be in the suggestion set. It also returns `industry`
+  (existing Deep Dive industry) and `openMetroKeys` so the area picker can
+  flag an out-of-area place before submitting.
+- **Decision:** an existing `deep_dive_answers.professional` keeps every
+  other answer and only gets `industries` replaced; with none, the object is
+  built through `normalizeDeepDive('professional', …)` so it has the exact
+  Deep Dive shape.
+- **Decision:** `needs_birthday` is built as specified (409, inline
+  `BirthdayInput`, POST `/api/auth/consent`, retry) but is effectively
+  unreachable: `requireConsent` already blocks every `/api` call from an
+  account with no birth date.
+- Prompt 109's "Who matches you" cache isn't on this branch, so there's
+  nothing to invalidate.
+- New shared `components/onboarding/icons.jsx` (check, pin, chevron,
+  bookmark, share, pencil) for screens 07–12.
+- Checks: `prompt111-onboarding.mjs` 118/118 (34 new: taxonomy mirror,
+  suggestions, validation of every field, merge keeps photo/bio/skills/
+  links, age from DOB, geocode via cache, interest merge, purpose and
+  meet-pref mapping, industry in Deep Dive with other answers kept, waitlist
+  meet_pref, online-only, explore → six keys, needs_birthday, preview writes
+  nothing); build passes; `check:theme` 0.
+
 ## Next
 
-Phase 4 (essentials + profile write), Phase 5
+Phase 5
 (identity/Universe reveal), Phase 6 (discovery + ranking extraction +
 fallback + drafts + community alerts), Phase 7 (membership from live
 billing), Phase 8 (share/referral card), Phase 9 (completion + homepage

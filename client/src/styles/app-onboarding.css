@@ -603,3 +603,82 @@
 .onb-demo-plan-btns { margin-top: auto; display: flex; gap: 10px; }
 .onb-demo-caption { margin: 14px 0 0; min-height: 42px; font-size: 14px; line-height: 1.5; color: var(--th-muted); text-align: center; }
 .onb-demo-note { margin: 4px 0 0; font-size: 12px; color: var(--th-muted); text-align: center; }
+
+/* ── Shared form bits (screens 07+) ──────────────────────────────────── */
+
+.onb-text-link {
+  background: none; border: none; padding: 4px 2px; cursor: pointer;
+  font: 600 13px 'DM Sans', sans-serif; color: var(--th-gold);
+}
+.onb-text-link:hover { text-decoration: underline; }
+.onb-inline-link { padding: 0; font-size: 12px; }
+.onb-secondary-btn {
+  min-height: 46px; padding: 0 20px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--th-border); background: var(--th-card); color: var(--th-text);
+  font: 600 15px 'DM Sans', sans-serif;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.onb-secondary-btn:disabled { color: var(--th-muted); cursor: not-allowed; }
+.onb-field { width: 100%; margin-top: 20px; }
+.onb-field-label { display: block; margin: 0 0 8px; font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-field-label-soft { font-weight: 400; color: var(--th-muted); }
+.onb-field-error { margin: 8px 0 0; font-size: 13px; color: var(--th-danger); }
+.onb-input {
+  width: 100%; height: 48px; box-sizing: border-box; padding: 0 14px;
+  border-radius: 12px; border: 1.5px solid var(--th-input-border);
+  background: var(--th-card); color: var(--th-text); font: 400 16px 'DM Sans', sans-serif;
+}
+.onb-input:focus-visible, .onb-select:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 3px; }
+.onb-select { appearance: auto; }
+.onb-sr-live {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.onb-pill-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.onb-pill[aria-disabled="true"] { color: var(--th-muted); opacity: .55; cursor: not-allowed; }
+
+/* ── Screen 07: essentials ───────────────────────────────────────────── */
+
+.onb-ess-screen { width: 100%; }
+.onb-ess-h1 { font-size: 34px; }
+.onb-area-card {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  background: var(--th-raised); border-radius: 14px;
+}
+.onb-area-pin { color: var(--th-gold); display: flex; }
+.onb-area-text { flex: 1; min-width: 0; }
+.onb-area-title { margin: 0; font: 600 15px 'DM Sans', sans-serif; color: var(--th-text); overflow-wrap: anywhere; }
+.onb-area-sub { margin: 2px 0 0; font-size: 12px; color: var(--th-muted); }
+.onb-area-picker { display: flex; flex-direction: column; gap: 10px; }
+.onb-area-note { margin: 0; font-size: 12px; color: var(--th-muted); }
+.onb-online-btn { width: 100%; }
+.onb-area-cancel { align-self: center; }
+.onb-interest-head { display: flex; align-items: baseline; justify-content: space-between; }
+.onb-interest-head .onb-field-label { margin: 0; }
+.onb-interest-count { font: 600 13px 'DM Sans', sans-serif; color: var(--th-gold); }
+.onb-interest-hint { margin: 4px 0 12px; font-size: 12px; color: var(--th-muted); }
+.onb-interest-pill { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.onb-birthday { display: flex; flex-direction: column; gap: 10px; }
+
+/* Bottom sheet on mobile, centred modal on desktop. */
+.onb-sheet-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: var(--th-overlay);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.onb-sheet {
+  width: 100%; max-width: 560px; max-height: 82vh; display: flex; flex-direction: column;
+  background: var(--th-card); border-radius: 20px 20px 0 0; border: 1px solid var(--th-border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.onb-sheet-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 16px 20px; border-bottom: 1px solid var(--th-border);
+}
+.onb-sheet-title { margin: 0; font: 600 15px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-sheet-body { overflow-y: auto; padding: 4px 20px 20px; }
+.onb-sheet-section { margin-top: 16px; }
+.onb-sheet-cat { margin: 0 0 8px; font: 600 12px 'DM Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--th-gold); }
+@media (min-width: 1024px) {
+  .onb-sheet-backdrop { align-items: center; }
+  .onb-sheet { border-radius: 20px; }
+}

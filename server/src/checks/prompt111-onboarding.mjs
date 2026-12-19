@@ -271,4 +271,126 @@ async function finishProfile(userId) {
   }
 }
 
+// ── Phase 4: essentials + profile write ─────────────────────────────────
+{
+  const { readFileSync } = await import('node:fs');
+  const { getEssentials, postEssentials } = await import('../controllers/appOnboardingStepsController.js');
+  const { suggestInterests, interestLabel } = await import('../lib/appOnboardingEssentials.js');
+
+  const strip = s => s.replace(/^\/\/.*\n/gm, '').trim();
+  const serverTax = readFileSync(new URL('../lib/interestTaxonomy.js', import.meta.url), 'utf8');
+  const clientTax = readFileSync(new URL('../../../client/src/data/interestTaxonomy.js', import.meta.url), 'utf8');
+  check(strip(serverTax) === strip(clientTax), 'server interest taxonomy mirror matches the client copy');
+
+  const s1 = suggestInterests(['friends']);
+  check(s1.length === 12 && new Set(s1).size === 12, 'suggestInterests returns 12 distinct chips');
+  check(s1[0] === '🍱 Trying new cuisines' && s1[2] === '🎤 Hip-Hop / Rap', 'friends suggestions start round-robin with food then music');
+  const s2 = suggestInterests(['friends', 'career']);
+  check(s2[2] === '🤖 AI / Machine Learning' && s2[4] === '🎤 Hip-Hop / Rap',
+    'friends + career interleaves categories: food, tech, music, ...');
+  check(interestLabel('☕ Coffee culture') === 'Coffee culture' && interestLabel('👨‍👩‍👧 Family recipes') === 'Family recipes',
+    'interestLabel strips the leading emoji (including ZWJ sequences)');
+
+  await pool.query(`INSERT INTO metros (metro_key, name, state_codes, rank) VALUES
+    ('los-angeles', 'Los Angeles', '{CA}', 1), ('new-york', 'New York', '{NY}', 2) ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO metro_places (place_key, display_name, state_code, metro_key, kind) VALUES
+    ('long beach|ca', 'Long Beach', 'CA', 'los-angeles', 'city'),
+    ('brooklyn|ny', 'Brooklyn', 'NY', 'new-york', 'neighborhood') ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO geocode_cache (query, latitude, longitude, display_name) VALUES
+    ('long beach, ca', 33.77, -118.19, 'Long Beach') ON CONFLICT DO NOTHING`);
+  await setSetting('open_metros', ['los-angeles']);
+
+  const nina = await seedUser('nina');
+  await pool.query(`UPDATE users SET date_of_birth = '1995-06-01' WHERE user_id = $1`, [nina]);
+  await pool.query(
+    `INSERT INTO profiles (user_id, full_name, profile_photo_url, bio, skills, links, interests, deep_dive_answers)
+     VALUES ($1, 'Nina W', 'https://x.invalid/p.jpg', 'Hello there', '["Figma"]'::jsonb,
+             '[{"url":"https://nina.invalid"}]'::jsonb, '["🧘 Yoga","🎲 Board Games"]'::jsonb,
+             '{"professional":{"title":"Designer","industries":["marketing"],"industriesOther":[]}}'::jsonb)`,
+    [nina],
+  );
+  await pool.query(
+    `INSERT INTO site_waitlist (user_id, referral_code, status, place_label, metro_key)
+     VALUES ($1, 'NINA1', 'let_in', 'Long Beach, CA', 'los-angeles')`, [nina],
+  );
+  await call(getJourney, nina);
+  await call(putState, nina, { purposes: ['friends', 'career'] });
+
+  const pre = await call(getEssentials, nina);
+  check(pre.status === 200 && pre.data.fullName === 'Nina W', 'GET /essentials prefills the name from profiles');
+  check(pre.data.area?.placeLabel === 'Long Beach, CA' && pre.data.area.inLaunchArea === true,
+    'GET /essentials prefills the waitlist area and marks it in the launch area');
+  check(pre.data.needsIndustry === true && pre.data.industry === 'marketing', 'career selected -> needsIndustry, existing industry prefilled');
+  check(pre.data.suggestedInterests.length === 12, 'GET /essentials returns 12 suggested interests');
+
+  const goodBody = {
+    fullName: '  Nina West  ', place: { placeLabel: 'Long Beach, CA', metroKey: 'los-angeles' }, onlineOnly: false,
+    meetPref: 'both', interests: s2.slice(0, 3), industry: 'tech_software',
+  };
+  const bad = async (patch, field, label) => {
+    const r = await call(postEssentials, nina, { ...goodBody, ...patch });
+    check(r.status === 400 && r.data.field === field, label);
+  };
+  await bad({ fullName: '   ' }, 'fullName', 'essentials rejects a blank name');
+  await bad({ fullName: 'x'.repeat(81) }, 'fullName', 'essentials rejects a name over 80 characters');
+  await bad({ interests: s2.slice(0, 2) }, 'interests', 'essentials rejects fewer than 3 interests');
+  await bad({ interests: s2.slice(0, 6) }, 'interests', 'essentials rejects more than 5 interests');
+  await bad({ interests: ['Coffee culture', ...s2.slice(0, 2)] }, 'interests', 'essentials rejects an interest that is not an exact taxonomy string');
+  await bad({ meetPref: 'sometimes' }, 'meetPref', 'essentials rejects an unknown meet preference');
+  await bad({ industry: 'astrology' }, 'industry', 'essentials rejects an unknown industry when career is selected');
+  await bad({ place: { placeLabel: 'Brooklyn, NY', metroKey: 'new-york' } }, 'place', 'essentials rejects a place outside the open metros');
+  await bad({ place: { placeLabel: 'Long Beach, CA', metroKey: 'new-york' } }, 'place', 'essentials rejects a place whose metro key does not match');
+
+  const ok = await call(postEssentials, nina, goodBody);
+  check(ok.status === 200 && ok.data.ok === true && ok.data.profileFinished === true, 'valid essentials save -> profileFinished true');
+  const { rows: [p] } = await pool.query('SELECT * FROM profiles WHERE user_id = $1', [nina]);
+  check(p.full_name === 'Nina West', 'essentials trims and saves the name');
+  check(p.profile_photo_url === 'https://x.invalid/p.jpg' && p.bio === 'Hello there' &&
+        JSON.stringify(p.skills) === '["Figma"]' && p.links[0]?.url === 'https://nina.invalid',
+    'merge keeps photo, bio, skills and links untouched');
+  check(p.age >= 30 && p.age <= 32, 'age is computed from users.date_of_birth');
+  check(p.location === 'Long Beach, CA' && Math.abs(p.latitude - 33.77) < 0.01, 'location saved and geocoded (from cache)');
+  check(s2.slice(0, 3).every(i => p.interests.includes(i)) && p.interests.includes('🧘 Yoga') && p.interests.includes('🎲 Board Games'),
+    'interests = chosen + existing ones outside the suggestion set');
+  check(JSON.stringify(p.connection_purposes) === '["social","professional"]', 'purposes map to connection_purposes keys');
+  check(p.social_preferences.meetPref === 'hybrid', "meet pref 'both' maps to social_preferences.meetPref 'hybrid'");
+  check(JSON.stringify(p.deep_dive_answers.professional.industries) === '["tech_software"]' &&
+        p.deep_dive_answers.professional.title === 'Designer',
+    'industry stored in deep_dive_answers.professional, other Deep Dive answers kept');
+  const { rows: [w] } = await pool.query('SELECT meet_pref FROM site_waitlist WHERE user_id = $1', [nina]);
+  check(w.meet_pref === 'both', 'site_waitlist.meet_pref filled in when it was null');
+
+  const online = await call(postEssentials, nina, { ...goodBody, place: { placeLabel: 'Brooklyn, NY', metroKey: 'new-york' }, onlineOnly: true, meetPref: 'online' });
+  const { rows: [p2] } = await pool.query('SELECT location, social_preferences FROM profiles WHERE user_id = $1', [nina]);
+  check(online.status === 200 && p2.location === 'Long Beach, CA' && p2.social_preferences.meetPref === 'online',
+    'online-only skips the place check and keeps the existing location');
+
+  // Explore maps to all six purpose keys; a fresh user with no location gets "Online".
+  const omar = await seedUser('omar');
+  await pool.query(`UPDATE users SET date_of_birth = '2000-01-01' WHERE user_id = $1`, [omar]);
+  await call(getJourney, omar);
+  await call(putState, omar, { purposes: ['explore'] });
+  const o = await call(postEssentials, omar, { fullName: 'Omar', place: null, onlineOnly: true, meetPref: 'in_person', interests: s1.slice(0, 3), industry: null });
+  const { rows: [po] } = await pool.query('SELECT location, connection_purposes, social_preferences FROM profiles WHERE user_id = $1', [omar]);
+  check(o.status === 200 && po.location === 'Online', 'online-only user with no prior location gets "Online"');
+  check(po.connection_purposes.length === 6, "explore maps to all six connection_purposes keys");
+  check(po.social_preferences.meetPref === 'inperson', "meet pref 'in_person' maps to 'inperson'");
+
+  // needs_birthday
+  const pia = await seedUser('pia');
+  await call(getJourney, pia);
+  await call(putState, pia, { purposes: ['travel'] });
+  const nb = await call(postEssentials, pia, { fullName: 'Pia', place: null, onlineOnly: true, meetPref: 'both', interests: s1.slice(0, 3), industry: null });
+  check(nb.status === 409 && nb.data.code === 'needs_birthday', 'missing date_of_birth -> 409 needs_birthday');
+
+  // Preview writes nothing.
+  const admin = await seedUser('admin');
+  await pool.query(`UPDATE users SET date_of_birth = '1990-01-01' WHERE user_id = $1`, [admin]);
+  await call(getJourney, admin, {}, {}, { preview: '1' });
+  await call(putState, admin, { purposes: ['friends'] });
+  const pv = await call(postEssentials, admin, { fullName: 'Admin', place: null, onlineOnly: true, meetPref: 'both', interests: s1.slice(0, 3), industry: null });
+  const { rows: adminProfile } = await pool.query('SELECT 1 FROM profiles WHERE user_id = $1', [admin]);
+  check(pv.status === 200 && pv.data.preview === true && adminProfile.length === 0, 'preview journey: essentials validates but writes no profile');
+}
+
 console.log(`\n${checks} checks passed.`);
