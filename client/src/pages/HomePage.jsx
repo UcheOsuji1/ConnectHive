@@ -10,6 +10,7 @@ import UpcomingEventsCard from '../components/UpcomingEventsCard.jsx';
 import SuggestedHivesCard from '../components/SuggestedHivesCard.jsx';
 import TrendingCategoriesCard from '../components/TrendingCategoriesCard.jsx';
 import CheckInCard from '../components/CheckInCard.jsx';
+import HomeOnboardingModule from '../components/onboarding/HomeOnboardingModule.jsx';
 import { api } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import '../styles/home.css';
@@ -103,6 +104,7 @@ export default function HomePage() {
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
   const [composer, setComposer] = useState(null);
+  const [onbModuleShown, setOnbModuleShown] = useState(false);
   const [network, setNetwork] = useState(null);
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
@@ -144,12 +146,13 @@ export default function HomePage() {
     <LeftSidebar user={user} profile={profile} hives={hives} requests={requests} loading={loading || hivesUnavailable} network={network} onSaved={() => { setTab('Saved'); setOffset(0); setPosts([]); }} />
     <div className="th-main">
       <CheckInCard />
+      <HomeOnboardingModule onCompose={() => setComposer('update')} onShowChange={setOnbModuleShown} />
       <header className="th-welcome"><h1>Welcome back, {firstName} <span>👋</span></h1><p>What's your vibe today?</p></header>
       <div className="th-quick-actions">{quickActions.map(([icon,label,category]) => <Link key={label} to={`/category-deep-dive?category=${category}`}><HomeIcon name={icon} />{label}</Link>)}</div>
       {dataError && <p role="alert" className="th-feedback">{dataError}</p>}
       <section className="th-panel th-composer" aria-label="Create a post"><div className="th-composer-input"><Avatar name={user?.fullName} src={user?.profilePhotoUrl} size={42} /><button onClick={() => setComposer('update')}>Share something…</button></div><div className="th-composer-actions"><button onClick={() => setComposer('update')}><HomeIcon name="post" />Post</button><button onClick={() => setComposer('event')}><HomeIcon name="calendar" />Event</button><Link to="/category-deep-dive?category=social"><HomeIcon name="people" />Find People</Link><Link className="th-outline" to="/create-hive">＋ Create Hive</Link></div></section>
       {notice && <p role="status" className="th-feedback">{notice}</p>}
-      {profile && (!profile.bio || !values(profile.interests).length) && <p className="th-feedback">Complete your profile to improve your matches. <Link to="/profile/edit">Finish profile →</Link></p>}
+      {!onbModuleShown && profile && (!profile.bio || !values(profile.interests).length) && <p className="th-feedback">Complete your profile to improve your matches. <Link to="/profile/edit">Finish profile →</Link></p>}
       <div className="th-tabs" role="tablist" aria-label="Feed categories">{[...TABS, ...(tab === 'Saved' ? ['Saved'] : [])].map(t => <button key={t} role="tab" aria-selected={tab === t} aria-controls="home-feed" id={`tab-${t.replaceAll(' ','-')}`} onClick={() => { setTab(t); setOffset(0); setPosts([]); }} className={tab === t ? 'active' : ''}>{t}</button>)}</div>
       <section id="home-feed" role="tabpanel" aria-labelledby={`tab-${tab.replaceAll(' ','-')}`} aria-busy={feedLoading} className="th-feed">
         {sharedError && <p role="alert" className="th-feedback">{sharedError}</p>}

@@ -77,9 +77,13 @@ export default function RequireAuth() {
   // Hive's link, or from using one once already active) is finished once
   // the profile is set up. Redirected to once per session only, keyed by
   // the code itself, so a user who navigates away to browse first isn't
-  // trapped into bouncing back here on every render.
+  // trapped into bouncing back here on every render. Never mid-journey:
+  // screen 07 writes the profile, which would otherwise yank an invite user
+  // out of onboarding at 08 (Prompt 111 §9.4). Screen 12's "Enter TrueHive"
+  // sends them to the invite itself.
   if (user.pendingHiveInvite && user.hasProfile &&
       !inSettings && location.pathname !== '/profile-setup' &&
+      !location.pathname.startsWith('/onboarding') &&
       !location.pathname.startsWith('/i/')) {
     let alreadyRedirected = false;
     try { alreadyRedirected = sessionStorage.getItem('th_hi_redirected') === user.pendingHiveInvite.code; } catch { /* ignore */ }

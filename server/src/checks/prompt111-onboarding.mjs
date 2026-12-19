@@ -753,4 +753,72 @@ async function finishProfile(userId) {
     'GET /summary: first name, area short name, plan choice, interests');
 }
 
+// ── Phase 9: completion, homepage module ─────────────────────────────────
+{
+  const { postComplete, getHome, postHomeDismiss } = await import('../controllers/appOnboardingStepsController.js');
+  const nia = await seedUser('nia', { excludeFromStats: true }); // tester: v2 on under 'testers'
+  await pool.query(`INSERT INTO profiles (user_id, full_name, location, interests) VALUES ($1, 'Nia Long', 'Irvine, CA', '["☕ Coffee culture"]'::jsonb)`, [nia]);
+  await call(getJourney, nia);
+  await call(putState, nia, { purposes: ['career'] });
+
+  const active = await call(getHome, nia);
+  check(active.status === 200 && active.data.show === true && active.data.journey.status === 'active'
+    && active.data.journey.minutesLeft >= 1 && active.data.journey.journeyId,
+    'GET /home: active journey shows the module with minutes left');
+
+  const first = await call(postComplete, nia);
+  const { rows: [j1] } = await pool.query('SELECT status, completed_at, current_screen FROM app_onboarding_journeys WHERE user_id = $1', [nia]);
+  await pool.query('SELECT pg_sleep(0.02)');
+  const second = await call(postComplete, nia);
+  const { rows: [j2] } = await pool.query('SELECT completed_at FROM app_onboarding_journeys WHERE user_id = $1', [nia]);
+  check(first.status === 200 && j1.status === 'completed' && j1.current_screen === 'welcome_final'
+    && second.status === 200 && String(j1.completed_at) === String(j2.completed_at) && first.data.durationMs >= 0,
+    'POST /complete marks the journey completed and is idempotent (completed_at kept)');
+  const none = await seedUser('nobody');
+  check((await call(postComplete, none)).status === 404, 'POST /complete without a journey is 404');
+
+  const keys = d => Object.fromEntries(d.checklist.map(i => [i.key, i.done]));
+  let home = await call(getHome, nia);
+  let k = keys(home.data);
+  check(home.data.show === true && k.personalize === true && k.photo === false && k.bio === false && k.skills === false
+    && k.explore === false && k.join === false && k.introduce === false,
+    'checklist after completion: only "personalize" done; skills shown for career');
+
+  await pool.query('ALTER TABLE hives DISABLE TRIGGER billing_hive_creation_limit');
+  const owner9 = await seedUser('owner9');
+  const { rows: [cat] } = await pool.query(`SELECT category_id FROM categories WHERE category_name = 'Social Groups'`);
+  const { rows: [h9] } = await pool.query(
+    `INSERT INTO hives (creator_user_id, category_id, hive_name, location, location_type, discoverable, max_members, cadence)
+     VALUES ($1, $2, 'Irvine Coffee', 'Irvine, CA', 'in-person', TRUE, 20, 'Weekly') RETURNING hive_id`, [owner9, cat.category_id]);
+  await pool.query(`UPDATE app_onboarding_journeys SET saved_hive_ids = $2::jsonb WHERE user_id = $1`, [nia, JSON.stringify([h9.hive_id])]);
+  await pool.query(`UPDATE profiles SET profile_photo_url = 'https://x.invalid/p.png', bio = 'Hi', skills = '["Design"]'::jsonb WHERE user_id = $1`, [nia]);
+  await pool.query(`INSERT INTO join_requests (hive_id, user_id) VALUES ($1, $2)`, [h9.hive_id, nia]);
+  await pool.query(`INSERT INTO hive_posts (hive_id, author_user_id, post_type, headline, body, visibility) VALUES (NULL, $1, 'update', '', 'Hello', 'personal')`, [nia]);
+  home = await call(getHome, nia);
+  k = keys(home.data);
+  check(k.photo && k.bio && k.skills && k.explore && k.introduce && k.join === false,
+    'checklist flips from real data: photo, bio, skills, a pending request, a post');
+  check(home.data.savedHives.length === 1 && home.data.savedHives[0].joinState === 'requested'
+    && home.data.savedHives[0].name === 'Irvine Coffee' && !('total' in home.data.savedHives[0]),
+    'saved Hives carry display fields and the pending join state');
+
+  await pool.query(`UPDATE join_requests SET status = 'accepted' WHERE user_id = $1`, [nia]);
+  await pool.query(`INSERT INTO hive_members (hive_id, user_id, role) VALUES ($1, $2, 'member')`, [h9.hive_id, nia]);
+  home = await call(getHome, nia);
+  check(home.data.show === false, 'all items done after completion -> module hidden');
+  await pool.query(`DELETE FROM hive_members WHERE user_id = $1`, [nia]);
+  home = await call(getHome, nia);
+  check(home.data.show === true && keys(home.data).join === false, 'checklist is recomputed each load, never stored');
+
+  await pool.query(`UPDATE app_onboarding_journeys SET completed_at = NOW() - INTERVAL '31 days' WHERE user_id = $1`, [nia]);
+  check((await call(getHome, nia)).data.show === false, 'completed more than 30 days ago -> hidden');
+  await pool.query(`UPDATE app_onboarding_journeys SET completed_at = NOW() WHERE user_id = $1`, [nia]);
+  const dis = await call(postHomeDismiss, nia);
+  check(dis.status === 200 && (await call(getHome, nia)).data.show === false, 'POST /home/dismiss hides the module');
+
+  const plain = await seedUser('plain9');
+  await call(getJourney, plain);
+  check((await call(getHome, plain)).data.show === false, 'GET /home: v2 off for a normal account under "testers" -> hidden');
+}
+
 console.log(`\n${checks} checks passed.`);

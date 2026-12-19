@@ -335,6 +335,22 @@ export default function OnboardingFlow() {
     await advance();
   }
 
+  const currentStep = route[stepIndex] ?? { screen };
+
+  // Computed once per render from state the user hasn't acted on yet, so a
+  // mid-screen refresh deterministically re-picks the same story (it isn't
+  // in `storiesShown` until Continue/Skip actually leaves the screen). Must
+  // stay above the loading return: a hook after an early return changes the
+  // hook count between renders, which React rejects.
+  const currentStory = useMemo(() => {
+    if (currentStep.screen !== 'story') return null;
+    return selectStory({
+      slot: currentStep.slot, purposes, primaryPurpose, responses,
+      lifeChapter: chapters, shown: storiesShown, preview: isPreview,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStep.screen, currentStep.slot, purposes, primaryPurpose, responses, chapters, storiesShown, isPreview]);
+
   if (loading) {
     return (
       <div className="onb-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -349,19 +365,6 @@ export default function OnboardingFlow() {
 
   const progress = progressLabel(stepIndex, route);
   const wordmarkVariant = resolvedDark ? 'dark' : 'light';
-  const currentStep = route[stepIndex] ?? { screen };
-
-  // Computed once per render from state the user hasn't acted on yet, so a
-  // mid-screen refresh deterministically re-picks the same story (it isn't
-  // in `storiesShown` until Continue/Skip actually leaves the screen).
-  const currentStory = useMemo(() => {
-    if (currentStep.screen !== 'story') return null;
-    return selectStory({
-      slot: currentStep.slot, purposes, primaryPurpose, responses,
-      lifeChapter: chapters, shown: storiesShown, preview: isPreview,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentStep.screen, currentStep.slot, purposes, primaryPurpose, responses, chapters, storiesShown, isPreview]);
 
   const sharedCtx = {
     purposes, chapters, route, stepIndex, primaryPurpose, isPreview, responses, user,

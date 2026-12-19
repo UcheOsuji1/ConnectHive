@@ -17,6 +17,8 @@ import {
 import { geocode } from '../services/geocode.js';
 import { profileFinishedSql } from '../lib/profileFinished.js';
 import { computeIdentity, IDENTITY_IDS } from '../lib/appOnboardingIdentity.js';
+import { appOnboardingV2For } from '../lib/appOnboardingAccess.js';
+import { excludeSystemClause } from '../lib/systemUser.js';
 import {
   ALL_INTERESTS, MEET_PREFS, SOCIAL_MEET_PREF,
   suggestInterests, connectionPurposesFor, mergeInterests,
@@ -498,5 +500,159 @@ export async function getSummary(req, res) {
   } catch (err) {
     console.error('[appOnboarding/getSummary]', err);
     res.status(500).json({ error: 'Failed to load your summary.' });
+  }
+}
+
+// ── Phase 9: POST /api/app-onboarding/complete ──────────────────────────
+// Screen 12's "Enter TrueHive". Idempotent: a second call keeps the first
+// completed_at. In preview it marks only the journey (nothing else is ever
+// written here anyway).
+export async function postComplete(req, res) {
+  try {
+    const userId = req.userId;
+    const journey = await loadJourneyRow(userId);
+    if (!journey) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    const route = Array.isArray(journey.route) ? journey.route : [];
+    const finalIdx = route.findIndex(s => s?.screen === 'welcome_final');
+    const { rows: [row] } = await query(
+      `UPDATE app_onboarding_journeys
+          SET status = 'completed', completed_at = COALESCE(completed_at, NOW()),
+              current_screen = 'welcome_final',
+              step_index = CASE WHEN $2::int >= 0 THEN $2::int ELSE step_index END,
+              last_seen_at = NOW()
+        WHERE user_id = $1
+        RETURNING status, started_at, completed_at, is_preview`,
+      [userId, finalIdx],
+    );
+    res.json({
+      status: row.status,
+      completedAt: row.completed_at,
+      durationMs: Math.max(0, new Date(row.completed_at) - new Date(row.started_at)),
+      isPreview: row.is_preview,
+    });
+  } catch (err) {
+    console.error('[appOnboarding/postComplete]', err);
+    res.status(500).json({ error: 'Failed to finish your welcome.' });
+  }
+}
+
+const HOME_SHOW_DAYS = 30;
+const SECONDS_PER_STEP = 15;
+
+// Each item is computed from real data, never from a stored tick.
+async function buildChecklist(userId, journey) {
+  const [{ rows: [profile] }, { rows: [counts] }] = await Promise.all([
+    query('SELECT profile_photo_url, bio, skills FROM profiles WHERE user_id = $1', [userId]),
+    query(
+      `SELECT
+         (SELECT COUNT(*) FROM hive_members WHERE user_id = $1 AND membership_status = 'active')::int AS memberships,
+         (SELECT COUNT(*) FROM join_requests WHERE user_id = $1 AND status = 'pending')::int AS pending,
+         EXISTS (SELECT 1 FROM hive_posts WHERE author_user_id = $1) AS posted`,
+      [userId],
+    ),
+  ]);
+  const purposes = Array.isArray(journey.purposes) ? journey.purposes : [];
+  const skills = Array.isArray(profile?.skills) ? profile.skills : [];
+  const items = [
+    { key: 'personalize', label: 'Personalize your experience', done: journey.status === 'completed', link: '/onboarding' },
+    { key: 'photo', label: 'Add a photo', done: Boolean(profile?.profile_photo_url), link: '/profile/edit#ps-s1' },
+    { key: 'bio', label: 'Add a short bio', done: Boolean(String(profile?.bio ?? '').trim()), link: '/profile/edit#ps-s1' },
+  ];
+  if (purposes.includes('career') || purposes.includes('projects')) {
+    items.push({ key: 'skills', label: 'Add your skills', done: skills.length > 0, link: '/profile/edit#ps-s4' });
+  }
+  items.push(
+    { key: 'explore', label: 'Explore Hives picked for you', done: counts.pending > 0 || counts.memberships > 0, link: '#your-truehive-picks' },
+    { key: 'join', label: 'Join or create your first Hive', done: counts.memberships > 0, link: '/find-your-hive' },
+    { key: 'introduce', label: 'Introduce yourself', done: Boolean(counts.posted), link: 'compose' },
+  );
+  return items;
+}
+
+// GET /api/app-onboarding/home — the homepage "Your TrueHive" module.
+export async function getHome(req, res) {
+  try {
+    const userId = req.userId;
+    const { rows: [user] } = await query(
+      'SELECT email, exclude_from_stats AS "excludeFromStats" FROM users WHERE user_id = $1', [userId],
+    );
+    if (!user || !(await appOnboardingV2For(user))) return res.json({ show: false });
+    const journey = await loadJourneyRow(userId);
+    if (!journey) return res.json({ show: false });
+
+    const checklist = await buildChecklist(userId, journey);
+    const done = checklist.filter(i => i.done).length;
+    const recentlyCompleted = journey.completed_at
+      && (Date.now() - new Date(journey.completed_at).getTime()) <= HOME_SHOW_DAYS * 86_400_000;
+    const show = !journey.home_dismissed_at && (
+      journey.status === 'active' || (done < checklist.length && Boolean(recentlyCompleted))
+    );
+    if (!show) return res.json({ show: false });
+
+    const route = Array.isArray(journey.route) ? journey.route : [];
+    const remainingSteps = Math.max(route.length - (journey.step_index ?? 0), 1);
+    const savedIds = (journey.saved_hive_ids ?? []).filter(id => typeof id === 'string' && UUID_RE.test(id));
+    const { rows: saved } = savedIds.length
+      ? await query(
+          `SELECT h.hive_id, h.hive_name, h.location, h.location_type, h.logo_url, h.banner_url, h.tags, c.category_name,
+                  COUNT(hm.user_id) FILTER (WHERE hm.membership_status = 'active' AND ${excludeSystemClause('hm')})::int AS member_count,
+                  BOOL_OR(hm.user_id = $2 AND hm.membership_status = 'active') AS is_member,
+                  EXISTS (SELECT 1 FROM join_requests jr WHERE jr.hive_id = h.hive_id AND jr.user_id = $2 AND jr.status = 'pending') AS is_requested
+             FROM hives h
+             LEFT JOIN categories   c  ON c.category_id = h.category_id
+             LEFT JOIN hive_members hm ON hm.hive_id    = h.hive_id
+            WHERE h.hive_id = ANY($1::uuid[]) AND h.hive_status = 'active'
+              AND ${genderVisibleClause('h', '$2')}
+            GROUP BY h.hive_id, c.category_id, c.category_name
+           HAVING BOOL_OR(hm.user_id = $2 AND hm.membership_status = 'active')
+               OR (BOOL_AND(h.discoverable)
+                   AND NOT EXISTS (SELECT 1 FROM hive_monetization pm WHERE pm.hive_id = h.hive_id AND pm.state <> 'active'))`,
+          [savedIds, userId],
+        )
+      : { rows: [] };
+    const byId = new Map(saved.map(h => [h.hive_id, h]));
+
+    res.json({
+      show: true,
+      journey: {
+        journeyId: journey.journey_id,
+        status: journey.status,
+        currentScreen: journey.current_screen,
+        minutesLeft: Math.max(1, Math.ceil((remainingSteps * SECONDS_PER_STEP) / 60)),
+        isPreview: journey.is_preview,
+      },
+      identity: journey.identity_primary
+        ? { primary: journey.identity_primary, secondary: journey.identity_secondary ?? null }
+        : null,
+      purposes: journey.purposes ?? [],
+      savedHives: savedIds.filter(id => byId.has(id)).map(id => {
+        const h = byId.get(id);
+        return {
+          ...toDisplayHive(h),
+          joinState: h.is_member ? 'member' : h.is_requested ? 'requested' : null,
+        };
+      }),
+      draft: journey.hive_draft ? { name: journey.hive_draft.name } : null,
+      checklist,
+    });
+  } catch (err) {
+    console.error('[appOnboarding/getHome]', err);
+    res.status(500).json({ error: 'Failed to load your TrueHive.' });
+  }
+}
+
+// POST /api/app-onboarding/home/dismiss
+export async function postHomeDismiss(req, res) {
+  try {
+    const { rows } = await query(
+      `UPDATE app_onboarding_journeys SET home_dismissed_at = COALESCE(home_dismissed_at, NOW())
+        WHERE user_id = $1 RETURNING home_dismissed_at`,
+      [req.userId],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    res.json({ dismissed: true });
+  } catch (err) {
+    console.error('[appOnboarding/postHomeDismiss]', err);
+    res.status(500).json({ error: 'Failed to dismiss.' });
   }
 }

@@ -389,8 +389,63 @@ These override `PROMPT_111.md` wherever they differ:
 - Deferred per the lean run: the "More sizes" menu (1080×1350).
 - Checks: build passes; `check:theme` 0. No server change in this phase.
 
+## Phase 9 — completion and homepage module, screen 12 (done)
+
+- `POST /api/app-onboarding/complete`: `status = 'completed'`,
+  `completed_at = COALESCE(completed_at, NOW())` (idempotent),
+  `current_screen = 'welcome_final'`, step index on that step. Returns
+  `durationMs` (completed − started) for the `onboarding_completed` event.
+  Preview marks only the journey (nothing else is written here).
+- `FinalWelcomeScreen.jsx`: glow + 120px `TrueHiveMark` scaling in, "Welcome
+  to TrueHive, {first}.", the body line, and the summary list (saved Hives,
+  plan, draft). "Enter TrueHive" completes, fires `onboarding_completed`
+  (`duration_ms`, `route_length`, `purpose_count`) and `homepage_entered`,
+  refreshes the user (so `onboarding.needed` turns off), then goes to
+  `/i/{code}` for an invite user or `/home?welcome=1`.
+- **Decision:** the plan line reads the live plan (`usePlan`), not
+  `plan_choice`: someone who opened checkout and backed out is still Free.
+- **Fix (§9.4):** `RequireAuth`'s pending-Hive-invite redirect now skips
+  `/onboarding`. Screen 07 writes the profile, so `hasProfile` turned true
+  mid-journey and an invite user would have been pulled out at 08. Screen 12
+  sends them to the invite and sets the same once-per-session flag.
+- **Fix:** `OnboardingFlow.jsx` called `useMemo` (the current story) after
+  the `if (loading) return` early exit, so the hook count changed once
+  loading finished, which React rejects. Moved above the early return.
+- `GET /api/app-onboarding/home` + `POST /home/dismiss`, and
+  `components/onboarding/HomeOnboardingModule.jsx` placed after
+  `CheckInCard` on `HomePage.jsx`; the "Complete your profile" line is hidden
+  while the module shows. Active journey → mini Universe + "Finish your
+  welcome · about {n} min left" + Continue. Completed → identity, "Getting
+  started · {done} of {total}" with the checklist, "Picked for you" cards
+  using the existing `POST /api/hives/:id/request` (UpgradeSheet on
+  `plan_limit_joins`), the draft card, Dismiss. Rises in once on `?welcome=1`.
+- Checklist from data: photo/bio (`/profile/edit#ps-s1`), skills only for
+  career/projects (`#ps-s4`), explore = a pending request or an active
+  membership, join = an active membership, introduce = any `hive_posts` row
+  authored by the person.
+- **Decision:** personal posts are `hive_posts` rows with `hive_id IS NULL`
+  (`visibility = 'personal'`), so one `hive_posts.author_user_id` check covers
+  both "Hive post or personal post".
+- **Decision:** "Introduce yourself" opens the homepage composer; "Explore
+  Hives picked for you" scrolls to the module's picks row, or opens Find Your
+  Hive when nothing was saved; "Join or create" opens Find Your Hive.
+- **Decision:** saved Hives on the homepage are shown when still discoverable
+  and published, or when the person is already a member (a Hive that went
+  private after being saved is hidden from non-members).
+- **Decision:** preview journeys also get the module, so Uche can review it
+  after a preview run; Dismiss or "Reset my journey" clears it.
+- Events: `personalized_homepage_viewed` on each load, `tutorial_started`
+  the first time per journey, `tutorial_step_completed` with `step` for each
+  item that flipped to done since the last load (previous state kept in
+  localStorage per journey). Each carries `journey_id`, `screen_id: 'home'`.
+- Deferred per the lean run: 9.3 (own-profile Universe panel).
+- Checks: `prompt111-onboarding.mjs` 189/189 (11 new: active module,
+  completion idempotent, 404 without a journey, checklist from data incl.
+  flips and recomputation, saved-Hive join state, 30-day window, all-done
+  hides, dismiss, v2-off hides); client check 38/38; build passes;
+  `check:theme` 0.
+
 ## Next
 
-Phase 9 (completion + homepage
-module), Phase 10 (event registry + founder-dashboard switch and tools),
+Phase 10 (event registry + founder-dashboard switch and tools),
 Phase 11 (lean verification pass).
