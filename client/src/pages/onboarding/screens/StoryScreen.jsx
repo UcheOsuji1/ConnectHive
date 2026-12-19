@@ -38,6 +38,7 @@ export default function StoryScreen({ ctx, story }) {
   async function handleContinue() {
     finishAnimationTracking();
     fire('story_completed', { story_id: story.id, format: story.format });
+    fire('screen_completed');
     await markStoryShown(story.id);
     await advance();
   }

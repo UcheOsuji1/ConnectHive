@@ -150,9 +150,25 @@ These override `PROMPT_111.md` wherever they differ:
 - Checks: `client/src/checks/prompt111-stories.mjs` 31/31; build passes;
   `check:theme` 0 across 70 files.
 
+## Phase 3 — product demo, screen 06 (done)
+
+- `DemoScreen.jsx` with Match · Chat · Plan tabs; Appendix C content
+  verbatim in `client/src/pages/onboarding/demoContent.js`, picked by
+  primary purpose (explore or none → friends). The Example badge is always
+  visible; initials only, no photos; "Request to join", "I'm in" and
+  "Maybe" are inert (`aria-hidden`) so nothing looks actionable.
+- New shared `components/onboarding/Segmented.jsx` (real buttons,
+  `aria-pressed`), reused by screens 07 and 10.
+- **Fix:** the progress label's "Almost done" now starts at screen 09
+  (`discover`) as the shared spec says; it previously started two steps
+  from the end (screen 11).
+- **Fix:** `StoryScreen` now fires `screen_completed` on Continue, like
+  every other screen.
+- Checks: build passes; `check:theme` 0. Visual review is in Phase 11.
+
 ## Next
 
-Phase 3 (demo), Phase 4 (essentials + profile write), Phase 5
+Phase 4 (essentials + profile write), Phase 5
 (identity/Universe reveal), Phase 6 (discovery + ranking extraction +
 fallback + drafts + community alerts), Phase 7 (membership from live
 billing), Phase 8 (share/referral card), Phase 9 (completion + homepage

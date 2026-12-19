@@ -539,3 +539,67 @@
   font: 500 12px 'DM Sans', sans-serif; color: var(--th-text);
   background: var(--th-chip-bg); border-radius: 999px; padding: 4px 10px;
 }
+
+/* ── Shared segmented control (demo tabs, how-to-meet, billing period) ── */
+
+.onb-seg {
+  display: flex; width: 100%; padding: 4px; gap: 4px;
+  background: var(--th-chip-bg); border-radius: 24px; box-sizing: border-box;
+}
+.onb-seg-btn {
+  flex: 1; height: 40px; border: none; border-radius: 20px;
+  background: transparent; color: var(--th-muted);
+  font: 600 14px 'DM Sans', sans-serif; cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+.onb-seg-btn.is-active { background: var(--th-card); color: var(--th-text); }
+
+/* ── Screen 06: product demo ─────────────────────────────────────────── */
+
+.onb-demo-screen { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.onb-demo-h1 { font-size: 32px; margin-bottom: 18px; }
+.onb-demo-card {
+  position: relative; width: 100%; height: 420px; box-sizing: border-box;
+  margin-top: 14px; padding: 46px 18px 18px; overflow: hidden;
+  background: var(--th-card); border: 1px solid var(--th-border); border-radius: 20px;
+  display: flex; flex-direction: column;
+}
+.onb-demo-badge { position: absolute; top: 14px; left: 18px; }
+.onb-demo-match, .onb-demo-chat, .onb-demo-plan { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.onb-demo-hive-head { display: flex; align-items: center; gap: 12px; }
+.onb-demo-hex polygon { fill: var(--th-gold-fill); }
+.onb-demo-hive-name { margin: 0; font: 700 21px/1.1 'Cormorant Garamond', serif; color: var(--th-text); }
+.onb-demo-hive-meta { margin: 2px 0 0; font-size: 12px; color: var(--th-muted); }
+.onb-demo-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.onb-demo-tag {
+  font: 500 12px 'DM Sans', sans-serif; color: var(--th-text);
+  background: var(--th-chip-bg); border-radius: 999px; padding: 5px 11px;
+}
+.onb-demo-why { margin-top: 14px; padding: 12px 14px; background: var(--th-raised); border-radius: 14px; }
+.onb-demo-why-eyebrow { text-align: left; margin: 0 0 8px; }
+.onb-demo-why ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.onb-demo-why li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--th-text); line-height: 1.35; }
+.onb-demo-check { color: var(--th-gold); flex: 0 0 14px; margin-top: 2px; }
+.onb-demo-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.onb-demo-pill {
+  display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px;
+  background: var(--th-gold-fill); color: var(--th-on-gold-fill); font: 600 14px 'DM Sans', sans-serif;
+}
+.onb-demo-pill-outline { background: transparent; color: var(--th-text); border: 1.5px solid var(--th-border); }
+.onb-demo-chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.onb-demo-static { opacity: 1; animation: none; }
+.onb-demo-input {
+  margin-top: auto; height: 42px; border-radius: 21px; padding: 0 16px;
+  display: flex; align-items: center; font-size: 14px; color: var(--th-muted);
+  background: var(--th-raised); border: 1px solid var(--th-border);
+}
+.onb-demo-plan-title { margin: 0 0 12px; font: 700 24px/1.1 'Cormorant Garamond', serif; color: var(--th-text); }
+.onb-demo-plan-line { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--th-text); }
+.onb-demo-plan-line svg { color: var(--th-gold); flex: 0 0 16px; }
+.onb-demo-rsvp { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.onb-demo-avatars { display: flex; }
+.onb-demo-avatars .onb-chat-avatar { border: 2px solid var(--th-card); margin-left: -8px; }
+.onb-demo-avatars .onb-chat-avatar:first-child { margin-left: 0; }
+.onb-demo-plan-btns { margin-top: auto; display: flex; gap: 10px; }
+.onb-demo-caption { margin: 14px 0 0; min-height: 42px; font-size: 14px; line-height: 1.5; color: var(--th-muted); text-align: center; }
+.onb-demo-note { margin: 4px 0 0; font-size: 12px; color: var(--th-muted); text-align: center; }

@@ -65,10 +65,11 @@ function SearchIcon() {
   );
 }
 
-function progressLabel(stepIndex, routeLength) {
-  const total = Math.max(routeLength, FIXED_PREFIX_LEN + 1);
+function progressLabel(stepIndex, route) {
+  const total = Math.max(route.length, FIXED_PREFIX_LEN + 1);
   const fraction = Math.min((stepIndex + 1) / total, 1);
-  if (stepIndex >= total - 2) return { fraction, label: 'Almost done' };
+  const discoverIdx = route.findIndex(s => s.screen === 'discover');
+  if (discoverIdx >= 0 && stepIndex >= discoverIdx) return { fraction, label: 'Almost done' };
   return { fraction, label: fraction < 2 / 3 ? 'About 2 min left' : 'About 1 min left' };
 }
 
@@ -322,7 +323,7 @@ export default function OnboardingFlow() {
     );
   }
 
-  const progress = progressLabel(stepIndex, route.length);
+  const progress = progressLabel(stepIndex, route);
   const wordmarkVariant = resolvedDark ? 'dark' : 'light';
   const currentStep = route[stepIndex] ?? { screen };
 
