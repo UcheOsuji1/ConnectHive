@@ -8,7 +8,10 @@
      that normally carries them to opacity:1 never runs) — content shown at
      once means the end state, not nothing. */
   .onb-shell * { animation: none !important; transition: none !important; }
-  .onb-welcome-fade, .onb-hex-animate { opacity: 1 !important; transform: none !important; }
+  .onb-welcome-fade, .onb-hex-animate,
+  .onb-rise, .onb-cluster-in, .onb-chat-row, .onb-chat-divider {
+    opacity: 1 !important; transform: none !important;
+  }
 }
 
 /* ── Shell ─────────────────────────────────────────────────────────────── */
@@ -399,4 +402,140 @@
 
 @media (min-width: 1024px) {
   .onb-content:not(.onb-content-desktop-split) { max-width: 560px; }
+}
+
+/* ── Shared rise-in / stagger utilities (Phases 2+) ──────────────────── */
+
+.onb-rise { opacity: 0; animation: onb-rise-in .5s ease forwards; }
+@keyframes onb-rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.onb-h1-gold { color: var(--th-gold); }
+
+/* ── 05 Story: shell + desktop split ─────────────────────────────────── */
+
+.onb-story-split { display: flex; flex-direction: column; width: 100%; }
+.onb-story-visual-panel { display: none; }
+.onb-story-text-panel { width: 100%; }
+.onb-story-visual { display: flex; align-items: center; justify-content: center; width: 100%; }
+
+@media (min-width: 1024px) {
+  .onb-story-split { flex-direction: row; min-height: 480px; }
+  .onb-story-visual-panel {
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 560px; height: 480px;
+    background: var(--th-raised); border: 1px solid var(--th-border); border-radius: 28px;
+  }
+  .onb-story-honeycomb, .onb-story-chat-panel, .onb-aspirational, .onb-insight-card { transform: scale(1.15); }
+  .onb-story-text-panel { flex: 1; padding: 40px 48px; }
+  .onb-story-text-panel .onb-because-chip,
+  .onb-story-text-panel .onb-h1,
+  .onb-story-text-panel .onb-body-text { text-align: left; margin-left: 0; align-self: flex-start; }
+  .onb-story-text-panel .onb-h1 { font-size: 52px; }
+}
+
+/* ── Format 1: honeycomb ──────────────────────────────────────────────── */
+
+.onb-cluster-in {
+  opacity: 0;
+  transform-origin: center;
+  transform-box: fill-box;
+  transform: scale(.7);
+  animation: onb-cluster-in .5s ease-out forwards;
+}
+@keyframes onb-cluster-in {
+  from { opacity: 0; transform: scale(.7); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.onb-honeycomb-link { stroke: var(--th-gold-fill); stroke-width: 1.5; stroke-dasharray: 3 5; fill: none; }
+.onb-honeycomb-cluster-hex { fill: var(--th-gold-fill); stroke: var(--th-gold-fill); stroke-width: 1.2; }
+.onb-honeycomb-member { fill: var(--th-select-bg); stroke: var(--th-gold-fill); stroke-width: 1.2; }
+.onb-honeycomb-you-hex { fill: var(--th-card); stroke: var(--th-gold-fill); stroke-width: 1.6; }
+.onb-honeycomb-you-label {
+  font: 700 19px 'Cormorant Garamond', serif; fill: var(--th-text);
+}
+.onb-honeycomb-label { font: 600 12px 'DM Sans', sans-serif; fill: var(--th-text); }
+
+/* ── Format 2: group chat ────────────────────────────────────────────── */
+
+.onb-chat-panel {
+  flex-direction: column; align-items: stretch; gap: 0;
+  width: 100%; max-width: 360px;
+  background: var(--th-card); border: 1px solid var(--th-border); border-radius: 20px;
+  padding: 14px 16px; box-sizing: border-box;
+}
+.onb-chat-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--th-border);
+}
+.onb-chat-name { font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-chat-example {
+  font: 600 11px 'DM Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--th-gold);
+}
+.onb-chat-messages { display: flex; flex-direction: column; gap: 10px; }
+.onb-chat-row {
+  display: flex; align-items: flex-start; gap: 8px;
+  opacity: 0; animation: onb-rise-in .4s ease forwards;
+}
+.onb-chat-avatar {
+  flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--th-chip-bg); color: var(--th-text);
+  display: flex; align-items: center; justify-content: center;
+  font: 600 13px 'DM Sans', sans-serif;
+}
+.onb-chat-bubble-col { display: flex; flex-direction: column; gap: 2px; }
+.onb-chat-sender { font-size: 11px; color: var(--th-muted); margin: 0; }
+.onb-chat-bubble {
+  margin: 0; font-size: 14px; color: var(--th-text);
+  background: var(--th-raised); border-radius: 14px 14px 14px 4px; padding: 8px 12px;
+  display: inline-block; max-width: 260px;
+}
+.onb-chat-divider {
+  display: flex; align-items: center; gap: 8px; margin: 2px 0;
+  opacity: 0; animation: onb-rise-in .4s ease forwards;
+}
+.onb-chat-divider span { flex: 1; height: 1px; background: var(--th-border); }
+.onb-chat-divider p { margin: 0; font-size: 12px; color: var(--th-muted); white-space: nowrap; }
+
+/* ── Format 3: statistic ─────────────────────────────────────────────── */
+
+.onb-statistic { flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.onb-statistic-draft {
+  display: inline-flex; align-items: center;
+  font: 600 11px 'DM Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--th-gold); border: 1px dashed var(--th-gold-fill); border-radius: 10px;
+  padding: 4px 9px; margin-bottom: 6px;
+}
+.onb-statistic-figure {
+  font: 700 128px 'Cormorant Garamond', serif; color: var(--th-gold); margin: 0; line-height: 1;
+}
+.onb-statistic-bar {
+  width: 260px; height: 8px; border-radius: 4px; background: var(--th-chip-bg); overflow: hidden;
+}
+.onb-statistic-bar-fill { height: 100%; background: var(--th-gold-fill); border-radius: 4px; }
+.onb-statistic-caption { font-size: 16px; color: var(--th-text); max-width: 320px; margin: 4px 0 0; }
+.onb-statistic-caption-large {
+  font: 700 26px 'Cormorant Garamond', serif; color: var(--th-text); max-width: 340px; margin: 0;
+}
+.onb-statistic-source { font-size: 13px; color: var(--th-gold); margin: 6px 0 0; }
+.onb-statistic-source a { color: var(--th-gold); }
+
+/* ── Format 4: aspirational ──────────────────────────────────────────── */
+
+.onb-aspirational { display: flex; align-items: center; justify-content: center; }
+
+/* ── Format 5: insight ───────────────────────────────────────────────── */
+
+.onb-insight-card {
+  display: flex; align-items: flex-start; gap: 14px;
+  width: 100%; max-width: 360px; box-sizing: border-box;
+  background: var(--th-card); border: 1px solid var(--th-gold-fill); border-radius: 20px; padding: 20px;
+}
+.onb-insight-card-text { display: flex; flex-direction: column; gap: 4px; }
+.onb-insight-lead { font-size: 13px; color: var(--th-muted); margin: 0; }
+.onb-insight-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.onb-insight-chip {
+  font: 500 12px 'DM Sans', sans-serif; color: var(--th-text);
+  background: var(--th-chip-bg); border-radius: 999px; padding: 4px 10px;
 }

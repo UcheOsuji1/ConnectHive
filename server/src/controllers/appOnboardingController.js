@@ -44,7 +44,7 @@ export async function getJourney(req, res) {
     const inserted = await query(
       `INSERT INTO app_onboarding_journeys (user_id, is_preview) VALUES ($1, $2)
        ON CONFLICT (user_id) DO NOTHING
-       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview`,
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown`,
       [userId, wantsPreview],
     );
 
@@ -55,7 +55,7 @@ export async function getJourney(req, res) {
         `UPDATE app_onboarding_journeys SET last_seen_at = NOW(),
                 is_preview = is_preview OR $2::boolean
          WHERE user_id = $1
-         RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview`,
+         RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown`,
         [userId, wantsPreview],
       );
       row = existing.rows[0];
@@ -72,6 +72,7 @@ export async function getJourney(req, res) {
       stepIndex: row.step_index,
       primaryPurpose: row.primary_purpose,
       isPreview: row.is_preview,
+      storiesShown: row.stories_shown,
       responses: await loadResponses(userId),
       resumed,
     });
@@ -114,7 +115,7 @@ export async function resetJourney(req, res) {
 export async function putState(req, res) {
   try {
     const userId = req.userId;
-    const { currentScreen, purposes, stepIndex } = req.body ?? {};
+    const { currentScreen, purposes, stepIndex, storiesShown } = req.body ?? {};
 
     if (currentScreen !== undefined && !isKnownScreen(currentScreen)) {
       return res.status(400).json({ error: `Unknown screen "${currentScreen}".` });
@@ -125,6 +126,10 @@ export async function putState(req, res) {
     }
     if (stepIndex !== undefined && (!Number.isInteger(stepIndex) || stepIndex < 0)) {
       return res.status(400).json({ error: 'stepIndex must be a non-negative integer.' });
+    }
+    if (storiesShown !== undefined &&
+        (!Array.isArray(storiesShown) || storiesShown.length > 20 || storiesShown.some(id => typeof id !== 'string'))) {
+      return res.status(400).json({ error: 'storiesShown must be an array of story ids.' });
     }
 
     const { rows } = await query(
@@ -164,11 +169,13 @@ export async function putState(req, res) {
          route            = $4::jsonb,
          step_index       = COALESCE($5, step_index),
          primary_purpose  = $6,
+         stories_shown    = COALESCE($7::jsonb, stories_shown),
          last_seen_at     = NOW()
        WHERE user_id = $1
-       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose`,
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, stories_shown`,
       [userId, currentScreen ?? null, purposes !== undefined ? JSON.stringify(purposes) : null,
-       JSON.stringify(route), stepIndex ?? null, primaryPurpose],
+       JSON.stringify(route), stepIndex ?? null, primaryPurpose,
+       storiesShown !== undefined ? JSON.stringify(storiesShown) : null],
     );
 
     res.json({
@@ -180,6 +187,7 @@ export async function putState(req, res) {
       route: row.route,
       stepIndex: row.step_index,
       primaryPurpose: row.primary_purpose,
+      storiesShown: row.stories_shown,
     });
   } catch (err) {
     console.error('[appOnboarding/putState]', err);

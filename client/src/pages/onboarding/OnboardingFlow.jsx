@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -6,6 +6,7 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import { trackOnboarding } from '../../lib/onboardingEvents.js';
 import { PURPOSES, LIFE_CHAPTER_OPTIONS } from './onboardingData.js';
 import { buildRoute } from './route.js';
+import { selectStory } from './stories.js';
 import Universe from '../../components/onboarding/Universe.jsx';
 import TrueHiveMark from '../../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../../components/TrueHiveWordmark.jsx';
@@ -88,6 +89,7 @@ export default function OnboardingFlow() {
   const [primaryPurpose, setPrimaryPurpose] = useState(null);
   const [isPreview, setIsPreview] = useState(false);
   const [responses, setResponses] = useState({});
+  const [storiesShown, setStoriesShown] = useState([]);
   const [resumed, setResumed] = useState(false);
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const [youreInView, setYoureInView] = useState(null);
@@ -121,6 +123,7 @@ export default function OnboardingFlow() {
       setPrimaryPurpose(data.primaryPurpose ?? null);
       setIsPreview(Boolean(data.isPreview));
       setResponses(data.responses ?? {});
+      setStoriesShown(Array.isArray(data.storiesShown) ? data.storiesShown : []);
       setResumed(data.resumed);
       screenRenderedAt.current = Date.now();
       if (data.resumed) trackOnboarding('onboarding_resumed', { screen_id: data.currentScreen, elapsed_ms: 0, step_index: data.stepIndex ?? 0 });
@@ -193,6 +196,18 @@ export default function OnboardingFlow() {
 
   const advance = useCallback(() => goToStep(stepIndex + 1), [goToStep, stepIndex]);
   const goBack = useCallback(() => goToStep(Math.max(stepIndex - 1, FIXED_PREFIX_LEN)), [goToStep, stepIndex]);
+
+  // Marks a story shown so a different slot in the same journey (primary vs.
+  // insight) never repeats it — see stories.js's selectStory. Left un-marked
+  // while the screen is still showing (computed fresh each render below) so
+  // a refresh mid-screen recomputes the exact same story, not a different
+  // one that treats "currently showing" as already "shown".
+  const markStoryShown = useCallback(async (storyId) => {
+    if (storiesShown.includes(storyId)) return;
+    const next = [...storiesShown, storyId];
+    setStoriesShown(next);
+    await persistState({ storiesShown: next });
+  }, [storiesShown, persistState]);
 
   const saveAnswer = useCallback(async (questionId, answerOrSkip) => {
     if (answerOrSkip && answerOrSkip.skipped) {
@@ -286,9 +301,13 @@ export default function OnboardingFlow() {
     fire('screen_skipped');
     advance();
   }
-  function handleSkipForward() {
+  async function handleSkipForward() {
+    if (screen === 'story' && currentStory) {
+      fire('story_skipped', { story_id: currentStory.id, format: currentStory.format });
+      await markStoryShown(currentStory.id);
+    }
     fire('screen_skipped');
-    advance();
+    await advance();
   }
 
   if (loading) {
@@ -307,9 +326,22 @@ export default function OnboardingFlow() {
   const wordmarkVariant = resolvedDark ? 'dark' : 'light';
   const currentStep = route[stepIndex] ?? { screen };
 
+  // Computed once per render from state the user hasn't acted on yet, so a
+  // mid-screen refresh deterministically re-picks the same story (it isn't
+  // in `storiesShown` until Continue/Skip actually leaves the screen).
+  const currentStory = useMemo(() => {
+    if (currentStep.screen !== 'story') return null;
+    return selectStory({
+      slot: currentStep.slot, purposes, primaryPurpose, responses,
+      lifeChapter: chapters, shown: storiesShown, preview: isPreview,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStep.screen, currentStep.slot, purposes, primaryPurpose, responses, chapters, storiesShown, isPreview]);
+
   const sharedCtx = {
     purposes, chapters, route, stepIndex, primaryPurpose, isPreview, responses, user,
     fire, advance, goBack, goToStep, saveAnswer, saving, headingRef, theme: resolvedDark ? 'dark' : 'light',
+    storiesShown, markStoryShown,
   };
 
   return (
@@ -428,7 +460,7 @@ export default function OnboardingFlow() {
       )}
 
       {screen === 'question' && <QuestionScreen ctx={sharedCtx} step={currentStep} />}
-      {screen === 'story' && <StoryScreen ctx={sharedCtx} step={currentStep} />}
+      {screen === 'story' && <StoryScreen ctx={sharedCtx} story={currentStory} />}
       {screen === 'demo' && <DemoScreen ctx={sharedCtx} />}
       {screen === 'essentials' && <EssentialsScreen ctx={sharedCtx} />}
       {screen === 'universe' && <UniverseScreen ctx={sharedCtx} />}

@@ -1,5 +1,12 @@
 # Onboarding v2 — build progress log
 
+**Resume protocol:** the full Prompt 111 execution document (context,
+decisions, shared visual spec, all 11 phases, Appendices A-E) is saved
+verbatim at `docs/onboarding-v2/PROMPT_111.md`. On any context reset or
+restart, read that file and this one before doing anything else — the
+appendices are the approved copy; use them exactly, never reconstruct
+them from memory.
+
 Branch: `prompt-111`, based on `origin/prompt-110` (`ba4e3ea` — not yet merged
 to `main` as of this phase). Working tree: `C:\Users\osuji\ConnectHive1-prompt111`
 (a separate git worktree; `node_modules` for `client/` and `server/` are
@@ -101,11 +108,53 @@ locked landing page would stop it outright. None of those were touched.
 - Client: `npm run build` succeeds (only the pre-existing chunk-size
   warning); `node scripts/check-theme.mjs` passes across 70 files.
 
+## Lean-run overrides (from Uche's "Resume Prompt 111 (lean run)" header)
+
+These override `PROMPT_111.md` wherever they differ:
+
+- One agent only: no subagents or background agents. Narrow reads. One
+  fix pass per phase: build, check once, fix, check once more, commit.
+- **Phase 11 screenshots (reduced):** every new screen at 390×844 in
+  Notebook (light); screens 05, 09 and 10 also at 1440×900 and in Workshop
+  (dark); the homepage module once per theme. Review once, fix real
+  problems only.
+- **PGlite:** one test file (`prompt111-onboarding.mjs`), Phase 11.3 cases.
+- **Deferred (report as follow-ups, don't build):** 9.3 profile Universe
+  panel; 10.2 founder-dashboard numbers and unmet-demand table (the
+  Off/Testers/Everyone switch, "Preview onboarding" and "Reset my journey"
+  are still built); 8's "More sizes" menu (1080×1920 only); 6.5's "Hive
+  alerts" settings row (table, screen-09 switch and firing still built);
+  10.1's `onboarding_paused`.
+
+## Phase 2 — story engine + screen 05 (done)
+
+- `client/src/pages/onboarding/stories.js`: the Appendix B library verbatim
+  plus `selectStory({ slot, purposes, primaryPurpose, responses,
+  lifeChapter, shown, preview })`. Five format components under
+  `client/src/components/onboarding/stories/` (Honeycomb, Chat, Statistic,
+  Aspirational, Insight). `StoryScreen.jsx` renders the because-chip, the
+  format body, the two-line headline (second line gold) and the body.
+- `stories_shown` round-trips through `GET /` and `PUT /state` (validated:
+  array of ≤20 strings). A story is marked shown only when the person leaves
+  the screen (Continue/Skip), so a refresh mid-screen re-picks the same one.
+- **Decision:** Appendix B gives the two statistics (`social.stat`,
+  `career.stat`) no trigger. In preview only, the primary slot for
+  friends/career surfaces the statistic first so an admin can actually
+  review it with its "Draft · verify source" badge; outside preview,
+  unverified statistics are never returned. At most one statistic per
+  journey either way.
+- **Decision:** `travel.solo`, `projects.who`, `events.together` and
+  `passions.grow` have no because-chip in Appendix B, so none is invented;
+  a default-fallback story drops its chip when the triggering question was
+  skipped.
+- Checks: `client/src/checks/prompt111-stories.mjs` 31/31; build passes;
+  `check:theme` 0 across 70 files.
+
 ## Next
 
-Phase 2 (story engine, 5 formats), Phase 3 (demo), Phase 4 (essentials +
-profile write), Phase 5 (identity/Universe reveal), Phase 6 (discovery +
-ranking extraction + fallback + drafts + community alerts), Phase 7
-(membership from live billing), Phase 8 (share/referral card), Phase 9
-(completion + homepage module + profile Universe panel), Phase 10
-(analytics audit + founder dashboard), Phase 11 (full verification pass).
+Phase 3 (demo), Phase 4 (essentials + profile write), Phase 5
+(identity/Universe reveal), Phase 6 (discovery + ranking extraction +
+fallback + drafts + community alerts), Phase 7 (membership from live
+billing), Phase 8 (share/referral card), Phase 9 (completion + homepage
+module), Phase 10 (event registry + founder-dashboard switch and tools),
+Phase 11 (lean verification pass).
