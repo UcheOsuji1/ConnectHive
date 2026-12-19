@@ -326,9 +326,47 @@ These override `PROMPT_111.md` wherever they differ:
   alerts table is missing); `prompt71b.mjs` 30/30; build passes;
   `check:theme` 0.
 
+## Phase 7 — membership, screen 10 (done)
+
+- `client/src/lib/planCopy.js`: the Free and Plus card copy (names,
+  taglines, perks as `{ strong, text }`), `money`, `annualSavings`.
+  `SubscriptionsPage.jsx` now renders its cards and the two numeric rows of
+  its comparison table from it; the DOM it produces is unchanged (same
+  `<b>` + trailing text). The client check asserts every perk, name and
+  tagline matches the old strings word for word.
+- `GET /api/billing/plan` gains `planLimits: { free, plus }` straight from
+  `PLAN_LIMITS` (read-only; the only change to `routes/billing.js`).
+  `billingService.js`, checkout, webhooks and prices are untouched.
+  `prompt92-plan` 33/33 and `prompt93-trial` 49/49 still pass.
+- `MembershipScreen.jsx`: Monthly/Annual (percentage rounded down, as
+  specified; Subscriptions keeps its own rounding), Plus card first on
+  mobile, Free left / Plus right on desktop, trial pill, notes, terms,
+  "What's a paid Hive?" disclosure, founding line. Already on Plus → "You're
+  on TrueHive Plus" + perks + Continue, no checkout events.
+- `PUT /state` accepts `planChoice` (`free` | `plus_checkout`), validated
+  against the column's CHECK values. Plus saves `plan_choice`,
+  `current_screen = 'share'` and the share step index before calling the
+  existing `startPlusCheckout`, so the journey resumes at 11.
+- New `GET /api/app-onboarding/summary` (first name, area short name,
+  identity, 3 interests, still-visible saved Hive names, draft name, plan
+  choice) shared by screens 10–12.
+- `SettingsBillingPage.jsx`: when `user.onboarding.status === 'active'` and
+  `?billing=activating`, a `bill-notice` line "Plus is activating. Continue
+  setting up your TrueHive →" links to `/onboarding`. Display only.
+- **Decision:** the banner lives on `SettingsBillingPage` (where
+  `/settings?billing=activating` lands), not inside `BillingPanel`, to keep
+  the billing component itself untouched.
+- **Decision:** in preview both buttons just continue; `plan_choice` isn't
+  written (nothing to record for a preview run).
+- **Decision:** the terms keep "One trial per account." in the no-trial
+  variant too, since the prompt only drops the first two sentences.
+- Checks: `prompt111-onboarding.mjs` 178/178 (4 new); client check 38/38
+  (7 new); build passes; `check:theme` 0. The screenshot comparison of
+  Subscriptions is replaced by the word-for-word copy check (lean run:
+  Subscriptions isn't in the reduced screenshot set).
+
 ## Next
 
-Phase 7 (membership from live
-billing), Phase 8 (share/referral card), Phase 9 (completion + homepage
+Phase 8 (share/referral card), Phase 9 (completion + homepage
 module), Phase 10 (event registry + founder-dashboard switch and tools),
 Phase 11 (lean verification pass).

@@ -727,4 +727,30 @@ async function finishProfile(userId) {
   check(created.status === 201, 'createHive still succeeds when the alert step fails');
 }
 
+// ── Phase 7: plan choice, plan limits on the plan route, summary ─────────
+{
+  const { getPlan } = await import('../routes/billing.js');
+  const { PLAN_LIMITS } = await import('../lib/billingPolicy.js');
+  const { getSummary } = await import('../controllers/appOnboardingStepsController.js');
+  const pam = await seedUser('pam');
+  await pool.query(`INSERT INTO profiles (user_id, full_name, location, interests) VALUES ($1, 'Pam Beesly', 'Irvine, CA', '["☕ Coffee culture"]'::jsonb)`, [pam]);
+  await call(getJourney, pam);
+  await call(putState, pam, { purposes: ['friends'] });
+  const ok = await call(putState, pam, { planChoice: 'free' });
+  const bad = await call(putState, pam, { planChoice: 'gold' });
+  const { rows: [pj] } = await pool.query('SELECT plan_choice FROM app_onboarding_journeys WHERE user_id = $1', [pam]);
+  check(ok.status === 200 && ok.data.planChoice === 'free' && bad.status === 400 && pj.plan_choice === 'free',
+    "PUT /state records planChoice ('free' | 'plus_checkout') and rejects anything else");
+  await call(putState, pam, { currentScreen: 'discover' });
+  const { rows: [pj2] } = await pool.query('SELECT plan_choice FROM app_onboarding_journeys WHERE user_id = $1', [pam]);
+  check(pj2.plan_choice === 'free', 'a later PUT /state without planChoice keeps it');
+  const plan = await getPlan({ userId: pam });
+  check(JSON.stringify(plan.planLimits) === JSON.stringify({ free: PLAN_LIMITS.free, plus: PLAN_LIMITS.plus }),
+    'GET /api/billing/plan exposes planLimits straight from PLAN_LIMITS (read-only)');
+  const sum = await call(getSummary, pam);
+  check(sum.status === 200 && sum.data.firstName === 'Pam' && sum.data.areaShort === 'OC' && sum.data.planChoice === 'free'
+    && sum.data.interests[0] === '☕ Coffee culture' && Array.isArray(sum.data.savedHives),
+    'GET /summary: first name, area short name, plan choice, interests');
+}
+
 console.log(`\n${checks} checks passed.`);

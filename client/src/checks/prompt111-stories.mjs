@@ -5,6 +5,8 @@
 // plain ESM with no DOM/React import, so Node runs them directly.
 import assert from 'node:assert/strict';
 import { selectStory, STORIES } from '../pages/onboarding/stories.js';
+import { planCopy, annualSavings, DEFAULT_PLAN_LIMITS } from '../lib/planCopy.js';
+import { interestLabel } from '../pages/onboarding/labels.js';
 
 let checks = 0;
 function check(ok, name) { assert.ok(ok, name); checks++; console.log(`PASS ${name}`); }
@@ -99,5 +101,30 @@ check(selectStory({ slot: 'primary', primaryPurpose: 'travel', responses: respon
   'travel.solo has no because-chip in Appendix B, and selectStory never invents one');
 check(selectStory({ slot: 'primary', primaryPurpose: 'friends', responses: {} }).because === null,
   'the because-chip is omitted when the triggering question was never answered (default fallback)');
+
+// ── Phase 7: planCopy reproduces SubscriptionsPage's previous strings ────
+{
+  const flat = perks => perks.map(p => `${p.strong ?? ''}${p.text}`);
+  const c = planCopy(DEFAULT_PLAN_LIMITS);
+  check(JSON.stringify(flat(c.free.perks)) === JSON.stringify([
+    'Create 1 active Hive', 'Join up to 5 free Hives',
+    'AI matching, chat, plans and every Hive tool', 'Join paid Hives (priced by each owner)',
+  ]), 'planCopy: Free perks match the old Subscriptions card word for word');
+  check(JSON.stringify(flat(c.plus.perks)) === JSON.stringify([
+    'Everything in Free', 'Create up to 3 active Hives', 'Join unlimited free Hives',
+    'Run paid Hives: keep 90% of every membership, minus card processing', 'Plus badge on your profile and Hives',
+  ]), 'planCopy: Plus perks match the old Subscriptions card word for word');
+  check(c.free.tagline === 'Find your people and start your first Hive.' && c.plus.tagline === 'More Hives, unlimited joining, and paid memberships.'
+    && c.free.name === 'Member' && c.plus.name === 'Organizer', 'planCopy: names and taglines unchanged');
+  check(c.free.perks[0].strong === 'Create 1' && c.free.perks[0].text === ' active Hive', 'planCopy: bold part and trailing text split as before');
+  check(flat(planCopy({ free: { ownedHives: 2, freeHiveJoins: 8 }, plus: { ownedHives: 5, freeHiveJoins: null } }).free.perks)[0] === 'Create 2 active Hives',
+    'planCopy follows the server limits');
+  const a = annualSavings({ month: 999, year: 9999 }, { floor: true });
+  const r = annualSavings({ month: 999, year: 9999 });
+  check(a.percent === 16 && r.percent === 17 && a.savingsLabel === '$19.89' && a.perMonthLabel === '$8.33',
+    'annualSavings: onboarding floors the percentage, Subscriptions keeps its rounding');
+  check(interestLabel('☕ Coffee culture') === 'Coffee culture' && interestLabel('Hiking trips') === 'Hiking trips',
+    'interestLabel strips a leading emoji only');
+}
 
 console.log(`\n${checks} checks passed.`);

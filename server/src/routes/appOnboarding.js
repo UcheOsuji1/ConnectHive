@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getJourney, putState, putAnswer, getPrefill, resetJourney } from '../controllers/appOnboardingController.js';
 import {
   getEssentials, postEssentials, postIdentity, putIdentity,
-  getRecommendations, putSavedHives, postDraft, putAlerts,
+  getRecommendations, putSavedHives, postDraft, putAlerts, getSummary,
 } from '../controllers/appOnboardingStepsController.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -23,5 +23,6 @@ router.get('/recommendations',    getRecommendations);
 router.put('/saved-hives',        putSavedHives);
 router.post('/draft',             postDraft);
 router.put('/alerts',             putAlerts);
+router.get('/summary',            getSummary);
 
 export default router;

@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../components/billing/BillingUI.jsx';
 import { usePlan, trialDayNumber } from '../lib/plan.js';
 import { api } from '../lib/api.js';
 import { redirectToStripe } from '../lib/billingLinks.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import '../styles/billing.css';
 import '../styles/settings-billing.css';
 
@@ -14,6 +15,9 @@ function day(iso) { return iso ? new Date(iso).toLocaleDateString('en-US', { mon
 
 export default function SettingsBillingPage() {
   const { plan, loading: planLoading, refresh: refreshPlan } = usePlan();
+  const { user } = useAuth();
+  const onboardingActive = user?.onboarding?.status === 'active';
+  const activating = new URLSearchParams(window.location.search).get('billing') === 'activating';
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,6 +70,13 @@ export default function SettingsBillingPage() {
 
   return (
     <div className="stn-billing" id="billing">
+    {/* Prompt 111 §7.3: back from Plus Checkout mid-onboarding. Display
+        only; activation itself is BillingPanel's verified-payment flow. */}
+    {onboardingActive && activating && (
+      <p className="bill-notice" role="status">
+        <Link to="/onboarding" style={{ color: 'inherit', fontWeight: 600 }}>Plus is activating. Continue setting up your TrueHive →</Link>
+      </p>
+    )}
     {error && <p role="alert" className="bill-error bill-notice">{error}</p>}
     {!plan && !planLoading && <p role="alert">Could not load your plan details.</p>}
 

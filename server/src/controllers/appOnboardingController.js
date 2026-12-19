@@ -122,7 +122,7 @@ export async function resetJourney(req, res) {
 export async function putState(req, res) {
   try {
     const userId = req.userId;
-    const { currentScreen, purposes, stepIndex, storiesShown } = req.body ?? {};
+    const { currentScreen, purposes, stepIndex, storiesShown, planChoice } = req.body ?? {};
 
     if (currentScreen !== undefined && !isKnownScreen(currentScreen)) {
       return res.status(400).json({ error: `Unknown screen "${currentScreen}".` });
@@ -137,6 +137,10 @@ export async function putState(req, res) {
     if (storiesShown !== undefined &&
         (!Array.isArray(storiesShown) || storiesShown.length > 20 || storiesShown.some(id => typeof id !== 'string'))) {
       return res.status(400).json({ error: 'storiesShown must be an array of story ids.' });
+    }
+    // Screen 10 (Prompt 111 §7.3). Recorded only; billing itself is untouched.
+    if (planChoice !== undefined && !['free', 'plus_checkout'].includes(planChoice)) {
+      return res.status(400).json({ error: 'planChoice must be free or plus_checkout.' });
     }
 
     const { rows } = await query(
@@ -177,12 +181,13 @@ export async function putState(req, res) {
          step_index       = COALESCE($5, step_index),
          primary_purpose  = $6,
          stories_shown    = COALESCE($7::jsonb, stories_shown),
+         plan_choice      = COALESCE($8, plan_choice),
          last_seen_at     = NOW()
        WHERE user_id = $1
-       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, stories_shown`,
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, stories_shown, plan_choice`,
       [userId, currentScreen ?? null, purposes !== undefined ? JSON.stringify(purposes) : null,
        JSON.stringify(route), stepIndex ?? null, primaryPurpose,
-       storiesShown !== undefined ? JSON.stringify(storiesShown) : null],
+       storiesShown !== undefined ? JSON.stringify(storiesShown) : null, planChoice ?? null],
     );
 
     res.json({
@@ -195,6 +200,7 @@ export async function putState(req, res) {
       stepIndex: row.step_index,
       primaryPurpose: row.primary_purpose,
       storiesShown: row.stories_shown,
+      planChoice: row.plan_choice ?? null,
     });
   } catch (err) {
     console.error('[appOnboarding/putState]', err);

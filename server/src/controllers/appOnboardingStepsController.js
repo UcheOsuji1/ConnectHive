@@ -460,3 +460,43 @@ export async function putAlerts(req, res) {
     res.status(500).json({ error: 'Failed to update your alert.' });
   }
 }
+
+// ── Phases 7–9: GET /api/app-onboarding/summary ─────────────────────────
+// What screens 10–12 show about the person: first name (only ever shown to
+// them), area short name, identity, three interests, the names of saved
+// Hives that are still visible, the draft name and the plan choice.
+export async function getSummary(req, res) {
+  try {
+    const userId = req.userId;
+    const journey = await loadJourneyRow(userId);
+    if (!journey) return res.status(404).json({ error: 'Onboarding journey not found.' });
+    const { rows: [profile] } = await query('SELECT full_name, location, interests FROM profiles WHERE user_id = $1', [userId]);
+    const area = await loadUserArea(userId, profile ?? {});
+    const savedIds = (journey.saved_hive_ids ?? []).filter(id => typeof id === 'string' && UUID_RE.test(id));
+    const { rows: saved } = savedIds.length
+      ? await query(
+          `SELECT h.hive_id, h.hive_name FROM hives h
+            WHERE h.hive_id = ANY($1::uuid[]) AND h.hive_status = 'active'
+              AND ${genderVisibleClause('h', '$2')}`,
+          [savedIds, userId],
+        )
+      : { rows: [] };
+    const byId = new Map(saved.map(h => [h.hive_id, h.hive_name]));
+    res.json({
+      firstName: String(profile?.full_name ?? '').trim().split(/\s+/)[0] || '',
+      areaShort: area.short,
+      onlineOnly: area.onlineOnly,
+      identity: journey.identity_primary
+        ? { primary: journey.identity_primary, secondary: journey.identity_secondary ?? null }
+        : null,
+      interests: chosenInterests(profile).slice(0, 3),
+      savedHives: savedIds.filter(id => byId.has(id)).map(id => ({ id, name: byId.get(id) })),
+      draft: journey.hive_draft ? { name: journey.hive_draft.name } : null,
+      planChoice: journey.plan_choice ?? null,
+      isPreview: journey.is_preview,
+    });
+  } catch (err) {
+    console.error('[appOnboarding/getSummary]', err);
+    res.status(500).json({ error: 'Failed to load your summary.' });
+  }
+}
