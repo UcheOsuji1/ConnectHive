@@ -132,7 +132,7 @@ export default function EssentialsScreen({ ctx }) {
         interests: selected,
         industry: needsIndustry ? industry : null,
       });
-      fire('personalization_saved', { interest_count: selected.length, meet_pref: meetPref, has_industry: needsIndustry });
+      fire('personalization_saved', { interest_count: selected.length, has_meet_pref: Boolean(meetPref), has_industry: needsIndustry });
       fire('screen_completed');
       if (!res.preview) await refreshUser?.();
       await advance();

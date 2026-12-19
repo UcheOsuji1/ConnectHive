@@ -81,7 +81,7 @@ export default function UniverseScreen({ ctx }) {
         </ul>
       )}
       {identity && (
-        <button type="button" className="onb-uni-change onb-rise" style={{ animationDelay: '3.2s' }} onClick={openSheet}>
+        <button type="button" className="onb-uni-change onb-rise" style={{ animationDelay: '0.4s' }} onClick={openSheet}>
           Not quite you? Change it
         </button>
       )}
@@ -97,14 +97,14 @@ export default function UniverseScreen({ ctx }) {
           </div>
           <div className="onb-uni-right">
             {textBlock}
-            <div className="onb-uni-actions-desktop onb-rise" style={{ animationDelay: '3.3s' }}>
+            <div className="onb-uni-actions-desktop onb-rise" style={{ animationDelay: '0.4s' }}>
               <button type="button" className="onb-primary-btn" onClick={handleContinue}>See Hives picked for you</button>
               <button type="button" className="onb-secondary-btn" onClick={handleShare}><ShareIcon /> Share my card</button>
             </div>
           </div>
         </div>
       </div>
-      <div className="onb-sticky-actions onb-uni-actions-mobile onb-rise" style={{ animationDelay: '3.3s' }}>
+      <div className="onb-sticky-actions onb-uni-actions-mobile onb-rise" style={{ animationDelay: '0.4s' }}>
         <button type="button" className="onb-primary-btn" onClick={handleContinue}>See Hives picked for you</button>
         <button type="button" className="onb-secondary-btn onb-uni-share-btn" onClick={handleShare}><ShareIcon /> Share my card</button>
       </div>

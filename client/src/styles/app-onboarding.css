@@ -95,10 +95,17 @@
   box-sizing: border-box;
 }
 
+/* A flex child of .onb-content: stretch it to the column edges (cancelling
+   the 20px side padding) and push it to the bottom of the viewport-tall
+   column (cancelling the 120px bottom padding), so it reads as a real
+   bottom bar instead of a box shrink-wrapped around the button. */
 .onb-sticky-actions {
   position: sticky;
   bottom: 0;
   left: 0; right: 0;
+  align-self: stretch;
+  margin: auto -20px -120px;
+  z-index: 5;
   background: var(--th-card);
   border-top: 1px solid var(--th-border);
   padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
@@ -953,6 +960,22 @@
 .onb-reward-line { margin: 8px 0 0; font-size: 13px; color: var(--th-muted); }
 .onb-share-privacy { margin: 14px 0 0; font-size: 12px; color: var(--th-muted); text-align: center; }
 
+/* Desktop: actions sit inline at the bottom of the centred column, not
+   sticky (shared visual spec). */
+@media (min-width: 1024px) {
+  .onb-sticky-actions {
+    position: static; background: transparent; border-top: none;
+    margin: 28px auto 0; padding: 0; width: 100%; max-width: 440px; align-self: center;
+  }
+}
+
+/* Desktop top row: the progress bar sits inline at 280px (shared spec),
+   with the optional right-side link pushed to the far edge. */
+@media (min-width: 1024px) {
+  .onb-topbar-progress { flex: 0 0 280px; }
+  .onb-topbar .onb-skip-link { margin-left: auto; }
+}
+
 /* ── Screen 12: final welcome (Prompt 111 §9.1) ───────────────────────── */
 
 .onb-final { align-items: center; text-align: center; padding-top: 32px; }
@@ -979,75 +1002,73 @@
 .onb-home { position: relative; font-variant-numeric: lining-nums; }
 .onb-home-rise { animation: onb-rise-in .5s ease both; }
 @media (prefers-reduced-motion: reduce) { .onb-home-rise { animation: none; } }
-.onb-home-eyebrow {
-  margin: 0; font: 600 12px 'DM Sans', sans-serif; letter-spacing: .14em;
-  text-transform: uppercase; color: var(--th-gold);
-}
-.onb-home-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.onb-home-dismiss {
+/* The module title uses the homepage's own .th-panel h2, like its neighbours. */
+.onb-home .onb-home-head h2, .onb-home .onb-home-active-text h2 { margin: 0; }
+.onb-home .onb-home-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.onb-home .onb-home-dismiss {
   background: none; border: none; padding: 10px 4px; min-height: 44px; cursor: pointer;
   font: 600 13px 'DM Sans', sans-serif; color: var(--th-muted);
 }
-.onb-home-dismiss:hover { color: var(--th-text); text-decoration: underline; }
-.onb-home-grid { display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 8px; }
-.onb-home-identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.onb-home-identity .onb-universe { flex: 0 0 auto; }
-.onb-home-name { margin: 0; font: 700 22px/1.1 'Cormorant Garamond', serif; color: var(--th-text); }
-.onb-home-second { margin: 4px 0 0; font-size: 13px; color: var(--th-muted); }
-.onb-home-progress-label { margin: 0; font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
-.onb-home-bar { margin-top: 8px; height: 4px; border-radius: 999px; background: var(--th-chip-bg); overflow: hidden; }
-.onb-home-bar-fill { height: 100%; background: var(--th-gold-fill); border-radius: 999px; }
-.onb-home-items { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
-.onb-home-item { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: var(--th-text); }
-.onb-home-item-done { color: var(--th-muted); }
-.onb-home-tick {
+.onb-home .onb-home-dismiss:hover { color: var(--th-text); text-decoration: underline; }
+.onb-home .onb-home-grid { display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 8px; }
+.onb-home .onb-home-identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.onb-home .onb-home-identity .onb-universe { flex: 0 0 auto; }
+.onb-home .onb-home-name { margin: 0; font: 700 22px/1.1 'Cormorant Garamond', serif; color: var(--th-text); }
+.onb-home .onb-home-second { margin: 4px 0 0; font-size: 13px; color: var(--th-muted); }
+.onb-home .onb-home-progress-label { margin: 0; font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-home .onb-home-bar { margin-top: 8px; height: 4px; border-radius: 999px; background: var(--th-chip-bg); overflow: hidden; }
+.onb-home .onb-home-bar-fill { height: 100%; background: var(--th-gold-fill); border-radius: 999px; }
+.onb-home .onb-home-items { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
+.onb-home .onb-home-item { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: var(--th-text); }
+.onb-home .onb-home-item-done { color: var(--th-muted); }
+.onb-home .onb-home-tick {
   flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--th-gold-fill); color: var(--th-on-gold-fill);
 }
-.onb-home-ring { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--th-input-border); box-sizing: border-box; }
-.onb-home-item-link {
+.onb-home .onb-home-ring { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--th-input-border); box-sizing: border-box; }
+.onb-home .onb-home-item-link {
   background: none; border: none; padding: 8px 0; cursor: pointer; text-align: left;
   font: 600 14px 'DM Sans', sans-serif; color: var(--th-gold); text-decoration: none;
 }
-.onb-home-item-link:hover { text-decoration: underline; }
-.onb-home-sub { margin: 18px 0 10px; font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
-.onb-home-hives { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.onb-home-hive {
+.onb-home .onb-home-item-link:hover { text-decoration: underline; }
+.onb-home .onb-home-sub { margin: 18px 0 10px; font: 600 14px 'DM Sans', sans-serif; color: var(--th-text); }
+.onb-home .onb-home-hives { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.onb-home .onb-home-hive {
   display: flex; flex-direction: column; gap: 6px; min-width: 0;
   padding: 12px 14px; border-radius: 14px; background: var(--th-card); border: 1px solid var(--th-border);
 }
-.onb-home-hive-name { font-weight: 600; font-size: 15px; color: var(--th-text); text-decoration: none; overflow-wrap: anywhere; }
-.onb-home-hive-name:hover { text-decoration: underline; }
-.onb-home-hive-meta { margin: 0; font-size: 12px; color: var(--th-muted); overflow-wrap: anywhere; }
-.onb-home-hive-btn {
+.onb-home .onb-home-hive-name { font-weight: 600; font-size: 15px; color: var(--th-text); text-decoration: none; overflow-wrap: anywhere; }
+.onb-home .onb-home-hive-name:hover { text-decoration: underline; }
+.onb-home .onb-home-hive-meta { margin: 0; font-size: 12px; color: var(--th-muted); overflow-wrap: anywhere; }
+.onb-home .onb-home-hive-btn {
   align-self: flex-start; min-height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
   background: var(--th-gold-fill); color: var(--th-on-gold-fill); border: none; font: 600 13px 'DM Sans', sans-serif;
 }
-.onb-home-hive-btn:disabled { background: var(--th-chip-bg); color: var(--th-muted); cursor: default; }
-.onb-home-hive-state {
+.onb-home .onb-home-hive-btn:disabled { background: var(--th-chip-bg); color: var(--th-muted); cursor: default; }
+.onb-home .onb-home-hive-state {
   align-self: flex-start; padding: 6px 12px; border-radius: 999px;
   background: var(--th-chip-bg); color: var(--th-muted); font: 600 12px 'DM Sans', sans-serif;
 }
-.onb-home-hive-error { margin: 0; font-size: 12px; color: var(--th-danger); }
-.onb-home-draft {
+.onb-home .onb-home-hive-error { margin: 0; font-size: 12px; color: var(--th-danger); }
+.onb-home .onb-home-draft {
   margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--th-gold-fill);
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
-.onb-home-draft p { margin: 0; font-size: 14px; color: var(--th-text); overflow-wrap: anywhere; }
-.onb-home-draft-lead { font-weight: 600; }
-.onb-home-draft-link { font: 600 14px 'DM Sans', sans-serif; color: var(--th-gold); text-decoration: none; }
-.onb-home-draft-link:hover { text-decoration: underline; }
-.onb-home-active { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.onb-home-active-text { flex: 1 1 160px; min-width: 0; }
-.onb-home-active-line { margin: 4px 0 0; font-size: 15px; color: var(--th-text); }
-.onb-home-continue {
+.onb-home .onb-home-draft p { margin: 0; font-size: 14px; color: var(--th-text); overflow-wrap: anywhere; }
+.onb-home .onb-home-draft-lead { font-weight: 600; }
+.onb-home .onb-home-draft-link { font: 600 14px 'DM Sans', sans-serif; color: var(--th-gold); text-decoration: none; }
+.onb-home .onb-home-draft-link:hover { text-decoration: underline; }
+.onb-home .onb-home-active { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.onb-home .onb-home-active-text { flex: 1 1 160px; min-width: 0; }
+.onb-home .onb-home-active-line { margin: 4px 0 0; font-size: 15px; color: var(--th-text); }
+.onb-home .onb-home-continue {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px;
   border-radius: 999px; background: var(--th-gold-fill); color: var(--th-on-gold-fill);
   font: 600 15px 'DM Sans', sans-serif; text-decoration: none;
 }
 .onb-home a:focus-visible, .onb-home button:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 3px; }
 @media (min-width: 720px) {
-  .onb-home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
-  .onb-home-hives { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .onb-home .onb-home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
+  .onb-home .onb-home-hives { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 }

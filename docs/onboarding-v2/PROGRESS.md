@@ -477,6 +477,68 @@ These override `PROMPT_111.md` wherever they differ:
   admin read, admin write + invalid mode, the switch actually changes
   `appOnboardingV2For`); build passes; `check:theme` 0.
 
-## Next
+## Phase 11 — lean verification (done)
 
-Phase 11 (lean verification pass), then the PR.
+**Checks (all on this branch, no real database touched):**
+
+- `node --check` on every server file changed since `prompt-110`: clean.
+- `server/src/checks/prompt111-onboarding.mjs` (PGlite): **195/195**. The
+  only error lines in its output are the three deliberate failure cases
+  (alerts table renamed, a notifier throwing `boom` / `async boom`).
+- `prompt110-onboarding` 26/26, `prompt92-plan` 33/33, `prompt93-trial`
+  49/49, `prompt71b` 30/30, `collabMatching.check` 29/29,
+  `collabVocabulary.check` 83/83, `prompt81-collab-match.integration`
+  passes (0 stray rows).
+- `prompt78-collab` fails at "reviewRequest: concurrent accepts for the last
+  spot — exactly one wins". **The same failure on the untouched base
+  `ba4e3ea`**: it's a concurrency check written for the real dev database,
+  and single-connection PGlite can't run two transactions at once. Not
+  caused by this branch; not run against the dev DB (forbidden here).
+- Client: `npm run build` passes (only the existing chunk-size warning);
+  `check:theme` 0 across 70 files; `check:light-regressions` lists 114
+  entries on both this branch and the base, none from onboarding files, so
+  no new tokens; `prompt111-stories.mjs` 38/38.
+- Event payloads: every `fire`/`track` call reviewed. **Fix:**
+  `personalization_saved` sent `meet_pref` (the person's answer); it now
+  sends `has_meet_pref` (boolean). The rebuilt bundle's only `meet_pref`
+  string is that flag. No event sends a name, email, interest string or
+  answer value. `purpose_selected`/`purpose_changed` still send the purpose
+  ids, as Prompt 110 shipped them (screen 02's selection, not an
+  `app_onboarding_responses` answer); left unchanged and listed in the report.
+
+**Screenshots** (`docs/onboarding-v2/screenshots/`, mocked API, Playwright):
+screens 04–12 at 390×844 Notebook; 05, 09, 10 also at 1440×900 and in
+Workshop (both sizes); the homepage module at 1440×900 Notebook and 390×844
+Workshop. One review pass, one re-shoot. No page errors; no element outside
+the viewport on any onboarding screen (bounds checked per element, not
+`scrollWidth`). The only overflow flagged is the existing navbar hamburger on
+mobile Home (`button.hamburger` at x 383–427 in a 390 viewport), which this
+branch doesn't touch: follow-up.
+
+**Fixed from the review:**
+
+- The bottom action bar shrank to the button and floated mid-screen as a
+  small card-coloured box (a flex child of the centred column, from 110's
+  shell). It now stretches to the column edges and sits at the bottom of the
+  viewport on mobile; on desktop it's inline, centred, max 440px, not sticky,
+  as the shared spec says.
+- Desktop progress bar was full width; now 280px inline with the right-side
+  link pushed to the edge (the "fix 110's full-width bar" item).
+- Homepage module: `.th-home p` and `.th-home button { font: inherit }`
+  overrode the module's type (the identity name showed at 13px). Rules are
+  now scoped under `.onb-home`. **Decision:** the module title uses the
+  homepage's own panel heading style, like "Your Hive Pulse" beside it.
+- **Decision:** screen 08's "Change it" link and action buttons now rise in
+  at 0.4s instead of 3.2–3.3s, so no control waits for the reveal ("No
+  control waits for an animation"). The identity text keeps its staggered
+  reveal.
+
+## Final state
+
+Phases 0–11 are done, minus the lean run's deferred items: 9.3 own-profile
+Universe panel; 10.2 numbers and unmet-demand table; 8's "More sizes" menu;
+6.5's "Hive alerts" settings row; 10.1 `onboarding_paused` (already fired by
+110's code, nothing new built). Other follow-ups: paid-Hive publish doesn't
+fire alerts (billing path off-limits); `FindYourHivePage` ignores `?cat`;
+navbar hamburger overflow on mobile Home; `prompt78-collab`'s concurrency
+case can't run on PGlite.
