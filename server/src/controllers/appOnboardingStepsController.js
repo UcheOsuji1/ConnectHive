@@ -303,7 +303,7 @@ const MAX_SAVED_HIVES = 10;
 
 // The person's area after screen 07: the profile is the source of truth
 // (07 just wrote it); the waitlist metro is the fallback.
-async function loadUserArea(userId, profile) {
+export async function loadUserArea(userId, profile) {
   const onlineOnly = profile?.location === 'Online';
   const { rows: [wait] } = await query('SELECT metro_key FROM site_waitlist WHERE user_id = $1', [userId]);
   let metroKey = null;
@@ -568,7 +568,7 @@ const HOME_SHOW_DAYS = 30;
 const SECONDS_PER_STEP = 15;
 
 // Each item is computed from real data, never from a stored tick.
-async function buildChecklist(userId, journey) {
+export async function buildChecklist(userId, journey) {
   const [{ rows: [profile] }, { rows: [counts] }] = await Promise.all([
     query('SELECT profile_photo_url, bio, skills FROM profiles WHERE user_id = $1', [userId]),
     query(

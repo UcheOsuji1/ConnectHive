@@ -63,6 +63,110 @@ const ONBOARDING_MODES = [
   { key: 'everyone', label: 'Everyone' },
 ];
 
+// Prompt 112 §2 — onboarding numbers. A null count means the cohort is under
+// 5 (suppressed server-side); it reads "fewer than 5". Bars are plain divs.
+const SCREEN_NAMES = {
+  welcome: '01 Welcome', purpose: '02 Purpose', life_chapter: '03 Life chapter', question: '04 Questions',
+  story: '05 Story', demo: '06 Demo', essentials: '07 Essentials', universe: '08 Universe',
+  discover: '09 Hive picks', membership: '10 Membership', share: '11 Share', welcome_final: '12 Welcome',
+};
+const SMALL = 'fewer than 5';
+const num = n => (n == null ? SMALL : n.toLocaleString());
+const pct = n => (n == null ? SMALL : `${n}%`);
+function duration(ms) {
+  if (ms == null) return SMALL;
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)} min ${s % 60}s`;
+}
+
+function StatLine({ label, value, sub }) {
+  return (
+    <div style={{ padding: 12, borderRadius: 12, background: 'var(--th-raised)', border: '1px solid var(--th-border)', minWidth: 0 }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--th-muted)' }}>{label}</div>
+      <div style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 28, fontWeight: 700, fontVariantNumeric: 'lining-nums', color: INK }}>{value}</div>
+      {sub && <div style={{ fontSize: 12, color: 'var(--th-muted)' }}>{sub}</div>}
+    </div>
+  );
+}
+
+function BarList({ title, rows }) {
+  const max = Math.max(1, ...rows.map(r => r.count ?? 0));
+  return (
+    <div style={{ minWidth: 0 }}>
+      <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>{title}</h3>
+      {rows.length === 0 ? <p style={{ margin: 0, fontSize: 14, color: 'var(--th-muted)' }}>Nothing yet.</p> : (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {rows.map(r => (
+            <li key={r.key} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 9rem) minmax(0, 1fr) auto', gap: 10, alignItems: 'center', fontSize: 13 }}>
+              <span style={{ overflowWrap: 'anywhere' }}>{r.label}</span>
+              <span style={{ height: 8, borderRadius: 999, background: 'var(--th-chip-bg)', overflow: 'hidden' }}>
+                <span style={{ display: 'block', height: '100%', width: `${r.count == null ? 0 : (r.count / max) * 100}%`, background: GOLD }} />
+              </span>
+              <span style={{ color: 'var(--th-muted)', whiteSpace: 'nowrap' }}>{r.text ?? num(r.count)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function OnboardingStats({ stats }) {
+  if (!stats) return null;
+  const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <p style={{ margin: 0, fontSize: 13, color: 'var(--th-muted)' }}>
+        Leaves out test accounts, site admins and preview runs. Any group under 5 shows "fewer than 5".
+      </p>
+      <div style={grid}>
+        <StatLine label="Started" value={num(stats.started)} />
+        <StatLine label="Completed" value={num(stats.completed)} />
+        <StatLine label="Completion rate" value={pct(stats.completionRate)} />
+        <StatLine label="Median time to complete" value={duration(stats.medianMsToComplete)} />
+      </div>
+      <div style={grid}>
+        <StatLine label="Active now" value={num(stats.activeNow)} sub="seen in the last 30 min" />
+        <StatLine label="Paused" value={num(stats.paused)} sub="30 min – 24 h" />
+        <StatLine label="Incomplete" value={num(stats.incomplete)} sub="24 h – 7 days" />
+        <StatLine label="Abandoned" value={num(stats.abandoned)} sub="over 7 days, not completed" />
+      </div>
+      <div style={grid}>
+        <StatLine label="Chose Free" value={num(stats.planChoice.free)} />
+        <StatLine label="Started Plus checkout" value={num(stats.planChoice.plusCheckout)} />
+        <StatLine label="Got Hive picks" value={pct(stats.recommendations.coverage)} sub="journeys with at least 1 pick" />
+        <StatLine label="No match" value={num(stats.recommendations.noMatch)} sub="journeys with 0 picks" />
+        <StatLine label="Alert opt-ins" value={num(stats.alertOptIns)} />
+        <StatLine label="Drafts saved" value={num(stats.draftsSaved)} />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
+        <BarList title="Where people stopped" rows={stats.dropOff.map(d => ({ key: d.screen, label: SCREEN_NAMES[d.screen] ?? d.screen, count: d.count }))} />
+        <BarList title="Purposes chosen" rows={stats.purposes.map(p => ({ key: p.id, label: p.label, count: p.count, text: p.share == null ? SMALL : `${num(p.count)} · ${p.share}%` }))} />
+        <BarList title="Life chapter" rows={stats.lifeChapter.map(l => ({ key: l.id, label: l.label, count: l.count }))} />
+        <BarList title="Getting-started checklist (completed journeys)" rows={stats.checklist.map(c => ({ key: c.key, label: c.label, count: c.share, text: pct(c.share) }))} />
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>Unmet demand</h3>
+        {stats.unmetDemand.length === 0 ? <p style={{ margin: 0, fontSize: 14, color: 'var(--th-muted)' }}>No unmet demand yet.</p> : (
+          <div style={{ overflowX: 'auto', border: '1px solid var(--th-border)', borderRadius: 12 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead><tr>{['Area', 'Category', 'Demand', 'Active alerts', 'No-match journeys', 'Open Hives'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {stats.unmetDemand.map(r => (
+                  <tr key={`${r.area}|${r.category}`}>
+                    <td style={td}>{r.area}</td><td style={td}>{r.category}</td><td style={td}>{num(r.demand)}</td>
+                    <td style={td}>{num(r.alerts)}</td><td style={td}>{num(r.noMatch)}</td><td style={td}>{r.hives}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OnboardingSection() {
   const [state, setState] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -76,7 +180,8 @@ function OnboardingSection() {
   async function save(mode) {
     setBusy(true); setNote('');
     try {
-      setState(await api.put('/api/admin/onboarding/settings', { mode }));
+      const next = await api.put('/api/admin/onboarding/settings', { mode });
+      setState(prev => ({ ...prev, ...next }));
       setNote(`Onboarding v2 is now: ${ONBOARDING_MODES.find(m => m.key === mode).label}.`);
     } catch (err) {
       setNote(err.data?.error ?? 'Couldn’t save that.');
@@ -142,6 +247,7 @@ function OnboardingSection() {
         <button type="button" style={toolBtn} disabled={busy} onClick={resetJourney}>Reset my journey</button>
       </div>
       {note && <p role="status" style={{ margin: 0, fontSize: 14, color: 'var(--th-muted)' }}>{note}</p>}
+      <OnboardingStats stats={state?.stats} />
     </section>
   );
 }

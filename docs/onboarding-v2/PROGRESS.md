@@ -570,8 +570,34 @@ item not marked done.
   `components/onboarding/IdentitySheet.jsx`, used by both screen 08 and the
   panel.
 
+- **§2:** "site admins" is applied through `isPrivilegedTester`, so
+  `+alias` test accounts of admin emails are left out too, alongside
+  `exclude_from_stats` accounts and preview journeys. (The existing
+  dashboard tiles only drop exact admin emails; these numbers are about
+  real onboarding behaviour, and the aliases are the test accounts.)
+- **§2:** under-5 rule: a count is returned as `null` ("fewer than 5") when
+  under 5, including 0. A share is returned only when both the group and its
+  base are at least 5, since a share of a known base reveals the count. The
+  median needs 5+ completed journeys. Open-Hive counts in the unmet-demand
+  table are public data, not cohorts, so they're shown exactly.
+- **§2:** recency buckets use `last_seen_at` and only open (not completed)
+  journeys. "Recommendation coverage" is out of journeys that reached screen
+  09 (`rec_count` set), not all journeys.
+- **§2:** "active alerts" = `community_alerts` rows not yet notified. A
+  no-match journey's area is resolved the same way screen 09 does it
+  (`loadUserArea`: profile location, then the waitlist metro; online-only →
+  "Online"). Its categories are its purposes' Hive categories.
+- **§2:** checklist completion reuses the homepage module's
+  `buildChecklist` per completed journey (2 queries each), so the two can't
+  disagree. Fine at beta scale; worth a single SQL pass if completed
+  journeys reach the thousands.
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
   `IdentitySheet.jsx`, `GET /identity`. Checks: build, theme 0,
   `prompt112-onboarding.mjs` 3/3.
+- **§2 Dashboard numbers and unmet demand** — `lib/onboardingStats.js`,
+  `GET /api/admin/onboarding` now returns `stats`, rendered as text + plain
+  bar lists + a table in `AdminDashboardPage.jsx`. Checks: build, theme 0,
+  `prompt112-onboarding.mjs` 12/12.

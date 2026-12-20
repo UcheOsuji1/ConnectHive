@@ -50,5 +50,62 @@ async function seedUser(name, { accessStatus = 'active', excludeFromStats = fals
     'with a journey: its identity and its purposes');
 }
 
+// ── §2 founder-dashboard numbers and unmet demand ────────────────────────
+{
+  const { computeOnboardingStats, cohort, share } = await import('../lib/onboardingStats.js');
+  check(cohort(4) === null && cohort(0) === null && cohort(5) === 5 && share(4, 100) === null && share(5, 4) === null && share(5, 10) === 50,
+    'cohort/share: under 5 is suppressed, both sides of a share must be 5+');
+
+  await pool.query('DELETE FROM app_onboarding_journeys'); // start this fixture clean
+  // Six counted journeys, plus four that must never be counted.
+  const mk = async (name, opts, row) => {
+    const id = await seedUser(name, opts);
+    await pool.query(
+      `INSERT INTO app_onboarding_journeys (user_id, status, current_screen, purposes, started_at, last_seen_at, completed_at, rec_count, plan_choice, alert_opt_in, hive_draft, is_preview)
+       VALUES ($1, $2, $3, $4::jsonb, NOW() - INTERVAL '10 days', NOW() - $5::interval, $6, $7, $8, $9, $10::jsonb, $11)`,
+      [id, row.status ?? 'active', row.screen ?? 'discover', JSON.stringify(row.purposes ?? ['friends']), row.seen ?? '1 minute',
+        row.completedAt ?? null, row.rec ?? null, row.plan ?? null, row.alert ?? false, row.draft ? JSON.stringify({ name: 'D' }) : null, row.preview ?? false],
+    );
+    return id;
+  };
+  const counted = [];
+  counted.push(await mk('s1', {}, { purposes: ['friends', 'travel'], seen: '5 minutes', rec: 0, alert: true }));
+  counted.push(await mk('s2', {}, { purposes: ['friends', 'travel'], seen: '2 hours', rec: 0, alert: true }));
+  counted.push(await mk('s3', {}, { purposes: ['friends', 'travel'], seen: '3 days', screen: 'essentials', rec: 0, alert: true }));
+  counted.push(await mk('s4', {}, { purposes: ['friends', 'travel'], seen: '10 days', screen: 'essentials', rec: 2, alert: true, draft: true }));
+  counted.push(await mk('s5', {}, { purposes: ['friends', 'travel'], status: 'completed', screen: 'welcome_final', completedAt: new Date(), rec: 3, plan: 'free', alert: true }));
+  counted.push(await mk('s6', {}, { purposes: ['friends', 'career'], status: 'completed', screen: 'welcome_final', completedAt: new Date(), rec: 1, plan: 'free' }));
+  const ex = await mk('ex', { excludeFromStats: true }, { purposes: ['travel'], alert: true });
+  await mk('adm', { email: 'admin@p112.invalid' }, { purposes: ['travel'] });
+  await mk('alias', { email: 'admin+t1@p112.invalid' }, { purposes: ['travel'] });
+  await mk('pre', {}, { purposes: ['travel'], preview: true });
+  for (const u of [...counted.slice(0, 5), ex]) {
+    await pool.query(`INSERT INTO community_alerts (user_id, category_key, metro_key) VALUES ($1, 'travel', 'los-angeles')`, [u]);
+  }
+  await pool.query('ALTER TABLE hives DISABLE TRIGGER billing_hive_creation_limit');
+  const { rows: [cat] } = await pool.query(`SELECT category_id FROM categories WHERE category_name = 'Travel Buddies'`);
+  await pool.query(`INSERT INTO hives (creator_user_id, category_id, hive_name, location, location_type, metro_key, discoverable, max_members, cadence)
+                    VALUES ($1, $2, 'LA Trips', 'Los Angeles, CA', 'in-person', 'los-angeles', TRUE, 20, 'Weekly')`, [counted[5], cat.category_id]);
+
+  const st = await computeOnboardingStats();
+  check(st.started === 6, 'started counts 6: preview, admin, +alias and exclude_from_stats journeys are left out');
+  check(st.completed === null && st.completionRate === null && st.medianMsToComplete === null,
+    'completed (2) is under 5 -> "fewer than 5"; its rate and median are suppressed too');
+  check(st.activeNow === null && st.paused === null && st.incomplete === null && st.abandoned === null,
+    'each recency bucket (1 each) is under 5 -> suppressed');
+  check(st.dropOff.length === 1 && st.dropOff[0].screen === 'essentials' && st.dropOff[0].count === null,
+    'drop-off groups incomplete + abandoned by current_screen (and suppresses 2)');
+  const p = Object.fromEntries(st.purposes.map(x => [x.id, x]));
+  check(p.friends.count === 6 && p.friends.share === 100 && p.travel.count === 5 && p.travel.share === 83 && p.career.count === null,
+    'purposes: share of journeys picking each; career (1) suppressed');
+  check(st.alertOptIns === 5 && st.draftsSaved === null && st.planChoice.free === null && st.recommendations.noMatch === null
+    && st.recommendations.coverage === null,
+    'alert opt-ins 5; drafts, plan choice, no-match and coverage suppressed under 5');
+  const la = st.unmetDemand.find(r => r.area !== 'Online' && r.category === 'Travel Buddies');
+  check(la && la.alerts === 5 && la.hives === 1 && st.unmetDemand[0] === la,
+    'unmet demand: LA x Travel has 5 active alerts (the excluded account\'s is not counted), 1 open Hive, sorted first');
+  check(!JSON.stringify(st).includes('p112.invalid'), 'no email in the stats payload');
+}
+
 console.log(`\n${checks} checks passed.`);
 await pool.end?.();
