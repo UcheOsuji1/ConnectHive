@@ -771,6 +771,40 @@ Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
   2.5s; it now fires when the body text has finished rising (ready delay +
   body time + 0.5s).
 
+- **Part 3 — one top bar.** The shell renders a single `.onb-topbar` on every
+  screen. Phones see exactly what they saw before (hidden on 01 and 12; the
+  brand stands in for Back on 08); desktop gets the header row: Back (not on
+  01, 05, 08, 12) + a 30/26 logo on the left, the 280px progress + Skip on the
+  right. The progress bar shows on desktop 01, 08 and 12 too, because the
+  shared frame's header says so; phones still hide it on 08.
+- **Part 3 — vertical centring.** The column is centred between the header
+  and the bottom with grow-only `::before`/`::after` spacers, not
+  `justify-content: center`, so content taller than the space (10, 11) is
+  never pushed above the top of the page.
+- **Part 3 — 02 panel.** The panel's logo sits top-left; the Universe and its
+  three text lines are centred together in the free space below it (Universe
+  at 1.15×), which keeps the text attached to the visual instead of pinned to
+  the bottom of a 1080px-tall panel.
+- **Part 3 — 05 visual sizes.** Honeycomb, aspirational Universe and
+  statistic at 1.45×; chat and insight at natural size (PROMPT_111 §05).
+- **Part 3 — honeycomb geometry (pre-existing bugs, fixed).** The upper
+  labels overlapped their clusters' upper member hexagons, and the bottom
+  label ("Weekend hikes") sat at y=310 in a 290-tall SVG, so it never showed.
+  Labels now clear the outermost hexagon and the SVG is 320 tall with the
+  centre raised (464px at 1.45×, inside the 480px panel).
+- **Part 3 — actions on 09/10.** The inline action column stays 560px wide
+  under the 1080px grid / 900px plan grid rather than stretching to their
+  full width.
+- **Part 3 — phones changed on 01–03 (pre-existing overflow, fixed).** At
+  390px, 01, 02 and 03 rendered 410px wide: 01 had an empty shell-level
+  action bar (a blank strip mid-screen), and on 02 and 03 the bar's negative
+  margins cancelled padding their parent didn't have, so the button touched
+  the left edge. 01's empty bar is gone, 02's bar margins fit its parent, and
+  03's actions moved inside its column like every other screen. 05, 07 and 08
+  are pixel-identical to before at 390.
+- **Part 3 — `BackIcon`** moved to `components/onboarding/icons.jsx` so the
+  05 desktop Back matches the header's.
+
 ## Done (Prompt 114)
 - **Part 1 — never pre-select interests.** `essentials_interests JSONB` on
   `app_onboarding_journeys` (`schema.sql` + `schemaGuard.js`); `GET
@@ -784,3 +818,11 @@ Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
   animation schedule (`document.getAnimations()`) and timed frame strips at
   1440×900; videos are recorded after Part 3 so they show the final layout.
   Checks: build, theme 0, `prompt111-stories` 38/38.
+- **Part 3 — desktop layouts.** Shared frame (header row, centred 560px
+  column, inline actions), 02 split (full-height sticky panel, Back + progress
+  in the right column, 880px block, Continue bottom-right), 05 split (header,
+  560×480 panel + text in a 1180px row, Back + 220px Continue). Files:
+  `OnboardingFlow.jsx`, `StoryScreen.jsx`, `HoneycombStory.jsx`, `icons.jsx`,
+  `app-onboarding.css`. Checked at 1440×900 and 1920×1080 (light; 02/05/09
+  dark): no page errors, no element past the viewport, 02 panel 0→900 and
+  0→1080. Checks: build, theme 0.

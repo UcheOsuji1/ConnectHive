@@ -1147,3 +1147,104 @@
 .onb-sizes-option:hover { background: var(--th-chip-bg); }
 .onb-sizes-option:disabled { color: var(--th-muted); cursor: default; }
 .onb-sizes-dim { font-weight: 400; font-size: 13px; color: var(--th-muted); font-variant-numeric: lining-nums; }
+
+/* ── Prompt 114: desktop frame, 02 and 05 splits ──────────────────────────
+   Phone rules first: they only restate what used to be inline styles (so
+   phones render exactly as before) and hide the desktop-only pieces. */
+
+.onb-topbar-logo { display: none; }
+.onb-desktop-only { display: none; }
+.onb-topbar.onb-topbar-desktop-only { display: none; }
+.onb-purpose-toprow { display: none; }
+.onb-story-actions-desktop { display: none; }
+.onb-purpose-panel-body { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.onb-shell .onb-content.onb-purpose-main { padding: 24px 0 0; max-width: 480px; }
+.onb-shell .onb-content.onb-story-text { padding: 24px 0 0; max-width: 480px; }
+.onb-h1.onb-story-h1 { font-size: 32px; }
+.onb-body-text.onb-story-body { max-width: 400px; }
+/* The Purpose root has no side/bottom padding, so the shared bar's negative
+   margins (which cancel 20px/120px of column padding) pushed it 20px past
+   the right edge on phones. */
+.onb-purpose-root > .onb-sticky-actions { margin: auto 0 0; }
+
+@media (min-width: 1024px) {
+  /* Shared frame: 40/72/36 padding, header row, a 560px column centred
+     between the header and the bottom, actions inline under it. */
+  .onb-shell { padding: 40px 72px 36px; box-sizing: border-box; }
+  .onb-shell > .onb-preview-banner { margin: -40px -72px 24px; }
+  .onb-topbar,
+  .onb-topbar.onb-topbar-desktop-only { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 0; }
+  .onb-topbar.onb-topbar-phone-only { display: none; }
+  .onb-topbar-logo { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+  .onb-desktop-only { display: block; }
+  .onb-topbar-progress { flex: 0 0 280px; }
+  .onb-topbar .onb-skip-link { margin-left: 0; }
+  .onb-resume-banner { margin: 16px auto 0; width: 100%; max-width: 560px; box-sizing: border-box; }
+
+  .onb-shell > .onb-content { padding: 24px 0 0; }
+  .onb-shell > .onb-content.onb-content-desktop-split { padding-left: 0; padding-right: 0; }
+  .onb-shell > .onb-content:not(.onb-content-desktop-split) { max-width: 560px; }
+  /* Grow-only spacers centre the column vertically, and collapse to nothing
+     when the content is taller than the space, so nothing is ever pushed
+     above the top of the page (justify-content: center would). */
+  .onb-shell > .onb-content:not(.onb-purpose-root)::before,
+  .onb-shell > .onb-content:not(.onb-purpose-root)::after { content: ''; flex: 1 1 0; }
+  .onb-sticky-actions { max-width: 560px; margin: 28px auto 0; }
+  .onb-sticky-actions .onb-primary-btn { max-width: none; }
+  /* 01 keeps its button in the content; it spans the column like the rest. */
+  .onb-welcome .onb-primary-btn { max-width: none; }
+
+  /* 02 Purpose: full-height left panel, Back + progress inside the right
+     column, content centred, Continue bottom-right. */
+  .onb-shell.onb-shell-purpose { padding: 0; }
+  .onb-shell-purpose > .onb-preview-banner { margin: 0; }
+  .onb-purpose-root > .onb-screen { flex: 1; display: flex; }
+  .onb-purpose-root .onb-split { min-height: 100vh; align-items: stretch; }
+  .onb-purpose-root .onb-split-left {
+    flex: 0 0 500px; box-sizing: border-box; min-height: 100vh;
+    position: sticky; top: 0; align-self: flex-start;
+    padding: 40px 56px; justify-content: flex-start; align-items: stretch; gap: 0;
+  }
+  .onb-purpose-panel-brand { align-self: flex-start; margin: 0; }
+  .onb-purpose-panel-body { flex: 1; justify-content: center; text-align: center; padding: 24px 0; }
+  .onb-purpose-panel-body > .onb-universe { transform: scale(1.15); margin: 18px 0 26px; }
+  .onb-purpose-root .onb-split-right {
+    flex: 1 1 0; min-width: 0; max-width: none; margin: 0;
+    padding: 40px 72px 36px; box-sizing: border-box; align-items: stretch;
+  }
+  .onb-purpose-toprow { display: flex; align-items: center; gap: 16px; }
+  .onb-shell .onb-content.onb-purpose-main {
+    flex: 1 0 auto; width: 100%; max-width: 880px; margin: 0 auto; padding: 24px 0;
+  }
+  .onb-purpose-main::before, .onb-purpose-main::after { content: ''; flex: 1 1 0; }
+  .onb-split-right .onb-purpose-head { max-width: none; }
+  .onb-purpose-head > .onb-universe { display: none; }
+  .onb-purpose-head .onb-h1 { font-size: 44px; line-height: 1.1; }
+  .onb-split-right .onb-purpose-grid { max-width: none; gap: 16px; margin-top: 24px; }
+  .onb-split-right .onb-explore-pill { width: 280px; max-width: 280px; margin-top: 18px; align-self: center; }
+  /* H1, subline and grid share the block's left edge. */
+  .onb-shell .onb-content.onb-purpose-main { align-items: stretch; }
+  .onb-purpose-root .onb-split-bottom {
+    max-width: none; margin-top: auto; padding-top: 24px; justify-content: flex-end; gap: 20px;
+  }
+
+  /* 05 Story: header (logo | progress + Skip), then panel + text centred
+     in a 1180px row; Back + 220px Continue under the text. */
+  .onb-shell > .onb-content.onb-story-content { max-width: 1180px; }
+  .onb-story-content > .onb-screen { width: 100%; }
+  .onb-story-split { flex-direction: row; align-items: center; gap: 72px; min-height: 0; }
+  .onb-story-visual-panel { flex: 0 0 560px; width: 560px; height: 480px; overflow: hidden; }
+  .onb-story-visual-panel .onb-honeycomb,
+  .onb-story-visual-panel .onb-aspirational > svg,
+  .onb-story-visual-panel .onb-statistic { transform: scale(1.45); }
+  .onb-story-visual-panel .onb-chat-panel,
+  .onb-story-visual-panel .onb-insight-card,
+  .onb-story-visual-panel .onb-aspirational { transform: none; }
+  .onb-story-text-panel { flex: 1 1 0; min-width: 0; padding: 0; }
+  .onb-shell .onb-content.onb-story-text { padding: 0; max-width: none; align-items: flex-start; }
+  .onb-h1.onb-story-h1 { font-size: 60px; line-height: 1.05; text-align: left; }
+  .onb-body-text.onb-story-body { font-size: 17px; max-width: 460px; text-align: left; margin-left: 0; }
+  .onb-story-actions-desktop { display: flex; align-items: center; gap: 14px; margin-top: 32px; }
+  .onb-story-actions-desktop .onb-primary-btn { width: 220px; }
+  .onb-sticky-actions.onb-story-actions-mobile { display: none; }
+}

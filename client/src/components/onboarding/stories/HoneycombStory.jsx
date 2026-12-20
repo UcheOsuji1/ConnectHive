@@ -29,8 +29,10 @@ const DEFAULT_LABELS = ['Film nights', 'Startup talk', 'Weekend hikes'];
 
 export default function HoneycombStory({ labels = DEFAULT_LABELS }) {
   const uid = `hc${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const width = 342, height = 290;
-  const cx = width / 2, cy = height / 2 + 4;
+  // Prompt 114: 320 tall with the centre raised, so the bottom cluster's
+  // label fits (at 290 it fell outside the SVG and never showed).
+  const width = 342, height = 320;
+  const cx = width / 2, cy = height / 2 - 24;
   const rYou = 34, rCluster = 25, rMember = 10, dist = 112;
 
   return (
@@ -65,7 +67,11 @@ export default function HoneycombStory({ labels = DEFAULT_LABELS }) {
         const memberOffset = rCluster + rMember + 6;
         const m1x = x + memberOffset * Math.cos(perpRad), m1y = y + memberOffset * Math.sin(perpRad);
         const m2x = x - memberOffset * Math.cos(perpRad), m2y = y - memberOffset * Math.sin(perpRad);
-        const labelY = angleDeg === 90 ? y + rCluster + 24 : y - rCluster - 14;
+        // Labels clear the outermost hexagon: the upper clusters' member
+        // hexagons reach higher than the cluster itself.
+        const labelY = angleDeg === 90
+          ? Math.max(y + rCluster, m1y + rMember, m2y + rMember) + 20
+          : Math.min(y - rCluster, m1y - rMember, m2y - rMember) - 10;
         return (
           <g key={angleDeg} className="onb-cluster-in" style={{ animationDelay: `${(FIRST_CLUSTER_AT + i * CLUSTER_STAGGER).toFixed(2)}s` }}>
             <polygon points={hexPoints(m1x, m1y, rMember)} className="onb-honeycomb-member" />

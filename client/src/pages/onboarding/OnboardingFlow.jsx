@@ -11,6 +11,7 @@ import Universe from '../../components/onboarding/Universe.jsx';
 import { useScreenReady, ScreenReadyContext } from './screenReady.js';
 import TrueHiveMark from '../../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../../components/TrueHiveWordmark.jsx';
+import { BackIcon } from '../../components/onboarding/icons.jsx';
 import QuestionScreen from './screens/QuestionScreen.jsx';
 import StoryScreen from './screens/StoryScreen.jsx';
 import DemoScreen from './screens/DemoScreen.jsx';
@@ -28,13 +29,6 @@ import '../../styles/app-onboarding.css';
 // been computed — never a guess.
 const FIXED_PREFIX_LEN = 3;
 
-function BackIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <path d="M11 4l-5 5 5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function ArrowRightIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -381,9 +375,15 @@ export default function OnboardingFlow() {
   }
 
   const progress = progressLabel(stepIndex, route);
+  const backHandler = screen === 'purpose' ? handleBackFromPurpose
+    : screen === 'life_chapter' ? handleBackFromLifeChapter
+    : screen === 'share' && shareReturnIdx != null ? () => leaveShare()
+    : screen === 'membership' ? () => { fire('paywall_dismissed'); goBack(); }
+    : goBack;
   const wordmarkVariant = resolvedDark ? 'dark' : 'light';
 
   const sharedCtx = {
+    progress, wordmarkVariant,
     purposes, chapters, route, stepIndex, primaryPurpose, isPreview, responses, user,
     fire, advance, goBack, goToStep, saveAnswer, saving, headingRef, theme: resolvedDark ? 'dark' : 'light',
     storiesShown, markStoryShown, goToScreen, openShareFromUniverse, leaveShare,
@@ -392,7 +392,7 @@ export default function OnboardingFlow() {
 
   return (
     <ScreenReadyContext.Provider value={screenReady}>
-    <div className={`onb-shell${screenReady ? ' onb-ready' : ''}`}>
+    <div className={`onb-shell onb-shell-${screen}${screenReady ? ' onb-ready' : ''}`}>
       {isPreview && (
         <div className="onb-preview-banner" role="status">
           Preview mode · nothing on your profile changes
@@ -404,29 +404,31 @@ export default function OnboardingFlow() {
         </div>
       )}
 
-      {screen !== 'welcome' && screen !== 'purpose_desktop' && screen !== 'welcome_final' && (
-        <div className="onb-topbar">
+      {/* Prompt 114: one top bar for every screen. On phones it is unchanged
+          (hidden on 01 and 12; the brand stands in for Back on 08). On
+          desktop it is the header row of the shared frame: Back (not on 01,
+          05, 08, 12) + logo on the left, progress + Skip on the right. Screen
+          02 has its own row inside the right column, so it's phone-only there. */}
+      <div className={`onb-topbar${screen === 'welcome' || screen === 'welcome_final' ? ' onb-topbar-desktop-only' : ''}${screen === 'purpose' ? ' onb-topbar-phone-only' : ''}`}>
           {screen === 'universe' ? (
-            <div className="onb-welcome-brand onb-topbar-brand">
+            <div className="onb-welcome-brand onb-topbar-brand onb-mobile-only">
               <TrueHiveMark size={20} />
               <TrueHiveWordmark size={16} variant={wordmarkVariant} />
             </div>
-          ) : (
-            <button type="button" className="onb-back-btn" aria-label="Back"
-              onClick={screen === 'purpose' ? handleBackFromPurpose
-                : screen === 'life_chapter' ? handleBackFromLifeChapter
-                : screen === 'share' && shareReturnIdx != null ? () => leaveShare()
-                : screen === 'membership' ? () => { fire('paywall_dismissed'); goBack(); }
-                : goBack}>
+          ) : screen === 'welcome' || screen === 'welcome_final' ? null : (
+            <button type="button" className={`onb-back-btn${screen === 'story' ? ' onb-mobile-only' : ''}`} aria-label="Back"
+              onClick={backHandler}>
               <BackIcon />
             </button>
           )}
-          {screen !== 'universe' && (
-            <div className="onb-topbar-progress">
-              <div className="onb-progress-track"><div className="onb-progress-fill" style={{ width: `${progress.fraction * 100}%` }} /></div>
-              <p className="onb-progress-time">{progress.label}</p>
-            </div>
-          )}
+          <div className="onb-topbar-logo">
+            <TrueHiveMark size={30} />
+            <TrueHiveWordmark size={26} variant={wordmarkVariant} />
+          </div>
+          <div className={`onb-topbar-progress${screen === 'universe' ? ' onb-desktop-only' : ''}`}>
+            <div className="onb-progress-track"><div className="onb-progress-fill" style={{ width: `${progress.fraction * 100}%` }} /></div>
+            <p className="onb-progress-time">{progress.label}</p>
+          </div>
           {screen === 'share' && (
             <button type="button" className="onb-skip-link onb-skip-right" onClick={() => { fire('screen_skipped'); leaveShare(true); }}>Not now</button>
           )}
@@ -445,8 +447,7 @@ export default function OnboardingFlow() {
           {screen === 'universe' && (
             <button type="button" className="onb-skip-link onb-skip-right" onClick={handleSkipForward}>Skip</button>
           )}
-        </div>
-      )}
+      </div>
 
       {resumed && !resumeDismissed && (
         <div className="onb-resume-banner" role="status">
@@ -458,7 +459,7 @@ export default function OnboardingFlow() {
       {screen === 'welcome' && (
         <div className="onb-content">
           <div className="onb-screen onb-welcome">
-            <div className="onb-welcome-brand">
+            <div className="onb-welcome-brand onb-mobile-only">
               <TrueHiveMark size={26} />
               <TrueHiveWordmark size={22} variant={wordmarkVariant} />
             </div>
@@ -489,6 +490,7 @@ export default function OnboardingFlow() {
         <PurposeScreen
           purposes={purposes} togglePurpose={togglePurpose} toggleExplore={toggleExplore}
           onContinue={handlePurposeContinue} saving={saving} headingRef={headingRef}
+          onBack={backHandler} progress={progress} wordmarkVariant={wordmarkVariant}
         />
       )}
 
@@ -516,6 +518,11 @@ export default function OnboardingFlow() {
             </div>
             <p className="onb-private-note"><LockIcon /> Private. Never shown on your profile.</p>
           </div>
+          <div className="onb-sticky-actions">
+            <button type="button" className="onb-primary-btn" onClick={() => finishLifeChapter(false)}>
+              {chapters.length ? 'Continue' : 'Continue without choosing'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -529,15 +536,6 @@ export default function OnboardingFlow() {
       {screen === 'share' && <ShareScreen ctx={sharedCtx} />}
       {screen === 'welcome_final' && <FinalWelcomeScreen ctx={sharedCtx} />}
 
-      {(screen === 'welcome' || screen === 'life_chapter') && (
-        <div className="onb-sticky-actions">
-          {screen === 'life_chapter' && (
-            <button type="button" className="onb-primary-btn" onClick={() => finishLifeChapter(false)}>
-              {chapters.length ? 'Continue' : 'Continue without choosing'}
-            </button>
-          )}
-        </div>
-      )}
     </div>
     </ScreenReadyContext.Provider>
   );
@@ -592,27 +590,36 @@ const PURPOSE_ICONS = {
   ),
 };
 
-function PurposeScreen({ purposes, togglePurpose, toggleExplore, onContinue, saving, headingRef }) {
+function PurposeScreen({ purposes, togglePurpose, toggleExplore, onContinue, saving, headingRef, onBack, progress, wordmarkVariant }) {
   const isExplore = purposes.includes('explore');
   const canContinue = purposes.length > 0 && !saving;
   return (
-    <div className="onb-content onb-content-desktop-split" style={{ maxWidth: '100%', padding: 0 }}>
+    <div className="onb-content onb-content-desktop-split onb-purpose-root" style={{ maxWidth: '100%', padding: 0 }}>
       <div className="onb-screen" style={{ width: '100%' }}>
         <div className="onb-split">
           <div className="onb-split-left">
-            <div className="onb-welcome-brand">
-              <TrueHiveMark size={24} />
-              <TrueHiveWordmark size={20} />
+            <div className="onb-welcome-brand onb-purpose-panel-brand">
+              <TrueHiveMark size={30} />
+              <TrueHiveWordmark size={26} variant={wordmarkVariant} />
             </div>
-            <Universe lit={purposes} size="large" labels soft={isExplore} />
-            <p className="onb-eyebrow">Your Universe</p>
-            <h2 className="onb-split-left-title">One life. Many communities.</h2>
-            <p className="onb-split-left-body">
-              Each part of your life can have its own circle. Pick what matters now — you can change it any time.
-            </p>
+            <div className="onb-purpose-panel-body">
+              <Universe lit={purposes} size="large" labels soft={isExplore} />
+              <p className="onb-eyebrow">Your Universe</p>
+              <h2 className="onb-split-left-title">One life. Many communities.</h2>
+              <p className="onb-split-left-body">
+                Each part of your life can have its own circle. Pick what matters now — you can change it any time.
+              </p>
+            </div>
           </div>
           <div className="onb-split-right">
-            <div className="onb-content" style={{ padding: '24px 0 0', maxWidth: 480 }}>
+            <div className="onb-purpose-toprow">
+              <button type="button" className="onb-back-btn" aria-label="Back" onClick={onBack}><BackIcon /></button>
+              <div className="onb-topbar-progress">
+                <div className="onb-progress-track"><div className="onb-progress-fill" style={{ width: `${progress.fraction * 100}%` }} /></div>
+                <p className="onb-progress-time">{progress.label}</p>
+              </div>
+            </div>
+            <div className="onb-content onb-purpose-main">
               <div className="onb-purpose-head">
                 <Universe lit={purposes} size="mini" soft={isExplore} />
                 <h1 ref={headingRef} tabIndex={-1} className="onb-h1" style={{ outline: 'none' }}>

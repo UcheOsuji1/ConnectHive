@@ -5,6 +5,7 @@ import ChatStory, { chatTimeline } from '../../../components/onboarding/stories/
 import StatisticStory, { COUNT_MS } from '../../../components/onboarding/stories/StatisticStory.jsx';
 import AspirationalStory from '../../../components/onboarding/stories/AspirationalStory.jsx';
 import InsightStory from '../../../components/onboarding/stories/InsightStory.jsx';
+import { BackIcon } from '../../../components/onboarding/icons.jsx';
 
 // Prompt 114: when each text line rises, in seconds after the screen is
 // ready, so the text follows the visual instead of arriving with it.
@@ -28,7 +29,7 @@ export function storyTextTimes(story) {
 // (selectStory) and passed in as `story` so "which story" has one source of
 // truth shared by the Continue and Skip paths (both must mark it shown).
 export default function StoryScreen({ ctx, story }) {
-  const { purposes, chapters, fire, advance, markStoryShown, headingRef } = ctx;
+  const { purposes, chapters, fire, advance, goBack, markStoryShown, headingRef } = ctx;
   const animTimerRef = useRef(null);
   const animDoneRef = useRef(false);
 
@@ -69,23 +70,23 @@ export default function StoryScreen({ ctx, story }) {
   const times = storyTextTimes(story);
 
   return (
-    <div className="onb-content onb-content-desktop-split">
+    <div className="onb-content onb-content-desktop-split onb-story-content">
       <div className="onb-screen onb-story-screen">
         <div className="onb-split onb-story-split">
-          <div className="onb-split-left onb-story-visual-panel">
+          <div className={`onb-split-left onb-story-visual-panel onb-story-visual-${story.format}`}>
             <StoryVisual
               story={story} purposes={purposes} chapters={chapters}
               onSourceOpened={() => fire('statistic_source_opened', { story_id: story.id })}
             />
           </div>
           <div className="onb-split-right onb-story-text-panel">
-            <div className="onb-content" style={{ padding: '24px 0 0', maxWidth: 480 }}>
+            <div className="onb-content onb-story-text">
               {story.because && (
                 <p className="onb-because-chip">
                   {story.because.lead} <strong>{story.because.value}</strong>
                 </p>
               )}
-              <h1 ref={headingRef} tabIndex={-1} className="onb-h1 onb-story-h1" style={{ fontSize: 32, outline: 'none' }}>
+              <h1 ref={headingRef} tabIndex={-1} className="onb-h1 onb-story-h1" style={{ outline: 'none' }}>
                 {story.headlineGoldPhrase ? (
                   <span className="onb-h1-line onb-rise" style={{ animationDelay: `${times.line1}s` }}>
                     {story.headlineText.split(story.headlineGoldPhrase)[0]}
@@ -102,13 +103,18 @@ export default function StoryScreen({ ctx, story }) {
                 )}
               </h1>
               {story.body && (
-                <p className="onb-body-text onb-rise" style={{ maxWidth: 400, animationDelay: `${times.body}s` }}>{story.body}</p>
+                <p className="onb-body-text onb-story-body onb-rise" style={{ animationDelay: `${times.body}s` }}>{story.body}</p>
               )}
+              {/* Desktop: Back + a 220px Continue under the text (Prompt 114). */}
+              <div className="onb-story-actions-desktop">
+                <button type="button" className="onb-back-btn" aria-label="Back" onClick={goBack}><BackIcon /></button>
+                <button type="button" className="onb-primary-btn" onClick={handleContinue}>Continue</button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-      <div className="onb-sticky-actions">
+      <div className="onb-sticky-actions onb-story-actions-mobile">
         <button type="button" className="onb-primary-btn" onClick={handleContinue}>Continue</button>
       </div>
     </div>
