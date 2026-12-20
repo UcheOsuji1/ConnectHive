@@ -7,6 +7,8 @@
 :root{--gold:#e4b463;--gold2:#c6923f;--cream:#f5ece0;--muted:#d2bfa9;--line:rgba(231,176,91,.30);--black:#130e0b}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#100b09;color:#faf4ee;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 .experience{position:relative;isolation:isolate;min-height:100vh;overflow:hidden;background:radial-gradient(ellipse at 73% 39%,#3c2617 0%,#211711 36%,#120d0b 72%,#090706 100%);padding:35px clamp(20px,5.5vw,90px) 49px}
+/* Pebbled leather grain: a seamless transparent tile over the brown gradient, behind everything else. */
+.leather{position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/landing/sections/03-assets/pebbled-leather.webp') 50% 0/384px 384px}
 #dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;opacity:.82}
 .hex-ambient{position:absolute;right:-4%;top:-75px;width:45%;height:390px;opacity:.60;pointer-events:none;z-index:-1}
 .hex-ambient polygon{fill:none;stroke:rgba(224,168,80,.38);stroke-width:.8}.hex-ambient .bright{stroke:rgba(254,198,115,.75);stroke-width:1.4;filter:drop-shadow(0 0 4px #b5762d)}
@@ -35,7 +37,7 @@ h1{font:600 clamp(46px,5.1vw,75px)/.99 'Cormorant Garamond',Georgia,serif;letter
 @media(max-width:630px){.experience{padding:28px 15px 35px}.layout{gap:20px}.scenario-list{grid-template-columns:1fr 1fr;gap:8px}.scenario{min-height:82px;gap:7px}.scenario-name{font-size:14px}.scenario-desc{font-size:10px}.thumb{width:65px;height:82px}.check{height:19px;width:19px;margin-right:6px;font-size:12px}.scenario-text{padding:5px 0}.journey{padding:17px 10px}.step{font-size:9px}.step-icon{width:35px;height:35px}.step:not(:last-child):after{top:17px;left:calc(50% + 21px);width:calc(100% - 27px)}.stage{grid-template-columns:1fr}.stage-photo{height:190px;min-height:0;clip-path:none}.stage-photo:after{clip-path:none}.stage-copy{padding:23px}.match-visual,.hive-visual,.chat-visual{min-height:240px}.match-visual svg{height:210px}.flow-icons{gap:16px}.flow-item strong{font-size:14px}.flow-hex{width:40px;height:44px}.flow-item p{font-size:11px}.flow-arrow{display:none}.bottom-flow .flow-title{font-size:18px}h1{font-size:47px}.lead{font-size:15px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style></head><body>
-<section class="experience" id="truehive-experience"><canvas id="dust" aria-hidden="true"></canvas>
+<section class="experience" id="truehive-experience"><div class="leather" aria-hidden="true"></div><canvas id="dust" aria-hidden="true"></canvas>
 <svg class="hex-ambient" viewBox="0 0 620 360" aria-hidden="true"><polygon points="75,0 178,60 178,176 75,236 -28,176 -28,60"/><polygon points="290,0 395,60 395,178 290,238 187,178 187,60"/><polygon points="508,0 614,60 614,178 508,238 402,178 402,60" class="bright"/><polygon points="398,181 488,233 488,339 398,390 307,339 307,233"/></svg>
 <div class="wrap"><div class="eyebrow">THE TRUEHIVE EXPERIENCE</div><h1>Different journeys.<br><em>One place to belong.</em></h1><p class="lead">Wherever life takes you, find people who share your purpose.</p>
 <div class="layout">
