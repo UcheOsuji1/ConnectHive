@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useIsScreenReady } from '../../../pages/onboarding/screenReady.js';
 
 function prefersReducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -11,15 +12,20 @@ function prefersReducedMotion() {
 // caption large instead. `verified: false` only ever reaches this component
 // in preview (selectStory gates it) — the draft badge is unconditional here
 // so the component stays correct even if that gate ever changes.
+export const COUNT_MS = 1200;
+
 export default function StatisticStory({ figure, caption, sourceName, sourceYear, sourceUrl, verified, onSourceOpened }) {
   const [display, setDisplay] = useState(figure == null || prefersReducedMotion() ? figure ?? 0 : 0);
   const startedRef = useRef(false);
+  const ready = useIsScreenReady();
 
+  // Prompt 114: counts up over 1.2s, starting only once the screen is ready
+  // (StoryScreen brings the headline in 0.3s after it finishes).
   useEffect(() => {
-    if (figure == null || prefersReducedMotion() || startedRef.current) return;
+    if (figure == null || prefersReducedMotion() || startedRef.current || !ready) return undefined;
     startedRef.current = true;
     const start = performance.now();
-    const duration = 1000;
+    const duration = COUNT_MS;
     let frame;
     function tick(now) {
       const t = Math.min((now - start) / duration, 1);
@@ -27,8 +33,8 @@ export default function StatisticStory({ figure, caption, sourceName, sourceYear
       if (t < 1) frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [figure]);
+    return () => { cancelAnimationFrame(frame); startedRef.current = false; };
+  }, [figure, ready]);
 
   return (
     <div className="onb-story-visual onb-statistic">

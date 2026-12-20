@@ -41,7 +41,7 @@ export default function MessageNotificationSettings() {
           </select>
         </label>
         <label><input type="checkbox" checked={values.dm_badge_notifications}
-          onChange={event => setValues({ ...values, dm_badge_notifications: event.target.checked })} /> Private Messages badge</label>
+          onChange={event => setValues({ ...values, dm_badge_notifications: event.target.checked })} /> Private messages badge</label>
         <label><input type="checkbox" checked={values.message_reminders}
           onChange={event => setValues({ ...values, message_reminders: event.target.checked })} /> Private message reminders</label>
         <button type="submit" className="acct-btn acct-btn-gold">Save preferences</button>

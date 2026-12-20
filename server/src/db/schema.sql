@@ -2344,6 +2344,8 @@ ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS alert_opt_in       
 ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS stories_shown        JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS is_preview           BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS home_dismissed_at    TIMESTAMPTZ;
+-- Prompt 114: screen-07 interests picked in this journey (never prefilled from the profile).
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS essentials_interests JSONB;
 
 -- Off by default everywhere except for testers, until Uche flips it from the
 -- founder dashboard (Prompt 111 §10.2). ON CONFLICT DO NOTHING so a second

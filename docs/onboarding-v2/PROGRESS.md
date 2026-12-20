@@ -714,3 +714,138 @@ All eight items done and pushed to `prompt-112`.
 - Not changed, noted: the "Message notifications" control in Settings →
   Notifications renders as an unstyled fieldset at 390. It predates this
   work and is outside Prompt 112's scope.
+
+# Prompt 114 — polish (desktop layouts, animation timing, interests)
+
+Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
+(PRs #18–#20 merged). On restart, re-read `PROMPT_114.md` and this section.
+
+## Decisions (Prompt 114)
+
+- **Part 1 — the merge's "offered" set.** The prompt says to keep the
+  profile merge exactly as it is *and* that earlier profile interests stay on
+  the profile. Those conflict: `mergeInterests` drops any existing interest
+  that was among the 12 offered chips but not picked, which made sense only
+  while those chips were shown pre-selected (not picking = un-ticking). With
+  no prefill, it would silently delete interests the person never saw on
+  screen. `mergeInterests` itself is unchanged; its caller now passes this
+  journey's previous screen-07 picks (`essentials_interests`, read before the
+  POST overwrites it) as the "shown selected" set. Un-ticking a chip picked
+  earlier in the same journey still removes it; interests from before the
+  journey are always kept. Checked in `prompt114-onboarding.mjs`.
+- **Part 1 — where the picks are saved.** After all validation (name, place,
+  birthday, age) and before the preview early-return, so a preview journey
+  remembers its picks for Back but writes nothing else.
+
+- **Part 2 — "add the animating classes once ready".** Implemented as one
+  `onb-ready` class on `.onb-shell`, with every onboarding animation declared
+  only under `.onb-ready` (start states always apply). Same effect as adding
+  each element's class late, but the screens keep their markup and the delays
+  count from the moment the screen settles. `useScreenReady(key, loading)`
+  (`pages/onboarding/screenReady.js`) stores readiness against
+  `screen:stepIndex`, so a newly mounted screen is never ready for a frame
+  on the previous screen's timer. Reduced motion: ready at once, and the
+  existing end-state overrides now also cover the screen-12 logo/glow and the
+  honeycomb line mask. A `ScreenReadyContext` carries readiness to the one
+  JS-driven visual (the statistic count-up).
+- **Part 2 — the Universe takes ~1.9s, not 2.2s.** It has 7 cells (6 slots +
+  centre); at 0.22s stagger and 0.6s each the assembly ends at 1.92s. The
+  specified text times (01 at 2.4s, 08 at 2.6s/3.3s) are kept as written, so
+  the text follows the assembly with a short beat. Aspirational story text
+  starts at 2.2s for the same reason; insight (no build-up of its own) at
+  0.6s.
+- **Part 2 — honeycomb lines.** Each dashed line is revealed by an animated
+  solid mask (`stroke-dashoffset` on a `pathLength=1` line). Animating the
+  dashed line's own dashoffset would slide its `3 5` dash pattern instead of
+  drawing it. Timeline: You at 0s; lines at 0.3/0.75/1.2s (+0.5s), each
+  ending as its cluster starts at 0.8/1.25/1.7s (+0.6s).
+- **Part 2 — chat / statistic headline.** "0.4s after the last message" =
+  0.4s after the last row starts rising; line 2 and the body follow at +0.4s
+  each, the same rhythm as the honeycomb. Statistic headline at 1.5s (count
+  1.2s + 0.3s); a figure-less statistic starts its text at 0.3s.
+- **Part 2 — buttons.** Nothing sets `pointer-events`; Skip, Back and
+  Continue are never animated on stories, and the 08 actions still fade in at
+  0.4s. Screen 01's Begin button fades in at 2.6s, after the text, but is
+  clickable from the start.
+- **Part 2 — `animation_completed`.** The story's analytics timer was a fixed
+  2.5s; it now fires when the body text has finished rising (ready delay +
+  body time + 0.5s).
+
+- **Part 3 — one top bar.** The shell renders a single `.onb-topbar` on every
+  screen. Phones see exactly what they saw before (hidden on 01 and 12; the
+  brand stands in for Back on 08); desktop gets the header row: Back (not on
+  01, 05, 08, 12) + a 30/26 logo on the left, the 280px progress + Skip on the
+  right. The progress bar shows on desktop 01, 08 and 12 too, because the
+  shared frame's header says so; phones still hide it on 08.
+- **Part 3 — vertical centring.** The column is centred between the header
+  and the bottom with grow-only `::before`/`::after` spacers, not
+  `justify-content: center`, so content taller than the space (10, 11) is
+  never pushed above the top of the page.
+- **Part 3 — 02 panel.** The panel's logo sits top-left; the Universe and its
+  three text lines are centred together in the free space below it (Universe
+  at 1.15×), which keeps the text attached to the visual instead of pinned to
+  the bottom of a 1080px-tall panel.
+- **Part 3 — 05 visual sizes.** Honeycomb, aspirational Universe and
+  statistic at 1.45×; chat and insight at natural size (PROMPT_111 §05).
+- **Part 3 — honeycomb geometry (pre-existing bugs, fixed).** The upper
+  labels overlapped their clusters' upper member hexagons, and the bottom
+  label ("Weekend hikes") sat at y=310 in a 290-tall SVG, so it never showed.
+  Labels now clear the outermost hexagon and the SVG is 320 tall with the
+  centre raised (464px at 1.45×, inside the 480px panel).
+- **Part 3 — actions on 09/10.** The inline action column stays 560px wide
+  under the 1080px grid / 900px plan grid rather than stretching to their
+  full width.
+- **Part 3 — phones changed on 01–03 (pre-existing overflow, fixed).** At
+  390px, 01, 02 and 03 rendered 410px wide: 01 had an empty shell-level
+  action bar (a blank strip mid-screen), and on 02 and 03 the bar's negative
+  margins cancelled padding their parent didn't have, so the button touched
+  the left edge. 01's empty bar is gone, 02's bar margins fit its parent, and
+  03's actions moved inside its column like every other screen. 05, 07 and 08
+  are pixel-identical to before at 390.
+- **Part 3 — `BackIcon`** moved to `components/onboarding/icons.jsx` so the
+  05 desktop Back matches the header's.
+
+## Done (Prompt 114)
+- **Part 1 — never pre-select interests.** `essentials_interests JSONB` on
+  `app_onboarding_journeys` (`schema.sql` + `schemaGuard.js`); `GET
+  /essentials` returns `selectedInterests` only from it; `POST` saves it
+  (preview included). Checks: `prompt114-onboarding.mjs` 11/11,
+  `prompt111-onboarding` 195/195, `prompt112-onboarding` 28/28.
+- **Part 2 — animation timing.** `screenReady.js`; `Universe.jsx`,
+  `HoneycombStory.jsx`, `ChatStory.jsx`, `StatisticStory.jsx`,
+  `StoryScreen.jsx`, `UniverseScreen.jsx`, `FinalWelcomeScreen.jsx`,
+  `OnboardingFlow.jsx`, `app-onboarding.css`. Verified from the browser's own
+  animation schedule (`document.getAnimations()`) and timed frame strips at
+  1440×900; videos are recorded after Part 3 so they show the final layout.
+  Checks: build, theme 0, `prompt111-stories` 38/38.
+- **Part 3 — desktop layouts.** Shared frame (header row, centred 560px
+  column, inline actions), 02 split (full-height sticky panel, Back + progress
+  in the right column, 880px block, Continue bottom-right), 05 split (header,
+  560×480 panel + text in a 1180px row, Back + 220px Continue). Files:
+  `OnboardingFlow.jsx`, `StoryScreen.jsx`, `HoneycombStory.jsx`, `icons.jsx`,
+  `app-onboarding.css`. Checked at 1440×900 and 1920×1080 (light; 02/05/09
+  dark): no page errors, no element past the viewport, 02 panel 0→900 and
+  0→1080. Checks: build, theme 0.
+- **Part 4 — copy.** "Private Messages badge" → "Private messages badge" in
+  `MessageNotificationSettings.jsx` (the only occurrence). Checks: build.
+
+## Final state (Prompt 114)
+
+All four parts done and pushed to `prompt-114`.
+
+- `node --check` on every changed server file: clean.
+- Client build passes. `check:theme`: 0 findings (70 files).
+  `check:light-regressions`: 114, same as the baseline.
+- `prompt114-onboarding.mjs` 11/11, `prompt112-onboarding` 28/28,
+  `prompt111-onboarding` 195/195, `prompt111-stories` 38/38.
+- Screenshots `screenshots/p114-*.png` (33): screens 01–12 at 1440×900 and
+  1920×1080 light, 02/05/09 at 1440 dark, and 01, 02, 03, 05, 07, 08 at
+  390×844. No page errors and no element past the viewport on any of them.
+- Videos `videos/p114-01-welcome.webm`, `p114-05-honeycomb.webm`,
+  `p114-05-chat.webm`, `p114-08-universe.webm` (1440×900). Timings confirmed
+  against the browser's own animation schedule and timed frames; the shell
+  turns ready 805–837ms after the screen appears (0.4s enter + 0.3s, plus
+  Playwright's polling granularity).
+- Schema: one new column, `app_onboarding_journeys.essentials_interests`,
+  applied by Render's Pre-Deploy migrate on push to `main`; after deploy,
+  confirm it exists and `/api/health` is 200.
