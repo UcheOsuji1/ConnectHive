@@ -107,5 +107,34 @@ async function seedUser(name, { accessStatus = 'active', excludeFromStats = fals
   check(!JSON.stringify(st).includes('p112.invalid'), 'no email in the stats payload');
 }
 
+// ── §4 Hive alerts list/delete: own only ─────────────────────────────────
+{
+  const owner = await seedUser('al1');
+  const other = await seedUser('al2');
+  await call(getJourney, owner);
+  await pool.query('UPDATE app_onboarding_journeys SET alert_opt_in = TRUE WHERE user_id = $1', [owner]);
+  const { rows: mine } = await pool.query(
+    `INSERT INTO community_alerts (user_id, category_key, metro_key) VALUES ($1, 'travel', 'los-angeles'), ($1, 'social', NULL) RETURNING alert_id`, [owner]);
+  const { rows: [theirs] } = await pool.query(
+    `INSERT INTO community_alerts (user_id, category_key, metro_key) VALUES ($1, 'travel', 'los-angeles') RETURNING alert_id`, [other]);
+  const list = await call(steps.listAlerts, owner);
+  check(list.status === 200 && list.data.alerts.length === 2
+    && list.data.alerts.some(a => a.category === 'Travel Buddies' && a.area !== 'Online')
+    && list.data.alerts.some(a => a.category === 'Social Groups' && a.area === 'Online')
+    && !list.data.alerts.some(a => a.id === theirs.alert_id),
+    'GET /alerts lists only my alerts, with category label and area (NULL metro = Online)');
+  const steal = await call(steps.deleteAlert, owner, {}, { alertId: theirs.alert_id });
+  const bad = await call(steps.deleteAlert, owner, {}, { alertId: 'not-a-uuid' });
+  const { rows: [{ n }] } = await pool.query('SELECT COUNT(*)::int AS n FROM community_alerts WHERE alert_id = $1', [theirs.alert_id]);
+  check(steal.status === 404 && bad.status === 404 && n === 1, "DELETE someone else's alert (or a malformed id) is a 404 and deletes nothing");
+  const first = await call(steps.deleteAlert, owner, {}, { alertId: mine[0].alert_id });
+  const { rows: [j1] } = await pool.query('SELECT alert_opt_in FROM app_onboarding_journeys WHERE user_id = $1', [owner]);
+  check(first.status === 200 && first.data.remaining === 1 && j1.alert_opt_in === true, 'removing one of two keeps alert_opt_in on');
+  const last = await call(steps.deleteAlert, owner, {}, { alertId: mine[1].alert_id });
+  const { rows: [j2] } = await pool.query('SELECT alert_opt_in FROM app_onboarding_journeys WHERE user_id = $1', [owner]);
+  check(last.status === 200 && last.data.remaining === 0 && j2.alert_opt_in === false, 'removing the last alert turns alert_opt_in off');
+  check((await call(steps.listAlerts, owner)).data.alerts.length === 0, 'the list is then empty');
+}
+
 console.log(`\n${checks} checks passed.`);
 await pool.end?.();

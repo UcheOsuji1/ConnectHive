@@ -491,6 +491,55 @@ export async function putAlerts(req, res) {
   }
 }
 
+// GET /api/app-onboarding/alerts — the notification-settings "Hive alerts"
+// row (Prompt 112 §4). Own alerts only; labels only, no other user data.
+export async function listAlerts(req, res) {
+  try {
+    const { rows } = await query(
+      `SELECT a.alert_id, a.category_key, a.metro_key, m.name AS metro_name, a.notified_at, a.created_at
+         FROM community_alerts a LEFT JOIN metros m ON m.metro_key = a.metro_key
+        WHERE a.user_id = $1
+        ORDER BY a.created_at, a.alert_id`,
+      [req.userId],
+    );
+    res.json({
+      alerts: rows.map(r => ({
+        id: r.alert_id,
+        categoryKey: r.category_key,
+        category: HIVE_CATEGORY_LABELS[r.category_key] ?? r.category_key,
+        area: r.metro_key ? (r.metro_name ?? r.metro_key) : 'Online',
+        notifiedAt: r.notified_at,
+      })),
+    });
+  } catch (err) {
+    console.error('[appOnboarding/listAlerts]', err);
+    res.status(500).json({ error: 'Failed to load your Hive alerts.' });
+  }
+}
+
+// DELETE /api/app-onboarding/alerts/:alertId — own alerts only; anyone
+// else's id (or a malformed one) is a 404, not a 403. Removing the last one
+// turns the journey's alert_opt_in off.
+export async function deleteAlert(req, res) {
+  try {
+    const userId = req.userId;
+    const alertId = req.params?.alertId;
+    if (typeof alertId !== 'string' || !UUID_RE.test(alertId)) return res.status(404).json({ error: 'Alert not found.' });
+    const { rows } = await query(
+      'DELETE FROM community_alerts WHERE alert_id = $1 AND user_id = $2 RETURNING alert_id', [alertId, userId],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Alert not found.' });
+    const { rows: [{ left }] } = await query('SELECT COUNT(*)::int AS left FROM community_alerts WHERE user_id = $1', [userId]);
+    if (left === 0) {
+      await query('UPDATE app_onboarding_journeys SET alert_opt_in = FALSE WHERE user_id = $1', [userId]);
+    }
+    res.json({ removed: true, remaining: left });
+  } catch (err) {
+    console.error('[appOnboarding/deleteAlert]', err);
+    res.status(500).json({ error: 'Failed to remove that alert.' });
+  }
+}
+
 // ── Phases 7–9: GET /api/app-onboarding/summary ─────────────────────────
 // What screens 10–12 show about the person: first name (only ever shown to
 // them), area short name, identity, three interests, the names of saved

@@ -600,6 +600,13 @@ item not marked done.
   `truehive-identity-1080x1350.png`). `identity_card_created` and
   `identity_card_shared` now carry `size` (`1080x1920` | `1080x1350`) for both.
 
+- **§4:** the row lists every alert of the person's, including ones that
+  already notified (they stay in the table so they never re-fire); those
+  show "already sent" after the area. An alert someone else owns, or a
+  malformed id, is a 404 (same "don't confirm it exists" rule as tools and
+  pair chats). The row sits under Settings → Notifications, after "Message
+  notifications".
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
@@ -610,3 +617,6 @@ item not marked done.
   bar lists + a table in `AdminDashboardPage.jsx`. Checks: build, theme 0,
   `prompt112-onboarding.mjs` 12/12.
 - **§3 "More sizes"** — `ShareScreen.jsx` + styles. Checks: build, theme 0.
+- **§4 "Hive alerts" in notification settings** — `GET /alerts`,
+  `DELETE /alerts/:alertId`, `HiveAlertsSettings.jsx`, catalog row. Checks:
+  build, theme 0, `prompt112-onboarding.mjs` 17/17.
