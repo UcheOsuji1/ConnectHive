@@ -555,3 +555,23 @@ item not marked done.
 
 ## Decisions (Prompt 112)
 
+- **§1:** the panel reads a new read-only `GET /api/app-onboarding/identity`
+  instead of `GET /api/app-onboarding`, which creates a journey lazily: just
+  visiting your profile mustn't start an onboarding journey.
+- **§1:** `ProfilePage.jsx` is already own-profile only (`/profile/:id`
+  renders `MemberProfilePage`), so the panel is simply never added to
+  `MemberProfilePage`. It sits under "I'm here for" in the hero and is
+  hidden while editing.
+- **§1:** the purposes fallback applies when the journey has no purposes
+  (or only `explore`) as well as when there's no journey. In practice a
+  panel only shows with an identity, which needs a journey, so the fallback
+  mostly covers explore-only journeys.
+- **§1:** the screen-08 "Change it" sheet moved, unchanged, into
+  `components/onboarding/IdentitySheet.jsx`, used by both screen 08 and the
+  panel.
+
+## Done (Prompt 112)
+
+- **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
+  `IdentitySheet.jsx`, `GET /identity`. Checks: build, theme 0,
+  `prompt112-onboarding.mjs` 3/3.

@@ -18,6 +18,7 @@ import { geocode } from '../services/geocode.js';
 import { profileFinishedSql } from '../lib/profileFinished.js';
 import { computeIdentity, IDENTITY_IDS } from '../lib/appOnboardingIdentity.js';
 import { appOnboardingV2For } from '../lib/appOnboardingAccess.js';
+import { PURPOSES } from '../lib/appOnboarding.js';
 import { excludeSystemClause } from '../lib/systemUser.js';
 import {
   ALL_INTERESTS, MEET_PREFS, SOCIAL_MEET_PREF,
@@ -206,6 +207,33 @@ export async function postEssentials(req, res) {
   } catch (err) {
     console.error('[appOnboarding/postEssentials]', err);
     res.status(500).json({ error: 'Failed to save your details.' });
+  }
+}
+
+// GET /api/app-onboarding/identity — the own-profile Universe panel
+// (Prompt 112 §1). Read-only: never creates a journey. Purposes come from the
+// journey; with none there, from profiles.connection_purposes mapped back to
+// purpose ids. identity is null when nothing was ever revealed.
+const PURPOSE_ID_BY_KEY = Object.fromEntries(PURPOSES.filter(p => p.purposeKey).map(p => [p.purposeKey, p.id]));
+export async function getIdentity(req, res) {
+  try {
+    const userId = req.userId;
+    const journey = await loadJourneyRow(userId);
+    let purposes = Array.isArray(journey?.purposes) ? journey.purposes.filter(p => p !== 'explore') : [];
+    if (!purposes.length) {
+      const { rows: [profile] } = await query('SELECT connection_purposes FROM profiles WHERE user_id = $1', [userId]);
+      const keys = Array.isArray(profile?.connection_purposes) ? profile.connection_purposes : [];
+      purposes = keys.map(k => PURPOSE_ID_BY_KEY[k]).filter(Boolean);
+    }
+    res.json({
+      identity: journey?.identity_primary
+        ? { primary: journey.identity_primary, secondary: journey.identity_secondary ?? null }
+        : null,
+      purposes,
+    });
+  } catch (err) {
+    console.error('[appOnboarding/getIdentity]', err);
+    res.status(500).json({ error: 'Failed to load your Universe.' });
   }
 }
 
