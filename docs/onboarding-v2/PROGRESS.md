@@ -849,3 +849,11 @@ All four parts done and pushed to `prompt-114`.
 - Schema: one new column, `app_onboarding_journeys.essentials_interests`,
   applied by Render's Pre-Deploy migrate on push to `main`; after deploy,
   confirm it exists and `/api/health` is 200.
+
+# Prompt 115 — lining numbers and curly apostrophes
+
+Source: `PROMPT_115.md`. Branch `prompt-115` from `origin/main` at `3a0451a`.
+
+## Decisions (Prompt 115)
+
+## Done (Prompt 115)
