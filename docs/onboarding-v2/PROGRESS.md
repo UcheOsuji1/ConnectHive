@@ -542,3 +542,16 @@ Universe panel; 10.2 numbers and unmet-demand table; 8's "More sizes" menu;
 fire alerts (billing path off-limits); `FindYourHivePage` ignores `?cat`;
 navbar hamburger overflow on mobile Home; `prompt78-collab`'s concurrency
 case can't run on PGlite.
+
+---
+
+# Prompt 112 — follow-ups
+
+Spec: `docs/onboarding-v2/PROMPT_112.md`. Branch `prompt-112` from
+`origin/prompt-111` (`0d3289e`; PR #18 not merged yet). Worktree
+`C:\Users\osuji\ConnectHive1-prompt112`, `node_modules` junctioned as before.
+On a restart: re-read `PROMPT_112.md` and this file, continue from the first
+item not marked done.
+
+## Decisions (Prompt 112)
+
