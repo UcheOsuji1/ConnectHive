@@ -714,3 +714,12 @@ All eight items done and pushed to `prompt-112`.
 - Not changed, noted: the "Message notifications" control in Settings →
   Notifications renders as an unstyled fieldset at 390. It predates this
   work and is outside Prompt 112's scope.
+
+# Prompt 114 — polish (desktop layouts, animation timing, interests)
+
+Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
+(PRs #18–#20 merged). On restart, re-read `PROMPT_114.md` and this section.
+
+## Decisions (Prompt 114)
+
+## Done (Prompt 114)
