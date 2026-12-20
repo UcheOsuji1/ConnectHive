@@ -22,7 +22,7 @@ export const STORIES = {
     trigger: { questionId: 'S1', optionIds: ['some', 'few'] },
     because: { lead: 'Because you said:', questionId: 'S1' },
     headline: ['Different interests.', 'Different circles.'],
-    body: "Your friends don't have to share every part of you. On TrueHive each interest can have its own Hive, and your current friends stay your friends.",
+    body: "Your friends don’t have to share every part of you. On TrueHive each interest can have its own Hive, and your current friends stay your friends.",
     honeycomb: { labels: ['Film nights', 'Startup talk', 'Weekend hikes'] },
   },
   'social.hangout': {
@@ -35,8 +35,8 @@ export const STORIES = {
       name: 'College friends',
       messages: [
         { name: 'Sam', text: 'We need to hang out soon!!' },
-        { name: 'Priya', text: "YES. Let's plan something" },
-        { name: 'Leo', text: "I'm free whenever" },
+        { name: 'Priya', text: "YES. Let’s plan something" },
+        { name: 'Leo', text: "I’m free whenever" },
         { divider: '3 months later' },
         { name: 'Sam', text: 'We need to hang out soon!!' },
       ],
@@ -47,14 +47,14 @@ export const STORIES = {
     trigger: { questionId: 'S1', optionIds: ['new'] },
     because: { lead: 'Because you said:', questionId: 'S1' },
     headline: ['Every friendship', 'starts somewhere.'],
-    body: "The people you'll call close friends a year from now might be strangers today. Let's go meet them.",
+    body: "The people you’ll call close friends a year from now might be strangers today. Let’s go meet them.",
   },
   'social.stat': {
     format: 'statistic', category: 'friends', verified: false,
     figure: 61, caption: 'of U.S. adults say close friendships are very or extremely important to a fulfilling life.',
     sourceName: 'Pew Research Center', sourceYear: 2023, sourceUrl: null,
-    headline: ["Friendship isn't a side quest."],
-    body: "Close friends matter, and adult life rarely makes room to meet them. That's what Hives are for.",
+    headline: ["Friendship isn’t a side quest."],
+    body: "Close friends matter, and adult life rarely makes room to meet them. That’s what Hives are for.",
   },
 
   'career.conversation': {
@@ -89,7 +89,7 @@ export const STORIES = {
       name: 'Trip planning',
       messages: [
         { name: 'Maya', text: 'Tulum this summer??' },
-        { name: 'Chris', text: "I'm SO in" },
+        { name: 'Chris', text: "I’m SO in" },
         { name: 'Dani', text: 'Let me check my dates' },
         { divider: '6 months later' },
         { name: 'Maya', text: 'Okay but Tulum NEXT summer??' },
@@ -108,7 +108,7 @@ export const STORIES = {
     trigger: { questionId: 'P1', optionIds: ['many', 'few', 'now'] },
     because: { lead: 'Because you said:', questionId: 'P1' },
     headline: ['Great ideas deserve', 'great teammates.'],
-    body: "That idea sitting in your Notes app needs people with skills you don't have. Hives help you find them.",
+    body: "That idea sitting in your Notes app needs people with skills you don’t have. Hives help you find them.",
   },
   'projects.who': {
     format: 'aspirational', category: 'projects',
@@ -128,9 +128,9 @@ export const STORIES = {
       messages: [
         { name: 'Jordan', text: 'My favorite artist just announced a tour!!' },
         { name: 'Sam', text: 'Not really my thing' },
-        { name: 'Lee', text: "I'm working that weekend" },
+        { name: 'Lee', text: "I’m working that weekend" },
         { divider: 'Show night' },
-        { name: 'Jordan', text: "Guess I'm staying home." },
+        { name: 'Jordan', text: "Guess I’m staying home." },
       ],
     },
   },
@@ -158,7 +158,7 @@ export const STORIES = {
   'insight.circles': { format: 'insight', category: null, slot: 'insight' },
   'explore.chapter': {
     format: 'aspirational', category: null, slot: 'explore',
-    because: { lead: "Because you're:", questionId: 'L1', multiFirst: true },
+    because: { lead: "Because you’re:", questionId: 'L1', multiFirst: true },
     headline: ['Your next chapter', 'starts with a connection.'],
     body: 'New routine, new goals. The people you meet now can shape the next few years. Let’s find them.',
   },
@@ -229,7 +229,7 @@ function insightStory(purposes) {
   const goldPhrase = `${NUMBER_WORDS[n] ?? n} circles`;
   return {
     id: 'insight.circles', format: 'insight',
-    headlineText: `You're building ${goldPhrase} at once.`, headlineGoldPhrase: goldPhrase,
+    headlineText: `You’re building ${goldPhrase} at once.`, headlineGoldPhrase: goldPhrase,
     body, because: null, verified: undefined, figure: null, caption: null,
     sourceName: null, sourceYear: null, sourceUrl: null, chat: null, honeycomb: null,
   };

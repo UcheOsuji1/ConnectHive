@@ -85,7 +85,7 @@ export default function QuestionScreen({ ctx, step }) {
           {question.prompt}
         </h1>
         <p className="onb-body-text">
-          {question.multi ? 'Pick any that fit.' : "Pick one. There's no wrong answer."}
+          {question.multi ? 'Pick any that fit.' : "Pick one. There’s no wrong answer."}
         </p>
 
         <div className="onb-option-rows" role={question.multi ? 'group' : 'radiogroup'} aria-label={question.prompt}>

@@ -19,7 +19,7 @@ export default function InsightStory({ purposes = [], lifeChapter = [] }) {
       <Universe lit={purposes} size="mini" />
       <div className="onb-insight-card-text">
         <p className="onb-eyebrow" style={{ textAlign: 'left' }}>Your insight</p>
-        <p className="onb-insight-lead">From what you've told us so far</p>
+        <p className="onb-insight-lead">From what you’ve told us so far</p>
         <div className="onb-insight-chips">
           {[...categoryChips, ...chapterChips].map((label, i) => (
             <span key={i} className="onb-insight-chip">{label}</span>

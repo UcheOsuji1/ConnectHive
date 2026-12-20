@@ -468,13 +468,13 @@ export default function OnboardingFlow() {
               The right people can change everything.
             </h1>
             <p className="onb-eyebrow onb-rise" style={{ order: -1, marginBottom: 6, animationDelay: '2.4s' }}>
-              {user?.pendingHiveInvite ? "You're in" : "You're off the waitlist"}
+              {user?.pendingHiveInvite ? "You’re in" : "You’re off the waitlist"}
             </p>
             {youreInView?.reason && (
               <p className="onb-welcome-reason onb-rise" style={{ animationDelay: '2.4s' }}>{youreInReasonLine(youreInView)}</p>
             )}
             <p className="onb-body-text onb-rise" style={{ animationDelay: '2.4s' }}>
-              Tell us what you want more of. In about two minutes we'll show you real Hives worth joining — no long forms.
+              Tell us what you want more of. In about two minutes we’ll show you real Hives worth joining — no long forms.
             </p>
             <button type="button" className="onb-primary-btn onb-welcome-fade" style={{ marginTop: 28, animationDelay: '2.6s' }} onClick={handleBegin}>
               Begin your journey <ArrowRightIcon />
@@ -544,7 +544,7 @@ export default function OnboardingFlow() {
 function youreInReasonLine(view) {
   if (view.reason === 'group') {
     const today = view.letInAt && new Date(view.letInAt).toDateString() === new Date().toDateString();
-    return `You're one of ${view.groupCount} people we let in ${today ? 'today' : 'this week'}.`;
+    return `You’re one of ${view.groupCount} people we let in ${today ? 'today' : 'this week'}.`;
   }
   if (view.reason === 'referrals_10') return `You brought ${view.credits} friends, so you skipped the line.`;
   return null;
@@ -641,7 +641,7 @@ function PurposeScreen({ purposes, togglePurpose, toggleExplore, onContinue, sav
                 ))}
               </div>
               <button type="button" className="onb-explore-pill" aria-pressed={isExplore} onClick={toggleExplore}>
-                <SearchIcon /> I'm just exploring
+                <SearchIcon /> I’m just exploring
               </button>
             </div>
             <div className="onb-split-bottom">
