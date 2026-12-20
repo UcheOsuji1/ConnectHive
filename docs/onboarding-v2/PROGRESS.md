@@ -722,4 +722,24 @@ Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
 
 ## Decisions (Prompt 114)
 
+- **Part 1 — the merge's "offered" set.** The prompt says to keep the
+  profile merge exactly as it is *and* that earlier profile interests stay on
+  the profile. Those conflict: `mergeInterests` drops any existing interest
+  that was among the 12 offered chips but not picked, which made sense only
+  while those chips were shown pre-selected (not picking = un-ticking). With
+  no prefill, it would silently delete interests the person never saw on
+  screen. `mergeInterests` itself is unchanged; its caller now passes this
+  journey's previous screen-07 picks (`essentials_interests`, read before the
+  POST overwrites it) as the "shown selected" set. Un-ticking a chip picked
+  earlier in the same journey still removes it; interests from before the
+  journey are always kept. Checked in `prompt114-onboarding.mjs`.
+- **Part 1 — where the picks are saved.** After all validation (name, place,
+  birthday, age) and before the preview early-return, so a preview journey
+  remembers its picks for Back but writes nothing else.
+
 ## Done (Prompt 114)
+- **Part 1 — never pre-select interests.** `essentials_interests JSONB` on
+  `app_onboarding_journeys` (`schema.sql` + `schemaGuard.js`); `GET
+  /essentials` returns `selectedInterests` only from it; `POST` saves it
+  (preview included). Checks: `prompt114-onboarding.mjs` 11/11,
+  `prompt111-onboarding` 195/195, `prompt112-onboarding` 28/28.

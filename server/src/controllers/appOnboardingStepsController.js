@@ -50,7 +50,7 @@ export async function getEssentials(req, res) {
     const purposes = journey.purposes ?? [];
 
     const [{ rows: [profile] }, { rows: [wait] }, openMetros] = await Promise.all([
-      query('SELECT full_name, location, interests, deep_dive_answers FROM profiles WHERE user_id = $1', [userId]),
+      query('SELECT full_name, location, deep_dive_answers FROM profiles WHERE user_id = $1', [userId]),
       query(
         `SELECT sw.place_label, sw.metro_key, sw.meet_pref, m.name AS metro_name
            FROM site_waitlist sw LEFT JOIN metros m ON m.metro_key = sw.metro_key
@@ -61,7 +61,9 @@ export async function getEssentials(req, res) {
     ]);
 
     const suggested = suggestInterests(purposes);
-    const existing = Array.isArray(profile?.interests) ? profile.interests : [];
+    // Prompt 114: only what this journey picked on screen 07. Interests already
+    // on the profile are kept by POST but never pre-selected here.
+    const picked = Array.isArray(journey.essentials_interests) ? journey.essentials_interests : [];
     const area = wait && (wait.place_label || wait.metro_key)
       ? {
           placeLabel: wait.place_label ?? null,
@@ -79,7 +81,7 @@ export async function getEssentials(req, res) {
       primaryPurpose: journey.primary_purpose ?? null,
       needsIndustry: purposes.includes('career'),
       suggestedInterests: suggested,
-      selectedInterests: existing.filter(i => ALL_INTERESTS.has(i)).slice(0, 5),
+      selectedInterests: picked.filter(i => ALL_INTERESTS.has(i)).slice(0, 5),
       industry: profile?.deep_dive_answers?.professional?.industries?.[0] ?? null,
       industries: PRO_INDUSTRIES.map(({ key, label }) => ({ key, label })),
       onlineOnly: profile?.location === 'Online',
@@ -144,6 +146,11 @@ export async function postEssentials(req, res) {
       return res.status(400).json({ error: `You must be at least ${MIN_AGE} years old to use TrueHive.` });
     }
 
+    // Remembered on the journey (preview included) so Back to screen 07 shows
+    // this journey's picks.
+    await query('UPDATE app_onboarding_journeys SET essentials_interests = $2::jsonb WHERE journey_id = $1',
+      [journey.journey_id, JSON.stringify(interests)]);
+
     if (journey.is_preview) return res.json({ ok: true, preview: true });
 
     const { rows: [existing] } = await query(
@@ -161,7 +168,12 @@ export async function postEssentials(req, res) {
       longitude = geo?.longitude ?? null;
     }
 
-    const mergedInterests = mergeInterests(interests, existing?.interests, suggestInterests(purposes));
+    // Prompt 114: nothing is pre-selected any more, so "offered but not
+    // picked" no longer means "un-ticked". Only chips this journey showed as
+    // selected (its previous screen-07 picks, read before the update above)
+    // count as removed; interests from before the journey are always kept.
+    const shownSelected = Array.isArray(journey.essentials_interests) ? journey.essentials_interests : [];
+    const mergedInterests = mergeInterests(interests, existing?.interests, shownSelected);
     const socialPrefs = { ...(existing?.social_preferences ?? {}), meetPref: SOCIAL_MEET_PREF[meetPref] };
 
     let deepDive = existing?.deep_dive_answers ?? {};

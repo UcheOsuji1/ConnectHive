@@ -131,7 +131,8 @@ const REQUIRED = {
   // catches "table absent" via the same loop.
   app_onboarding_journeys: ['route', 'step_index', 'primary_purpose', 'identity_primary', 'identity_secondary',
                              'identity_overridden', 'saved_hive_ids', 'hive_draft', 'plan_choice', 'rec_count',
-                             'alert_opt_in', 'stories_shown', 'is_preview', 'home_dismissed_at'],
+                             'alert_opt_in', 'stories_shown', 'is_preview', 'home_dismissed_at',
+                             'essentials_interests'],
   app_onboarding_responses: [],
 };
 
