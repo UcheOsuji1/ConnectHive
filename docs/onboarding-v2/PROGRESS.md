@@ -737,9 +737,50 @@ Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
   birthday, age) and before the preview early-return, so a preview journey
   remembers its picks for Back but writes nothing else.
 
+- **Part 2 — "add the animating classes once ready".** Implemented as one
+  `onb-ready` class on `.onb-shell`, with every onboarding animation declared
+  only under `.onb-ready` (start states always apply). Same effect as adding
+  each element's class late, but the screens keep their markup and the delays
+  count from the moment the screen settles. `useScreenReady(key, loading)`
+  (`pages/onboarding/screenReady.js`) stores readiness against
+  `screen:stepIndex`, so a newly mounted screen is never ready for a frame
+  on the previous screen's timer. Reduced motion: ready at once, and the
+  existing end-state overrides now also cover the screen-12 logo/glow and the
+  honeycomb line mask. A `ScreenReadyContext` carries readiness to the one
+  JS-driven visual (the statistic count-up).
+- **Part 2 — the Universe takes ~1.9s, not 2.2s.** It has 7 cells (6 slots +
+  centre); at 0.22s stagger and 0.6s each the assembly ends at 1.92s. The
+  specified text times (01 at 2.4s, 08 at 2.6s/3.3s) are kept as written, so
+  the text follows the assembly with a short beat. Aspirational story text
+  starts at 2.2s for the same reason; insight (no build-up of its own) at
+  0.6s.
+- **Part 2 — honeycomb lines.** Each dashed line is revealed by an animated
+  solid mask (`stroke-dashoffset` on a `pathLength=1` line). Animating the
+  dashed line's own dashoffset would slide its `3 5` dash pattern instead of
+  drawing it. Timeline: You at 0s; lines at 0.3/0.75/1.2s (+0.5s), each
+  ending as its cluster starts at 0.8/1.25/1.7s (+0.6s).
+- **Part 2 — chat / statistic headline.** "0.4s after the last message" =
+  0.4s after the last row starts rising; line 2 and the body follow at +0.4s
+  each, the same rhythm as the honeycomb. Statistic headline at 1.5s (count
+  1.2s + 0.3s); a figure-less statistic starts its text at 0.3s.
+- **Part 2 — buttons.** Nothing sets `pointer-events`; Skip, Back and
+  Continue are never animated on stories, and the 08 actions still fade in at
+  0.4s. Screen 01's Begin button fades in at 2.6s, after the text, but is
+  clickable from the start.
+- **Part 2 — `animation_completed`.** The story's analytics timer was a fixed
+  2.5s; it now fires when the body text has finished rising (ready delay +
+  body time + 0.5s).
+
 ## Done (Prompt 114)
 - **Part 1 — never pre-select interests.** `essentials_interests JSONB` on
   `app_onboarding_journeys` (`schema.sql` + `schemaGuard.js`); `GET
   /essentials` returns `selectedInterests` only from it; `POST` saves it
   (preview included). Checks: `prompt114-onboarding.mjs` 11/11,
   `prompt111-onboarding` 195/195, `prompt112-onboarding` 28/28.
+- **Part 2 — animation timing.** `screenReady.js`; `Universe.jsx`,
+  `HoneycombStory.jsx`, `ChatStory.jsx`, `StatisticStory.jsx`,
+  `StoryScreen.jsx`, `UniverseScreen.jsx`, `FinalWelcomeScreen.jsx`,
+  `OnboardingFlow.jsx`, `app-onboarding.css`. Verified from the browser's own
+  animation schedule (`document.getAnimations()`) and timed frame strips at
+  1440×900; videos are recorded after Part 3 so they show the final layout.
+  Checks: build, theme 0, `prompt111-stories` 38/38.

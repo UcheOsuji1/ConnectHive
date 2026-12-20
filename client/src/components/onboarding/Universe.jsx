@@ -20,6 +20,10 @@ const SLOTS = [
   { id: 'passions', label: 'Passions', angleDeg: 180 },
 ];
 
+// Prompt 114: cells 0.22s apart, 0.6s each (.onb-hex-animate). Seven cells,
+// so the assembly finishes at about 1.9s after the screen is ready.
+export const CELL_STAGGER_S = 0.22;
+
 const SIZES = {
   mini:  { r: 15, gap: 4 },
   large: { r: 46, gap: 9 },
@@ -73,7 +77,7 @@ export default function Universe({ lit, size = 'large', labels = false, animate 
           <g
             key={slot.id}
             className={`onb-hex ${cellClass}${animate ? ' onb-hex-animate' : ''}`}
-            style={animate ? { animationDelay: `${0.25 + i * 0.18}s` } : undefined}
+            style={animate ? { animationDelay: `${i * CELL_STAGGER_S}s` } : undefined}
           >
             <polygon points={hexPoints(x, y, r)} />
             {labels && (
@@ -86,7 +90,7 @@ export default function Universe({ lit, size = 'large', labels = false, animate 
       })}
       <g
         className={`onb-hex onb-hex-centre${soft ? ' onb-hex-soft-centre' : ''}${animate ? ' onb-hex-animate' : ''}`}
-        style={animate ? { animationDelay: `${0.25 + SLOTS.length * 0.18}s` } : undefined}
+        style={animate ? { animationDelay: `${SLOTS.length * CELL_STAGGER_S}s` } : undefined}
       >
         <polygon points={hexPoints(cx, cy, r)} />
       </g>

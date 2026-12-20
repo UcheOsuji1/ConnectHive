@@ -62,27 +62,27 @@ export default function UniverseScreen({ ctx }) {
 
   const textBlock = (
     <div className="onb-uni-text">
-      <p className="onb-eyebrow onb-rise" style={{ animationDelay: '2.3s' }}>Meet your next chapter</p>
-      <h1 ref={headingRef} tabIndex={-1} className="onb-h1 onb-uni-h1 onb-rise" style={{ outline: 'none', animationDelay: '2.5s' }}>
+      <p className="onb-eyebrow onb-rise" style={{ animationDelay: '2.6s' }}>Meet your next chapter</p>
+      <h1 ref={headingRef} tabIndex={-1} className="onb-h1 onb-uni-h1 onb-rise" style={{ outline: 'none', animationDelay: '2.6s' }}>
         {identity ? identityName(identity.primary) : failed ? 'Your Universe' : ' '}
       </h1>
       {sec && (
-        <p className="onb-uni-secondary onb-rise" style={{ animationDelay: '2.7s' }}>
+        <p className="onb-uni-secondary onb-rise" style={{ animationDelay: '2.6s' }}>
           with {sec.article} <strong>{sec.name}</strong> side
         </p>
       )}
       {identity && (
-        <p className="onb-uni-desc onb-rise" style={{ animationDelay: '2.9s' }}>
+        <p className="onb-uni-desc onb-rise" style={{ animationDelay: '2.6s' }}>
           {identityDescription(identity.primary, identity.secondary)}
         </p>
       )}
       {interests.length > 0 && (
-        <ul className="onb-uni-chips onb-rise" style={{ animationDelay: '3.1s' }} aria-label="Your interests">
+        <ul className="onb-uni-chips onb-rise" style={{ animationDelay: '3.3s' }} aria-label="Your interests">
           {interests.map(i => <li key={i} className="onb-uni-chip">{interestLabel(i)}</li>)}
         </ul>
       )}
       {identity && (
-        <button type="button" className="onb-uni-change onb-rise" style={{ animationDelay: '0.4s' }} onClick={openSheet}>
+        <button type="button" className="onb-uni-change onb-rise" style={{ animationDelay: '3.3s' }} onClick={openSheet}>
           Not quite you? Change it
         </button>
       )}

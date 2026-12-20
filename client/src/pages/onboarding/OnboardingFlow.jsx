@@ -8,6 +8,7 @@ import { PURPOSES, LIFE_CHAPTER_OPTIONS } from './onboardingData.js';
 import { buildRoute } from './route.js';
 import { selectStory } from './stories.js';
 import Universe from '../../components/onboarding/Universe.jsx';
+import { useScreenReady, ScreenReadyContext } from './screenReady.js';
 import TrueHiveMark from '../../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../../components/TrueHiveWordmark.jsx';
 import QuestionScreen from './screens/QuestionScreen.jsx';
@@ -364,6 +365,9 @@ export default function OnboardingFlow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStep.screen, currentStep.slot, purposes, primaryPurpose, responses, chapters, storiesShown, isPreview]);
 
+  // Prompt 114: animations start 0.3s after the screen has finished entering.
+  const screenReady = useScreenReady(`${screen}:${stepIndex}`, loading);
+
   if (loading) {
     return (
       <div className="onb-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -387,7 +391,8 @@ export default function OnboardingFlow() {
   };
 
   return (
-    <div className="onb-shell">
+    <ScreenReadyContext.Provider value={screenReady}>
+    <div className={`onb-shell${screenReady ? ' onb-ready' : ''}`}>
       {isPreview && (
         <div className="onb-preview-banner" role="status">
           Preview mode · nothing on your profile changes
@@ -458,22 +463,22 @@ export default function OnboardingFlow() {
               <TrueHiveWordmark size={22} variant={wordmarkVariant} />
             </div>
             <Universe lit={[]} size="large" soft labels animate />
-            <h1 ref={headingRef} tabIndex={-1} className="onb-h1" style={{ fontSize: 38, outline: 'none' }}>
+            <h1 ref={headingRef} tabIndex={-1} className="onb-h1 onb-rise" style={{ fontSize: 38, outline: 'none', animationDelay: '2.4s' }}>
               The right people can change everything.
             </h1>
-            <p className="onb-eyebrow" style={{ order: -1, marginBottom: 6 }}>
+            <p className="onb-eyebrow onb-rise" style={{ order: -1, marginBottom: 6, animationDelay: '2.4s' }}>
               {user?.pendingHiveInvite ? "You're in" : "You're off the waitlist"}
             </p>
             {youreInView?.reason && (
-              <p className="onb-welcome-reason">{youreInReasonLine(youreInView)}</p>
+              <p className="onb-welcome-reason onb-rise" style={{ animationDelay: '2.4s' }}>{youreInReasonLine(youreInView)}</p>
             )}
-            <p className="onb-body-text">
+            <p className="onb-body-text onb-rise" style={{ animationDelay: '2.4s' }}>
               Tell us what you want more of. In about two minutes we'll show you real Hives worth joining — no long forms.
             </p>
-            <button type="button" className="onb-primary-btn onb-welcome-fade" style={{ marginTop: 28, animationDelay: '1.5s' }} onClick={handleBegin}>
+            <button type="button" className="onb-primary-btn onb-welcome-fade" style={{ marginTop: 28, animationDelay: '2.6s' }} onClick={handleBegin}>
               Begin your journey <ArrowRightIcon />
             </button>
-            <p className="onb-sub-note onb-welcome-fade" style={{ marginTop: 10, animationDelay: '1.8s' }}>
+            <p className="onb-sub-note onb-welcome-fade" style={{ marginTop: 10, animationDelay: '2.8s' }}>
               About 2 minutes · Your progress saves as you go
             </p>
           </div>
@@ -534,6 +539,7 @@ export default function OnboardingFlow() {
         </div>
       )}
     </div>
+    </ScreenReadyContext.Provider>
   );
 }
 

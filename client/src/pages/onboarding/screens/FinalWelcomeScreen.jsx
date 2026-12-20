@@ -69,14 +69,14 @@ export default function FinalWelcomeScreen({ ctx }) {
           <span className="onb-final-glow" />
           <span className="onb-final-mark-in"><TrueHiveMark size={120} /></span>
         </div>
-        <h1 ref={ctx.headingRef} tabIndex={-1} className="onb-h1 onb-final-h1">
+        <h1 ref={ctx.headingRef} tabIndex={-1} className="onb-h1 onb-final-h1 onb-rise" style={{ animationDelay: '1s' }}>
           {first ? `Welcome to TrueHive, ${first}.` : 'Welcome to TrueHive.'}
         </h1>
-        <p className="onb-final-body">
+        <p className="onb-final-body onb-rise" style={{ animationDelay: '1.3s' }}>
           Your Universe, your saved Hives and your next steps are waiting on your homepage.
         </p>
         {summary && (
-          <ul className="onb-final-summary">
+          <ul className="onb-final-summary onb-rise" style={{ animationDelay: '1.6s' }}>
             {saved.length > 0 && (
               <li>
                 <span className="onb-final-icon"><BookmarkIcon size={16} filled /></span>

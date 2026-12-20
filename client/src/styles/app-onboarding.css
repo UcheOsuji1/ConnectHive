@@ -9,10 +9,19 @@
      once means the end state, not nothing. */
   .onb-shell * { animation: none !important; transition: none !important; }
   .onb-welcome-fade, .onb-hex-animate,
-  .onb-rise, .onb-cluster-in, .onb-chat-row, .onb-chat-divider {
+  .onb-rise, .onb-cluster-in, .onb-chat-row, .onb-chat-divider,
+  .onb-final-mark-in, .onb-final-glow {
     opacity: 1 !important; transform: none !important;
   }
+  .onb-honeycomb-draw { stroke-dashoffset: 0 !important; }
 }
+
+/* Prompt 114: every onboarding animation below is declared only under
+   .onb-ready, which the shell adds 0.3s after the screen's enter transition
+   (useScreenReady in pages/onboarding/screenReady.js). Until then the
+   animated elements sit at their start state, and each animation-delay
+   counts from the moment the screen has settled. Buttons never wait on it:
+   nothing here sets pointer-events, so Skip and Continue work at once. */
 
 /* ── Shell ─────────────────────────────────────────────────────────────── */
 
@@ -196,8 +205,8 @@
   transform-origin: center;
   transform-box: fill-box;
   transform: scale(.6);
-  animation: onb-hex-in .4s ease-out forwards;
 }
+.onb-ready .onb-hex-animate { animation: onb-hex-in .6s ease-out forwards; }
 @keyframes onb-hex-in {
   from { opacity: 0; transform: scale(.6); }
   to   { opacity: 1; transform: scale(1); }
@@ -211,10 +220,8 @@
 }
 .onb-welcome-universe { margin: 8px 0 20px; }
 .onb-welcome-reason { font-size: 14px; color: var(--th-muted); margin: 4px 0 0; }
-.onb-welcome-fade {
-  opacity: 0;
-  animation: onb-fade-up 1s ease forwards;
-}
+.onb-welcome-fade { opacity: 0; }
+.onb-ready .onb-welcome-fade { animation: onb-fade-up .8s ease forwards; }
 @keyframes onb-fade-up {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -416,7 +423,10 @@
 
 /* ── Shared rise-in / stagger utilities (Phases 2+) ──────────────────── */
 
-.onb-rise { opacity: 0; animation: onb-rise-in .5s ease forwards; }
+.onb-rise { opacity: 0; }
+.onb-ready .onb-rise { animation: onb-rise-in .5s ease forwards; }
+/* A story headline's lines rise one at a time. */
+.onb-h1-line { display: block; }
 @keyframes onb-rise-in {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -452,13 +462,22 @@
   transform-origin: center;
   transform-box: fill-box;
   transform: scale(.7);
-  animation: onb-cluster-in .5s ease-out forwards;
 }
+.onb-ready .onb-cluster-in { animation: onb-cluster-in .6s ease-out forwards; }
 @keyframes onb-cluster-in {
   from { opacity: 0; transform: scale(.7); }
   to   { opacity: 1; transform: scale(1); }
 }
 .onb-honeycomb-link { stroke: var(--th-gold-fill); stroke-width: 1.5; stroke-dasharray: 3 5; fill: none; }
+/* The mask line that draws each dashed link in (pathLength=1, so a dash of 1
+   offset by 1 is fully hidden and offset 0 fully shown). */
+.onb-honeycomb-draw {
+  fill: none; stroke-width: 8; stroke-dasharray: 1; stroke-dashoffset: 1;
+  /* dm-fixed: SVG mask luminance, must be white in every theme to reveal the line */
+  stroke: #fff;
+}
+.onb-ready .onb-honeycomb-draw { animation: onb-line-draw .5s ease-out forwards; }
+@keyframes onb-line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .onb-honeycomb-cluster-hex { fill: var(--th-gold-fill); stroke: var(--th-gold-fill); stroke-width: 1.2; }
 .onb-honeycomb-member { fill: var(--th-select-bg); stroke: var(--th-gold-fill); stroke-width: 1.2; }
 .onb-honeycomb-you-hex { fill: var(--th-card); stroke: var(--th-gold-fill); stroke-width: 1.6; }
@@ -486,8 +505,10 @@
 .onb-chat-messages { display: flex; flex-direction: column; gap: 10px; }
 .onb-chat-row {
   display: flex; align-items: flex-start; gap: 8px;
-  opacity: 0; animation: onb-rise-in .4s ease forwards;
+  opacity: 0;
 }
+.onb-ready .onb-chat-row:not(.onb-demo-static),
+.onb-ready .onb-chat-divider { animation: onb-rise-in .4s ease forwards; }
 .onb-chat-avatar {
   flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%;
   background: var(--th-chip-bg); color: var(--th-text);
@@ -503,7 +524,7 @@
 }
 .onb-chat-divider {
   display: flex; align-items: center; gap: 8px; margin: 2px 0;
-  opacity: 0; animation: onb-rise-in .4s ease forwards;
+  opacity: 0;
 }
 .onb-chat-divider span { flex: 1; height: 1px; background: var(--th-border); }
 .onb-chat-divider p { margin: 0; font-size: 12px; color: var(--th-muted); white-space: nowrap; }
@@ -983,9 +1004,19 @@
 .onb-final-glow {
   position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--th-gold-fill) 38%, transparent) 0%, transparent 70%);
+  opacity: 0;
 }
-.onb-final-mark-in { position: relative; display: inline-flex; animation: onb-final-scale .5s ease-out both; }
+/* Prompt 114: the logo scales in over 0.8s while the glow swells and settles;
+   the headline follows at 1.0s. */
+.onb-final-mark-in { position: relative; display: inline-flex; opacity: 0; transform: scale(.86); }
+.onb-ready .onb-final-mark-in { animation: onb-final-scale .8s ease-out forwards; }
+.onb-ready .onb-final-glow { animation: onb-final-glow 1.8s ease-out forwards; }
 @keyframes onb-final-scale { from { transform: scale(.86); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes onb-final-glow {
+  0%   { opacity: 0; transform: scale(.85); }
+  45%  { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
 .onb-final-h1 { font-size: 44px; margin-top: 18px; outline: none; }
 .onb-final-body { max-width: 310px; margin: 12px auto 0; font-size: 16px; line-height: 1.5; color: var(--th-muted); }
 .onb-final-summary { list-style: none; margin: 22px auto 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 340px; text-align: left; }
