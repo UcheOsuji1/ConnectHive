@@ -31,6 +31,8 @@ export default function PublicHeader({ overlay = false }) {
   const ref = useRef(null);
   const [scrolled, setScrolled] = useState(false);
   const earlyAccess = siteStatus?.earlyAccess === true;
+  // The overlay header sits on the ivory hero, so it uses the light-background logo.
+  const symbol = overlay ? 'truehive-mark' : 'truehive-symbol';
   const ctaLabel = earlyAccess ? 'Get early access' : 'Find Your Hive';
 
   // The fixed header is taller than the old 72px bar (and wraps to two rows on
@@ -71,13 +73,13 @@ export default function PublicHeader({ overlay = false }) {
           <Link to="/" className="th-ph-logo" aria-label="TrueHive home">
             <img
               className="th-ph-symbol"
-              src="/brand/truehive-symbol-128.png"
-              srcSet="/brand/truehive-symbol-128.png 1x, /brand/truehive-symbol-256.png 2x, /brand/truehive-symbol-512.png 3x"
+              src={`/brand/${symbol}-128.png`}
+              srcSet={`/brand/${symbol}-128.png 1x, /brand/${symbol}-256.png 2x, /brand/${symbol}-512.png 3x`}
               width="36" height="36" alt="" aria-hidden="true" draggable="false"
             />
-            <span className="th-oldgold-text">TrueHive</span>
+            <span className={`th-oldgold-text${overlay ? ' th-oldgold-text--deep' : ''}`}>TrueHive</span>
           </Link>
-          <EarlyAccessTag />
+          <EarlyAccessTag dark={!overlay} />
         </div>
 
         <div className="th-ph-links" aria-label="Site navigation">
