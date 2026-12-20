@@ -70,14 +70,14 @@ export default function LandingPage() {
       {/* Plans band — the one landing-page addition from Prompt 92's
           ProductPlans.dc.html, directly above the footer. Nothing else on
           this page changed. */}
-      <section style={{ padding: '56px 32px', background: '#0a0705' }}>
+      <section style={{ padding: '56px 32px', background: "#0a0705 url('/landing/sections/03-assets/pebbled-leather.webp') 50% 0 / 384px 384px" }}>
         <div style={{
           maxWidth: 1100, margin: '0 auto', display: 'flex', alignItems: 'center', gap: 32,
           background: 'radial-gradient(ellipse at left,rgba(201,162,74,.16),transparent 70%), #0d0907',
           border: '1px solid rgba(201,162,74,.25)', borderRadius: 28, padding: '36px 44px', flexWrap: 'wrap',
         }}>
           <TrueHiveMark tone="dark" size={56} />
-          <div style={{ flex: 1, minWidth: 320, color: '#f5f0e8', fontFamily: "'DM Sans',system-ui,sans-serif" }}>
+          <div style={{ flex: 1, minWidth: 'min(320px, 100%)', color: '#f5f0e8', fontFamily: "'DM Sans',system-ui,sans-serif" }}>
             <h2 style={{ fontFamily: "'Cormorant Garamond',Georgia,serif", fontSize: 36, fontWeight: 600, margin: '0 0 6px', color: '#f5f0e8' }}>
               Free to join. <em style={{ color: '#e8c84a', fontStyle: 'italic' }}>Plus when you lead.</em>
             </h2>

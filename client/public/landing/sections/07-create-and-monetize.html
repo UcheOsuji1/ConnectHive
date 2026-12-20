@@ -17,6 +17,8 @@ body{margin:0;background:var(--void);color:#f9f2e8;font-family:'DM Sans',system-
 button{font:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #fff0b8;outline-offset:5px}
 button:disabled{cursor:not-allowed}
 .section{min-height:100vh;position:relative;isolation:isolate;overflow:hidden;padding:90px clamp(20px,5.5vw,100px) 55px;background:radial-gradient(ellipse at 58% 62%,#352115 0%,#211610 32%,#100b09 75%)}
+/* Pebbled leather grain: the same seamless tile as the journey section (03), behind everything else. */
+.leather{position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/landing/sections/03-assets/pebbled-leather.webp') 50% 0/384px 384px}
 #particles{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.83}
 .section::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(9,6,5,.53),transparent 45%,rgba(9,6,5,.36))}
 .shell{max-width:1490px;margin:auto}
@@ -76,7 +78,7 @@ h1{font:600 clamp(51px,5.15vw,85px)/1.03 'Cormorant Garamond',Georgia,serif;lett
 </head>
 <body>
 <section class="section" id="create-and-monetize" aria-label="Create and monetize your Hive interactive preview">
-<canvas id="particles" aria-hidden="true"></canvas>
+<div class="leather" aria-hidden="true"></div><canvas id="particles" aria-hidden="true"></canvas>
 <div class="shell">
 <div class="eyebrow">07 — Own your community</div>
 <div class="intro"><h1>Build your community.<br><em>Make it your own.</em></h1><p class="subtitle">A conversation becomes a community. A community becomes something bigger. Create a Hive around what matters to you—and choose how it grows.</p></div>
