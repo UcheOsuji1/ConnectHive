@@ -1094,3 +1094,25 @@
   font: 600 14px 'DM Sans', sans-serif;
 }
 .onb-profile-universe .onb-pu-change:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 3px; }
+
+/* ── Screen 11 "More sizes" (Prompt 112 §3) ───────────────────────────── */
+
+.onb-sizes { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 6px; }
+.onb-sizes-toggle {
+  background: none; border: none; cursor: pointer; min-height: 44px; padding: 0 8px;
+  font: 600 14px 'DM Sans', sans-serif; color: var(--th-gold);
+}
+.onb-sizes-toggle:hover { text-decoration: underline; }
+.onb-sizes-toggle:disabled { color: var(--th-muted); cursor: default; text-decoration: none; }
+.onb-sizes-menu {
+  list-style: none; margin: 0; padding: 6px; width: 100%; max-width: 320px; box-sizing: border-box;
+  background: var(--th-card); border: 1px solid var(--th-border); border-radius: 14px;
+}
+.onb-sizes-option {
+  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: transparent; border: none; color: var(--th-text); font: 600 14px 'DM Sans', sans-serif;
+}
+.onb-sizes-option:hover { background: var(--th-chip-bg); }
+.onb-sizes-option:disabled { color: var(--th-muted); cursor: default; }
+.onb-sizes-dim { font-weight: 400; font-size: 13px; color: var(--th-muted); font-variant-numeric: lining-nums; }

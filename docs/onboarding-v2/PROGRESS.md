@@ -592,6 +592,14 @@ item not marked done.
   disagree. Fine at beta scale; worth a single SQL pass if completed
   journeys reach the thousands.
 
+- **§3:** "More sizes" is a disclosure button under the share actions with
+  one option, "Feed post · 1080 × 1350". It uses the same `renderCard` with a
+  layout table (`CARD_SIZES.story` / `.feed`): same fonts, colours, chips and
+  wordmark, with tighter vertical positions and a 4-hexagon motif for the
+  shorter canvas. It shares or downloads exactly like the main button (file
+  `truehive-identity-1080x1350.png`). `identity_card_created` and
+  `identity_card_shared` now carry `size` (`1080x1920` | `1080x1350`) for both.
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
@@ -601,3 +609,4 @@ item not marked done.
   `GET /api/admin/onboarding` now returns `stats`, rendered as text + plain
   bar lists + a table in `AdminDashboardPage.jsx`. Checks: build, theme 0,
   `prompt112-onboarding.mjs` 12/12.
+- **§3 "More sizes"** — `ShareScreen.jsx` + styles. Checks: build, theme 0.
