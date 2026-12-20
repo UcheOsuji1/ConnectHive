@@ -828,3 +828,24 @@ Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
   0→1080. Checks: build, theme 0.
 - **Part 4 — copy.** "Private Messages badge" → "Private messages badge" in
   `MessageNotificationSettings.jsx` (the only occurrence). Checks: build.
+
+## Final state (Prompt 114)
+
+All four parts done and pushed to `prompt-114`.
+
+- `node --check` on every changed server file: clean.
+- Client build passes. `check:theme`: 0 findings (70 files).
+  `check:light-regressions`: 114, same as the baseline.
+- `prompt114-onboarding.mjs` 11/11, `prompt112-onboarding` 28/28,
+  `prompt111-onboarding` 195/195, `prompt111-stories` 38/38.
+- Screenshots `screenshots/p114-*.png` (33): screens 01–12 at 1440×900 and
+  1920×1080 light, 02/05/09 at 1440 dark, and 01, 02, 03, 05, 07, 08 at
+  390×844. No page errors and no element past the viewport on any of them.
+- Videos `videos/p114-01-welcome.webm`, `p114-05-honeycomb.webm`,
+  `p114-05-chat.webm`, `p114-08-universe.webm` (1440×900). Timings confirmed
+  against the browser's own animation schedule and timed frames; the shell
+  turns ready 805–837ms after the screen appears (0.4s enter + 0.3s, plus
+  Playwright's polling granularity).
+- Schema: one new column, `app_onboarding_journeys.essentials_interests`,
+  applied by Render's Pre-Deploy migrate on push to `main`; after deploy,
+  confirm it exists and `/api/health` is 200.
