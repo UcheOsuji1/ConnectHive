@@ -648,6 +648,16 @@ item not marked done.
   category key (`event`, not `events`), so the link itself didn't change;
   the check asserts every key it can produce is understood.
 
+- **§8:** The overflow came from the signed-in app navbar at 390px: the
+  logo, search and right-hand icons don't fit at the desktop padding/gaps, and
+  `.navbar` clips horizontally, so `scrollWidth` stayed 390 while the menu
+  button sat at 357.8–401.8. Fixed with one rule in `globals.css`, scoped to
+  `.navbar.app-navbar` at ≤480px (tighter padding and gaps, logo allowed to
+  shrink). Signed-out pages render `PublicHeader`, which already fit, so they
+  are untouched. Measured by element bounds, not page width: 390 → button at
+  337–381, 360 → 307–351, no element past the viewport; 1440 is
+  pixel-identical before and after.
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
@@ -668,3 +678,5 @@ item not marked done.
   paid Hive alerted once after publishing, throwing notifier).
 - **§7 Find Your Hive `?cat=`** — `lib/findHiveCategory.js`,
   `FindYourHivePage.jsx`. Checks: build, `prompt112-onboarding.mjs` 28/28.
+- **§8 Navbar menu button on mobile** — `globals.css`. Checks: build,
+  theme 0, element-bounds measurement at 390/360/1440.
