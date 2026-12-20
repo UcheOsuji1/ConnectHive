@@ -616,6 +616,31 @@ item not marked done.
   new journey id and can fire again. Skipped on screen 12. Not covered by an
   automated check: with no PostHog key the wrapper sends nothing to observe.
 
+- **§6:** `notifyCommunityAlerts` stamps `hives.alerts_fired_at` only after
+  the Hive passes its own open/discoverable/published check. A paid Hive
+  still waiting to publish therefore stays unstamped and the sweep picks it
+  up once billing publishes it. The stamp is `COALESCE`d, so it keeps the
+  first time.
+- **§6:** "created or last updated in the past 7 days" also counts the
+  Hive's `hive_monetization.updated_at`: publishing a paid Hive changes that
+  row, not `hives.updated_at`, so without it a paid Hive created more than a
+  week before approval would be missed. Read-only use of the table; no
+  billing file changed.
+- **§6:** the backfill claims `community_alerts_backfilled` with
+  `INSERT … ON CONFLICT DO NOTHING` in the same transaction as the stamp, so
+  two server instances can't both run it, and a failed stamp rolls back the
+  claim. If the backfill fails, that sweep stops rather than risk alerting
+  old Hives. It logs how many Hives it stamped (loud, per CLAUDE.md). It's
+  runtime code, not a migration, because the prompt asks for it in the
+  sweep; the setting is what makes it run once in effect.
+- **§6:** "every existing Hive" at the first sweep includes any paid Hive
+  that's still pending at deploy time; it won't alert when it later
+  publishes. Accepted as "old".
+- **§6:** the job follows `planSuggestionJob`'s pattern (initial run +
+  `setInterval`, errors through `reportJobError`) and starts with the other
+  jobs in `index.js`. `createHive`/`updateHive` still fire alerts
+  immediately; the sweep is the safety net.
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
@@ -630,3 +655,7 @@ item not marked done.
   `DELETE /alerts/:alertId`, `HiveAlertsSettings.jsx`, catalog row. Checks:
   build, theme 0, `prompt112-onboarding.mjs` 17/17.
 - **§5 `onboarding_paused`** — `OnboardingFlow.jsx`. Checks: build.
+- **§6 Alerts for paid Hives** — `hives.alerts_fired_at` (+ `schemaGuard`),
+  stamp in `communityAlerts.js`, `jobs/communityAlertJob.js` every 10 min.
+  Checks: `prompt112-onboarding.mjs` 24/24 (backfill once, old Hive never,
+  paid Hive alerted once after publishing, throwing notifier).

@@ -136,5 +136,63 @@ async function seedUser(name, { accessStatus = 'active', excludeFromStats = fals
   check((await call(steps.listAlerts, owner)).data.alerts.length === 0, 'the list is then empty');
 }
 
+// ── §6 sweep: one-time backfill, paid Hives, never old Hives, never throws ─
+{
+  const { runCommunityAlertSweep } = await import('../jobs/communityAlertJob.js');
+  const { notifyCommunityAlerts } = await import('../lib/communityAlerts.js');
+  await pool.query('ALTER TABLE hives DISABLE TRIGGER billing_hive_creation_limit');
+  const owner = await seedUser('sw-owner');
+  const fan = await seedUser('sw-fan');
+  const { rows: [cat] } = await pool.query(`SELECT category_id FROM categories WHERE category_name = 'Travel Buddies'`);
+  const mkHive = async (name, extra = '') => (await pool.query(
+    `INSERT INTO hives (creator_user_id, category_id, hive_name, location, location_type, metro_key, discoverable, max_members, cadence)
+     VALUES ($1, $2, $3, 'Los Angeles, CA', 'in-person', 'los-angeles', TRUE, 20, 'Weekly') RETURNING hive_id`,
+    [owner, cat.category_id, name])).rows[0].hive_id;
+  const firedAt = async id => (await pool.query('SELECT alerts_fired_at FROM hives WHERE hive_id = $1', [id])).rows[0].alerts_fired_at;
+
+  // Every Hive existing before the first sweep is "old" (fixtures above too).
+  const old = await mkHive('Old Trips');
+  await pool.query(`UPDATE hives SET updated_at = NOW() WHERE hive_id = $1`, [old]); // recently updated, still old
+  const calls = [];
+  const spy = async id => { calls.push(id); return notifyCommunityAlerts(id); };
+  const first = await runCommunityAlertSweep({ notify: spy });
+  const { rows: [{ v }] } = await pool.query(`SELECT value AS v FROM site_settings WHERE key = 'community_alerts_backfilled'`);
+  const { rows: [{ unstamped }] } = await pool.query('SELECT COUNT(*)::int AS unstamped FROM hives WHERE alerts_fired_at IS NULL');
+  check(first.backfilled >= 1 && v === true && unstamped === 0 && (await firedAt(old)) && !calls.includes(old),
+    'first sweep: the backfill stamps every existing Hive (incl. a recently updated one) and sets the guard setting');
+  const second = await runCommunityAlertSweep({ notify: spy });
+  check(second.backfilled === null && second.checked === 0, 'the backfill runs once; a second sweep has nothing to do');
+
+  // A new paid-style Hive: pending publication, then published by "billing".
+  await pool.query(`INSERT INTO community_alerts (user_id, category_key, metro_key) VALUES ($1, 'travel', 'los-angeles')`, [fan]);
+  const paid = await mkHive('Paid Trips');
+  await pool.query(`INSERT INTO hive_monetization (hive_id, owner_id, state, monthly_price_cents, benefits, description, cancellation_policy)
+                    VALUES ($1, $2, 'pending_approval', 1200, 'Trips', 'Paid travel crew', 'Cancel anytime')`, [paid, owner]);
+  calls.length = 0;
+  await runCommunityAlertSweep({ notify: spy });
+  check(!calls.includes(paid) && !(await firedAt(paid)), 'a paid Hive waiting to publish is not alerted or stamped');
+  await pool.query(`UPDATE hive_monetization SET state = 'active', approved_revision = 1, updated_at = NOW() WHERE hive_id = $1`, [paid]);
+  const pub = await runCommunityAlertSweep({ notify: spy });
+  const { rows: notes } = await pool.query(`SELECT title, body FROM notifications WHERE user_id = $1 AND type = 'community_alert'`, [fan]);
+  check(pub.checked === 1 && calls.includes(paid) && notes.length === 1 && notes[0].body === 'Paid Trips' && (await firedAt(paid)),
+    'once published, the sweep alerts the paid Hive and stamps it');
+  calls.length = 0;
+  await runCommunityAlertSweep({ notify: spy });
+  const { rows: notes2 } = await pool.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND type = 'community_alert'`, [fan]);
+  check(!calls.includes(paid) && notes2.length === 1, 'the next sweep leaves it alone: alerted once');
+
+  // A throwing notifier: logged, counted, never thrown; the Hive is retried.
+  const boom = await mkHive('Boom Trips');
+  const errLog = console.error; const logged = [];
+  console.error = (...a) => logged.push(a.map(String).join(' '));
+  let threw = false, res;
+  try { res = await runCommunityAlertSweep({ notify: async () => { throw new Error('boom'); } }); } catch { threw = true; }
+  console.error = errLog;
+  check(!threw && res.failed === 1 && logged.some(l => l.includes(boom)) && !(await firedAt(boom)),
+    'a throwing notifier: the sweep doesn\'t throw, logs the Hive id, and leaves it for the next run');
+  await runCommunityAlertSweep();
+  check(Boolean(await firedAt(boom)), 'the next sweep picks it up');
+}
+
 console.log(`\n${checks} checks passed.`);
 await pool.end?.();
