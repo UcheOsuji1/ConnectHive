@@ -17,7 +17,7 @@ html,body{margin:0;min-height:100%;background:#fbf7ee}
 body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#241c12}
 .hero-page{position:relative;isolation:isolate;overflow:hidden;background:#fbf7ee;color:#241c12;min-height:100svh}
 #hive-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.overlay{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(247,243,236,0) calc(100% - 170px),#f7f3ec 100%),linear-gradient(90deg,rgba(252,249,242,.64) 0%,rgba(252,249,242,.36) 46%,rgba(252,249,242,0) 100%)}
+.overlay{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(247,243,236,0) calc(100% - 170px),#f7f3ec 100%),linear-gradient(90deg,rgba(252,249,242,.26) 0%,rgba(252,249,242,.08) 46%,rgba(252,249,242,0) 100%)}
 .shell{position:relative;z-index:2;min-height:100svh;display:flex;flex-direction:column}
 nav{display:flex;justify-content:space-between;align-items:center;padding:24px clamp(20px,4vw,72px);gap:12px}
 .logo{display:flex;align-items:center;gap:10px;font:700 clamp(24px,2.2vw,32px) 'Cormorant Garamond',Georgia,serif;white-space:nowrap;letter-spacing:-.01em}.logo .logo-symbol{width:36px;height:36px;flex-shrink:0}.logo em{color:var(--gold);font-style:normal}
@@ -27,10 +27,14 @@ main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40
 .eyebrow{color:#7a5615;display:flex;align-items:center;gap:12px;font-size:clamp(10px,1vw,14px);letter-spacing:.13em;font-weight:750}.square{width:10px;height:10px;background:#c49a45;box-shadow:0 0 14px rgba(196,154,69,.55);flex-shrink:0}
 h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,6.9vw,114px);font-weight:600;letter-spacing:-.012em;line-height:1.02;max-width:1350px;min-height:2.4em;margin:27px 0 23px;color:#241c12;text-shadow:0 0 22px rgba(252,249,242,.9);overflow-wrap:break-word;text-wrap:pretty}
 #hive-name{color:#946a1b;font-style:italic}.cursor{display:inline-block;height:.8em;width:2px;background:#b08332;vertical-align:-.06em;margin-left:6px;animation:blink .85s step-end infinite;box-shadow:0 0 10px rgba(196,154,69,.5)}@keyframes blink{50%{opacity:0}}
-.desc{max-width:610px;min-height:49px;color:#564a3a;font-size:clamp(13px,1.45vw,16px);line-height:1.7;margin:0 0 26px;text-shadow:0 0 10px rgba(252,249,242,.95)}
+.desc{max-width:610px;min-height:49px;color:#4a3f30;font-size:clamp(13px,1.45vw,16px);line-height:1.7;margin:0 0 26px;text-shadow:0 0 6px #fcf9f2,0 0 6px #fcf9f2,0 0 12px #fcf9f2}
 .actions{display:flex;gap:13px;flex-wrap:wrap}.actions a{padding:16px 23px;border-radius:11px;font-size:clamp(13px,1vw,16px);font-weight:750;display:inline-flex;align-items:center;gap:15px;transition:transform .15s ease,filter .15s ease}.actions a:hover{transform:translateY(-2px);filter:brightness(1.06)}.primary{background:linear-gradient(120deg,#f0cb7b,#d9a94c);color:#140e06!important}.secondary{background:rgba(255,253,248,.82);border:1px solid #b99a5c;color:#241c12}
 .actions a:focus-visible,.links a:focus-visible{outline:2px solid #7a5615;outline-offset:4px}
 @media(max-width:700px){.hero-page,.shell{min-height:700px}nav{padding:21px 20px}.logo{font-size:22px}.links>a:not(.navcta){display:none}.links .navcta{padding:10px 13px}main{padding:70px 23px 30px}h1{font-size:clamp(42px,9.4vw,66px);min-height:3.6em}.desc{font-size:13px}}
+/* Soft ivory glow so the gold-leaf particles never compete with the small text. */
+.eyebrow,.desc{position:relative;isolation:isolate}.eyebrow{width:fit-content;text-shadow:0 0 6px #fcf9f2,0 0 6px #fcf9f2}
+.eyebrow::before,.desc::before{content:'';position:absolute;z-index:-1;inset:-7px -14px;border-radius:20px;background:rgba(252,249,242,.74);filter:blur(9px)}
+@media(max-width:700px){.overlay{background:linear-gradient(180deg,rgba(252,249,242,.86) 0,rgba(252,249,242,.8) 110px,rgba(252,249,242,0) 190px),linear-gradient(180deg,rgba(247,243,236,0) calc(100% - 170px),#f7f3ec 100%),linear-gradient(90deg,rgba(252,249,242,.5),rgba(252,249,242,.22))}}
 @media(prefers-reduced-motion:reduce){.cursor{animation:none}.actions a{transition:none}}
 
 /* Requested header-only changes: spread navigation to page edges and use Tinder's labels. */
@@ -201,6 +205,20 @@ let paper=null;
 let w=0,h=0,scene=0,particles=[],run=0,paused=false,raf=0,previous=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function rand(i,s){const x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)}
+// Gold-leaf flakes: 6 uneven shapes in each of the two particle golds, with a
+// lighter streak and a darker edge. Drawn once here, then stamped per particle.
+const FLAKES=[[176,122,28],[128,86,16]].flatMap(([R,G,B])=>Array.from({length:6},(_,v)=>{
+  const S=24,m=S/2,k=document.createElement('canvas');k.width=k.height=S;
+  const g=k.getContext('2d');
+  const tint=(t,a)=>{const f=c=>Math.round(t>0?c+(255-c)*t:c*(1+t));return `rgba(${f(R)},${f(G)},${f(B)},${a})`};
+  g.beginPath();
+  for(let j=0;j<7;j++){const an=j/7*Math.PI*2+rand(v,50+j)*.5,rr=m*(.62+rand(v,60+j)*.36);g.lineTo(m+Math.cos(an)*rr,m+Math.sin(an)*rr)}
+  g.closePath();g.fillStyle=tint(0,1);g.fill();g.clip();
+  g.translate(m,m);g.rotate(rand(v,90)*Math.PI);
+  g.fillStyle=tint(.5,.9);g.fillRect(-m,-m*.5,S,m*.42);
+  g.fillStyle=tint(-.36,.85);g.fillRect(-m,m*.2,S,m);
+  return k;
+}));
 function edge(cx,cy,r,t){const f=(((t%1)+1)%1)*6,k=Math.min(5,Math.floor(f)),u=f-k,a=(k*60-30)*Math.PI/180,b=((k+1)*60-30)*Math.PI/180;return[cx+r*(Math.cos(a)*(1-u)+Math.cos(b)*u),cy+r*(Math.sin(a)*(1-u)+Math.sin(b)*u)]}
 // Seven distinct, full-viewport HIVE particle formations. All contours are
 // assembled from individually animated particles; no solid vector lines.
@@ -301,8 +319,10 @@ function draw(now){
     const y=p.y+Math.cos(now*.0041+p.phase*5.6)*p.jitter;
     if(x<-15||y<-15||x>w+15||y>h+15)continue;
     const alpha=Math.min(1,p.alpha*(.77+.23*Math.sin(now*.004+p.phase*3)));
-    ctx.fillStyle=(i%4===0?'rgba(128,86,16,':'rgba(176,122,28,')+alpha+')';
-    ctx.beginPath();ctx.arc(x,y,p.r,0,TAU);ctx.fill();
+    const d=(p.r*3.54+.83)*(w<600?.78:1);
+    ctx.globalAlpha=Math.min(1,.72+alpha*.34);
+    ctx.drawImage(FLAKES[(i%4===0?6:0)+i%6],x-d/2,y-d/2,d,d);
+    ctx.globalAlpha=1;
     if(i%87===0){
       const size=13,g=ctx.createRadialGradient(x,y,0,x,y,size);
       g.addColorStop(0,'rgba(205,155,58,.42)');
