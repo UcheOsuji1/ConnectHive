@@ -68,3 +68,22 @@
   .th-public-header .th-ph-signin { padding: 8px 4px; font-size: .8rem; }
   .th-public-header .th-ph-cta { padding: 8px 9px; font-size: .64rem; letter-spacing: .04em; }
 }
+
+/* Landing page only: the overlay header sits on the ivory hero, so its text is dark. */
+.th-public-header--overlay { color: #241c12; }
+.th-public-header--overlay .th-ph-links span,
+.th-public-header--overlay .th-ph-links a { color: #241c12; }
+.th-public-header--overlay .th-ph-links a:hover { color: #7a5615; }
+.th-public-header--overlay .th-ph-links a:focus-visible,
+.th-public-header--overlay .th-ph-logo:focus-visible { outline-color: #7a5615; }
+.th-public-header--overlay .th-ph-signin { color: #4a3f30; }
+.th-public-header--overlay .th-ph-signin:hover { color: #7a5615; }
+/* The light-background logo file has more empty space around it; scale it up so the
+   symbol shows at the same size as before without moving anything. */
+.th-public-header--overlay .th-ph-symbol { transform: translateY(4%) scale(1.5); }
+
+/* Phones: the "Early access" pill pushed the header button off the right edge. The
+   gold bar directly above already says it, so the pill is hidden where it can't fit. */
+@media (max-width: 520px) {
+  .th-public-header .early-access-tag { display: none; }
+}

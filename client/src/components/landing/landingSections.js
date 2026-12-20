@@ -7,7 +7,7 @@ export const landingSections = [
     src: '/landing/sections/01-landing-hero-and-hive-showcase.html',
     title: 'Landing hero and Hive discovery showcase',
     label: 'Animated landing hero and Hive discovery showcase',
-    background: '#050505',
+    background: '#fbf7ee',
     // The real site header (components/PublicHeader) is laid over this
     // section, so hide the section's own copy but keep the space it takes.
     injectCss: '.tinder-inspired-header{visibility:hidden}',

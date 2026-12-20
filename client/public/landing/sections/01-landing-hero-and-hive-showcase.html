@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#050505" />
+<meta name="theme-color" content="#fbf7ee" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
@@ -11,25 +11,25 @@
 <style>
 .th-gold{color:#C9A86B;background-image:linear-gradient(172deg,#F3E6C8 0%,#E3CB9C 24%,#CDAC6E 46%,#B48D4E 62%,#D8BA82 80%,#A07F45 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;padding-bottom:.06em}
 
-:root{color-scheme:dark;--gold:#e6b75d;--ink:#050505}
+:root{color-scheme:light;--gold:#e6b75d;--ink:#241c12}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#050505}
-body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#fff}
-.hero-page{position:relative;isolation:isolate;overflow:hidden;background:#050505;color:#fff;min-height:100svh}
+html,body{margin:0;min-height:100%;background:#fbf7ee}
+body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#241c12}
+.hero-page{position:relative;isolation:isolate;overflow:hidden;background:#fbf7ee;color:#241c12;min-height:100svh}
 #hive-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.overlay{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.70) 0%,rgba(0,0,0,.32) 46%,rgba(0,0,0,.04) 100%)}
+.overlay{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(247,243,236,0) calc(100% - 170px),#f7f3ec 100%),linear-gradient(90deg,rgba(252,249,242,.64) 0%,rgba(252,249,242,.36) 46%,rgba(252,249,242,0) 100%)}
 .shell{position:relative;z-index:2;min-height:100svh;display:flex;flex-direction:column}
 nav{display:flex;justify-content:space-between;align-items:center;padding:24px clamp(20px,4vw,72px);gap:12px}
 .logo{display:flex;align-items:center;gap:10px;font:700 clamp(24px,2.2vw,32px) 'Cormorant Garamond',Georgia,serif;white-space:nowrap;letter-spacing:-.01em}.logo .logo-symbol{width:36px;height:36px;flex-shrink:0}.logo em{color:var(--gold);font-style:normal}
 .links{display:flex;gap:clamp(12px,2vw,30px);align-items:center;font-size:13px;font-weight:600}
 a{text-decoration:none;color:inherit}.links>a:not(.navcta):hover{color:#f5cd85}.navcta{background:var(--gold);color:#160f06!important;border-radius:10px;padding:12px 20px;white-space:nowrap}
 main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40px clamp(24px,6%,110px) 55px}
-.eyebrow{color:#eccc87;display:flex;align-items:center;gap:12px;font-size:clamp(10px,1vw,14px);letter-spacing:.13em;font-weight:750}.square{width:10px;height:10px;background:#e7b45a;box-shadow:0 0 15px #e4ad43;flex-shrink:0}
-h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,6.9vw,114px);font-weight:600;letter-spacing:-.012em;line-height:1.02;max-width:1350px;min-height:2.4em;margin:27px 0 23px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.65);overflow-wrap:break-word;text-wrap:pretty}
-#hive-name{color:#edbf66;font-style:italic}.cursor{display:inline-block;height:.8em;width:2px;background:#e9b75d;vertical-align:-.06em;margin-left:6px;animation:blink .85s step-end infinite;box-shadow:0 0 11px rgba(237,191,102,.8)}@keyframes blink{50%{opacity:0}}
-.desc{max-width:610px;min-height:49px;color:#e6ded0;font-size:clamp(13px,1.45vw,16px);line-height:1.7;margin:0 0 26px;text-shadow:0 1px 9px #000}
-.actions{display:flex;gap:13px;flex-wrap:wrap}.actions a{padding:16px 23px;border-radius:11px;font-size:clamp(13px,1vw,16px);font-weight:750;display:inline-flex;align-items:center;gap:15px;transition:transform .15s ease,filter .15s ease}.actions a:hover{transform:translateY(-2px);filter:brightness(1.06)}.primary{background:linear-gradient(120deg,#f0cb7b,#d9a94c);color:#140e06!important}.secondary{background:rgba(0,0,0,.75);border:1px solid #c7b58d;color:#fff}
-.actions a:focus-visible,.links a:focus-visible{outline:2px solid #f4d894;outline-offset:4px}
+.eyebrow{color:#7a5615;display:flex;align-items:center;gap:12px;font-size:clamp(10px,1vw,14px);letter-spacing:.13em;font-weight:750}.square{width:10px;height:10px;background:#c49a45;box-shadow:0 0 14px rgba(196,154,69,.55);flex-shrink:0}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,6.9vw,114px);font-weight:600;letter-spacing:-.012em;line-height:1.02;max-width:1350px;min-height:2.4em;margin:27px 0 23px;color:#241c12;text-shadow:0 0 22px rgba(252,249,242,.9);overflow-wrap:break-word;text-wrap:pretty}
+#hive-name{color:#946a1b;font-style:italic}.cursor{display:inline-block;height:.8em;width:2px;background:#b08332;vertical-align:-.06em;margin-left:6px;animation:blink .85s step-end infinite;box-shadow:0 0 10px rgba(196,154,69,.5)}@keyframes blink{50%{opacity:0}}
+.desc{max-width:610px;min-height:49px;color:#564a3a;font-size:clamp(13px,1.45vw,16px);line-height:1.7;margin:0 0 26px;text-shadow:0 0 10px rgba(252,249,242,.95)}
+.actions{display:flex;gap:13px;flex-wrap:wrap}.actions a{padding:16px 23px;border-radius:11px;font-size:clamp(13px,1vw,16px);font-weight:750;display:inline-flex;align-items:center;gap:15px;transition:transform .15s ease,filter .15s ease}.actions a:hover{transform:translateY(-2px);filter:brightness(1.06)}.primary{background:linear-gradient(120deg,#f0cb7b,#d9a94c);color:#140e06!important}.secondary{background:rgba(255,253,248,.82);border:1px solid #b99a5c;color:#241c12}
+.actions a:focus-visible,.links a:focus-visible{outline:2px solid #7a5615;outline-offset:4px}
 @media(max-width:700px){.hero-page,.shell{min-height:700px}nav{padding:21px 20px}.logo{font-size:22px}.links>a:not(.navcta){display:none}.links .navcta{padding:10px 13px}main{padding:70px 23px 30px}h1{font-size:clamp(42px,9.4vw,66px);min-height:3.6em}.desc{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.cursor{animation:none}.actions a{transition:none}}
 
@@ -197,6 +197,7 @@ const scenes=[
 ,{prefix:"Your creative work deserves an audience that helps you grow. Meet ",name:"The Creator's Studio Plus.",desc:"Explore an example paid creative Hive with member workshops, project feedback and collaborative sessions.",score:"93%",group:2}
 ,{prefix:"Turn your fitness goals into a commitment you actually keep with ",name:"The Wellness Collective.",desc:"An example paid Hive for structured challenges, accountability sessions and a supportive fitness community.",score:"91%",group:0}
 ];
+let paper=null;
 let w=0,h=0,scene=0,particles=[],run=0,paused=false,raf=0,previous=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function rand(i,s){const x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)}
@@ -274,6 +275,9 @@ function resize(){
   const dpi=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(w*dpi);canvas.height=Math.round(h*dpi);
   ctx.setTransform(dpi,0,0,dpi,0,0);
+  // Warm ivory paper easing into champagne.
+  paper=ctx.createLinearGradient(0,0,w,h);
+  paper.addColorStop(0,'#fdfaf3');paper.addColorStop(.5,'#f9f2e4');paper.addColorStop(1,'#f1e4c9');
   const n=w<600?4600:7800;
   particles=Array.from({length:n},(_,i)=>{
     const p=shapeTarget(i,pattern);
@@ -287,7 +291,7 @@ function morphPattern(s){
 function draw(now){
   if(now-previous<16){raf=requestAnimationFrame(draw);return}
   previous=now;
-  ctx.fillStyle='#050505';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);
   for(let i=0;i<particles.length;i++){
     const p=particles[i];
     if(!reduced){p.x+=(p.tx-p.x)*.025;p.y+=(p.ty-p.y)*.025}
@@ -297,13 +301,13 @@ function draw(now){
     const y=p.y+Math.cos(now*.0041+p.phase*5.6)*p.jitter;
     if(x<-15||y<-15||x>w+15||y>h+15)continue;
     const alpha=Math.min(1,p.alpha*(.77+.23*Math.sin(now*.004+p.phase*3)));
-    ctx.fillStyle='rgba(255,192,65,'+alpha+')';
+    ctx.fillStyle=(i%4===0?'rgba(128,86,16,':'rgba(176,122,28,')+alpha+')';
     ctx.beginPath();ctx.arc(x,y,p.r,0,TAU);ctx.fill();
     if(i%87===0){
       const size=13,g=ctx.createRadialGradient(x,y,0,x,y,size);
-      g.addColorStop(0,'rgba(255,217,118,.39)');
-      g.addColorStop(.42,'rgba(255,188,70,.16)');
-      g.addColorStop(1,'rgba(255,188,70,0)');
+      g.addColorStop(0,'rgba(205,155,58,.42)');
+      g.addColorStop(.42,'rgba(214,170,84,.18)');
+      g.addColorStop(1,'rgba(214,170,84,0)');
       ctx.fillStyle=g;ctx.fillRect(x-size,y-size,size*2,size*2);
     }
   }
