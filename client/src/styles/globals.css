@@ -69,6 +69,9 @@
      brighter than --th-gold-fill's #c49a28 — kept as its own token instead
      of changing --th-gold-fill sitewide. */
   --th-gold-fill-soft:#c9a24a;
+  /* Prompt 110 — app onboarding v2: selected-option tint (purpose cards,
+     life-chapter pills) and the Universe component's unlit hex cell. */
+  --th-select-bg:#F7ECD4; --th-hex-off:#E9E3D6;
   --th-success-bg:#ecfcf0; --th-success-text:#2a7048; --th-success-border:#b0e4c4;
   /* Prompt 102d: pale-yellow "verify your email" strip (.verify-strip) —
      no existing surface token is close to this hue, and it shows on every
@@ -157,6 +160,9 @@
      warm page; text on them is dark ink (~9:1). */
   --th-gold-fill:#DDB46A; --th-on-gold-fill:#221A0D;
   --th-gold-fill-soft:#DDB46A;
+  /* Prompt 110 — app onboarding v2, dark-mode pair for the two tokens
+     added to :root above. */
+  --th-select-bg:#3A2D1C; --th-hex-off:#2A231B;
   /* Dark success chip: 4ade80 on 17271c is ~8.6:1. */
   --th-success-bg:#17271C; --th-success-text:#4ade80; --th-success-border:#2f6b49;
   /* Dark warn strip: e8d9a0 on 2a2412 is ~11:1. */

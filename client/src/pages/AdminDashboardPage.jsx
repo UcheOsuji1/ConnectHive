@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
 import NotFoundPage from './NotFoundPage.jsx';
 import AdminHeader from '../components/AdminHeader.jsx';
+import { trackOnboarding } from '../lib/onboardingEvents.js';
 
 const INK = 'var(--th-text)';
 const GOLD = 'var(--th-gold-fill)';
@@ -52,6 +53,97 @@ function Tile({ label, value, sub, dark }) {
 function fmtDate(iso) {
   if (!iso) return 'Never';
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+// Prompt 111 §10.2 — the Onboarding switch and Uche's preview/reset tools.
+// The numbers and the unmet-demand table are deferred (lean run).
+const ONBOARDING_MODES = [
+  { key: 'off', label: 'Off' },
+  { key: 'testers', label: 'Testers only' },
+  { key: 'everyone', label: 'Everyone' },
+];
+
+function OnboardingSection() {
+  const [state, setState] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    api.get('/api/admin/onboarding').then(setState).catch(() => setNote('Couldn’t load the onboarding switch.'));
+  }, []);
+
+  async function save(mode) {
+    setBusy(true); setNote('');
+    try {
+      setState(await api.put('/api/admin/onboarding/settings', { mode }));
+      setNote(`Onboarding v2 is now: ${ONBOARDING_MODES.find(m => m.key === mode).label}.`);
+    } catch (err) {
+      setNote(err.data?.error ?? 'Couldn’t save that.');
+    } finally {
+      setBusy(false); setConfirming(false);
+    }
+  }
+
+  function choose(mode) {
+    if (!state || mode === state.mode || busy) return;
+    if (mode === 'everyone') { setConfirming(true); return; }
+    save(mode);
+  }
+
+  async function resetJourney() {
+    setBusy(true); setNote('');
+    try {
+      trackOnboarding('onboarding_restarted', { screen_id: 'admin', elapsed_ms: 0, step_index: null });
+      await api.delete('/api/app-onboarding');
+      setNote('Your journey was reset. Open the preview to start again.');
+    } catch (err) {
+      setNote(err.data?.error ?? 'Couldn’t reset your journey.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const segBtn = active => ({
+    minHeight: 44, padding: '0 18px', borderRadius: 999, cursor: 'pointer', fontWeight: 600, fontSize: 14,
+    border: `1.5px solid ${active ? GOLD : 'var(--th-border)'}`,
+    background: active ? 'var(--th-select-bg)' : 'var(--th-card)', color: INK,
+  });
+  const toolBtn = { minHeight: 44, padding: '0 18px', borderRadius: 999, cursor: 'pointer', fontWeight: 600, fontSize: 14, border: '1.5px solid var(--th-border)', background: 'transparent', color: INK };
+
+  return (
+    <section style={card} aria-labelledby="admin-onboarding-title">
+      <h2 id="admin-onboarding-title" style={h2Style}>Onboarding</h2>
+      <div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--th-muted)', marginBottom: 8 }}>Onboarding v2</div>
+        <div role="group" aria-label="Onboarding v2" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {ONBOARDING_MODES.map(m => (
+            <button key={m.key} type="button" aria-pressed={state?.mode === m.key} disabled={!state || busy}
+              style={segBtn(state?.mode === m.key)} onClick={() => choose(m.key)}>{m.label}</button>
+          ))}
+        </div>
+        {state?.envOverride && (
+          <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--th-muted)' }}>
+            APP_ONBOARDING_V2=true is set on the server, so everyone sees v2 whatever this switch says.
+          </p>
+        )}
+      </div>
+      {confirming && (
+        <div role="alertdialog" aria-labelledby="admin-onb-confirm" style={{ padding: 16, borderRadius: 12, background: 'var(--th-raised)', border: `1.5px solid ${GOLD}` }}>
+          <p id="admin-onb-confirm" style={{ margin: 0, fontWeight: 600 }}>Every newly let-in person will go through the new onboarding.</p>
+          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+            <button type="button" style={{ ...segBtn(true), background: GOLD, color: 'var(--th-on-gold-fill)' }} disabled={busy} onClick={() => save('everyone')}>Turn on for everyone</button>
+            <button type="button" style={toolBtn} onClick={() => setConfirming(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <a href="/onboarding?preview=1" target="_blank" rel="noopener noreferrer" style={{ ...toolBtn, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Preview onboarding</a>
+        <button type="button" style={toolBtn} disabled={busy} onClick={resetJourney}>Reset my journey</button>
+      </div>
+      {note && <p role="status" style={{ margin: 0, fontSize: 14, color: 'var(--th-muted)' }}>{note}</p>}
+    </section>
+  );
 }
 
 export default function AdminDashboardPage() {
@@ -142,6 +234,8 @@ export default function AdminDashboardPage() {
             ))}
           </div>
         </div>
+
+        <OnboardingSection />
 
         {!dash ? <p>Loading…</p> : (
           <>

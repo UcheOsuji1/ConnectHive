@@ -7,6 +7,7 @@ import TrueHiveMark from '../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../components/TrueHiveWordmark.jsx';
 import EarlyAccessBar, { EarlyAccessTag, EARLY_ACCESS_BAR_HEIGHT, joinNames } from '../components/EarlyAccessBar.jsx';
 import BirthdayInput from '../components/BirthdayInput.jsx';
+import { firstRunPath } from '../lib/firstRunPath.js';
 
 const STEPS = [
   { n: 1, label: 'Create your account', desc: ': takes less than a minute.' },
@@ -42,7 +43,7 @@ export default function SignUpPage() {
   const earlyAccess = siteStatus?.earlyAccess === true;
   const navigate = useNavigate();
   const location = useLocation();
-  const nextPath = new URLSearchParams(location.search).get('next') || '/profile-setup';
+  const nextPath = new URLSearchParams(location.search).get('next');
 
   // Waitlist referral code (Prompt 89) — from the URL if present, otherwise
   // from the /join/:code redirect's sessionStorage drop. URL wins so a
@@ -80,7 +81,7 @@ export default function SignUpPage() {
     try {
       const newUser = await register(email, password, agreed, dob, newsOptIn, ref || undefined, hiveInvite || undefined);
       if (isPostHogEnabled) posthog.capture('account_registered');
-      navigate(newUser.accessStatus === 'waiting' ? '/waitlist' : nextPath);
+      navigate(newUser.accessStatus === 'waiting' ? '/waitlist' : (nextPath || firstRunPath(newUser)));
     } catch (err) {
       setError(err.message || 'Something went wrong, please try again.');
     } finally {

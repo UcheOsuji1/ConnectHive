@@ -9,6 +9,7 @@ import SubscriptionsPage from './pages/SubscriptionsPage.jsx';
 import SignUpPage from './pages/SignUpPage';
 import LoginPage from './pages/LoginPage';
 import ProfileSetupPage from './pages/ProfileSetupPage';
+import OnboardingFlow from './pages/onboarding/OnboardingFlow.jsx';
 import HomePage from './pages/HomePage';
 import FindYourHivePage from './pages/FindYourHivePage';
 import SearchResultsPage from './pages/SearchResultsPage';
@@ -123,6 +124,7 @@ export default function App() {
         <Route path="/waitlist" element={<WaitlistPage />} />
         <Route path="/invite" element={<InviteFriendsPage />} />
         <Route path="/youre-in" element={<YoureInPage />} />
+        <Route path="/onboarding" element={<OnboardingFlow />} />
         <Route path="/admin/waitlist" element={<AdminWaitlistPage />} />
         <Route path="/profile-setup" element={<ProfileSetupPage />} />
         <Route path="/profile/edit" element={<ProfileSetupPage />} />
