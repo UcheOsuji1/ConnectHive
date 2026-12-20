@@ -99,8 +99,7 @@ export default function OnboardingFlow() {
   const purposesAtScreenEntry = useRef([]);
   const screenRenderedAt = useRef(Date.now());
   const headingRef = useRef(null);
-  const hiddenSinceRef = useRef(null);
-  const pausedFiredRef = useRef(false);
+  const pauseTimerRef = useRef(null);
   const journeyIdRef = useRef(null);
 
   // Every flow event carries the journey id (Prompt 111 §10.1).
@@ -155,32 +154,38 @@ export default function OnboardingFlow() {
     if (loading) return;
     screenRenderedAt.current = Date.now();
     purposesAtScreenEntry.current = purposes;
-    pausedFiredRef.current = false;
     headingRef.current?.focus();
     track('screen_viewed', { screen_id: screen, elapsed_ms: 0, step_index: stepIndex, ...(isPreview ? { is_preview: true } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, stepIndex, loading]);
 
-  // onboarding_paused — tab hidden for more than 30s mid-journey, once per
-  // journey (not once per screen: a person flipping tabs repeatedly on one
-  // screen shouldn't fire this over and over).
+  // onboarding_paused (Prompt 112 §5) — fires once the tab has stayed hidden
+  // for 30s mid-journey, cleared if they come back sooner. Once per journey:
+  // the flag lives in localStorage under the journey id, so a reload or a new
+  // screen can't fire it again. Never on screen 12 or in a completed journey.
   useEffect(() => {
+    const PAUSE_MS = 30_000;
+    const key = () => `th_onb_paused:${journeyIdRef.current ?? ''}`;
+    function alreadyFired() { try { return localStorage.getItem(key()) === '1'; } catch { return false; } }
+    function clear() { if (pauseTimerRef.current) { clearTimeout(pauseTimerRef.current); pauseTimerRef.current = null; } }
     function onVisibility() {
       if (document.visibilityState === 'hidden') {
-        hiddenSinceRef.current = Date.now();
-      } else if (hiddenSinceRef.current) {
-        const hiddenMs = Date.now() - hiddenSinceRef.current;
-        hiddenSinceRef.current = null;
-        if (hiddenMs > 30_000 && !pausedFiredRef.current && screen !== 'welcome_final') {
-          pausedFiredRef.current = true;
+        if (loading || !journeyIdRef.current || screen === 'welcome_final' || alreadyFired()) return;
+        clear();
+        pauseTimerRef.current = setTimeout(() => {
+          pauseTimerRef.current = null;
+          if (document.visibilityState !== 'hidden' || alreadyFired()) return;
+          try { localStorage.setItem(key(), '1'); } catch { /* still fire once for this page */ }
           fire('onboarding_paused');
-        }
+        }, PAUSE_MS);
+      } else {
+        clear();
       }
     }
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    return () => { document.removeEventListener('visibilitychange', onVisibility); clear(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen]);
+  }, [screen, stepIndex, loading]);
 
   const persistState = useCallback(async (patch) => {
     setSaving(true);

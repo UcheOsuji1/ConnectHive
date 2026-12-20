@@ -607,6 +607,15 @@ item not marked done.
   pair chats). The row sits under Settings → Notifications, after "Message
   notifications".
 
+- **§5:** Prompt 110 already fired `onboarding_paused`, but on the person's
+  *return* after 30s+ hidden, and its flag reset on every screen change (once
+  per screen, not per journey). Replaced in place, no second event: a 30s
+  timer starts when the tab goes hidden, is cleared if it comes back sooner,
+  and fires while still hidden. "Once per journey" is a localStorage flag
+  keyed by `journey_id`, so it also survives a reload; a tester reset gets a
+  new journey id and can fire again. Skipped on screen 12. Not covered by an
+  automated check: with no PostHog key the wrapper sends nothing to observe.
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
@@ -620,3 +629,4 @@ item not marked done.
 - **§4 "Hive alerts" in notification settings** — `GET /alerts`,
   `DELETE /alerts/:alertId`, `HiveAlertsSettings.jsx`, catalog row. Checks:
   build, theme 0, `prompt112-onboarding.mjs` 17/17.
+- **§5 `onboarding_paused`** — `OnboardingFlow.jsx`. Checks: build.
