@@ -194,5 +194,22 @@ async function seedUser(name, { accessStatus = 'active', excludeFromStats = fals
   check(Boolean(await firedAt(boom)), 'the next sweep picks it up');
 }
 
+// ── §7 Find Your Hive ?cat= mapping ──────────────────────────────────────
+{
+  const { categoryKeyFromParam, CATEGORY_PARAM_TO_KEY } = await import('../../../client/src/lib/findHiveCategory.js');
+  const { HIVE_CATEGORY_BY_PURPOSE, HIVE_CATEGORY_LABELS } = await import('../lib/appOnboardingDiscover.js');
+  const expected = { social: 'social', professional: 'professional', travel: 'travel', project: 'project',
+    events: 'event', event: 'event', specialized: 'specialized' };
+  check(Object.entries(expected).every(([param, key]) => categoryKeyFromParam(param) === key),
+    '?cat maps every key: social, professional, travel, project, events/event, specialized');
+  check(categoryKeyFromParam('TRAVEL') === 'travel' && categoryKeyFromParam(' travel ') === 'travel',
+    '?cat is case- and space-tolerant');
+  check(['', 'nope', 'constructor', '__proto__', 'projects', null, undefined].every(v => categoryKeyFromParam(v) === null),
+    'unknown ?cat values are ignored');
+  check(Object.values(HIVE_CATEGORY_BY_PURPOSE).every(k => categoryKeyFromParam(k) === k)
+    && Object.keys(HIVE_CATEGORY_LABELS).every(k => CATEGORY_PARAM_TO_KEY[k] === k),
+    "every key screen 09's \"Related communities\" can link with is understood");
+}
+
 console.log(`\n${checks} checks passed.`);
 await pool.end?.();

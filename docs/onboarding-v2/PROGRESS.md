@@ -641,6 +641,13 @@ item not marked done.
   jobs in `index.js`. `createHive`/`updateHive` still fire alerts
   immediately; the sweep is the safety net.
 
+- **§7:** `?cat` is read once, as the initial selection, which is the same
+  state change a tap makes (`toggleHex` only sets `selected`). Matching is
+  case- and whitespace-tolerant; `projects` (the purpose id) isn't on the
+  spec's list and is ignored. Screen 09 already linked with the Hive
+  category key (`event`, not `events`), so the link itself didn't change;
+  the check asserts every key it can produce is understood.
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
@@ -659,3 +666,5 @@ item not marked done.
   stamp in `communityAlerts.js`, `jobs/communityAlertJob.js` every 10 min.
   Checks: `prompt112-onboarding.mjs` 24/24 (backfill once, old Hive never,
   paid Hive alerted once after publishing, throwing notifier).
+- **§7 Find Your Hive `?cat=`** — `lib/findHiveCategory.js`,
+  `FindYourHivePage.jsx`. Checks: build, `prompt112-onboarding.mjs` 28/28.
