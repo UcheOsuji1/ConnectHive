@@ -31,9 +31,11 @@ export default function HiveAlertsSettings() {
   }
 
   return (
-    <div className="stn-radius hva" aria-busy={alerts == null}>
-      {alerts == null ? <small>Loading…</small> : alerts.length === 0 ? (
-        <small>You'll see alerts here when you ask to hear about new Hives.</small>
+    <div className="acct-card hva" aria-busy={alerts == null}>
+      <h2 className="acct-section-label">Hive alerts</h2>
+      <p className="acct-session-sub">New Hives you asked to hear about when they open near you.</p>
+      {alerts == null ? <p className="acct-session-sub">Loading…</p> : alerts.length === 0 ? (
+        <p className="acct-session-sub">You'll see alerts here when you ask to hear about new Hives.</p>
       ) : (
         <ul className="hva-list">
           {alerts.map(a => (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import TrueHiveMark from '../../../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../../../components/TrueHiveWordmark.jsx';
@@ -166,6 +166,14 @@ export default function ShareScreen({ ctx }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [sizesOpen, setSizesOpen] = useState(false);
+  const sizesMenuRef = useRef(null);
+  // The toggle sits near the bottom of the screen on phones; bring the menu
+  // it just opened into view instead of leaving it under the fold.
+  useEffect(() => {
+    if (!sizesOpen) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    sizesMenuRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, [sizesOpen]);
 
   useEffect(() => {
     fire('referral_offer_viewed');
@@ -282,7 +290,7 @@ export default function ShareScreen({ ctx }) {
             More sizes
           </button>
           {sizesOpen && (
-            <ul className="onb-sizes-menu" id="onb-sizes-menu">
+            <ul className="onb-sizes-menu" id="onb-sizes-menu" ref={sizesMenuRef}>
               <li>
                 <button type="button" className="onb-sizes-option" onClick={() => shareCard(CARD_SIZES.feed)} disabled={busy}>
                   <span className="onb-sizes-name">Feed post</span>

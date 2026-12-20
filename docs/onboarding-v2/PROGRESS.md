@@ -658,6 +658,18 @@ item not marked done.
   337–381, 360 → 307–351, no element past the viewport; 1440 is
   pixel-identical before and after.
 
+- **Review pass:** two real problems from the screenshots, fixed. (1) On a
+  390×844 phone the "More sizes" menu opened half under the fold, so the
+  menu is now scrolled into view when it opens (`block: 'nearest'`, no
+  smooth scroll under reduced motion). (2) In Settings → Notifications the
+  alerts list had no heading, because settings controls render their own
+  title and the catalog title is never shown for them. `HiveAlertsSettings`
+  now uses the same card + heading + sub-line as Blocked members.
+- **Check fix:** `prompt111-onboarding.mjs` compared the two interest
+  taxonomy files after stripping `//` lines with `.*\n`, which can't match
+  CRLF line ends, so it failed on a Windows checkout even though the files
+  are identical. It now normalises `\r\n` first. No product code changed.
+
 ## Done (Prompt 112)
 
 - **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
@@ -680,3 +692,25 @@ item not marked done.
   `FindYourHivePage.jsx`. Checks: build, `prompt112-onboarding.mjs` 28/28.
 - **§8 Navbar menu button on mobile** — `globals.css`. Checks: build,
   theme 0, element-bounds measurement at 390/360/1440.
+- **Review fixes** — `ShareScreen.jsx` (menu scrolled into view),
+  `HiveAlertsSettings.jsx` (own heading). Checks: build, theme 0.
+
+## Final state (Prompt 112)
+
+All eight items done and pushed to `prompt-112`.
+
+- `node --check` on every changed server file: clean.
+- Client build: passes. `check:theme`: 0 findings (70 files).
+- `check:light-regressions`: 114, same as the baseline, none of them in
+  files this prompt touched.
+- `prompt112-onboarding.mjs` 28/28, `prompt111-onboarding.mjs` 195/195,
+  `prompt110-onboarding.mjs` 26/26, `prompt92-plan` 33/33,
+  `prompt93-trial` 49/49, `prompt111-stories.mjs` 38/38.
+- Screenshots in `screenshots/p112-*.png` (390×844 light unless named):
+  profile panel, dashboard Onboarding section at 390 and 1440, More sizes
+  menu and the 1080×1350 card it produces, Hive alerts with alerts and
+  empty, Find Your Hive `?cat=travel`, navbar before/after at 390, 360 and
+  1440. No page errors and no element past the viewport on any of them.
+- Not changed, noted: the "Message notifications" control in Settings →
+  Notifications renders as an unstyled fieldset at 390. It predates this
+  work and is outside Prompt 112's scope.
