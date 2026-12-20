@@ -180,6 +180,37 @@
   .stn-intro { margin-top: 0; }
   .stn-row-link, .stn-row-content, .stn-card > h2, .stn-card > .stn-control { padding-inline: 13px; }
   .stn-radius { margin-inline: 13px; }
+
+  /* Prompt 113 — "Message notifications" on phones. The form reuses
+     .stn-radius, whose input rule is sized for the distance field and made
+     the checkboxes 40px tall and up to 180px wide. On phones it now reads as
+     a card like its neighbours (Blocked members, Hive alerts). Scoped to this
+     breakpoint so desktop is unchanged. */
+  .stn-msgprefs {
+    margin-inline: 0;
+    background: var(--th-card);
+    border: 1px solid var(--th-border);
+    border-radius: 16px;
+    padding: 20px;
+    min-width: 0;
+  }
+  .stn-msgprefs fieldset { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .stn-msgprefs legend { float: left; width: 100%; margin: 0 0 4px; padding: 0; color: var(--th-text); font: 650 1.0625rem/1.4 'DM Sans', sans-serif; }
+  .stn-msgprefs label { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--th-text); font-size: .9rem; overflow-wrap: anywhere; }
+  .stn-msgprefs label:has(select) { display: grid; gap: 6px; min-height: 0; }
+  .stn-msgprefs select {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--th-input-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--th-text);
+    background: var(--th-input-bg);
+    font: inherit;
+  }
+  .stn-msgprefs input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; }
+  .stn-msgprefs .acct-btn { justify-self: start; min-height: 44px; }
+  .stn-msgprefs [role="status"] { margin: 10px 0 0; font-size: .84rem; color: var(--th-muted); }
 }
 
 .stn-security-card .stn-row + .stn-row, .stn-security-device { border-top: 1px solid var(--th-border); }

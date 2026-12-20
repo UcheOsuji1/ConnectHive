@@ -28,7 +28,7 @@ export default function MessageNotificationSettings() {
     }
   }
 
-  return <form onSubmit={save} className="stn-radius">
+  return <form onSubmit={save} className="stn-radius stn-msgprefs">
     <fieldset disabled={saving || !values}>
       <legend>Message notifications</legend>
       {values && <>
