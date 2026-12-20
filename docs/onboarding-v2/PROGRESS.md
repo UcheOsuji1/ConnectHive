@@ -826,3 +826,5 @@ Source: `PROMPT_114.md`. Branch `prompt-114` from `origin/main` at `6b608d0`
   `app-onboarding.css`. Checked at 1440×900 and 1920×1080 (light; 02/05/09
   dark): no page errors, no element past the viewport, 02 panel 0→900 and
   0→1080. Checks: build, theme 0.
+- **Part 4 — copy.** "Private Messages badge" → "Private messages badge" in
+  `MessageNotificationSettings.jsx` (the only occurrence). Checks: build.
