@@ -1072,3 +1072,47 @@
   .onb-home .onb-home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
   .onb-home .onb-home-hives { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 }
+
+/* ── Own-profile "Your Universe" panel (Prompt 111 §9.3) ──────────────── */
+
+.onb-profile-universe {
+  display: flex; align-items: center; gap: 14px; margin-top: 18px;
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--th-card); border: 1px solid var(--th-border);
+  font-family: 'DM Sans', sans-serif; font-variant-numeric: lining-nums;
+}
+.onb-profile-universe .onb-universe { flex: 0 0 auto; }
+.onb-profile-universe .onb-pu-text { flex: 1 1 auto; min-width: 0; }
+.onb-profile-universe .onb-pu-eyebrow {
+  margin: 0; font: 600 12px 'DM Sans', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--th-gold);
+}
+.onb-profile-universe .onb-pu-name { margin: 4px 0 0; font: 700 22px/1.1 'Cormorant Garamond', serif; color: var(--th-text); }
+.onb-profile-universe .onb-pu-second { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--th-muted); }
+.onb-profile-universe .onb-pu-change {
+  flex: 0 0 auto; min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+  background: transparent; border: 1.5px solid var(--th-border); color: var(--th-text);
+  font: 600 14px 'DM Sans', sans-serif;
+}
+.onb-profile-universe .onb-pu-change:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: 3px; }
+
+/* ── Screen 11 "More sizes" (Prompt 112 §3) ───────────────────────────── */
+
+.onb-sizes { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 6px; }
+.onb-sizes-toggle {
+  background: none; border: none; cursor: pointer; min-height: 44px; padding: 0 8px;
+  font: 600 14px 'DM Sans', sans-serif; color: var(--th-gold);
+}
+.onb-sizes-toggle:hover { text-decoration: underline; }
+.onb-sizes-toggle:disabled { color: var(--th-muted); cursor: default; text-decoration: none; }
+.onb-sizes-menu {
+  list-style: none; margin: 0; padding: 6px; width: 100%; max-width: 320px; box-sizing: border-box;
+  background: var(--th-card); border: 1px solid var(--th-border); border-radius: 14px;
+}
+.onb-sizes-option {
+  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: transparent; border: none; color: var(--th-text); font: 600 14px 'DM Sans', sans-serif;
+}
+.onb-sizes-option:hover { background: var(--th-chip-bg); }
+.onb-sizes-option:disabled { color: var(--th-muted); cursor: default; }
+.onb-sizes-dim { font-weight: 400; font-size: 13px; color: var(--th-muted); font-variant-numeric: lining-nums; }

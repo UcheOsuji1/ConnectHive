@@ -31,6 +31,9 @@ export async function notifyCommunityAlerts(hiveId) {
     [hiveId],
   );
   if (!hive) return 0;
+  // Prompt 112 §6: stamped only once the Hive is open and discoverable, so a
+  // paid Hive still waiting to publish stays visible to the sweep.
+  await query('UPDATE hives SET alerts_fired_at = COALESCE(alerts_fired_at, NOW()) WHERE hive_id = $1', [hive.hive_id]);
   const categoryKey = CATEGORY_KEY_FOR_NAME[hive.category_name];
   if (!categoryKey) return 0;
 

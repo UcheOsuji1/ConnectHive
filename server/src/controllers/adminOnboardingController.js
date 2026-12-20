@@ -1,8 +1,9 @@
 // Prompt 111 §10.2 — the founder dashboard's Onboarding section. Mounted
 // under /api/admin, so requireSiteAdmin (404 for anyone else) already gates
 // every handler here. The numbers and the unmet-demand table are deferred
-// (lean run); this serves the Off / Testers / Everyone switch only.
+// in Prompt 111; Prompt 112 §2 adds them (lib/onboardingStats.js).
 import { getSetting, setSetting } from '../lib/siteWaitlist.js';
+import { computeOnboardingStats } from '../lib/onboardingStats.js';
 
 export const ONBOARDING_MODES = ['off', 'testers', 'everyone'];
 
@@ -19,7 +20,7 @@ async function currentState() {
 // GET /api/admin/onboarding
 export async function getOnboardingAdmin(req, res) {
   try {
-    res.json(await currentState());
+    res.json({ ...(await currentState()), stats: await computeOnboardingStats() });
   } catch (err) {
     console.error('[admin/onboarding]', err);
     res.status(500).json({ error: 'Failed to load onboarding settings.' });

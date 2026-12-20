@@ -3,7 +3,7 @@ import { getJourney, putState, putAnswer, getPrefill, resetJourney } from '../co
 import {
   getEssentials, postEssentials, postIdentity, putIdentity,
   getRecommendations, putSavedHives, postDraft, putAlerts, getSummary,
-  postComplete, getHome, postHomeDismiss,
+  postComplete, getHome, postHomeDismiss, getIdentity, listAlerts, deleteAlert,
 } from '../controllers/appOnboardingStepsController.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -18,11 +18,14 @@ router.put('/answers/:questionId', putAnswer);
 router.get('/prefill',            getPrefill);
 router.get('/essentials',         getEssentials);
 router.post('/essentials',        postEssentials);
+router.get('/identity',           getIdentity);
 router.post('/identity',          postIdentity);
 router.put('/identity',           putIdentity);
 router.get('/recommendations',    getRecommendations);
 router.put('/saved-hives',        putSavedHives);
 router.post('/draft',             postDraft);
+router.get('/alerts',             listAlerts);
+router.delete('/alerts/:alertId', deleteAlert);
 router.put('/alerts',             putAlerts);
 router.get('/summary',            getSummary);
 router.post('/complete',          postComplete);

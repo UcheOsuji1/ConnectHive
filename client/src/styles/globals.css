@@ -414,6 +414,18 @@ h1 em, h2 em { font-family: 'Cormorant Garamond', serif; font-style: italic; fon
 /* ══════════════════════════════════════════════════════════════
    1. NAVBAR
 ══════════════════════════════════════════════════════════════ */
+/* Prompt 112 §8: on a narrow phone the signed-in navbar's row (logo, Plus
+   pill, bell, avatar, menu button) was ~12px wider than the screen, pushing
+   the menu button past the right edge (hidden by body overflow-x, so
+   scrollWidth never showed it). Tighter gaps and side padding at <=480px
+   only; .app-navbar is the signed-in header (signed-out pages render
+   PublicHeader), so public pages and every wider layout are unchanged. The
+   logo may shrink last rather than push the controls off-screen. */
+@media (max-width: 480px) {
+  .navbar.app-navbar .navbar-inner { padding: 0 12px; gap: 8px; }
+  .navbar.app-navbar .nav-right { gap: 8px; }
+  .navbar.app-navbar .nav-logo { flex-shrink: 1; min-width: 0; }
+}
 .navbar {
   position: fixed; top: var(--announce-h); left: 0; right: 0; z-index: 50;
   height: var(--nav-h); background: var(--ivory);

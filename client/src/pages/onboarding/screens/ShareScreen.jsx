@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import TrueHiveMark from '../../../components/TrueHiveMark.jsx';
 import TrueHiveWordmark from '../../../components/TrueHiveWordmark.jsx';
@@ -8,7 +8,20 @@ import { interestLabel } from '../labels.js';
 
 const REWARD_CREDITS = 25;
 const CARD_W = 1080;
-const CARD_H = 1920;
+// Prompt 112 §3: the same drawing code serves both sizes; only the vertical
+// positions and the hexagon motif change.
+export const CARD_SIZES = {
+  story: {
+    w: 1080, h: 1920, label: '1080x1920', logo: { y: 300, size: 200 }, eyebrowY: 640, primaryY: 800,
+    wordmarkY: 1700, domainY: 1770,
+    hexes: [[140, 220, 120], [960, 340, 160], [900, 1560, 140], [180, 1680, 180], [540, 1880, 90]],
+  },
+  feed: {
+    w: 1080, h: 1350, label: '1080x1350', logo: { y: 110, size: 160 }, eyebrowY: 370, primaryY: 510,
+    wordmarkY: 1190, domainY: 1255,
+    hexes: [[120, 150, 110], [970, 250, 140], [930, 1150, 120], [150, 1240, 150]],
+  },
+};
 // The story card is always dark, whatever the theme (Workshop canvas and
 // champagne accents), so these are fixed values, not theme tokens.
 const INK = { bg: '#191611', eyebrow: '#B9AB93', gold: '#DDB46A', text: '#EFE7D8', chip: '#30271D', line: 'rgba(221,180,106,0.16)' };
@@ -46,7 +59,8 @@ function wrapLines(g, text, maxWidth) {
 
 // 1080×1920 PNG drawn straight onto a canvas (no new dependency). Never
 // includes age, exact location or private answers.
-async function renderCard({ primary, secondary, firstName, chips }) {
+async function renderCard({ primary, secondary, firstName, chips }, L = CARD_SIZES.story) {
+  const CARD_H = L.h;
   try {
     await Promise.all([
       document.fonts.load('700 120px "Cormorant Garamond"'),
@@ -63,13 +77,13 @@ async function renderCard({ primary, secondary, firstName, chips }) {
 
   // Hexagon motif.
   g.strokeStyle = INK.line; g.lineWidth = 3;
-  for (const [x, y, r] of [[140, 220, 120], [960, 340, 160], [900, 1560, 140], [180, 1680, 180], [540, 1880, 90]]) {
+  for (const [x, y, r] of L.hexes) {
     hexPath(g, x, y, r); g.stroke();
   }
 
   try {
     const logo = await loadImage('/brand/truehive-symbol-512.png');
-    g.drawImage(logo, (CARD_W - 200) / 2, 300, 200, 200);
+    g.drawImage(logo, (CARD_W - L.logo.size) / 2, L.logo.y, L.logo.size, L.logo.size);
   } catch { /* the card still works without the logo */ }
 
   g.textAlign = 'center';
@@ -77,12 +91,12 @@ async function renderCard({ primary, secondary, firstName, chips }) {
   g.fillStyle = INK.eyebrow;
   g.font = '600 40px "DM Sans", sans-serif';
   if ('letterSpacing' in g) g.letterSpacing = '6px';
-  g.fillText('MY TRUEHIVE IDENTITY', CARD_W / 2, 640);
+  g.fillText('MY TRUEHIVE IDENTITY', CARD_W / 2, L.eyebrowY);
   if ('letterSpacing' in g) g.letterSpacing = '0px';
 
   g.fillStyle = INK.gold;
   g.font = '700 124px "Cormorant Garamond", serif';
-  let y = 800;
+  let y = L.primaryY;
   for (const line of wrapLines(g, primary, 920)) { g.fillText(line, CARD_W / 2, y); y += 128; }
 
   if (secondary) {
@@ -130,12 +144,12 @@ async function renderCard({ primary, secondary, firstName, chips }) {
   g.textAlign = 'left';
   const trueW = g.measureText('True').width, hiveW = g.measureText('Hive').width;
   const startX = (CARD_W - trueW - hiveW) / 2;
-  g.fillStyle = INK.text; g.fillText('True', startX, 1700);
-  g.fillStyle = INK.gold; g.fillText('Hive', startX + trueW, 1700);
+  g.fillStyle = INK.text; g.fillText('True', startX, L.wordmarkY);
+  g.fillStyle = INK.gold; g.fillText('Hive', startX + trueW, L.wordmarkY);
   g.textAlign = 'center';
   g.fillStyle = INK.eyebrow;
   g.font = '500 38px "DM Sans", sans-serif';
-  g.fillText('truehive.app', CARD_W / 2, 1770);
+  g.fillText('truehive.app', CARD_W / 2, L.domainY);
 
   return new Promise(resolve => c.toBlob(resolve, 'image/png'));
 }
@@ -151,6 +165,15 @@ export default function ShareScreen({ ctx }) {
   const [invites, setInvites] = useState(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sizesOpen, setSizesOpen] = useState(false);
+  const sizesMenuRef = useRef(null);
+  // The toggle sits near the bottom of the screen on phones; bring the menu
+  // it just opened into view instead of leaving it under the fold.
+  useEffect(() => {
+    if (!sizesOpen) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    sizesMenuRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, [sizesOpen]);
 
   useEffect(() => {
     fire('referral_offer_viewed');
@@ -169,19 +192,22 @@ export default function ShareScreen({ ctx }) {
   const secondaryLine = sec ? `with ${sec.article} ${sec.name} side` : '';
   const chips = interests.map(interestLabel);
 
-  async function shareCard() {
+  async function shareCard(layout = CARD_SIZES.story) {
     if (!identity) return;
     setBusy(true);
     setStatus('');
+    setSizesOpen(false);
+    const size = layout.label;
+    const fileName = layout === CARD_SIZES.story ? 'truehive-identity.png' : `truehive-identity-${size}.png`;
     try {
-      const blob = await renderCard({ primary: primaryName, secondary: secondaryLine, firstName: showName ? firstName : '', chips });
+      const blob = await renderCard({ primary: primaryName, secondary: secondaryLine, firstName: showName ? firstName : '', chips }, layout);
       if (!blob) throw new Error('render failed');
-      fire('identity_card_created');
-      const file = new File([blob], 'truehive-identity.png', { type: 'image/png' });
+      fire('identity_card_created', { size });
+      const file = new File([blob], fileName, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: 'My TrueHive identity' });
-          fire('identity_card_shared', { method: 'share' });
+          fire('identity_card_shared', { method: 'share', size });
           fire('content_shared', { method: 'share' });
         } catch (e) {
           if (e?.name !== 'AbortError') throw e;
@@ -189,10 +215,10 @@ export default function ShareScreen({ ctx }) {
       } else {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = 'truehive-identity.png';
+        a.href = url; a.download = fileName;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
-        fire('identity_card_shared', { method: 'download' });
+        fire('identity_card_shared', { method: 'download', size });
         fire('content_shared', { method: 'download' });
         setStatus('Card downloaded.');
       }
@@ -253,10 +279,26 @@ export default function ShareScreen({ ctx }) {
         </label>
 
         <div className="onb-share-actions">
-          <button type="button" className="onb-primary-btn onb-share-btn" onClick={shareCard} disabled={busy || !identity}>
+          <button type="button" className="onb-primary-btn onb-share-btn" onClick={() => shareCard()} disabled={busy || !identity}>
             <ShareIcon /> Share card
           </button>
           <button type="button" className="onb-secondary-btn onb-share-btn" onClick={copyLink}>Copy invite link</button>
+        </div>
+        <div className="onb-sizes">
+          <button type="button" className="onb-sizes-toggle" aria-expanded={sizesOpen} aria-controls="onb-sizes-menu"
+            onClick={() => setSizesOpen(o => !o)} disabled={!identity}>
+            More sizes
+          </button>
+          {sizesOpen && (
+            <ul className="onb-sizes-menu" id="onb-sizes-menu" ref={sizesMenuRef}>
+              <li>
+                <button type="button" className="onb-sizes-option" onClick={() => shareCard(CARD_SIZES.feed)} disabled={busy}>
+                  <span className="onb-sizes-name">Feed post</span>
+                  <span className="onb-sizes-dim">1080 × 1350</span>
+                </button>
+              </li>
+            </ul>
+          )}
         </div>
         <p className="onb-share-status" role="status" aria-live="polite">{status}</p>
 

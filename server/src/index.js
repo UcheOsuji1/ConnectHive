@@ -47,6 +47,7 @@ import { startCoffeeChatJob } from './jobs/coffeeChatJob.js';
 import { startOpportunityDigestJob } from './jobs/opportunityDigestJob.js';
 import { startTaskDueJob } from './jobs/taskDueJob.js';
 import { startPurgeJob } from './jobs/purgeJob.js';
+import { startCommunityAlertJob } from './jobs/communityAlertJob.js';
 import { startEmailOutboxJob } from './jobs/emailOutboxJob.js';
 import { startDigestJob } from './jobs/digestJob.js';
 import { startHiveLiveRevocationJob } from './lib/hiveLiveRevocation.js';
@@ -276,6 +277,7 @@ server.listen(PORT, async () => {
   startTaskDueJob();
   startHiveMessageActionsJob();
   startPurgeJob();
+  startCommunityAlertJob();
   startEmailOutboxJob();
   startDigestJob();
   startHiveLiveRevocationJob();

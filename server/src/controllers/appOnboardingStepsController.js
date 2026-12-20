@@ -18,6 +18,7 @@ import { geocode } from '../services/geocode.js';
 import { profileFinishedSql } from '../lib/profileFinished.js';
 import { computeIdentity, IDENTITY_IDS } from '../lib/appOnboardingIdentity.js';
 import { appOnboardingV2For } from '../lib/appOnboardingAccess.js';
+import { PURPOSES } from '../lib/appOnboarding.js';
 import { excludeSystemClause } from '../lib/systemUser.js';
 import {
   ALL_INTERESTS, MEET_PREFS, SOCIAL_MEET_PREF,
@@ -209,6 +210,33 @@ export async function postEssentials(req, res) {
   }
 }
 
+// GET /api/app-onboarding/identity — the own-profile Universe panel
+// (Prompt 112 §1). Read-only: never creates a journey. Purposes come from the
+// journey; with none there, from profiles.connection_purposes mapped back to
+// purpose ids. identity is null when nothing was ever revealed.
+const PURPOSE_ID_BY_KEY = Object.fromEntries(PURPOSES.filter(p => p.purposeKey).map(p => [p.purposeKey, p.id]));
+export async function getIdentity(req, res) {
+  try {
+    const userId = req.userId;
+    const journey = await loadJourneyRow(userId);
+    let purposes = Array.isArray(journey?.purposes) ? journey.purposes.filter(p => p !== 'explore') : [];
+    if (!purposes.length) {
+      const { rows: [profile] } = await query('SELECT connection_purposes FROM profiles WHERE user_id = $1', [userId]);
+      const keys = Array.isArray(profile?.connection_purposes) ? profile.connection_purposes : [];
+      purposes = keys.map(k => PURPOSE_ID_BY_KEY[k]).filter(Boolean);
+    }
+    res.json({
+      identity: journey?.identity_primary
+        ? { primary: journey.identity_primary, secondary: journey.identity_secondary ?? null }
+        : null,
+      purposes,
+    });
+  } catch (err) {
+    console.error('[appOnboarding/getIdentity]', err);
+    res.status(500).json({ error: 'Failed to load your Universe.' });
+  }
+}
+
 // POST /api/app-onboarding/identity — computes and stores the identity.
 // Once the person has changed it themselves, it is never rescored.
 export async function postIdentity(req, res) {
@@ -275,7 +303,7 @@ const MAX_SAVED_HIVES = 10;
 
 // The person's area after screen 07: the profile is the source of truth
 // (07 just wrote it); the waitlist metro is the fallback.
-async function loadUserArea(userId, profile) {
+export async function loadUserArea(userId, profile) {
   const onlineOnly = profile?.location === 'Online';
   const { rows: [wait] } = await query('SELECT metro_key FROM site_waitlist WHERE user_id = $1', [userId]);
   let metroKey = null;
@@ -463,6 +491,55 @@ export async function putAlerts(req, res) {
   }
 }
 
+// GET /api/app-onboarding/alerts — the notification-settings "Hive alerts"
+// row (Prompt 112 §4). Own alerts only; labels only, no other user data.
+export async function listAlerts(req, res) {
+  try {
+    const { rows } = await query(
+      `SELECT a.alert_id, a.category_key, a.metro_key, m.name AS metro_name, a.notified_at, a.created_at
+         FROM community_alerts a LEFT JOIN metros m ON m.metro_key = a.metro_key
+        WHERE a.user_id = $1
+        ORDER BY a.created_at, a.alert_id`,
+      [req.userId],
+    );
+    res.json({
+      alerts: rows.map(r => ({
+        id: r.alert_id,
+        categoryKey: r.category_key,
+        category: HIVE_CATEGORY_LABELS[r.category_key] ?? r.category_key,
+        area: r.metro_key ? (r.metro_name ?? r.metro_key) : 'Online',
+        notifiedAt: r.notified_at,
+      })),
+    });
+  } catch (err) {
+    console.error('[appOnboarding/listAlerts]', err);
+    res.status(500).json({ error: 'Failed to load your Hive alerts.' });
+  }
+}
+
+// DELETE /api/app-onboarding/alerts/:alertId — own alerts only; anyone
+// else's id (or a malformed one) is a 404, not a 403. Removing the last one
+// turns the journey's alert_opt_in off.
+export async function deleteAlert(req, res) {
+  try {
+    const userId = req.userId;
+    const alertId = req.params?.alertId;
+    if (typeof alertId !== 'string' || !UUID_RE.test(alertId)) return res.status(404).json({ error: 'Alert not found.' });
+    const { rows } = await query(
+      'DELETE FROM community_alerts WHERE alert_id = $1 AND user_id = $2 RETURNING alert_id', [alertId, userId],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Alert not found.' });
+    const { rows: [{ left }] } = await query('SELECT COUNT(*)::int AS left FROM community_alerts WHERE user_id = $1', [userId]);
+    if (left === 0) {
+      await query('UPDATE app_onboarding_journeys SET alert_opt_in = FALSE WHERE user_id = $1', [userId]);
+    }
+    res.json({ removed: true, remaining: left });
+  } catch (err) {
+    console.error('[appOnboarding/deleteAlert]', err);
+    res.status(500).json({ error: 'Failed to remove that alert.' });
+  }
+}
+
 // ── Phases 7–9: GET /api/app-onboarding/summary ─────────────────────────
 // What screens 10–12 show about the person: first name (only ever shown to
 // them), area short name, identity, three interests, the names of saved
@@ -540,7 +617,7 @@ const HOME_SHOW_DAYS = 30;
 const SECONDS_PER_STEP = 15;
 
 // Each item is computed from real data, never from a stored tick.
-async function buildChecklist(userId, journey) {
+export async function buildChecklist(userId, journey) {
   const [{ rows: [profile] }, { rows: [counts] }] = await Promise.all([
     query('SELECT profile_photo_url, bio, skills FROM profiles WHERE user_id = $1', [userId]),
     query(

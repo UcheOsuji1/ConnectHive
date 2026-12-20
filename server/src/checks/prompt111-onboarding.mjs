@@ -277,7 +277,7 @@ async function finishProfile(userId) {
   const { getEssentials, postEssentials } = await import('../controllers/appOnboardingStepsController.js');
   const { suggestInterests, interestLabel } = await import('../lib/appOnboardingEssentials.js');
 
-  const strip = s => s.replace(/^\/\/.*\n/gm, '').trim();
+  const strip = s => s.replace(/\r\n/g, '\n').replace(/^\/\/.*\n/gm, '').trim();
   const serverTax = readFileSync(new URL('../lib/interestTaxonomy.js', import.meta.url), 'utf8');
   const clientTax = readFileSync(new URL('../../../client/src/data/interestTaxonomy.js', import.meta.url), 'utf8');
   check(strip(serverTax) === strip(clientTax), 'server interest taxonomy mirror matches the client copy');

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import MessageNotificationSettings from '../components/settings/MessageNotificationSettings.jsx';
+import HiveAlertsSettings from '../components/settings/HiveAlertsSettings.jsx';
 import Navbar from '../components/Navbar.jsx';
 import SettingsNav, { SettingsIcon } from '../components/settings/SettingsNav.jsx';
 import {
@@ -132,6 +133,7 @@ function CategoryContent({ active, user, plan }) {
     'email-verification': <EmailVerificationRow verified={user?.emailVerified} email={user?.email} />,
     'blocked-members': <BlockedPeopleCard />,
     'message-notifications': <MessageNotificationSettings />,
+    'hive-alerts': <HiveAlertsSettings />,
     'email-notifications': <EmailPrefsCard />,
     subscriptions: <SettingsBillingPage />,
     'payment-handles': <PaymentsCard />,

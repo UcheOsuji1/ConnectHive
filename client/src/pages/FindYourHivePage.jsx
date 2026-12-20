@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { GenderBadge, NotForYouButton } from '../components/GenderPolicyBits.jsx';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { categoryKeyFromParam } from '../lib/findHiveCategory.js';
 import Navbar from '../components/Navbar';
 import { api } from '../lib/api';
 import PlaceInput from '../components/PlaceInput.jsx';
@@ -483,7 +484,13 @@ function MightSuitYou({ navigate, filters }) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function FindYourHivePage() {
-  const [selected, setSelected] = useState(null);
+  // ?cat=<key> preselects a category exactly as tapping it would (the tap
+  // handler only sets this state). Unknown values are ignored.
+  const [searchParams] = useSearchParams();
+  const [selected, setSelected] = useState(() => {
+    const key = categoryKeyFromParam(searchParams.get('cat'));
+    return key ? (CATEGORIES.find(c => c.key === key)?.name ?? null) : null;
+  });
   const [filters, setFilters] = useState({ location: '', metroKey: null, connection: [], groupSize: [], cadence: [], maxDistance: 50 });
   const [facets, setFacets] = useState({ locations: [], connectionOptions: [], sizeOptions: [], cadenceOptions: [] });
   const [refineOpen, setRefineOpen] = useState(false); // mobile accordion

@@ -542,3 +542,175 @@ Universe panel; 10.2 numbers and unmet-demand table; 8's "More sizes" menu;
 fire alerts (billing path off-limits); `FindYourHivePage` ignores `?cat`;
 navbar hamburger overflow on mobile Home; `prompt78-collab`'s concurrency
 case can't run on PGlite.
+
+---
+
+# Prompt 112 — follow-ups
+
+Spec: `docs/onboarding-v2/PROMPT_112.md`. Branch `prompt-112` from
+`origin/prompt-111` (`0d3289e`; PR #18 not merged yet). Worktree
+`C:\Users\osuji\ConnectHive1-prompt112`, `node_modules` junctioned as before.
+On a restart: re-read `PROMPT_112.md` and this file, continue from the first
+item not marked done.
+
+## Decisions (Prompt 112)
+
+- **§1:** the panel reads a new read-only `GET /api/app-onboarding/identity`
+  instead of `GET /api/app-onboarding`, which creates a journey lazily: just
+  visiting your profile mustn't start an onboarding journey.
+- **§1:** `ProfilePage.jsx` is already own-profile only (`/profile/:id`
+  renders `MemberProfilePage`), so the panel is simply never added to
+  `MemberProfilePage`. It sits under "I'm here for" in the hero and is
+  hidden while editing.
+- **§1:** the purposes fallback applies when the journey has no purposes
+  (or only `explore`) as well as when there's no journey. In practice a
+  panel only shows with an identity, which needs a journey, so the fallback
+  mostly covers explore-only journeys.
+- **§1:** the screen-08 "Change it" sheet moved, unchanged, into
+  `components/onboarding/IdentitySheet.jsx`, used by both screen 08 and the
+  panel.
+
+- **§2:** "site admins" is applied through `isPrivilegedTester`, so
+  `+alias` test accounts of admin emails are left out too, alongside
+  `exclude_from_stats` accounts and preview journeys. (The existing
+  dashboard tiles only drop exact admin emails; these numbers are about
+  real onboarding behaviour, and the aliases are the test accounts.)
+- **§2:** under-5 rule: a count is returned as `null` ("fewer than 5") when
+  under 5, including 0. A share is returned only when both the group and its
+  base are at least 5, since a share of a known base reveals the count. The
+  median needs 5+ completed journeys. Open-Hive counts in the unmet-demand
+  table are public data, not cohorts, so they're shown exactly.
+- **§2:** recency buckets use `last_seen_at` and only open (not completed)
+  journeys. "Recommendation coverage" is out of journeys that reached screen
+  09 (`rec_count` set), not all journeys.
+- **§2:** "active alerts" = `community_alerts` rows not yet notified. A
+  no-match journey's area is resolved the same way screen 09 does it
+  (`loadUserArea`: profile location, then the waitlist metro; online-only →
+  "Online"). Its categories are its purposes' Hive categories.
+- **§2:** checklist completion reuses the homepage module's
+  `buildChecklist` per completed journey (2 queries each), so the two can't
+  disagree. Fine at beta scale; worth a single SQL pass if completed
+  journeys reach the thousands.
+
+- **§3:** "More sizes" is a disclosure button under the share actions with
+  one option, "Feed post · 1080 × 1350". It uses the same `renderCard` with a
+  layout table (`CARD_SIZES.story` / `.feed`): same fonts, colours, chips and
+  wordmark, with tighter vertical positions and a 4-hexagon motif for the
+  shorter canvas. It shares or downloads exactly like the main button (file
+  `truehive-identity-1080x1350.png`). `identity_card_created` and
+  `identity_card_shared` now carry `size` (`1080x1920` | `1080x1350`) for both.
+
+- **§4:** the row lists every alert of the person's, including ones that
+  already notified (they stay in the table so they never re-fire); those
+  show "already sent" after the area. An alert someone else owns, or a
+  malformed id, is a 404 (same "don't confirm it exists" rule as tools and
+  pair chats). The row sits under Settings → Notifications, after "Message
+  notifications".
+
+- **§5:** Prompt 110 already fired `onboarding_paused`, but on the person's
+  *return* after 30s+ hidden, and its flag reset on every screen change (once
+  per screen, not per journey). Replaced in place, no second event: a 30s
+  timer starts when the tab goes hidden, is cleared if it comes back sooner,
+  and fires while still hidden. "Once per journey" is a localStorage flag
+  keyed by `journey_id`, so it also survives a reload; a tester reset gets a
+  new journey id and can fire again. Skipped on screen 12. Not covered by an
+  automated check: with no PostHog key the wrapper sends nothing to observe.
+
+- **§6:** `notifyCommunityAlerts` stamps `hives.alerts_fired_at` only after
+  the Hive passes its own open/discoverable/published check. A paid Hive
+  still waiting to publish therefore stays unstamped and the sweep picks it
+  up once billing publishes it. The stamp is `COALESCE`d, so it keeps the
+  first time.
+- **§6:** "created or last updated in the past 7 days" also counts the
+  Hive's `hive_monetization.updated_at`: publishing a paid Hive changes that
+  row, not `hives.updated_at`, so without it a paid Hive created more than a
+  week before approval would be missed. Read-only use of the table; no
+  billing file changed.
+- **§6:** the backfill claims `community_alerts_backfilled` with
+  `INSERT … ON CONFLICT DO NOTHING` in the same transaction as the stamp, so
+  two server instances can't both run it, and a failed stamp rolls back the
+  claim. If the backfill fails, that sweep stops rather than risk alerting
+  old Hives. It logs how many Hives it stamped (loud, per CLAUDE.md). It's
+  runtime code, not a migration, because the prompt asks for it in the
+  sweep; the setting is what makes it run once in effect.
+- **§6:** "every existing Hive" at the first sweep includes any paid Hive
+  that's still pending at deploy time; it won't alert when it later
+  publishes. Accepted as "old".
+- **§6:** the job follows `planSuggestionJob`'s pattern (initial run +
+  `setInterval`, errors through `reportJobError`) and starts with the other
+  jobs in `index.js`. `createHive`/`updateHive` still fire alerts
+  immediately; the sweep is the safety net.
+
+- **§7:** `?cat` is read once, as the initial selection, which is the same
+  state change a tap makes (`toggleHex` only sets `selected`). Matching is
+  case- and whitespace-tolerant; `projects` (the purpose id) isn't on the
+  spec's list and is ignored. Screen 09 already linked with the Hive
+  category key (`event`, not `events`), so the link itself didn't change;
+  the check asserts every key it can produce is understood.
+
+- **§8:** The overflow came from the signed-in app navbar at 390px: the
+  logo, search and right-hand icons don't fit at the desktop padding/gaps, and
+  `.navbar` clips horizontally, so `scrollWidth` stayed 390 while the menu
+  button sat at 357.8–401.8. Fixed with one rule in `globals.css`, scoped to
+  `.navbar.app-navbar` at ≤480px (tighter padding and gaps, logo allowed to
+  shrink). Signed-out pages render `PublicHeader`, which already fit, so they
+  are untouched. Measured by element bounds, not page width: 390 → button at
+  337–381, 360 → 307–351, no element past the viewport; 1440 is
+  pixel-identical before and after.
+
+- **Review pass:** two real problems from the screenshots, fixed. (1) On a
+  390×844 phone the "More sizes" menu opened half under the fold, so the
+  menu is now scrolled into view when it opens (`block: 'nearest'`, no
+  smooth scroll under reduced motion). (2) In Settings → Notifications the
+  alerts list had no heading, because settings controls render their own
+  title and the catalog title is never shown for them. `HiveAlertsSettings`
+  now uses the same card + heading + sub-line as Blocked members.
+- **Check fix:** `prompt111-onboarding.mjs` compared the two interest
+  taxonomy files after stripping `//` lines with `.*\n`, which can't match
+  CRLF line ends, so it failed on a Windows checkout even though the files
+  are identical. It now normalises `\r\n` first. No product code changed.
+
+## Done (Prompt 112)
+
+- **§1 Universe panel on your own profile** — `UniversePanel.jsx`,
+  `IdentitySheet.jsx`, `GET /identity`. Checks: build, theme 0,
+  `prompt112-onboarding.mjs` 3/3.
+- **§2 Dashboard numbers and unmet demand** — `lib/onboardingStats.js`,
+  `GET /api/admin/onboarding` now returns `stats`, rendered as text + plain
+  bar lists + a table in `AdminDashboardPage.jsx`. Checks: build, theme 0,
+  `prompt112-onboarding.mjs` 12/12.
+- **§3 "More sizes"** — `ShareScreen.jsx` + styles. Checks: build, theme 0.
+- **§4 "Hive alerts" in notification settings** — `GET /alerts`,
+  `DELETE /alerts/:alertId`, `HiveAlertsSettings.jsx`, catalog row. Checks:
+  build, theme 0, `prompt112-onboarding.mjs` 17/17.
+- **§5 `onboarding_paused`** — `OnboardingFlow.jsx`. Checks: build.
+- **§6 Alerts for paid Hives** — `hives.alerts_fired_at` (+ `schemaGuard`),
+  stamp in `communityAlerts.js`, `jobs/communityAlertJob.js` every 10 min.
+  Checks: `prompt112-onboarding.mjs` 24/24 (backfill once, old Hive never,
+  paid Hive alerted once after publishing, throwing notifier).
+- **§7 Find Your Hive `?cat=`** — `lib/findHiveCategory.js`,
+  `FindYourHivePage.jsx`. Checks: build, `prompt112-onboarding.mjs` 28/28.
+- **§8 Navbar menu button on mobile** — `globals.css`. Checks: build,
+  theme 0, element-bounds measurement at 390/360/1440.
+- **Review fixes** — `ShareScreen.jsx` (menu scrolled into view),
+  `HiveAlertsSettings.jsx` (own heading). Checks: build, theme 0.
+
+## Final state (Prompt 112)
+
+All eight items done and pushed to `prompt-112`.
+
+- `node --check` on every changed server file: clean.
+- Client build: passes. `check:theme`: 0 findings (70 files).
+- `check:light-regressions`: 114, same as the baseline, none of them in
+  files this prompt touched.
+- `prompt112-onboarding.mjs` 28/28, `prompt111-onboarding.mjs` 195/195,
+  `prompt110-onboarding.mjs` 26/26, `prompt92-plan` 33/33,
+  `prompt93-trial` 49/49, `prompt111-stories.mjs` 38/38.
+- Screenshots in `screenshots/p112-*.png` (390×844 light unless named):
+  profile panel, dashboard Onboarding section at 390 and 1440, More sizes
+  menu and the 1080×1350 card it produces, Hive alerts with alerts and
+  empty, Find Your Hive `?cat=travel`, navbar before/after at 390, 360 and
+  1440. No page errors and no element past the viewport on any of them.
+- Not changed, noted: the "Message notifications" control in Settings →
+  Notifications renders as an unstyled fieldset at 390. It predates this
+  work and is outside Prompt 112's scope.

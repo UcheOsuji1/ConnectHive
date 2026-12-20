@@ -2350,6 +2350,11 @@ ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS home_dismissed_at  
 -- run of this file never resets a switch he's already changed.
 INSERT INTO site_settings (key, value) VALUES ('app_onboarding_v2', '"testers"') ON CONFLICT DO NOTHING;
 
+-- Prompt 112 §6 — set the first time community alerts run for a Hive (at
+-- creation, on becoming discoverable, or by the 10-minute sweep that catches
+-- paid Hives publishing inside billing code). NULL = alerts not yet run.
+ALTER TABLE hives ADD COLUMN IF NOT EXISTS alerts_fired_at TIMESTAMPTZ;
+
 -- Prompt 111 §6.5 — "tell me when a matching Hive opens near me". One alert
 -- per (user, category, metro); notified once, then left in place (not
 -- deleted) so it never re-fires for the same opening.
