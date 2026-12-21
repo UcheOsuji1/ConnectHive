@@ -9,7 +9,7 @@ export const PURPOSES = [
   { id: 'projects', label: 'People to build with',          category: 'Project Collaboration' },
   { id: 'events',   label: 'Exciting experiences',          category: 'Event Buddies' },
   { id: 'passions', label: 'People who share my passions',  category: 'Specialized Groups' },
-  { id: 'explore',  label: "I'm just exploring",            category: null },
+  { id: 'explore',  label: "I’m just exploring",            category: null },
 ];
 export const CANONICAL_PURPOSE_ORDER = ['friends', 'career', 'travel', 'projects', 'events', 'passions'];
 
@@ -33,12 +33,12 @@ export const QUESTIONS = {
 
   S1: { category: 'friends', multi: false, firstChoice: true, prompt: 'Do your current friends share all of your interests?', options: [
     { id: 'most', label: 'Yes, most of them' }, { id: 'some', label: 'Some interests, but not everything' },
-    { id: 'few', label: 'Very few of my interests' }, { id: 'new', label: "I'm looking to build a new circle" },
+    { id: 'few', label: 'Very few of my interests' }, { id: 'new', label: "I’m looking to build a new circle" },
   ] },
-  S3: { category: 'friends', multi: false, private: true, prompt: "What's your biggest challenge when making new friends?", options: [
+  S3: { category: 'friends', multi: false, private: true, prompt: "What’s your biggest challenge when making new friends?", options: [
     { id: 'like_minded', label: 'Finding like-minded people' }, { id: 'time', label: 'Finding time' },
     { id: 'where', label: 'Knowing where to meet people' }, { id: 'starting', label: 'Starting conversations' },
-    { id: 'nearby', label: 'Finding people nearby' }, { id: 'none', label: "I don't have difficulty" },
+    { id: 'nearby', label: 'Finding people nearby' }, { id: 'none', label: "I don’t have difficulty" },
   ] },
 
   N2: { category: 'career', multi: true, firstChoice: true, prompt: 'What would you like your professional network to help you achieve?', options: [
@@ -46,10 +46,10 @@ export const QUESTIONS = {
     { id: 'mentors', label: 'Find mentors' }, { id: 'business', label: 'Build business relationships' },
     { id: 'ambitious', label: 'Meet ambitious people' }, { id: 'skills', label: 'Learn and develop new skills' },
   ] },
-  N3: { category: 'career', multi: false, private: true, prompt: "What's your biggest challenge when expanding your professional network?", options: [
+  N3: { category: 'career', multi: false, private: true, prompt: "What’s your biggest challenge when expanding your professional network?", options: [
     { id: 'industry', label: 'Meeting people in my industry' }, { id: 'where', label: 'Knowing where to network' },
     { id: 'opportunities', label: 'Finding networking opportunities' }, { id: 'meaningful', label: 'Building meaningful relationships' },
-    { id: 'time', label: 'Finding time' }, { id: 'none', label: "I don't have difficulty" },
+    { id: 'time', label: 'Finding time' }, { id: 'none', label: "I don’t have difficulty" },
   ] },
 
   T1: { category: 'travel', multi: false, firstChoice: true, prompt: 'Have you ever postponed a trip because you had nobody to go with?', options: [
@@ -65,13 +65,13 @@ export const QUESTIONS = {
 
   P1: { category: 'projects', multi: false, firstChoice: true, prompt: 'Have you ever had an idea but struggled to find people to build it with?', options: [
     { id: 'many', label: 'Many times' }, { id: 'few', label: 'Once or twice' },
-    { id: 'now', label: "I'm experiencing this right now" }, { id: 'not_yet', label: 'Not yet' },
+    { id: 'now', label: "I’m experiencing this right now" }, { id: 'not_yet', label: 'Not yet' },
   ] },
   P2: { category: 'projects', multi: true, prompt: 'What would you love to build with the right people?', options: [
     { id: 'startup', label: 'A startup or business' }, { id: 'software', label: 'Software or an application' },
     { id: 'film', label: 'A film or creative project' }, { id: 'music', label: 'Music' },
     { id: 'content', label: 'Content or a personal brand' }, { id: 'school', label: 'A school or research project' },
-    { id: 'undiscovered', label: "Something I haven't discovered yet" },
+    { id: 'undiscovered', label: "Something I haven’t discovered yet" },
   ] },
 
   E1: { category: 'events', multi: false, firstChoice: true, prompt: 'Have you ever missed an event because nobody could go with you?', options: [
@@ -87,7 +87,7 @@ export const QUESTIONS = {
 
   X1: { category: 'passions', multi: false, firstChoice: true, prompt: 'Is there a passion or interest you wish you had more people to share with?', options: [
     { id: 'definitely', label: 'Yes, definitely' }, { id: 'several', label: 'I have several' },
-    { id: 'discovering', label: "I'm discovering new interests" }, { id: 'happy', label: "I'm happy with my current community" },
+    { id: 'discovering', label: "I’m discovering new interests" }, { id: 'happy', label: "I’m happy with my current community" },
   ] },
   X2: { category: 'passions', multi: true, prompt: 'What kind of community would you love to be part of?', options: [
     { id: 'fitness', label: 'Fitness and wellness' }, { id: 'music_arts', label: 'Music and performing arts' },
