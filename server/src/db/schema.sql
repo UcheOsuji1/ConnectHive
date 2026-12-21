@@ -2346,6 +2346,9 @@ ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS is_preview         
 ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS home_dismissed_at    TIMESTAMPTZ;
 -- Prompt 114: screen-07 interests picked in this journey (never prefilled from the profile).
 ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS essentials_interests JSONB;
+-- Prompt 116: the story chosen for each story step, keyed by step index, so a
+-- step shows the same story on Back, resume and a second pass.
+ALTER TABLE app_onboarding_journeys ADD COLUMN IF NOT EXISTS story_by_step        JSONB NOT NULL DEFAULT '{}';
 
 -- Off by default everywhere except for testers, until Uche flips it from the
 -- founder dashboard (Prompt 111 §10.2). ON CONFLICT DO NOTHING so a second

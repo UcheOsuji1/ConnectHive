@@ -44,7 +44,7 @@ export async function getJourney(req, res) {
     const inserted = await query(
       `INSERT INTO app_onboarding_journeys (user_id, is_preview) VALUES ($1, $2)
        ON CONFLICT (user_id) DO NOTHING
-       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown,
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown, story_by_step,
                  identity_primary, identity_secondary, saved_hive_ids, hive_draft, plan_choice, alert_opt_in`,
       [userId, wantsPreview],
     );
@@ -56,7 +56,7 @@ export async function getJourney(req, res) {
         `UPDATE app_onboarding_journeys SET last_seen_at = NOW(),
                 is_preview = is_preview OR $2::boolean
          WHERE user_id = $1
-         RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown,
+         RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, is_preview, stories_shown, story_by_step,
                  identity_primary, identity_secondary, saved_hive_ids, hive_draft, plan_choice, alert_opt_in`,
         [userId, wantsPreview],
       );
@@ -75,6 +75,7 @@ export async function getJourney(req, res) {
       primaryPurpose: row.primary_purpose,
       isPreview: row.is_preview,
       storiesShown: row.stories_shown,
+      storyByStep: row.story_by_step ?? {},
       identity: row.identity_primary ? { primary: row.identity_primary, secondary: row.identity_secondary } : null,
       savedHiveIds: row.saved_hive_ids ?? [],
       hiveDraft: row.hive_draft ?? null,
@@ -111,6 +112,12 @@ export async function resetJourney(req, res) {
   }
 }
 
+function isValidStoryByStep(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const entries = Object.entries(v);
+  return entries.length <= 20 && entries.every(([k, id]) => /^\d{1,2}$/.test(k) && typeof id === 'string' && id.length > 0 && id.length <= 60);
+}
+
 // PUT /api/app-onboarding/state — advances the current screen, the purpose
 // selection, and/or the route position. The server always recomputes
 // `route` itself from `purposes` (+ the stored U2 answer, if any) via
@@ -122,7 +129,7 @@ export async function resetJourney(req, res) {
 export async function putState(req, res) {
   try {
     const userId = req.userId;
-    const { currentScreen, purposes, stepIndex, storiesShown, planChoice } = req.body ?? {};
+    const { currentScreen, purposes, stepIndex, storiesShown, storyByStep, planChoice } = req.body ?? {};
 
     if (currentScreen !== undefined && !isKnownScreen(currentScreen)) {
       return res.status(400).json({ error: `Unknown screen "${currentScreen}".` });
@@ -138,6 +145,10 @@ export async function putState(req, res) {
         (!Array.isArray(storiesShown) || storiesShown.length > 20 || storiesShown.some(id => typeof id !== 'string'))) {
       return res.status(400).json({ error: 'storiesShown must be an array of story ids.' });
     }
+    // Prompt 116: { "<stepIndex>": "<storyId>" }, at most one entry per step.
+    if (storyByStep !== undefined && !isValidStoryByStep(storyByStep)) {
+      return res.status(400).json({ error: 'storyByStep must map step indexes to story ids.' });
+    }
     // Screen 10 (Prompt 111 §7.3). Recorded only; billing itself is untouched.
     if (planChoice !== undefined && !['free', 'plus_checkout'].includes(planChoice)) {
       return res.status(400).json({ error: 'planChoice must be free or plus_checkout.' });
@@ -151,6 +162,11 @@ export async function putState(req, res) {
     const existing = rows[0];
 
     let route = existing.route;
+    // A changed purpose set rebuilds the route, so step indexes no longer
+    // point at the same steps: every frozen story choice is dropped.
+    const purposesChanged = purposes !== undefined &&
+      JSON.stringify([...purposes].sort()) !== JSON.stringify([...(existing.purposes ?? [])].sort());
+    const nextStoryByStep = storyByStep !== undefined ? storyByStep : (purposesChanged ? {} : undefined);
     let primaryPurpose = existing.primary_purpose;
     const effectivePurposes = purposes !== undefined ? purposes : existing.purposes;
 
@@ -182,12 +198,14 @@ export async function putState(req, res) {
          primary_purpose  = $6,
          stories_shown    = COALESCE($7::jsonb, stories_shown),
          plan_choice      = COALESCE($8, plan_choice),
+         story_by_step    = COALESCE($9::jsonb, story_by_step),
          last_seen_at     = NOW()
        WHERE user_id = $1
-       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, stories_shown, plan_choice`,
+       RETURNING journey_id, version, status, current_screen, purposes, route, step_index, primary_purpose, stories_shown, story_by_step, plan_choice`,
       [userId, currentScreen ?? null, purposes !== undefined ? JSON.stringify(purposes) : null,
        JSON.stringify(route), stepIndex ?? null, primaryPurpose,
-       storiesShown !== undefined ? JSON.stringify(storiesShown) : null, planChoice ?? null],
+       storiesShown !== undefined ? JSON.stringify(storiesShown) : null, planChoice ?? null,
+       nextStoryByStep !== undefined ? JSON.stringify(nextStoryByStep) : null],
     );
 
     res.json({
@@ -200,6 +218,7 @@ export async function putState(req, res) {
       stepIndex: row.step_index,
       primaryPurpose: row.primary_purpose,
       storiesShown: row.stories_shown,
+      storyByStep: row.story_by_step ?? {},
       planChoice: row.plan_choice ?? null,
     });
   } catch (err) {

@@ -231,7 +231,7 @@ export const QUESTIONS = {
       { id: 'no_one',   label: 'I struggle to find people to go with' },
       { id: 'unaware',  label: "I don't know what's happening nearby" },
       { id: 'limits',   label: 'Time or budget limitations' },
-      { id: 'none',     label: 'Nothing — I attend regularly', exclusive: true },
+      { id: 'none',     label: 'Nothing, I attend regularly', exclusive: true },
     ],
   },
 
