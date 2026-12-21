@@ -28,6 +28,7 @@ import BlockModal from '../../components/BlockModal.jsx';
 import ReportModal from '../../components/ReportModal.jsx';
 import HiddenPlaceholder from '../../components/HiddenPlaceholder.jsx';
 import useBlockedIds from '../../hooks/useBlockedIds.js';
+import { hiveDraftKey, saveDraft, clearDraft, scanHiveDrafts, sweepExpiredDrafts } from '../../lib/draftStorage.js';
 import '../../styles/hive-chat.css';
 import '../../styles/hive-chat-redesign.css';
 import '../../styles/safety.css';
@@ -219,7 +220,15 @@ function chatPreviewText(chat) {
   return chat.last_text.length > 48 ? `${chat.last_text.slice(0, 48)}…` : chat.last_text;
 }
 
-function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChannels, onSelect, onAddRoom, canManage, open }) {
+// Update 4A.2 §3: numeric counts, capped display at 99+.
+function formatUnreadBadge(count) {
+  if (!count) return null;
+  return count > 99 ? '99+' : String(count);
+}
+
+function RoomsRail({
+  channels, activity, chats = [], activeChannelId, unreadCounts, draftChannelIds, onSelect, onAddRoom, canManage, open,
+}) {
   const [filter, setFilter] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef(null);
@@ -307,9 +316,14 @@ function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChan
           {activity?.[ch.channel_id]?.length > 0 && <small aria-label={activity[ch.channel_id].length + ' connected'}>
             {activity[ch.channel_id].length} live
           </small>}
-          {unreadChannels.has(ch.channel_id) && (
-            <span className="hc-room-unread" aria-label="Unread messages" />
-          )}
+          {formatUnreadBadge(unreadCounts?.[ch.channel_id]) ? (
+            <span className="hc-room-unread" aria-label={`${unreadCounts[ch.channel_id]} unread messages`}>
+              {formatUnreadBadge(unreadCounts[ch.channel_id])}
+            </span>
+          ) : null}
+          {draftChannelIds?.has(ch.channel_id) ? (
+            <span className="hc-room-draft" aria-label="Draft message saved" />
+          ) : null}
         </button>
         ));
         return section ? <details key={section} className="hc-room-section" open>
@@ -341,9 +355,14 @@ function RoomsRail({ channels, activity, chats = [], activeChannelId, unreadChan
                   <span className="hc-chat-item-name">{otherNames}</span>
                   <span className="hc-chat-item-preview">{chatPreviewText(chat)}</span>
                 </span>
-                {chat.unread_count > 0 && (
-                  <span className="hc-room-unread" aria-label="Unread messages" />
-                )}
+                {formatUnreadBadge(chat.unread_count) ? (
+                  <span className="hc-room-unread" aria-label={`${chat.unread_count} unread messages`}>
+                    {formatUnreadBadge(chat.unread_count)}
+                  </span>
+                ) : null}
+                {draftChannelIds?.has(chat.channel_id) ? (
+                  <span className="hc-room-draft" aria-label="Draft message saved" />
+                ) : null}
               </button>
             );
           })}
@@ -500,7 +519,7 @@ function MessageRow({
   onPin, onPlanRsvp, onPollVote,
   onSuggestionVote, onSuggestionApprove, onSuggestionDecline, onSuggestionWithdraw, voteMode,
   msg, isOwn, isLast, members, userId,
-  onReply, onEdit, onDelete, onReaction, isOwner, onPlanDraft, onBookmark, onRemind, onThread,
+  onReply, onEdit, onDelete, onReaction, isOwner, onPlanDraft, onBookmark, onRemind, onThread, onCopyLink, onMarkUnread,
   editingId, editText, onEditChange, onEditSave, onEditCancel,
   onRetry, onDiscard,
   blockedIds, onBlock, onReport, reportedByMe,
@@ -722,6 +741,12 @@ function MessageRow({
                 }}>
                   <summary aria-label="More message actions" title="More message actions">&#8943;</summary>
                   <div className="hc-overflow-options">
+                {!isTemp && !isHidden && !isDeleted && onCopyLink && (
+                  <button className="hc-action-btn" onClick={() => onCopyLink(msg.message_id)}>Copy message link</button>
+                )}
+                {!isTemp && !isHidden && !isDeleted && onMarkUnread && (
+                  <button className="hc-action-btn" onClick={() => onMarkUnread(msg.message_id)}>Mark unread from here</button>
+                )}
                 {!isTemp && <button className="hc-action-btn" onClick={() => onBookmark(msg.message_id)}>Save message</button>}
                 {!isTemp && !isHidden && !isDeleted && <button className="hc-action-btn"
                   onClick={() => onRemind(msg.message_id)}>Remind me</button>}
@@ -813,6 +838,7 @@ function DateTile({ iso }) {
 function ContextRail({
   members, presenceData, myStatus, onStatusChange,
   hiveId, hive, nextPlan, recentMedia = [], pin = null, pinnedDocs = [], itinerary = null, onOpenPins, onClose,
+  onJumpToMessage,
   nextPlanLabel = 'Upcoming Plan',
 }) {
   const [showStatusMenu, setShowStatusMenu] = useState(false);
@@ -945,7 +971,17 @@ function ContextRail({
                       aria-label="See all pinned messages in this room">···</button>
             )}
           </div>
-          <div className="hc-ctx-pinned">
+          <div
+            className={`hc-ctx-pinned${onJumpToMessage ? ' hc-ctx-pinned--clickable' : ''}`}
+            {...(onJumpToMessage ? {
+              role: 'button',
+              tabIndex: 0,
+              onClick: () => onJumpToMessage(pin.message_id),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onJumpToMessage(pin.message_id); }
+              },
+            } : {})}
+          >
             <div className="hc-ctx-pinned-top">
               <Avatar name={pin.sender?.full_name} src={pin.sender?.profile_photo_url} size={28} />
               <span>
@@ -1019,7 +1055,7 @@ function ContextRail({
 
 // ── PinsModal ─────────────────────────────────────────────────────────────────
 
-function PinsModal({ hiveId, channelId, channelName, onClose }) {
+function PinsModal({ hiveId, channelId, channelName, onClose, onJumpToMessage }) {
   const [pins, setPins]   = useState(null);
   const [error, setError] = useState(null);
 
@@ -1048,7 +1084,22 @@ function PinsModal({ hiveId, channelId, channelName, onClose }) {
           {!error && pins === null && <p className="hc-ctx-empty">Loading…</p>}
           {pins?.length === 0 && <p className="hc-ctx-empty">Nothing is pinned in this room yet.</p>}
           {pins?.map(p => (
-            <div key={p.message_id} className="hc-pin-row">
+            <div
+              key={p.message_id}
+              className={`hc-pin-row${onJumpToMessage ? ' hc-pin-row--clickable' : ''}`}
+              {...(onJumpToMessage ? {
+                role: 'button',
+                tabIndex: 0,
+                onClick: () => { onClose(); onJumpToMessage(p.message_id); },
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onClose();
+                    onJumpToMessage(p.message_id);
+                  }
+                },
+              } : {})}
+            >
               <Avatar name={p.sender?.full_name} src={p.sender?.profile_photo_url} size={28} />
               <div className="hc-pin-row-body">
                 <div className="hc-pin-row-top">
@@ -1123,6 +1174,13 @@ export default function HiveChatPage() {
   const [channelsLoading,   setChannelsLoading]   = useState(true);
   const [chats,             setChats]             = useState([]); // private pair chats (Prompt 64 Part 1)
   const [chatsLoading,      setChatsLoading]       = useState(true);
+  // Update 4A.2 — refs so the socket-listeners effect (deps intentionally
+  // pinned to [hiveId, userId, markSeen]) reads current channel/chat lists
+  // on reconnect without needing to re-subscribe every time either changes.
+  const channelsRef = useRef([]);
+  const chatsRef     = useRef([]);
+  useEffect(() => { channelsRef.current = channels; }, [channels]);
+  useEffect(() => { chatsRef.current = chats; }, [chats]);
   const [searchParams] = useSearchParams();
   const messageTarget = searchParams.get('message');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1140,8 +1198,86 @@ export default function HiveChatPage() {
     }
   }
 
+  // Shares nothing the recipient doesn't already have to be a member to see —
+  // the route 404s for anyone requireMembership/requireChannelAccess rejects,
+  // same as the existing search/thread deep links.
+  async function copyToClipboard(url) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setBookmarkFeedback('Link copied.');
+    } catch {
+      setBookmarkFeedback('Could not copy the link.');
+    }
+  }
+  function copyMessageLink(messageId) {
+    return copyToClipboard(`${window.location.origin}/hive/${hiveId}/chat/${activeChannelId}?message=${messageId}`);
+  }
+  function copyRoomLink(channelId) {
+    return copyToClipboard(`${window.location.origin}/hive/${hiveId}/chat/${channelId}`);
+  }
+
+  // Update 4A.2 §6 — manual room/message read-state actions. All operate on
+  // the currently open room; the overflow menu that exposes them lives in
+  // the room header, which only ever represents activeChannelId.
+  function markRoomReadAction() {
+    const channelId = activeChannelId;
+    if (!channelId) return;
+    api.post(`/api/hives/${hiveId}/channels/${channelId}/mark-read`, {}).then(state => {
+      setReadState(state);
+      setUnreadSeparatorId(null);
+      setUnreadCounts(prev => ({ ...prev, [channelId]: 0 }));
+    }).catch(() => setBookmarkFeedback('Could not mark the room read.'));
+  }
+  function markRoomUnreadAction() {
+    const channelId = activeChannelId;
+    if (!channelId) return;
+    api.post(`/api/hives/${hiveId}/channels/${channelId}/mark-unread`, {}).then(state => {
+      setReadState(state);
+      setUnreadSeparatorId(state.unread_anchor_message_id ?? null);
+      isNearBottomRef.current = false;
+      if (state.unread_anchor_message_id) ensureUnreadVisible(state.unread_anchor_message_id);
+      refreshUnreadCounts([channelId]);
+    }).catch(() => setBookmarkFeedback('Could not mark the room unread.'));
+  }
+  function jumpToFirstUnreadAction() {
+    const channelId = activeChannelId;
+    if (!channelId) return;
+    api.get(`/api/hives/${hiveId}/channels/${channelId}/first-unread`).then(({ message }) => {
+      if (!message) { setBookmarkFeedback('Nothing unread in this room.'); return; }
+      setUnreadSeparatorId(message.message_id);
+      ensureUnreadVisible(message.message_id);
+    }).catch(() => setBookmarkFeedback('Could not locate the first unread message.'));
+  }
+  function markMessageUnreadAction(messageId) {
+    const channelId = activeChannelId;
+    if (!channelId) return;
+    api.post(`/api/hives/${hiveId}/channels/${channelId}/messages/${messageId}/mark-unread`, {}).then(state => {
+      setReadState(state);
+      setUnreadSeparatorId(messageId);
+      isNearBottomRef.current = false;
+      refreshUnreadCounts([channelId]);
+    }).catch(() => setBookmarkFeedback('Could not mark the message unread.'));
+  }
+
   const [activeChannelId,   setActiveChannelId]   = useState(null);
-  const [unreadChannels,    setUnreadChannels]     = useState(new Set());
+  // Update 4A.2 — durable, server-backed per-room unread counts (channel_id
+  // → number), replacing the old session-only unreadChannels Set. A pending
+  // explicit navigation (pin/search/link/mention) takes priority over the
+  // automatic first-unread jump on room open — see the "Load messages" effect.
+  const [unreadCounts,      setUnreadCounts]      = useState({});
+  const [readState,         setReadState]         = useState(null);
+  const [unreadSeparatorId, setUnreadSeparatorId] = useState(null);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const activeChannel = channels.find(c => c.channel_id === activeChannelId);
   const dedicatedRoom = isDedicatedRoom(activeChannel);
@@ -1182,7 +1318,11 @@ export default function HiveChatPage() {
   // Composer
   const [formatRoom, setFormatRoom] = useState(null);
   const [markdownRoom, setMarkdownRoom] = useState(null);
-  const [roomDrafts, setRoomDrafts] = useState({});
+  // Hydrated once, synchronously, from localStorage — so a reload or a
+  // navigate-away-and-back restores every room's draft before first paint,
+  // and the rail's draft indicator is correct immediately, not just for
+  // rooms visited this session.
+  const [roomDrafts, setRoomDrafts] = useState(() => scanHiveDrafts(user?.userId, hiveId));
   const draftText = roomDrafts[activeChannelId] ?? '';
   function setDraftText(update) {
     if (!activeChannelId) return;
@@ -1195,6 +1335,26 @@ export default function HiveChatPage() {
       return remaining;
     });
   }
+  function discardDraft() {
+    if (!activeChannelId) return;
+    clearDraft(hiveDraftKey(user?.userId, hiveId, activeChannelId));
+    setDraftText('');
+  }
+  const draftChannelIds = new Set(
+    Object.entries(roomDrafts).filter(([, text]) => text.trim()).map(([id]) => id)
+  );
+  useEffect(() => { sweepExpiredDrafts(); }, []);
+  // Debounced write-through to storage — mirrors draftText exactly, so a
+  // successful send (which already clears draftText optimistically) and a
+  // failed send (whose original text lives on in the failed message bubble,
+  // recoverable via its own Retry, not in the composer) both persist
+  // correctly with no special-casing here.
+  useEffect(() => {
+    if (!activeChannelId || !user?.userId) return;
+    const key = hiveDraftKey(user.userId, hiveId, activeChannelId);
+    const timer = setTimeout(() => saveDraft(key, draftText), 400);
+    return () => clearTimeout(timer);
+  }, [draftText, activeChannelId, hiveId, user?.userId]);
   const [replyTo,   setReplyTo]   = useState(null);
 
   // Edit
@@ -1240,6 +1400,15 @@ export default function HiveChatPage() {
   );
   const [showRooms,   setShowRooms]   = useState(false);
   const [pinsOpen,    setPinsOpen]    = useState(false);
+
+  // Pins always belong to the currently active room, so "jump to this pin"
+  // is a same-room search-param change — it reuses the existing
+  // ?message=<id> deep-link effects (around= fetch, scroll + highlight,
+  // messageLinkError fallback) verbatim, with no new fetch logic.
+  function jumpToMessage(messageId) {
+    navigate(`/hive/${hiveId}/chat/${activeChannelId}?message=${messageId}`);
+  }
+
   const [metPromptDismissed, setMetPromptDismissed] = useState(false);
   const [preferencesRoom, setPreferencesRoom] = useState(null);
   const [icebreakerIndex, setIcebreakerIndex] = useState(0);
@@ -1293,6 +1462,7 @@ export default function HiveChatPage() {
   const lastTypingEmit   = useRef(0);
   const typingIdleTimer  = useRef(null);
   const messagesRef      = useRef([]);
+  const readableRoomRef  = useRef(null);
   const objectUrlsRef    = useRef([]);   // tracks every object URL for cleanup
   const myStatusRef      = useRef('online');
   const isAutoAwayRef    = useRef(false);
@@ -1411,13 +1581,87 @@ export default function HiveChatPage() {
     }
   }, [hiveId]);
 
+  // Update 4A.2 §3 — batched refresh for the sidebar badges; also used to
+  // react to realtime signals that don't carry enough to update a count
+  // locally (channel_activity has no message id to apply an exact delta
+  // from, unlike the dedicated unread_message event below).
+  function refreshUnreadCounts(channelIds) {
+    const ids = [...new Set((channelIds ?? []).filter(Boolean))];
+    if (!ids.length) return;
+    api.get(`/api/hives/${hiveId}/channels/unread-counts?channelIds=${ids.join(',')}`)
+      .then(({ counts }) => setUnreadCounts(prev => ({ ...prev, ...counts })))
+      .catch(() => {});
+  }
+
+  // Update 4A.2 §5 — the read boundary advances only once the member has
+  // actually reached the room's latest message: scrolled to the bottom, tab
+  // in the foreground, this room the active one, history loaded cleanly.
+  // `resume: true` also lets this clear an explicit "mark unread" — the
+  // user scrolling back down on their own IS "resuming reading", which is
+  // the one case that's allowed to override it (see hiveRoomReads.js).
+  function advanceIfReached(channelId, resume = false) {
+    if (!channelId || activeChannelIdRef.current !== channelId) return;
+    if (document.visibilityState !== 'visible' || readableRoomRef.current !== channelId || !isNearBottomRef.current) return;
+    const latest = messagesRef.current[messagesRef.current.length - 1];
+    if (!latest) return;
+    api.post(`/api/hives/${hiveId}/channels/${channelId}/read`, {
+      messageId: latest.message_id, resume,
+    }).then(state => {
+      if (activeChannelIdRef.current === channelId) {
+        setReadState(state);
+        if (!state.manually_marked_unread) setUnreadSeparatorId(null);
+      }
+      refreshUnreadCounts([channelId]);
+    }).catch(() => {});
+  }
+
+  const wasNearBottomRef = useRef(true);
+  const readingGestureRef = useRef(null);
+  const touchYRef = useRef(null);
+  function noteReadingGesture() {
+    readingGestureRef.current = {
+      channelId: activeChannelIdRef.current,
+      until: performance.now() + 900,
+      scrollTop: scrollAreaRef.current?.scrollTop ?? 0,
+    };
+  }
   function handleScroll() {
     const el = scrollAreaRef.current;
     if (!el) return;
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
     isNearBottomRef.current = near;
     if (near) setNewMsgCount(0);
+    if (near && !wasNearBottomRef.current) {
+      const gesture = readingGestureRef.current;
+      readingGestureRef.current = null;
+      // >= , not > : a passive wheel listener can see the browser's own
+      // scroll already applied by the time this fires, so on the exact tick
+      // that crosses into "near bottom" the gesture's own baseline read can
+      // equal (not just precede) this final scrollTop — still the same
+      // forward-reading motion, not a false match.
+      const resume = !!gesture && gesture.channelId === activeChannelIdRef.current &&
+        performance.now() <= gesture.until && el.scrollTop >= gesture.scrollTop;
+      advanceIfReached(activeChannelIdRef.current, resume);
+    }
+    wasNearBottomRef.current = near;
     if (el.scrollTop < 100) loadOlderMessages();
+  }
+
+  // "Fetch historical messages when necessary using existing pagination" —
+  // reuses loadOlderMessages rather than a second fetch path. Stops, without
+  // erroring, if the boundary message was deleted/unavailable or the top of
+  // history is reached first (hasMoreRef false) — graceful, not a crash.
+  async function ensureUnreadVisible(targetId) {
+    for (let tries = 0; tries < 20; tries++) {
+      if (activeChannelIdRef.current == null) return;
+      if (messagesRef.current.some(m => m.message_id === targetId)) {
+        document.getElementById(`hive-message-${targetId}`)?.scrollIntoView({ block: 'center' });
+        isNearBottomRef.current = false;
+        return;
+      }
+      if (!hasMoreRef.current) return;
+      await loadOlderMessages();
+    }
   }
 
   // ── Load channels once per hive ───────────────────────────────────────────
@@ -1428,7 +1672,12 @@ export default function HiveChatPage() {
     const loadRooms = () => {
       const version = ++requestVersion;
       return api.get(`/api/hives/${hiveId}/channels`)
-        .then(data => { if (active && version === requestVersion) setChannels(data.channels ?? []); })
+        .then(data => {
+          if (!active || version !== requestVersion) return;
+          const rooms = data.channels ?? [];
+          setChannels(rooms);
+          refreshUnreadCounts(rooms.map(c => c.channel_id));
+        })
         .catch(() => {})
         .finally(() => { if (active && version === requestVersion) setChannelsLoading(false); });
     };
@@ -1501,17 +1750,35 @@ export default function HiveChatPage() {
     typingTimers.current = {};
 
 
-    // Clear unread for this channel now that we've switched to it
-    setUnreadChannels(prev => {
-      if (!prev.has(activeChannelId)) return prev;
-      const next = new Set(prev);
-      next.delete(activeChannelId);
-      return next;
-    });
+    // Update 4A.2 §4 — capture the existing boundary and the first unread
+    // message BEFORE anything here advances it, so the NEW MESSAGES
+    // separator reflects what was actually unread at open, not a boundary
+    // the open itself already moved. Skipped when an explicit navigation
+    // (pin/search/copied link/mention) is driving this open — messageTarget
+    // already takes priority further down, and auto first-unread nav must
+    // not fight it.
+    readableRoomRef.current = null;
+    readingGestureRef.current = null;
+    setUnreadSeparatorId(null);
+    setReadState(null);
+    if (!messageTarget) {
+      api.get(`/api/hives/${hiveId}/channels/${activeChannelId}/read-state`).then(state => {
+        if (activeChannelIdRef.current === activeChannelId) setReadState(state);
+      }).catch(() => {});
+      api.get(`/api/hives/${hiveId}/channels/${activeChannelId}/first-unread`).then(({ message }) => {
+        if (activeChannelIdRef.current !== activeChannelId) return;
+        if (message) setUnreadSeparatorId(message.message_id);
+        // Confirmed nothing unread — landing at the default bottom scroll
+        // already reaches everything, so this is a genuine "reached" event.
+        else requestAnimationFrame(() => advanceIfReached(activeChannelId));
+      }).catch(() => {});
+    }
 
     // Check cache first
     const cached = !messageTarget && msgCacheRef.current.get(activeChannelId);
     if (cached) {
+      messagesRef.current = cached.messages;
+      readableRoomRef.current = activeChannelId;
       setMessages(cached.messages);
       setHasMore(cached.hasMore);
       setLoading(false);
@@ -1527,6 +1794,8 @@ export default function HiveChatPage() {
       .then(data => {
         if (!current) return;
         const msgs = data.messages ?? [];
+        messagesRef.current = msgs;
+        if (!messageTarget) readableRoomRef.current = activeChannelId;
         setMessages(msgs);
         setHasMore(data.has_more ?? false);
         if (!messageTarget) msgCacheRef.current.set(activeChannelId, { messages: msgs, hasMore: data.has_more ?? false });
@@ -1571,6 +1840,14 @@ export default function HiveChatPage() {
       requestAnimationFrame(() => scrollToBottom());
     }
   }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Redirects the initial scroll to the unread boundary once it's known —
+  // runs after the plain scrollToBottom above when the first-unread lookup
+  // resolves later than the message fetch itself.
+  useEffect(() => {
+    if (loading || messageTarget || !unreadSeparatorId) return;
+    ensureUnreadVisible(unreadSeparatorId);
+  }, [loading, unreadSeparatorId, messageTarget]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Hive room membership ───────────────────────────────────────────────────
   // Keyed on hiveId alone. It used to live in the listener effect below, whose
@@ -1628,7 +1905,15 @@ export default function HiveChatPage() {
       });
       if (document.visibilityState === 'visible') {
         markSeen();
-        if (isNearBottomRef.current) requestAnimationFrame(() => scrollToBottom(true));
+        if (isNearBottomRef.current) {
+          requestAnimationFrame(() => scrollToBottom(true));
+          // Already at the latest when this one arrived — reached immediately,
+          // not merely "the room happened to be open" (spec §5).
+          if (msg.sender?.user_id !== userId) {
+            const channel = activeChannelIdRef.current;
+            requestAnimationFrame(() => advanceIfReached(channel));
+          }
+        }
       }
       loadChats(); // keeps the Chats section's preview/ordering live for an open pair chat
     };
@@ -1704,8 +1989,34 @@ export default function HiveChatPage() {
     };
 
     const onChannelActivity = ({ channel_id }) => {
-      if (channel_id && channel_id !== activeChannelIdRef.current) {
-        setUnreadChannels(prev => new Set([...prev, channel_id]));
+      // Covers non-message chat content (plan/poll/find-time cards, onboarding
+      // system messages) that doesn't go through createMessage's own
+      // unread_message emit below — no message id to apply as an exact
+      // delta, so this refetches the one channel's real count instead.
+      if (channel_id && channel_id !== activeChannelIdRef.current) refreshUnreadCounts([channel_id]);
+    };
+
+    // The channel this user is actively viewing never needs its own badge
+    // bumped — advanceIfReached (fired by the message-receive handler below
+    // for the active channel) keeps that one's count at zero instead.
+    const onUnreadMessage = ({ channel_id }) => {
+      if (!channel_id || channel_id === activeChannelIdRef.current) return;
+      setUnreadCounts(prev => ({ ...prev, [channel_id]: (prev[channel_id] ?? 0) + 1 }));
+    };
+
+    // Cross-device/tab sync (Update 4A.2 §6) — a manual mark read/unread or
+    // an advance made elsewhere for this same user lands here via the
+    // user:${userId} room every device already joins.
+    const onRoomReadStateChanged = ({ hive_id, channel_id, user_id }) => {
+      if (hive_id !== hiveId || user_id !== userId || !channel_id) return;
+      refreshUnreadCounts([channel_id]);
+      if (channel_id === activeChannelIdRef.current) {
+        api.get(`/api/hives/${hiveId}/channels/${channel_id}/read-state`).then(state => {
+          if (channel_id === activeChannelIdRef.current) setReadState(state);
+        }).catch(() => {});
+        api.get(`/api/hives/${hiveId}/channels/${channel_id}/first-unread`).then(({ message }) => {
+          if (channel_id === activeChannelIdRef.current) setUnreadSeparatorId(message ? message.message_id : null);
+        }).catch(() => {});
       }
     };
 
@@ -1768,6 +2079,11 @@ export default function HiveChatPage() {
       const stuck = messagesRef.current.filter(m => m._status === 'sending' || m._status === 'failed');
       for (const m of stuck) handleRetry(m.message_id);
 
+      // Reconcile unread counts after a reconnect gap — a channel_activity/
+      // unread_message broadcast missed while disconnected would otherwise
+      // leave a badge stale until the next unrelated event.
+      refreshUnreadCounts([...channelsRef.current.map(c => c.channel_id), ...chatsRef.current.map(c => c.channel_id)]);
+
       const channelId = activeChannelIdRef.current;
       if (!channelId) return;
       socket.emit('join_channel', { hiveId, channelId });
@@ -1775,13 +2091,13 @@ export default function HiveChatPage() {
         .then(data => {
           if (activeChannelIdRef.current !== channelId) return;
           const fresh = data.messages ?? [];
-          if (!fresh.length) return;
-          setMessages(prev => {
+          if (fresh.length) setMessages(prev => {
             const known = new Set(prev.map(m => m.message_id));
             const missed = fresh.filter(m => !known.has(m.message_id));
             if (!missed.length) return prev;
             return [...prev, ...missed].sort((a, b) => new Date(a.sent_at) - new Date(b.sent_at));
           });
+          if (isNearBottomRef.current) requestAnimationFrame(() => advanceIfReached(channelId));
         })
         .catch(() => {});
     };
@@ -1796,6 +2112,8 @@ export default function HiveChatPage() {
     socket.on('typing_update',        onTypingUpdate);
     socket.on('hive_access_revoked',  onHiveAccessRevoked);
     socket.on('channel_activity',     onChannelActivity);
+    socket.on('unread_message',       onUnreadMessage);
+    socket.on('room_read_state_changed', onRoomReadStateChanged);
     socket.on('poll_updated',         onPollUpdated);
     socket.on('plan_rsvp_updated',    onPlanRsvpUpdated);
     socket.on('suggestion_updated',   onSuggestionUpdated);
@@ -1812,6 +2130,8 @@ export default function HiveChatPage() {
       socket.off('typing_update',       onTypingUpdate);
       socket.off('hive_access_revoked', onHiveAccessRevoked);
       socket.off('channel_activity',    onChannelActivity);
+      socket.off('unread_message',      onUnreadMessage);
+      socket.off('room_read_state_changed', onRoomReadStateChanged);
       socket.off('poll_updated',        onPollUpdated);
       socket.off('plan_rsvp_updated',   onPlanRsvpUpdated);
       socket.off('suggestion_updated',  onSuggestionUpdated);
@@ -1826,7 +2146,15 @@ export default function HiveChatPage() {
   }, [hiveId, userId, markSeen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === 'visible') markSeen(); };
+    // Update 4A.2 — a message that arrived while backgrounded never advanced
+    // the read boundary (onReceiveMessage gates on visibility too); check
+    // again now that the tab is back in the foreground, in case the viewer
+    // was already scrolled to the bottom the whole time.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      markSeen();
+      advanceIfReached(activeChannelIdRef.current);
+    };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [markSeen]);
@@ -2452,6 +2780,7 @@ export default function HiveChatPage() {
           channelId={activeChannelId}
           channelName={roomDisplayName(activeChannel)}
           onClose={() => setPinsOpen(false)}
+          onJumpToMessage={jumpToMessage}
         />
       )}
 
@@ -2519,7 +2848,8 @@ export default function HiveChatPage() {
         activity={liveRoomActivity.rooms}
         chats={chats}
         activeChannelId={activeChannelId}
-        unreadChannels={unreadChannels}
+        unreadCounts={unreadCounts}
+        draftChannelIds={draftChannelIds}
         onSelect={(id) => { handleChannelSelect(id); setShowRooms(false); }}
         onAddRoom={() => { setShowCreateChannel(true); setShowRooms(false); }}
         canManage={canManageChannels}
@@ -2574,6 +2904,21 @@ export default function HiveChatPage() {
               })}>Join live room</button>
             )}
 
+            {!dedicatedRoom && activeChannelId && (
+              <details className="hc-action-overflow hc-room-actions-overflow" onToggle={event => {
+                if (event.currentTarget.open) event.currentTarget.querySelector('.hc-overflow-options')
+                  ?.scrollIntoView({ block: 'nearest' });
+              }} onClick={event => { if (event.target.closest('button')) event.currentTarget.open = false; }}>
+                <summary aria-label="Room actions" title="Room actions">&#8943;</summary>
+                <div className="hc-overflow-options">
+                  <button className="hc-action-btn" onClick={markRoomReadAction}>Mark as read</button>
+                  <button className="hc-action-btn" onClick={markRoomUnreadAction}>Mark as unread</button>
+                  <button className="hc-action-btn" onClick={jumpToFirstUnreadAction}>Jump to first unread</button>
+                  <button className="hc-action-btn" onClick={() => copyRoomLink(activeChannelId)}>Copy room link</button>
+                  <button className="hc-action-btn" onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>
+                </div>
+              </details>
+            )}
             {!dedicatedRoom && activeChannelId && <button type="button" className="hc-header-members"
               onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>}
             {!dedicatedRoom && <button type="button" ref={searchTrigger} className="hc-header-members" aria-expanded={searchOpen}
@@ -2640,6 +2985,18 @@ export default function HiveChatPage() {
             className="hc-messages"
             ref={scrollAreaRef}
             onScroll={handleScroll}
+            onWheel={event => { if (event.deltaY > 0) noteReadingGesture(); }}
+            onTouchStart={event => { touchYRef.current = event.touches[0]?.clientY ?? null; }}
+            onTouchMove={event => {
+              const y = event.touches[0]?.clientY;
+              if (touchYRef.current != null && y < touchYRef.current) noteReadingGesture();
+              touchYRef.current = y ?? null;
+            }}
+            onKeyDown={event => {
+              if (event.target === event.currentTarget && (['ArrowDown', 'PageDown', 'End'].includes(event.key) ||
+                (event.key === ' ' && !event.shiftKey))) noteReadingGesture();
+            }}
+            tabIndex={0}
             role="log"
             aria-label="Chat messages"
             aria-live="polite"
@@ -2666,7 +3023,7 @@ export default function HiveChatPage() {
                     <button
                       className="hc-icebreaker-btn"
                       onClick={() => {
-                        setDraftText(hive.icebreaker);
+                        if (!draftText.trim()) setDraftText(hive.icebreaker);
                         composerRef.current?.focus();
                         autoResize(composerRef.current);
                       }}
@@ -2683,6 +3040,15 @@ export default function HiveChatPage() {
                 {msg._showDay && (
                   <div className="hc-day-divider">
                     <span className="hc-day-pill">{formatDay(msg.sent_at)}</span>
+                  </div>
+                )}
+                {unreadSeparatorId === msg.message_id && (
+                  <div className="hc-unread-divider" role="separator" aria-label="New messages">
+                    <span className="hc-unread-divider-label">New messages</span>
+                    <button type="button" className="hc-unread-divider-jump"
+                      onClick={() => { markRoomReadAction(); requestAnimationFrame(() => scrollToBottom(true)); }}>
+                      Jump to latest
+                    </button>
                   </div>
                 )}
                 <MessageRow
@@ -2702,6 +3068,8 @@ export default function HiveChatPage() {
                   isOwner={isOwner}
                   onReply={startReply}
                   onBookmark={saveBookmark}
+                  onCopyLink={copyMessageLink}
+                  onMarkUnread={markMessageUnreadAction}
                   onRemind={source => setMessageActions({ kind: 'reminder', source })}
                   onThread={message => { setSearchOpen(false); setThread(message); }}
                   onPlanDraft={isOwner && !isPairActive && (!msg._status || msg._status === 'sent') ? message => {
@@ -2728,7 +3096,7 @@ export default function HiveChatPage() {
           </div>
 
           {newMsgCount > 0 && (
-            <button className="hc-new-pill" onClick={() => scrollToBottom(true)}>
+            <button className="hc-new-pill" onClick={() => { markRoomReadAction(); scrollToBottom(true); }}>
               ↓ {newMsgCount} new message{newMsgCount !== 1 ? 's' : ''}
             </button>
           )}
@@ -2905,6 +3273,7 @@ export default function HiveChatPage() {
                 rows={1}
                 maxLength={2050}
                 aria-label="Message input"
+                disabled={!activeChannel && !activeChat}
               />
 
               <div className="hc-composer-tools">
@@ -2964,6 +3333,9 @@ export default function HiveChatPage() {
               </span>
               <button type="button" className="hc-format-shortcut" aria-expanded={formatRoom === activeChannelId}
                 onClick={() => setFormatRoom(formatRoom === activeChannelId ? null : activeChannelId)}>Formatting</button>
+              {draftText.length > 0 && (
+                <button type="button" className="hc-discard-draft" onClick={discardDraft}>Discard draft</button>
+              )}
               <span className={`hc-char-count${draftText.length > 2000 ? ' hc-char-count--over' : ''}`}>
                 {draftText.length} / 2000
               </span>
@@ -3024,6 +3396,7 @@ export default function HiveChatPage() {
           pinnedDocs={rail.pinnedDocs}
           itinerary={rail.itinerary}
           onOpenPins={() => setPinsOpen(true)}
+          onJumpToMessage={jumpToMessage}
           onClose={() => setShowContext(false)}
           nextPlanLabel={catConfig?.labels?.nextPlan ?? 'Upcoming Plan'}
         />

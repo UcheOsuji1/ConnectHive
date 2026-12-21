@@ -6,7 +6,7 @@ import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMem
 import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
 import { isBlockedEitherWay, isPairChannelBlocked } from '../lib/blocks.js';
-import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
+import { getIO, emitAuthorizedChannelEvent, emitAuthorizedHiveEvent } from '../realtime/socket.js';
 import { createNotification, DEFAULTS as NOTIF_DEFAULTS } from './notificationsController.js';
 import { PLAN_SELECT, shapePlan } from './eventsController.js';
 import { shapePolls } from './pollsController.js';
@@ -765,7 +765,7 @@ export const createMessage = async (req, res) => {
           body: text ? text.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 140) : null,
           hiveId,
           actorUserId: req.userId,
-          link: `/hive/${hiveId}/chat/${channelId}`,
+          link: `/hive/${hiveId}/chat/${channelId}?message=${ins.message_id}`,
         }))
         .map(p => p.catch(e => console.error('[messages/mention-notify]', e))));
     }
@@ -813,6 +813,17 @@ export const createMessage = async (req, res) => {
         mentionedIds,
         replyId: reply_to_message_id,
       });
+    });
+
+    // Bumps every other authorized viewer's Rooms-sidebar unread count —
+    // not just those with this room open (emitAuthorizedChannelEvent's
+    // audience), since a room you're NOT currently looking at is exactly
+    // the case the badge exists for. Excludes the sender (own messages
+    // never count as unread for themselves anyway).
+    setImmediate(() => {
+      emitAuthorizedHiveEvent(hiveId, channelId, 'unread_message', {
+        hive_id: hiveId, channel_id: channelId, message_id: msg.message_id, sent_at: msg.sent_at,
+      }, req.userId).catch(() => {});
     });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
