@@ -552,7 +552,7 @@ export default function OnboardingFlow() {
               <p className="onb-welcome-reason onb-rise" style={{ animationDelay: '2.4s' }}>{youreInReasonLine(youreInView)}</p>
             )}
             <p className="onb-body-text onb-rise" style={{ animationDelay: '2.4s' }}>
-              Tell us what you want more of. In about two minutes we’ll show you real Hives worth joining — no long forms.
+              Tell us what you want more of. In about two minutes we’ll show you real Hives worth joining. No long forms.
             </p>
             <button type="button" className="onb-primary-btn onb-welcome-fade" style={{ marginTop: 28, animationDelay: '2.6s' }} onClick={handleBegin}>
               Begin your journey <ArrowRightIcon />
@@ -685,7 +685,7 @@ function PurposeScreen({ purposes, togglePurpose, toggleExplore, onContinue, sav
               <p className="onb-eyebrow">Your Universe</p>
               <h2 className="onb-split-left-title">One life. Many communities.</h2>
               <p className="onb-split-left-body">
-                Each part of your life can have its own circle. Pick what matters now — you can change it any time.
+                Each part of your life can have its own circle. Pick what matters now and change it any time.
               </p>
             </div>
           </div>
