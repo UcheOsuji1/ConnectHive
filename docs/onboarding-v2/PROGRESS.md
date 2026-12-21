@@ -863,3 +863,8 @@ Source: `PROMPT_115.md`. Branch `prompt-115` from `origin/main` at `3a0451a`.
 - Big serif numbers (screen 05 statistic, screen 10 prices) use DM Sans 700 lining figures; "61%" reads as sixty-one and $7.99 / $69.99 / $0 sit on the line.
 - Curly apostrophes across onboarding copy.
 - Verified: `npm run build` OK, `check:theme` passed (70 files), `prompt111-stories` 38/38. Screenshots at 1440×900 light: `docs/onboarding-v2/screenshots/p115-05-story-statistic-1440.png`, `p115-05-story-chat-1440.png`, `p115-06-demo-1440.png`, `p115-10-membership-monthly-1440.png`, `p115-10-membership-annual-1440.png`. No page errors, no element overflow.
+
+# Prompt 116 — story screen stays put, no dashes
+Source: `PROMPT_116.md`. Branch `prompt-116` from `origin/main` at `53279d4`.
+## Decisions (Prompt 116)
+## Done (Prompt 116)
