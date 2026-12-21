@@ -34,6 +34,13 @@ export function publishHiveChatBackground(hiveId, background, appearance) {
   });
 }
 
+// For events only that one user's own other devices need (e.g. read-state
+// sync) — no access check needed, since a user's own sockets already have
+// whatever access they have. NOT for anything other Hive members should see.
+export function emitToUser(userId, event, payload) {
+  io?.to(`user:${userId}`).emit(event, payload);
+}
+
 export async function emitAuthorizedChannelEvent(hiveId, channelId, event, payload, excludedSocketId = null) {
   if (!io) return;
   const room = `hive:${hiveId}:ch:${channelId}`;
@@ -47,6 +54,28 @@ export async function emitAuthorizedChannelEvent(hiveId, channelId, event, paylo
   const allowed = new Set(rows.map(row => row.viewer_id));
   for (const socket of sockets) {
     if (socket.id !== excludedSocketId && allowed.has(socket.data.userId)) socket.emit(event, payload);
+  }
+}
+
+// Same batched-access-check shape as emitAuthorizedChannelEvent, but for
+// events a Hive-wide unread badge needs even when the viewer does not have
+// that specific room open — e.g. a new message bumping a restricted room's
+// sidebar count. Audience is hive:${hiveId} (joined by anyone viewing any
+// page of the Hive), filtered per-candidate against hive_room_can_access for
+// the message's own channel so a restricted room's activity never reaches a
+// socket that cannot see that room.
+export async function emitAuthorizedHiveEvent(hiveId, channelId, event, payload, excludedUserId = null) {
+  if (!io) return;
+  const sockets = await io.in(`hive:${hiveId}`).fetchSockets();
+  if (!sockets.length) return;
+  const candidates = [...new Set(sockets.map(socket => socket.data.userId).filter(Boolean))];
+  const { rows } = await query(
+    `SELECT viewer_id FROM unnest($2::uuid[]) AS viewer_id WHERE hive_room_can_access($1, viewer_id)`,
+    [channelId, candidates],
+  );
+  const allowed = new Set(rows.map(row => row.viewer_id));
+  for (const socket of sockets) {
+    if (socket.data.userId !== excludedUserId && allowed.has(socket.data.userId)) socket.emit(event, payload);
   }
 }
 

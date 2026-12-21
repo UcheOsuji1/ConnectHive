@@ -57,8 +57,18 @@
 }
 .hc-room-item:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: -2px; }
 .hc-room-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Update 4A.2 — numeric unread badge, replacing the old presence-only dot.
+   Small and tonal rather than a loud alert color, per spec §3 ("distinguish
+   unread rooms visually without excessive color"). */
 .hc-room-unread {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--th-gold-fill); flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 5px; border-radius: 100px;
+  background: var(--th-gold-fill); color: var(--th-on-gold-fill);
+  font-family: 'DM Sans', system-ui, sans-serif; font-size: .68rem; font-weight: 700;
+  line-height: 1; flex-shrink: 0;
+}
+.hc-room-draft {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--th-muted); opacity: .6; flex-shrink: 0;
 }
 
 /* ── Chats section — private pair chats (Prompt 64 Part 1) ─────────────────── */
@@ -383,6 +393,16 @@
 .hc-pin-row:last-child { border-bottom: none; }
 .hc-pin-row-body { min-width: 0; flex: 1; }
 .hc-pin-row-top { display: flex; align-items: baseline; gap: 8px; }
+
+.hc-ctx-pinned--clickable, .hc-pin-row--clickable {
+  cursor: pointer; border-radius: 10px; transition: background-color .12s ease;
+}
+.hc-ctx-pinned--clickable:hover, .hc-pin-row--clickable:hover {
+  background: color-mix(in srgb, var(--th-text) 6%, transparent);
+}
+.hc-ctx-pinned--clickable:focus-visible, .hc-pin-row--clickable:focus-visible {
+  outline: 2px solid var(--th-gold-fill); outline-offset: 1px;
+}
 
 /* ── Composer + menu ─────────────────────────────────────────────────────── */
 .hc-plus-wrap { position: relative; flex-shrink: 0; }
@@ -1010,6 +1030,10 @@
   background: transparent; color: var(--th-muted); font: inherit; cursor: pointer;
 }
 .hc-format-shortcut:hover { color: var(--th-text); text-decoration: underline; }
+.hc-discard-draft {
+  padding: 2px 6px; border: 0; background: transparent; color: var(--th-muted); font: inherit; cursor: pointer;
+}
+.hc-discard-draft:hover { color: var(--th-text); text-decoration: underline; }
 .hc-root .ep-manage { color: var(--th-gold); font-size: .78rem; }
 .hc-modal-hint { font-size: .8rem; color: var(--th-muted); }
 .hc-resource-actions progress { accent-color: var(--hc-accent,var(--th-gold)); width: min(16rem,100%); }
@@ -1037,3 +1061,17 @@
 :is(.hc-bubble,.dm-bubble) .hc-link-preview [role='status'] { color: var(--th-muted); }
 .hc-overflow-options { max-height: var(--hc-menu-height,18rem); overflow-y: auto; }
 .hc-action-overflow[data-direction='down'] .hc-overflow-options { inset: 100% auto auto 0; }
+
+/* Update 4A.2 — the room-actions kebab lives in the header, near the top of
+   the page, so (unlike the per-message menu) it always opens downward and
+   right-aligns under its own trigger instead of the message menu's
+   left-aligned default. */
+.hc-room-actions-overflow { position: relative; }
+.hc-room-actions-overflow .hc-overflow-options { inset: 100% 0 auto auto; min-width: 190px; }
+.hc-room-actions-overflow > summary {
+  display: inline-grid; place-items: center;
+  flex-shrink: 0; min-height: 38px; min-width: 38px; padding: 0 9px;
+  border: none; background: none; border-radius: 8px;
+  color: var(--th-muted); cursor: pointer; align-self: center; font-size: 18px;
+}
+.hc-room-actions-overflow > summary:hover { background: color-mix(in srgb, var(--th-text) 6%, transparent); color: var(--th-text); }

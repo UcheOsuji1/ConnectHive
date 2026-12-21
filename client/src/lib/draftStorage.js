@@ -1,0 +1,85 @@
+// Local storage for Hive Chat drafts. Every key is namespaced by the authenticated user's id so
+// one account never sees another's unsent text on a shared browser, and
+// clearDraftsForUser lets logout sweep exactly (and only) the departing
+// account's drafts.
+//
+// Every call is wrapped so a disabled, full, or otherwise unavailable
+// localStorage degrades to "no persistence" rather than throwing — the
+// in-memory draft state the caller already holds keeps working either way.
+
+const HIVE_PREFIX = 'truehive-chat-draft:v1:';
+const MAX_AGE_MS  = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+export function hiveDraftKey(userId, hiveId, channelId) {
+  return `${HIVE_PREFIX}${userId ?? ''}:${hiveId ?? ''}:${channelId ?? ''}`;
+}
+
+export function loadDraft(key) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.text === 'string' ? parsed.text : '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveDraft(key, text) {
+  try {
+    if (!text) { window.localStorage.removeItem(key); return; }
+    window.localStorage.setItem(key, JSON.stringify({ text, savedAt: Date.now() }));
+  } catch { /* storage unavailable/full — in-memory state still works */ }
+}
+
+export function clearDraft(key) {
+  try { window.localStorage.removeItem(key); } catch { /* ignore */ }
+}
+
+// Bulk-hydrate every room draft for one Hive in a single pass, so the rail's
+// draft indicator (and the composer itself) are correct before the member
+// has switched to every room this session — returns { [channelId]: text }.
+export function scanHiveDrafts(userId, hiveId) {
+  const found = {};
+  try {
+    const needle = `${HIVE_PREFIX}${userId ?? ''}:${hiveId ?? ''}:`;
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith(needle)) continue;
+      const text = loadDraft(key);
+      if (text) found[key.slice(needle.length)] = text;
+    }
+  } catch { /* storage unavailable — nothing to hydrate */ }
+  return found;
+}
+
+// Clear the departing account's Hive drafts on logout.
+export function clearDraftsForUser(userId) {
+  if (!userId) return;
+  try {
+    const toRemove = [];
+    const needle = `${HIVE_PREFIX}${userId}:`;
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(needle)) toRemove.push(key);
+    }
+    toRemove.forEach(key => window.localStorage.removeItem(key));
+  } catch { /* ignore */ }
+}
+
+// Drops drafts older than the retention window, regardless of owner — run
+// once per mount so abandoned drafts don't accumulate forever.
+export function sweepExpiredDrafts() {
+  try {
+    const stale = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key?.startsWith(HIVE_PREFIX)) continue;
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(key));
+        if (!parsed?.savedAt || Date.now() - parsed.savedAt > MAX_AGE_MS) stale.push(key);
+      } catch { stale.push(key); }
+    }
+    stale.forEach(key => window.localStorage.removeItem(key));
+  } catch { /* ignore */ }
+}

@@ -2726,3 +2726,74 @@ CREATE TABLE IF NOT EXISTS dm_message_reactions (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_dm_message_recording ON dm_messages(recording_id) WHERE recording_id IS NOT NULL;
 
 ALTER TABLE hive_goal_participants ADD COLUMN IF NOT EXISTS personal_progress INT NOT NULL DEFAULT 0 CHECK (personal_progress >= 0);
+
+-- Update 4A.2 — persistent per-user, per-room read state.
+--
+-- message_id is a random UUID (gen_random_uuid()), not time-ordered, so a
+-- single column can't serve as a deterministic recency boundary on its own —
+-- pagination elsewhere in this file already breaks ties with
+-- ORDER BY sent_at DESC, message_id DESC; this table stores both halves of
+-- that same tuple so unread comparisons use the identical deterministic order.
+--
+-- unread_anchor_* is a second, independent boundary: the point an explicit
+-- "mark as unread" / "mark unread from here" action set, which the
+-- auto-advancing last_read_* boundary must not silently run past (see
+-- hiveRoomReads.js for the guard). Kept separate from last_read_* rather than
+-- overloading one column, so a manual unread mark and a genuine later read
+-- can both be reasoned about without one clobbering the other's history.
+CREATE TABLE IF NOT EXISTS hive_room_reads (
+  user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  channel_id UUID NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  last_read_sent_at TIMESTAMPTZ,
+  last_read_message_id UUID,
+  unread_anchor_sent_at TIMESTAMPTZ,
+  unread_anchor_message_id UUID,
+  manually_marked_unread BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, channel_id)
+);
+CREATE INDEX IF NOT EXISTS idx_hive_room_reads_channel ON hive_room_reads(channel_id);
+
+-- The effective read boundary for a (channel, user) pair that has never
+-- written an explicit hive_room_reads row — e.g. a brand-new room channel,
+-- or a membership granted after the Update 4A.2 backfill ran. Falls back to
+-- "when access began", not "the dawn of the room": for a room-kind channel
+-- that's GREATEST(channel creation, the member's own hive_members.joined_at)
+-- — joining an old restricted room later must not retroactively unread its
+-- entire history. A pair channel has no per-member join timestamp at all
+-- (hive_channel_members is a bare junction table), so its own creation time
+-- is the only signal available, which is also always correct there since a
+-- pair channel is created for its exact members from the start.
+CREATE OR REPLACE FUNCTION hive_room_read_boundary(p_channel_id UUID, p_user_id UUID,
+  OUT sent_at TIMESTAMPTZ, OUT message_id UUID) AS $$
+DECLARE
+  v_kind TEXT;
+  v_channel_created TIMESTAMPTZ;
+  v_hive_id UUID;
+  v_joined_at TIMESTAMPTZ;
+BEGIN
+  SELECT r.last_read_sent_at, r.last_read_message_id INTO sent_at, message_id
+    FROM hive_room_reads r WHERE r.channel_id = p_channel_id AND r.user_id = p_user_id;
+  IF FOUND THEN
+    RETURN;
+  END IF;
+
+  SELECT c.kind, c.created_at, c.hive_id INTO v_kind, v_channel_created, v_hive_id
+    FROM hive_channels c WHERE c.channel_id = p_channel_id;
+
+  IF v_kind = 'room' THEN
+    SELECT m.joined_at INTO v_joined_at FROM hive_members m
+      WHERE m.hive_id = v_hive_id AND m.user_id = p_user_id;
+    sent_at := GREATEST(v_channel_created, COALESCE(v_joined_at, v_channel_created));
+  ELSE
+    sent_at := v_channel_created;
+  END IF;
+  message_id := '00000000-0000-0000-0000-000000000000'::uuid;
+END;
+$$ LANGUAGE plpgsql STABLE;
+
+-- messages had no composite index covering the (channel, time) scan that
+-- per-room unread counts and first-unread lookups both need — only the
+-- Hive-wide idx_messages_hive_sent and the bare idx_messages_channel existed.
+CREATE INDEX IF NOT EXISTS idx_messages_channel_sent ON messages(channel_id, sent_at, message_id)
+  WHERE channel_id IS NOT NULL;

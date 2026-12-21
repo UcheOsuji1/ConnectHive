@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import * as Sentry from '@sentry/react';
 import { api } from '../lib/api';
 import posthog, { isPostHogEnabled } from '../lib/posthog';
+import { clearDraftsForUser } from '../lib/draftStorage.js';
 
 const AuthContext = createContext(null);
 
@@ -39,10 +40,12 @@ export function AuthProvider({ children }) {
   const [config,  setConfig]    = useState(null);
   const [siteStatus, setSiteStatus] = useState(null);
   const [loading, setLoading]   = useState(true);
+  const userRef = useRef(null);
 
   // Every state update also syncs error reporting and product analytics to
   // the authenticated user's stable server-issued id.
   const setUser = useCallback((u) => {
+    userRef.current = u;
     setUserState(u);
     syncSentryUser(u);
     syncPostHogUser(u);
@@ -84,9 +87,11 @@ export function AuthProvider({ children }) {
 
   // ── logout ────────────────────────────────────────────────────────────────────
   const logout = useCallback(async () => {
+    const departingUserId = userRef.current?.userId;
     try { await api.post('/api/auth/logout'); } catch { /* ignore */ }
     if (isPostHogEnabled) posthog.reset();
     setUser(null);
+    if (departingUserId) clearDraftsForUser(departingUserId);
   }, [setUser]);
 
   // ── refreshUser ───────────────────────────────────────────────────────────────

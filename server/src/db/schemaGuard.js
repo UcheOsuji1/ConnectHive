@@ -127,6 +127,8 @@ const REQUIRED = {
   sign_in_events: [],
   user_active_days: [],
   user_checkins: [],
+  // Update 4A.2 — persistent per-room unread/read-state.
+  hive_room_reads: [],
 };
 
 // What breaks for a user when a given column is absent. Generic guidance is
@@ -253,6 +255,7 @@ const IMPACT = {
   'user_checkins (table absent)':        'the 7-day check-in — showing, answering and dismissing the card all fail, and the Found their people measure fails',
   'users.plus_trial_used_at':            'the Plus free trial — eligibility cannot be determined, so Checkout cannot decide whether to offer a trial',
   'billing_subscriptions.trial_reminder_sent_at': 'the Plus trial day-5 reminder — the worker cannot claim rows, so reminders are never sent (or could be sent twice)',
+  'hive_room_reads (table absent)': 'per-room unread counts and read-state — the Rooms sidebar badges, first-unread navigation, and mark read/unread actions all fail',
 };
 
 let state = { checked: false, ok: true, missing: [] };

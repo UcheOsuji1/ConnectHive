@@ -393,6 +393,45 @@
   white-space: nowrap;
 }
 
+/* Update 4A.2 — "NEW MESSAGES" unread boundary separator. Same line+pill
+   shape as the day divider, tinted with the gold accent instead of a neutral
+   chip so it reads as a boundary to act on, not just a date label. */
+.hc-unread-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  flex-shrink: 0;
+}
+.hc-unread-divider::before {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--th-gold-fill) 45%, transparent);
+}
+.hc-unread-divider-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--th-gold-fill);
+  white-space: nowrap;
+}
+.hc-unread-divider-jump {
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--th-gold-fill) 45%, transparent);
+  color: var(--th-gold-fill);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border-radius: 99px;
+  padding: 3px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.hc-unread-divider-jump:hover { background: color-mix(in srgb, var(--th-gold-fill) 14%, transparent); }
+
 /* ── Message rows ─────────────────────────────────────────────────────────── */
 .hc-msg-row {
   position: relative;
