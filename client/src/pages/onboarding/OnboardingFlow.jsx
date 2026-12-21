@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -6,7 +6,7 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import { trackOnboarding } from '../../lib/onboardingEvents.js';
 import { PURPOSES, LIFE_CHAPTER_OPTIONS } from './onboardingData.js';
 import { buildRoute } from './route.js';
-import { selectStory } from './stories.js';
+import { selectStory, storyById } from './stories.js';
 import Universe from '../../components/onboarding/Universe.jsx';
 import { useScreenReady, ScreenReadyContext } from './screenReady.js';
 import TrueHiveMark from '../../components/TrueHiveMark.jsx';
@@ -22,6 +22,9 @@ import MembershipScreen from './screens/MembershipScreen.jsx';
 import ShareScreen from './screens/ShareScreen.jsx';
 import FinalWelcomeScreen from './screens/FinalWelcomeScreen.jsx';
 import '../../styles/app-onboarding.css';
+
+// Prompt 116: how long a freshly entered screen ignores its primary/Skip buttons.
+const CLICK_THROUGH_GUARD_MS = 400;
 
 // Fixed prefix every route starts with: welcome(0), purpose(1), life_chapter(2).
 // Everything from index 3 on is adaptive (buildRoute's "middle"), so the
@@ -86,6 +89,9 @@ export default function OnboardingFlow() {
   const [isPreview, setIsPreview] = useState(false);
   const [responses, setResponses] = useState({});
   const [storiesShown, setStoriesShown] = useState([]);
+  // Prompt 116: { [stepIndex]: storyId }, chosen once when a story step is
+  // first reached and then shown on every visit to that step.
+  const [storyByStep, setStoryByStep] = useState({});
   const [resumed, setResumed] = useState(false);
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const [youreInView, setYoureInView] = useState(null);
@@ -126,6 +132,7 @@ export default function OnboardingFlow() {
       setIsPreview(Boolean(data.isPreview));
       setResponses(data.responses ?? {});
       setStoriesShown(Array.isArray(data.storiesShown) ? data.storiesShown : []);
+      setStoryByStep(data.storyByStep && typeof data.storyByStep === 'object' ? data.storyByStep : {});
       setResumed(data.resumed);
       screenRenderedAt.current = Date.now();
       const base = { screen_id: data.currentScreen, elapsed_ms: 0, step_index: data.stepIndex ?? 0, ...(data.isPreview ? { is_preview: true } : {}) };
@@ -203,7 +210,22 @@ export default function OnboardingFlow() {
     setScreen(result.currentScreen ?? nextStep.screen);
   }, [route, persistState, primaryPurpose]);
 
-  const advance = useCallback(() => goToStep(stepIndex + 1), [goToStep, stepIndex]);
+  // Prompt 116: one advance per step. A double click, a click plus Enter, or
+  // Continue racing Skip all land here; only the first moves on. Cleared
+  // when the step changes (so Back then Continue still works) and when the
+  // save fails (so the member can try again).
+  const advancedFromRef = useRef(null);
+  useEffect(() => { advancedFromRef.current = null; }, [stepIndex, screen]);
+  const advance = useCallback(async () => {
+    if (advancedFromRef.current === stepIndex) return undefined;
+    advancedFromRef.current = stepIndex;
+    try {
+      return await goToStep(stepIndex + 1);
+    } catch (err) {
+      advancedFromRef.current = null;
+      throw err;
+    }
+  }, [goToStep, stepIndex]);
   const goBack = useCallback(() => goToStep(Math.max(stepIndex - 1, FIXED_PREFIX_LEN)), [goToStep, stepIndex]);
 
   const indexOfScreen = useCallback(id => route.findIndex(s => s.screen === id), [route]);
@@ -230,11 +252,10 @@ export default function OnboardingFlow() {
     return toFinal ? goToScreen('welcome_final') : advance();
   }, [shareReturnIdx, goToStep, goToScreen, advance]);
 
-  // Marks a story shown so a different slot in the same journey (primary vs.
-  // insight) never repeats it — see stories.js's selectStory. Left un-marked
-  // while the screen is still showing (computed fresh each render below) so
-  // a refresh mid-screen recomputes the exact same story, not a different
-  // one that treats "currently showing" as already "shown".
+  // Records that a story was seen (analytics and older journeys). It no
+  // longer feeds selection: which story a step shows comes from
+  // storyByStep (Prompt 116), so marking one shown can't swap the story
+  // that's still on screen.
   const markStoryShown = useCallback(async (storyId) => {
     if (storiesShown.includes(storyId)) return;
     const next = [...storiesShown, storyId];
@@ -242,15 +263,38 @@ export default function OnboardingFlow() {
     await persistState({ storiesShown: next });
   }, [storiesShown, persistState]);
 
+  // Prompt 116: forget the frozen story of every step this answer decides,
+  // so a changed answer re-picks. U2 can change the primary purpose (and
+  // with it the route), so it clears them all. Unchanged answers keep it.
+  const clearStoriesForAnswer = useCallback((questionId, nextResponse) => {
+    const prev = responses[questionId];
+    const same = prev && JSON.stringify({ a: prev.answer ?? null, s: Boolean(prev.skipped) }) ===
+      JSON.stringify({ a: nextResponse.answer ?? null, s: Boolean(nextResponse.skipped) });
+    if (same) return;
+    const drop = Object.keys(storyByStep).filter(k => {
+      if (questionId === 'U2') return true;
+      const before = route[Number(k) - 1];
+      const decidingQuestion = before?.questionId ?? (before?.screen === 'life_chapter' ? 'L1' : null);
+      return decidingQuestion === questionId;
+    });
+    if (!drop.length) return;
+    const next = { ...storyByStep };
+    drop.forEach(k => { delete next[k]; });
+    setStoryByStep(next);
+    persistState({ storyByStep: next }).catch(() => {});
+  }, [responses, storyByStep, route, persistState]);
+
   const saveAnswer = useCallback(async (questionId, answerOrSkip) => {
     if (answerOrSkip && answerOrSkip.skipped) {
       await api.put(`/api/app-onboarding/answers/${questionId}`, { skipped: true });
+      clearStoriesForAnswer(questionId, { answer: null, skipped: true });
       setResponses(r => ({ ...r, [questionId]: { answer: null, skipped: true } }));
     } else {
       await api.put(`/api/app-onboarding/answers/${questionId}`, { answer: answerOrSkip });
+      clearStoriesForAnswer(questionId, { answer: answerOrSkip, skipped: false });
       setResponses(r => ({ ...r, [questionId]: { answer: answerOrSkip, skipped: false } }));
     }
-  }, []);
+  }, [clearStoriesForAnswer]);
 
   async function goTo(nextScreen) {
     await persistState({ currentScreen: nextScreen });
@@ -280,6 +324,9 @@ export default function OnboardingFlow() {
     fire('purpose_selected', { purposes, count: purposes.length });
     if (changed) fire('purpose_changed', { purposes, count: purposes.length });
     fire('screen_completed');
+    // The server drops every frozen story when the purposes change (the
+    // route, and so every step index, is rebuilt); mirror that here.
+    if (changed) setStoryByStep({});
     const result = await persistState({ currentScreen: 'life_chapter', purposes, stepIndex: 2 });
     setRoute(result.route ?? buildRoute({ purposes }));
     setStepIndex(2);
@@ -345,19 +392,49 @@ export default function OnboardingFlow() {
 
   const currentStep = route[stepIndex] ?? { screen };
 
-  // Computed once per render from state the user hasn't acted on yet, so a
-  // mid-screen refresh deterministically re-picks the same story (it isn't
-  // in `storiesShown` until Continue/Skip actually leaves the screen). Must
-  // stay above the loading return: a hook after an early return changes the
-  // hook count between renders, which React rejects.
+  // Prompt 116: a story step shows the story frozen for it in storyByStep.
+  // Only the first visit picks one, and that pick excludes only the stories
+  // frozen for the journey's *other* story steps, never `storiesShown`, so
+  // marking a story shown (Continue/Skip) can't swap what's on screen and a
+  // second pass shows the same story the answer picked the first time.
+  // Must stay above the loading return: a hook after an early return
+  // changes the hook count between renders, which React rejects.
+  const frozenStoryId = currentStep.screen === 'story' ? storyByStep[stepIndex] ?? null : null;
   const currentStory = useMemo(() => {
     if (currentStep.screen !== 'story') return null;
+    const ctxForStory = { purposes, responses, lifeChapter: chapters };
+    const frozen = frozenStoryId ? storyById(frozenStoryId, ctxForStory) : null;
+    if (frozen) return frozen;
+    const otherSteps = Object.entries(storyByStep).filter(([k]) => Number(k) !== stepIndex).map(([, id]) => id);
     return selectStory({
       slot: currentStep.slot, purposes, primaryPurpose, responses,
-      lifeChapter: chapters, shown: storiesShown, preview: isPreview,
+      lifeChapter: chapters, shown: otherSteps, preview: isPreview,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentStep.screen, currentStep.slot, purposes, primaryPurpose, responses, chapters, storiesShown, isPreview]);
+  }, [currentStep.screen, currentStep.slot, stepIndex, frozenStoryId, purposes, primaryPurpose, responses, chapters, isPreview]);
+
+  // Freeze the pick the first time the step is reached.
+  useEffect(() => {
+    if (loading || !currentStory || frozenStoryId) return;
+    const next = { ...storyByStep, [stepIndex]: currentStory.id };
+    setStoryByStep(next);
+    persistState({ storyByStep: next }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, currentStory?.id, frozenStoryId, stepIndex]);
+
+  // Prompt 116: click-through guard. For 400ms after a screen enters, a
+  // click (including the one Enter/Space dispatches) on its primary or Skip
+  // button is swallowed, so a double click or a held key on the previous
+  // screen can't land on this one's button. Nothing visual or announced
+  // changes: the buttons aren't disabled, and screen readers aren't told.
+  const screenEnteredAtRef = useRef(0);
+  useLayoutEffect(() => { screenEnteredAtRef.current = performance.now(); }, [screen, stepIndex, loading]);
+  const guardClickThrough = useCallback((e) => {
+    if (performance.now() - screenEnteredAtRef.current >= CLICK_THROUGH_GUARD_MS) return;
+    if (!e.target.closest?.('.onb-primary-btn, .onb-skip-link')) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
 
   // Prompt 114: animations start 0.3s after the screen has finished entering.
   const screenReady = useScreenReady(`${screen}:${stepIndex}`, loading);
@@ -392,7 +469,8 @@ export default function OnboardingFlow() {
 
   return (
     <ScreenReadyContext.Provider value={screenReady}>
-    <div className={`onb-shell onb-shell-${screen}${screenReady ? ' onb-ready' : ''}`}>
+    <div className={`onb-shell onb-shell-${screen}${screenReady ? ' onb-ready' : ''}`}
+      onClickCapture={guardClickThrough} onKeyDownCapture={e => { if (e.key === 'Enter' || e.key === ' ') guardClickThrough(e); }}>
       {isPreview && (
         <div className="onb-preview-banner" role="status">
           Preview mode · nothing on your profile changes

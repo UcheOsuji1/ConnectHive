@@ -235,12 +235,23 @@ function insightStory(purposes) {
   };
 }
 
+// storyById(id, { purposes, responses, lifeChapter }) — rebuilds a story the
+// journey already chose for a step (Prompt 116's story_by_step), so Back,
+// resume and a second pass show the same one. null for an unknown id.
+export function storyById(id, { purposes = [], responses = {}, lifeChapter = [] } = {}) {
+  if (id === 'insight.circles') return insightStory(purposes);
+  return STORIES[id] ? finalize(id, { responses, lifeChapter }) : null;
+}
+
 // selectStory({ slot, purposes, primaryPurpose, responses, lifeChapter, shown, preview })
-// Never returns a story already in `shown`. Never returns a verified:false
+// Never returns a story already in `shown` (the stories chosen for the
+// journey's *other* story steps, Prompt 116). Never returns a verified:false
 // statistic outside preview. Never returns two statistics in one journey.
-// In preview, the category's statistic is offered first (so it can actually
-// be reviewed/screenshotted) — outside preview, an unverified stat never
-// reaches a real user, exactly as decision 9 requires; see PROGRESS.md.
+// In preview the category's statistic comes right after the story the
+// answer picks (Prompt 116: it used to come first, which showed the stat
+// instead of the answer's story), so it's reviewable whenever nothing
+// matched. Outside preview an unverified stat never reaches a real user,
+// exactly as decision 9 requires; see PROGRESS.md.
 export function selectStory({ slot, purposes = [], primaryPurpose = null, responses = {}, lifeChapter = [], shown = [], preview = false }) {
   const shownSet = new Set(shown);
   const hasShownStat = shown.some(id => STORIES[id]?.format === 'statistic');
@@ -265,7 +276,7 @@ export function selectStory({ slot, purposes = [], primaryPurpose = null, respon
   });
   const matchId = triggerStory?.[0] ?? null;
 
-  const candidates = preview ? [statId, matchId, defaultId] : [matchId, defaultId];
+  const candidates = preview ? [matchId, statId, defaultId] : [matchId, defaultId];
   for (const id of candidates.filter(Boolean)) {
     if (shownSet.has(id)) continue;
     if (STORIES[id].format === 'statistic' && (!preview || hasShownStat)) continue;
