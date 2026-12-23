@@ -887,3 +887,20 @@ Source: `PROMPT_116.md`. Branch `prompt-116` from `origin/main` at `53279d4`.
 - Part 1: screen 05 keeps its story until Continue/Skip; story frozen per step in `story_by_step`; 400ms click-through guard; one advance per step.
 - Part 2: no em or spaced en dashes in onboarding copy (screens 01, 02, E3 option).
 - Verified on the final code: `npm run build` OK, `check:theme` passed (70 files), `prompt111-stories` 38, `prompt111-onboarding` 195, `prompt114-onboarding` 11, `prompt116-onboarding` 11, `check-story-stays` 14/14. Screenshots (1440×900, light): `docs/onboarding-v2/screenshots/p116-01-welcome-1440.png`, `p116-02-purpose-1440.png`, `p116-05-story-3s-1440.png` (screen 05 three seconds after arrival, showing `social.circles`).
+
+# Prompt 119: the TrueHive card
+Source: `PROMPT_119.md`. Branch `card-119` from `origin/main` at `0cbdd76`.
+## Decisions (Prompt 119)
+- **One server builder, three places.** `server/src/lib/identityCard.js` turns stored answers into the card (rows, paragraph, six sides, numeral, art path). `GET /api/app-onboarding/card` serves the signed-in person's own card only (never takes a user id), adds the invite link and its QR as a module grid (`qrcode`, already a server dependency), and answers `{ card: null }` with no revealed identity. It never creates a journey. No schema change.
+- **Privacy is enforced in the builder, not the UI.** Pain points are never read. L1 reaches the paragraph only with `?context=onboarding` (screen 08); the profile and share screen call without it. Area is a separate field so the shared image can leave it off.
+- **Routes ask few questions** (six purposes with career first ask only U2, N2, T1), so "Up for" falls back to the chosen purposes (Live events, New adventures, Shared passions, Side projects) when E2/T2 were never asked.
+- **Card component** (`client/src/components/identity-card/`): `IdentityCard.jsx` lays everything out on a 400 x 700 grid scaled by one `width` prop (`--u` in `identity-card.css`), so the same card serves screen 08 (400 desktop / 300 phone), screen 11 (280 / 240) and the profile (96 thumbnail, 360 in the sheet). `renderShareImage.js` draws the same front over its art on a canvas (1080x1920 story, 1080x1350 feed).
+- **Share screen:** the old always-dark card and its canvas code are removed (`.onb-idcard*` CSS too). The toggle is now "Show my first name and area on the card", off by default. With it off the front leads with the type and the monogram shows the numeral.
+- **Profile:** `ProfileCardPanel.jsx` replaces `UniversePanel.jsx` (deleted): a thumbnail with "Open my card" and "Change"; the sheet holds the flip card, the paragraph, six sides and Share.
+- **Art:** `client/public/onboarding/cards/<identity id>.jpg`, 660x990 JPEG (~240 KB each), generated with Higgsfield in the approved style.
+- **Analytics:** one new event, `identity_card_flipped` (side only).
+
+## Done (Prompt 119)
+- Screen 08 card with flip, paragraph and six sides; screen 11 uses the new card and share image; own profile shows the card.
+- Verified: `vite build` OK; `check:theme` passed (71 files, `identity-card.css` added to the list); `prompt119-card` 33/33 (new; the profile privacy check was shown to fail with L1 forced on); `prompt110` 26, `prompt111` 195, `prompt112` 28, `prompt114` 11, `prompt116` 11.
+- Screenshots (fonts are fallbacks in the screenshot sandbox): `docs/onboarding-v2/screenshots/p119-08-card-front-1440.png`, `p119-08-card-back-1440.png`, `p119-08-card-390.png`, `p119-11-share-390.png`, `p119-profile-card-1440.png`, `p119-share-image-story.png`. Element bounds checked on both faces: nothing outside the card. Deal-in motion checked on five frames.

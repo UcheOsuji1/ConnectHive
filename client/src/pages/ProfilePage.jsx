@@ -11,7 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { INTEREST_CATS } from '../data/interestTaxonomy.js';
 import HoneycombBg from '../components/HoneycombBg.jsx';
 import PersonalPosts from '../components/PersonalPosts.jsx';
-import UniversePanel from '../components/onboarding/UniversePanel.jsx';
+import ProfileCardPanel from '../components/identity-card/ProfileCardPanel.jsx';
 import { GENDER_OPTIONS, genderLabel, saveMyGender } from '../lib/genderPolicy.js';
 import { uploadProfileImage } from '../lib/uploadProfileImage.js';
 import '../styles/gender-policy.css';
@@ -982,7 +982,7 @@ export default function ProfilePage() {
                       </>
                     )}
 
-                    {!editing && <UniversePanel />}
+                    {!editing && <ProfileCardPanel />}
                   </div>
 
                   {/* Pull-quote (right column) */}
