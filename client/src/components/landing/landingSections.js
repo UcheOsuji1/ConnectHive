@@ -47,13 +47,16 @@ export const landingSections = [
     label: 'Safety and Trust',
     background: '#f7f3eb',
   },
-  {
-    id: '09',
-    src: '/landing/sections/09-real-connections/index.html',
-    title: 'Real connections — illustrative stories',
-    label: 'Real people, real stories, real impact',
-    background: '#120b08',
-  },
+  // Section 09 (Real connections) is hidden for now (Dec 2026). Its files are
+  // still in public/landing/sections/09-real-connections/. Uncomment to restore,
+  // and change the "09 —" label in 10-final-experience/index.html back to "10 —".
+  // {
+  //   id: '09',
+  //   src: '/landing/sections/09-real-connections/index.html',
+  //   title: 'Real connections — illustrative stories',
+  //   label: 'Real people, real stories, real impact',
+  //   background: '#120b08',
+  // },
   {
     id: '10',
     src: '/landing/sections/10-final-experience/index.html',
