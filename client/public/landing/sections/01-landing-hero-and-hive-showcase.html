@@ -93,17 +93,14 @@ h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,6.9vw,114
 .hive-showcase .stage-inner{position:relative;display:grid;grid-template-columns:minmax(230px,.82fr) minmax(330px,1.18fr) minmax(230px,.82fr);align-items:center;gap:clamp(10px,2vw,30px);min-height:418px}
 .hive-showcase .card-shell{border:1px solid #e4d7c4;border-radius:22px;background:#fffdf9;box-shadow:0 24px 46px rgba(65,46,16,.12);min-width:0;transition:transform .55s ease,opacity .4s ease,box-shadow .4s ease}
 .hive-showcase .side-col{display:flex;flex-direction:column;gap:24px;align-items:stretch;z-index:2}
-.hive-showcase .left-col{transform:translateY(-16px)}.hive-showcase .right-col{transform:translateY(20px)}
-.hive-showcase .float-a{animation:hiveFloatA 5.8s ease-in-out infinite}.hive-showcase .float-b{animation:hiveFloatB 6.6s ease-in-out infinite}.hive-showcase .float-c{animation:hiveFloatC 7.2s ease-in-out infinite}
+.hive-showcase .right-col{transform:translateY(20px)}
+.hive-showcase .float-a{animation:hiveFloatA 5.8s ease-in-out infinite}.hive-showcase .float-c{animation:hiveFloatC 7.2s ease-in-out infinite}
 @keyframes hiveFloatA{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
-@keyframes hiveFloatB{0%,100%{transform:translateY(0)}50%{transform:translateY(13px)}}
 @keyframes hiveFloatC{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .hive-showcase .small-card{padding:18px 20px}.hive-showcase .small-eyebrow{font-size:10px;color:#a18b68;letter-spacing:.1em;font-weight:800;text-transform:uppercase}
 .hive-showcase .row-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .hive-showcase .small-card strong{font:600 22px/1.15 'Cormorant Garamond',Georgia,serif;display:block;margin:10px 0 8px;color:#252018}
 .hive-showcase .small-card p{color:#8c8377;font-size:12px;margin:0 0 12px;line-height:1.5}
-.hive-showcase .tiny-tags{display:flex;flex-wrap:wrap;gap:5px}.hive-showcase .tiny-tags span{font-size:10px;color:#9e7b3f;background:#f5eedf;padding:6px 9px;border-radius:30px}
-.hive-showcase .green-pill{font-size:11px;background:#e1f5e8;color:#16844d;border-radius:22px;padding:7px 9px;white-space:nowrap;font-weight:800}
 .hive-showcase .feature-card{position:relative;z-index:4;overflow:hidden;border-radius:23px;transform:translateY(0);max-width:485px;margin:0 auto;width:100%;box-shadow:0 38px 77px rgba(65,46,16,.2)}
 .hive-showcase .feature-photo{position:relative;height:150px;background:linear-gradient(112deg,#283a46,#6d8292 55%,#cba06c);overflow:hidden}
 .hive-showcase .feature-photo:before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 75% 20%,rgba(255,216,153,.65),transparent 32%),linear-gradient(0deg,rgba(23,22,20,.38),transparent 65%)}
@@ -127,13 +124,55 @@ h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,6.9vw,114
 .hive-showcase .card-bottom .people{display:flex;gap:9px;align-items:center;font-size:11px;color:#867868}
 .hive-showcase .join-preview{border:0;background:#cca34d;color:#1c1509;font-weight:800;font-size:12px;padding:12px 18px;border-radius:30px;cursor:pointer}
 .hive-showcase .join-preview:hover{background:#e3ba63}.hive-showcase .join-preview:focus-visible{outline:3px solid #c3963e;outline-offset:3px}
-.hive-showcase .activity{padding:17px 18px}.hive-showcase .activity-line{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#3c352c}.hive-showcase .activity-dot{width:8px;height:8px;background:#22bd71;border-radius:50%;box-shadow:0 0 0 4px #e0f8e9}.hive-showcase .activity p{font-size:11px;color:#81776b;margin:7px 0 0;line-height:1.5}
 .hive-showcase .message{padding:18px}.hive-showcase .message-head{display:flex;align-items:center;gap:10px;margin-bottom:13px}.hive-showcase .message-head .mini-portrait{width:34px;height:34px;background:#c1a27f;color:#fff;display:grid;place-items:center;border-radius:50%;font-weight:750;font-size:11px}.hive-showcase .message-head strong{font-size:12px}.hive-showcase .message-head small{display:block;color:#a69c90;font-size:10px;margin-top:2px}.hive-showcase .message blockquote{background:#f4eee4;color:#786951;border-radius:12px 12px 12px 3px;margin:0;padding:13px;font-size:12px;line-height:1.55}
 .hive-showcase .reveal{animation:showcaseRise .54s cubic-bezier(.2,.75,.2,1) both}
 @keyframes showcaseRise{from{opacity:.4;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:1050px){.hive-showcase .stage-inner{grid-template-columns:1fr 1.4fr}.hive-showcase .right-col{display:none}.hive-showcase .showcase-top{align-items:start}.hive-showcase .intro{max-width:270px}.hive-showcase .showcase-stage{padding:30px}}
-@media(max-width:660px){.hive-showcase{padding:65px 18px 70px}.hive-showcase .showcase-top{display:block}.hive-showcase .intro{margin-top:15px;max-width:480px}.hive-showcase .showcase-stage{padding:20px 15px;min-height:auto}.hive-showcase .stage-inner{grid-template-columns:1fr;min-height:auto}.hive-showcase .side-col{display:none}.hive-showcase .feature-photo{height:130px}.hive-showcase .feature-body{padding:21px 19px}}
-@media(prefers-reduced-motion:reduce){.hive-showcase .float-a,.hive-showcase .float-b,.hive-showcase .float-c,.hive-showcase .reveal{animation:none!important}}
+@media(max-width:660px){.hive-showcase{padding:65px 18px 70px}.hive-showcase .showcase-top{display:block}.hive-showcase .intro{margin-top:15px;max-width:480px}.hive-showcase .showcase-stage{padding:20px 15px;min-height:auto}.hive-showcase .stage-inner{grid-template-columns:1fr;min-height:auto}.hive-showcase .right-col{display:none}.hive-showcase .feature-photo{height:130px}.hive-showcase .feature-body{padding:21px 19px}}
+/* Prompt 117: floating phone (left column). Sized in px; narrow layouts shrink it with zoom. */
+.hive-showcase .phone-col{position:relative;justify-self:center;width:286px;height:596px;margin:-14px 0 -96px;z-index:5}
+.hive-showcase .phone-shade{position:absolute;left:10px;right:-34px;bottom:-34px;height:74px;border-radius:50%;background:radial-gradient(closest-side,rgba(65,42,10,.42),rgba(65,42,10,0));animation:phoneShade 7s ease-in-out infinite}
+.hive-showcase .phone-tilt{transform:perspective(1300px) rotateX(5deg) rotateY(17deg) rotateZ(-3deg)}
+.hive-showcase .phone-bob{animation:phoneBob 7s ease-in-out infinite}
+@keyframes phoneBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-16px) rotate(.7deg)}}
+@keyframes phoneShade{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.88);opacity:.68}}
+.hive-showcase .phone{position:relative;width:286px;height:596px;padding:10px;border-radius:52px;background:#15110d;border:2px solid #d9bf8c;box-shadow:inset 0 0 0 1px #4a3a22,-1px 0 0 #c4a469,-2px 1px 0 #b8965a,-3px 1px 0 #a9874c,-4px 2px 0 #967540,-5px 2px 0 #836434,34px 46px 70px rgba(65,42,10,.3),10px 16px 26px rgba(65,42,10,.18)}
+.hive-showcase .phone-key{position:absolute;left:-7px;width:4px;height:48px;border-radius:3px;background:#927039}
+.hive-showcase .phone-screen{position:relative;height:100%;overflow:hidden;border-radius:40px;background:#faf6ee;display:flex;flex-direction:column}
+.hive-showcase .phone-screen:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 24%,transparent 36%)}
+.hive-showcase .phone-status{display:flex;justify-content:space-between;align-items:center;height:34px;padding:14px 24px 0;font-size:12px;font-weight:700;color:#211c17}
+.hive-showcase .phone-island{position:absolute;left:50%;top:11px;width:78px;height:23px;margin-left:-39px;border-radius:20px;background:#0d0a08}
+.hive-showcase .phone-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px}
+.hive-showcase .phone-brand{display:flex;align-items:center;gap:6px;font:700 21px/1.1 'Cormorant Garamond',Georgia,serif}
+.hive-showcase .phone-brand span{color:#8a6428;background:linear-gradient(172deg,#be9a5c 0%,#a47e40 30%,#8a6428 55%,#a9844a 78%,#74531f 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hive-showcase .phone-feed{display:flex;flex-direction:column;gap:8px;padding:4px 14px 0}
+.hive-showcase .phone-eyebrow{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#80642f;padding:0 2px}
+.hive-showcase .phone-card{border:1px solid #e4d7c4;border-radius:16px;background:#fffdf9;overflow:hidden}
+.hive-showcase .phone-match{border-radius:18px;box-shadow:0 10px 22px rgba(65,46,16,.1)}
+.hive-showcase .phone-cover{position:relative;height:80px}
+.hive-showcase .phone-cover:before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 78% 18%,rgba(255,216,153,.6),transparent 36%),linear-gradient(0deg,rgba(23,22,20,.3),transparent 65%)}
+.hive-showcase .phone-score{position:absolute;right:10px;top:10px;font-size:11px;font-weight:800;background:#e1f5e8;color:#0f6b3c;border-radius:22px;padding:5px 9px}
+.hive-showcase .phone-match-body{padding:12px 13px 13px}
+.hive-showcase .phone-name{display:block;font:600 18.5px/1.1 'Cormorant Garamond',Georgia,serif;letter-spacing:-.01em;color:#252018;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hive-showcase .phone-match p,.hive-showcase .phone-activity p{font-size:11.5px;line-height:1.45;color:#6f665a;margin:5px 0 9px}
+.hive-showcase .phone-tags{display:flex;gap:5px;margin-bottom:12px}
+.hive-showcase .phone-tags span{font-size:10.5px;font-weight:600;color:#7a5b22;background:#f5eedf;padding:5px 9px;border-radius:30px}
+.hive-showcase .phone-cta{display:block;text-align:center;background:#cca34d;color:#1c1509;font-size:12px;font-weight:800;border-radius:30px;padding:10px 0}
+.hive-showcase .phone-activity{padding:12px 13px}
+.hive-showcase .phone-activity p{margin:7px 0 0}
+.hive-showcase .phone-activity-line{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:800;color:#3c352c}
+.hive-showcase .phone-activity-line i{width:8px;height:8px;border-radius:50%;background:#22bd71;box-shadow:0 0 0 4px #e0f8e9}
+.hive-showcase .phone-next{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.hive-showcase .phone-next i{flex:none;width:34px;height:34px;border-radius:11px}
+.hive-showcase .phone-next .phone-name{flex:1;min-width:0;font-size:16px;line-height:1.06;white-space:normal}
+.hive-showcase .phone-next b{font-size:11px;font-weight:800;color:#0f6b3c}
+.hive-showcase .phone-tabs{position:absolute;left:0;right:0;bottom:0;height:66px;padding:9px 12px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fffdf9;border-top:1px solid #ebe1d1;font-size:10px;font-weight:600;color:#6f665a;text-align:center}
+.hive-showcase .phone-tabs svg{display:block;width:19px;height:19px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hive-showcase .phone-tabs .on{color:#80601f;font-weight:800}
+.hive-showcase .phone-tabs:after{content:'';position:absolute;left:50%;bottom:6px;width:92px;height:4px;margin-left:-46px;border-radius:4px;background:#211c17}
+@media(min-width:1051px) and (max-width:1240px),(min-width:661px) and (max-width:860px){.hive-showcase .phone-col{zoom:.8}}
+@media(max-width:660px){.hive-showcase .stage-inner{gap:44px}.hive-showcase .showcase-stage{padding-bottom:48px}.hive-showcase .phone-col{order:2;margin:0}.hive-showcase .phone-tilt{transform:perspective(1300px) rotateX(3deg) rotateY(9deg) rotateZ(-2deg)}}
+@media(prefers-reduced-motion:reduce){.hive-showcase .float-a,.hive-showcase .float-c,.hive-showcase .reveal,.hive-showcase .phone-bob,.hive-showcase .phone-shade{animation:none!important}}
 </style>
 
 
@@ -147,16 +186,25 @@ h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(46px,6.9vw,114
  <div class="showcase-stage">
   <div class="hive-orbit one" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,2 93,25 93,75 50,98 7,75 7,25"></polygon></svg></div><div class="hive-orbit two" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,2 93,25 93,75 50,98 7,75 7,25"></polygon></svg></div><div class="hive-orbit three" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,2 93,25 93,75 50,98 7,75 7,25"></polygon></svg></div>
   <div class="stage-inner">
-   <div class="side-col left-col">
-    <div class="card-shell small-card float-a" id="preview-secondary">
-     <div class="row-line"><span class="small-eyebrow">Recommended for you</span><span class="green-pill" id="secondary-score">91% Match</span></div>
-     <strong id="secondary-name">Weekend Explorers</strong><p id="secondary-caption">Travel Buddies · Los Angeles</p>
-     <div class="tiny-tags" id="secondary-tags"><span>Travel</span><span>Outdoors</span></div>
-    </div>
-    <div class="card-shell activity float-b">
-     <div class="activity-line"><span class="activity-dot"></span> New Hive activity</div>
-     <p id="activity-copy">A new weekend meetup is being planned.</p>
-    </div>
+   <div class="phone-col">
+    <div class="phone-shade" aria-hidden="true"></div>
+    <div class="phone-tilt"><div class="phone-bob"><div class="phone">
+     <span class="phone-key" style="top:118px;height:26px" aria-hidden="true"></span><span class="phone-key" style="top:164px" aria-hidden="true"></span><span class="phone-key" style="top:222px" aria-hidden="true"></span>
+     <div class="phone-screen">
+      <div class="phone-status" aria-hidden="true"><span>9:41</span><span class="phone-island"></span><svg width="22" height="11" viewBox="0 0 22 11"><rect x=".5" y=".5" width="18" height="10" rx="3" fill="none" stroke="#211c17" opacity=".5"/><rect x="2" y="2" width="15" height="7" rx="1.8" fill="#211c17"/><rect x="19.8" y="3.6" width="1.6" height="3.8" rx=".8" fill="#211c17" opacity=".5"/></svg></div>
+      <div class="phone-bar" aria-hidden="true"><div class="phone-brand"><img src="/brand/truehive-mark-64.png" srcset="/brand/truehive-mark-64.png 1x, /brand/truehive-mark-128.png 2x" alt="" width="26" height="26"><span>TrueHive</span></div><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#5f5445" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+      <div class="phone-feed">
+       <span class="phone-eyebrow">Recommended for you</span>
+       <div class="phone-card phone-match" id="phone-match">
+        <div class="phone-cover" id="secondary-cover"><span class="phone-score" id="secondary-score">91% Match</span></div>
+        <div class="phone-match-body"><strong class="phone-name" id="secondary-name">Weekend Explorers</strong><p id="secondary-caption">Travel Buddies · Los Angeles</p><div class="phone-tags" id="secondary-tags"><span>Travel</span><span>Outdoors</span></div><span class="phone-cta" aria-hidden="true">View Hive</span></div>
+       </div>
+       <div class="phone-card phone-activity"><div class="phone-activity-line"><i></i>New Hive activity</div><p id="activity-copy">A new weekend meetup is being planned.</p></div>
+       <div class="phone-card phone-next"><i id="next-cover"></i><strong class="phone-name" id="next-name">Young Professionals</strong><b id="next-score">89%</b></div>
+      </div>
+      <div class="phone-tabs" aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</span><span class="on"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Find</span><span><svg viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/></svg>My Hive</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</span></div>
+     </div>
+    </div></div></div>
    </div>
    <article class="card-shell feature-card" id="featured-hive" aria-label="Featured example Hive">
     <div class="feature-photo" id="feature-photo"><div class="photo-shapes"></div><span class="photo-label" id="photo-label">EXAMPLE · SOCIAL · LOS ANGELES</span></div>
@@ -361,6 +409,7 @@ resize();draw(0);cycle(0);startPatternCycle();if(typeof ResizeObserver!=='undefi
   {name:'The Founders Inner Circle',category:'PROFESSIONAL NETWORKING · MEMBERS ONLY',label:'EXCLUSIVE · PAID HIVE',score:95,paid:true,price:'$12/month',desc:'A paid community for founders and aspiring entrepreneurs, featuring strategy sessions, resources and member discussions.',members:'24 members',location:'Online + LA',colors:['#29231e','#9b762f','#e2c27d'],secondary:'Founders Inner Circle',secondaryScore:'95% Match',secondaryCaption:'Paid Hive · Membership',tags:['Founders','Strategy'],activity:'Members shared notes from the latest founder roundtable.',person:'Morgan',initial:'M',message:'Our private strategy session starts Thursday—bring one challenge you’re working on.',people:'Member discussions, workshops and shared resources.'}
  ];
  let current=0,timer=0;const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const cover=c=>'linear-gradient(150deg,'+c[1]+','+c[0]+' 55%,'+c[2]+')';
  function render(i){current=(i+data.length)%data.length;const d=data[current];
   $('feature-name').textContent=d.name;$('feature-category').textContent=d.category;$('photo-label').textContent='EXAMPLE · '+d.label;$('feature-match').textContent=d.score+'% Match';$('feature-description').textContent=d.desc;$('feature-members').textContent='◉ '+d.members;$('feature-location').textContent='⌖ '+d.location;
   $('feature-photo').style.background='linear-gradient(112deg,'+d.colors.join(',')+')';
@@ -371,8 +420,9 @@ resize();draw(0);cycle(0);startPatternCycle();if(typeof ResizeObserver!=='undefi
   $('join-example').textContent=d.paid?'Preview Membership ↗':'Preview Hive ↗';
   $('secondary-name').textContent=d.secondary;$('secondary-score').textContent=d.secondaryScore;$('secondary-caption').textContent=d.secondaryCaption;
   $('secondary-tags').replaceChildren(...d.tags.map(t=>{const el=document.createElement('span');el.textContent=t;return el}));
+  const next=data[(current+1)%data.length];$('secondary-cover').style.background=cover(d.colors);$('next-cover').style.background=cover(next.colors);$('next-name').textContent=next.secondary;$('next-score').textContent=next.secondaryScore.replace(' Match','');
   $('activity-copy').textContent=d.activity;$('message-name').textContent=d.person;$('message-avatar').textContent=d.initial;$('message-copy').textContent=d.message;$('connection-number').textContent=d.members;$('connection-copy').textContent=d.people;
-  const featured=$('featured-hive');featured.classList.remove('reveal');void featured.offsetWidth;if(!reduce)featured.classList.add('reveal');
+  for(const el of [$('featured-hive'),$('phone-match')]){el.classList.remove('reveal');void el.offsetWidth;if(!reduce)el.classList.add('reveal')}
  }
  function start(){clearInterval(timer);if(!reduce)timer=setInterval(()=>{if(!document.hidden)render(current+1)},6500)}
  render(0);start();
