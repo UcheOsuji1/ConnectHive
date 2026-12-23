@@ -22,7 +22,7 @@ export const ONBOARDING_EVENTS = Object.freeze([
   'personalized_insight_viewed',
   'product_demo_started', 'demo_interacted', 'product_demo_completed',
   'universe_viewed', 'universe_interacted', 'identity_revealed', 'identity_card_created',
-  'identity_card_shared', 'magic_moment_viewed',
+  'identity_card_shared', 'identity_card_flipped', 'magic_moment_viewed',
   'hive_recommendations_viewed', 'recommended_hive_clicked', 'recommended_hive_saved',
   'no_exact_match_found', 'hive_draft_generated', 'hive_draft_saved', 'community_alert_opted_in',
   'paywall_viewed', 'paywall_dismissed', 'billing_period_selected', 'free_plan_selected',

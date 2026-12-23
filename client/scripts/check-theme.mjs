@@ -89,6 +89,8 @@ const CONVERTED_FILES = [
   'client/src/styles/area-location-input.css',
   // Prompt 110 — app onboarding v2 (not hive_onboarding's own files above).
   'client/src/styles/app-onboarding.css',
+  // Prompt 119.
+  'client/src/styles/identity-card.css',
   'client/src/styles/category-deep-dive.css',
   'client/src/styles/hive-invite.css',
   'client/src/styles/hive-tools-hub.css',

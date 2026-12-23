@@ -4,7 +4,9 @@
 import { query } from '../db/index.js';
 import { PRO_INDUSTRIES, normalizeDeepDive } from '../lib/collabVocabulary.js';
 import { MIN_AGE, ageFromDob } from '../lib/policy.js';
-import { getOpenMetros } from '../lib/siteWaitlist.js';
+import { getOpenMetros, getOrCreateReferralCode } from '../lib/siteWaitlist.js';
+import QRCode from 'qrcode';
+import { buildCard } from '../lib/identityCard.js';
 import { resolveLocationMetro, resolveMetro, metroByKey } from '../lib/metros.js';
 import { PLAN_LIMITS } from '../lib/billingPolicy.js';
 import { genderVisibleClause } from '../lib/genderPolicy.js';
@@ -305,6 +307,66 @@ export async function putIdentity(req, res) {
   } catch (err) {
     console.error('[appOnboarding/putIdentity]', err);
     res.status(500).json({ error: 'Failed to save your identity.' });
+  }
+}
+
+// GET /api/app-onboarding/card[?context=onboarding] — Prompt 119. The
+// signed-in person's own TrueHive card: front lines, paragraph, six sides,
+// art and an invite QR. Read-only apart from lazily creating the person's
+// referral code (the invite page does the same). `context=onboarding` is
+// the only way the life-chapter answer reaches the paragraph: screen 03
+// promises it never shows on a profile. Never takes a user id.
+export async function getCard(req, res) {
+  try {
+    const userId = req.userId;
+    const journey = await loadJourneyRow(userId);
+    if (!journey?.identity_primary) return res.json({ card: null });
+    const [responses, { rows: [profile] }] = await Promise.all([
+      loadResponseMap(userId),
+      query('SELECT full_name, location, interests, social_preferences FROM profiles WHERE user_id = $1', [userId]),
+    ]);
+    const journeyInterests = Array.isArray(journey.essentials_interests) ? journey.essentials_interests : [];
+    const interests = (journeyInterests.length ? journeyInterests : chosenInterests(profile)).filter(i => typeof i === 'string');
+    const area = await loadUserArea(userId, profile ?? {});
+    const l1 = responses.L1;
+    const { scores } = computeIdentity({
+      purposes: journey.purposes ?? [],
+      responses,
+      interests: profile?.interests ?? [],
+      lifeChapter: l1 && !l1.skipped && Array.isArray(l1.answer) ? l1.answer : [],
+      hasDraft: journey.hive_draft != null,
+    });
+    const card = buildCard({
+      identity: { primary: journey.identity_primary, secondary: journey.identity_secondary ?? null },
+      purposes: journey.purposes ?? [],
+      primaryPurpose: journey.primary_purpose ?? null,
+      responses,
+      interests,
+      meetPref: profile?.social_preferences?.meetPref ?? null,
+      areaShort: area.onlineOnly ? null : area.short,
+      firstName: String(profile?.full_name ?? '').trim().split(/\s+/)[0] || '',
+      scores,
+      includeLifeChapter: req.query?.context === 'onboarding',
+    });
+    if (!card) return res.json({ card: null });
+
+    // The QR on the front points at the person's own invite link. A failure
+    // here only costs the QR, never the card.
+    try {
+      const code = await getOrCreateReferralCode(query, userId);
+      const link = `${(process.env.CLIENT_URL || '').replace(/\/$/, '')}/join/${code}`;
+      const qr = QRCode.create(link, { errorCorrectionLevel: 'M' });
+      card.inviteLink = link;
+      card.qr = { size: qr.modules.size, bits: Array.from(qr.modules.data, b => (b ? '1' : '0')).join('') };
+    } catch (err) {
+      console.error('[appOnboarding/getCard] invite QR unavailable', err?.message ?? err);
+      card.inviteLink = null;
+      card.qr = null;
+    }
+    res.json({ card });
+  } catch (err) {
+    console.error('[appOnboarding/getCard]', err);
+    res.status(500).json({ error: 'Failed to load your card.' });
   }
 }
 
