@@ -67,7 +67,7 @@ const ONBOARDING_MODES = [
 // 5 (suppressed server-side); it reads "fewer than 5". Bars are plain divs.
 const SCREEN_NAMES = {
   welcome: '01 Welcome', purpose: '02 Purpose', life_chapter: '03 Life chapter', question: '04 Questions',
-  story: '05 Story', demo: '06 Demo', essentials: '07 Essentials', universe: '08 Universe',
+  story: '05 Story', fix: '05b How we fix it', demo: '06 Demo', essentials: '07 Essentials', universe: '08 Universe',
   discover: '09 Hive picks', membership: '10 Membership', share: '11 Share', welcome_final: '12 Welcome',
 };
 const SMALL = 'fewer than 5';
@@ -143,6 +143,9 @@ function OnboardingStats({ stats }) {
         <BarList title="Where people stopped" rows={stats.dropOff.map(d => ({ key: d.screen, label: SCREEN_NAMES[d.screen] ?? d.screen, count: d.count }))} />
         <BarList title="Purposes chosen" rows={stats.purposes.map(p => ({ key: p.id, label: p.label, count: p.count, text: p.share == null ? SMALL : `${num(p.count)} · ${p.share}%` }))} />
         <BarList title="Life chapter" rows={stats.lifeChapter.map(l => ({ key: l.id, label: l.label, count: l.count }))} />
+        {Array.isArray(stats.blockers) && (
+          <BarList title="What gets in the way (private, counts only)" rows={stats.blockers.map(b => ({ key: b.id, label: b.label, count: b.count }))} />
+        )}
         <BarList title="Getting-started checklist (completed journeys)" rows={stats.checklist.map(c => ({ key: c.key, label: c.label, count: c.share, text: pct(c.share) }))} />
       </div>
       <div style={{ minWidth: 0 }}>

@@ -29,10 +29,11 @@ export const CANONICAL_PURPOSE_ORDER = ['friends', 'career', 'travel', 'projects
 // first-choice question, the one buildRoute() always asks first for that
 // category. `private` marks a pain-point answer: never shown on a profile,
 // only ever reported in aggregate (see appOnboardingController's analytics
-// surface and the admin dashboard, Phase 10). At launch the route only
-// drives S1, S3, N2, N3, T1, T2, P1, P2, E1, E2, X1, X2 and U2 — S2, N1, T3,
-// P3, E3 and X3 stay registered (so validateAnswer and the admin Question
-// Manager know them) but aren't in any buildRoute() path yet.
+// surface and the admin dashboard, Phase 10). Prompt 120: the route drives
+// B1 (everyone), S1, S2, N1, N2, T1, T2, P1, P2, E1, E2, X1, X2 and U2. S3,
+// N3, T3, P3, E3 and X3 stay registered (so validateAnswer, the admin
+// Question Manager and answers left from older routes keep working) but
+// aren't in any buildRoute() path: B1 replaced the per-purpose pain points.
 export const QUESTIONS = {
   U2: {
     category: null, multi: false, optional: true, dynamicOptions: 'purposes',
@@ -50,6 +51,26 @@ export const QUESTIONS = {
       { id: 'chapter',   label: 'Going through a new chapter in life' },
       { id: 'more',      label: 'Looking to experience more of life' },
       { id: 'else',      label: 'Something else' },
+    ],
+  },
+
+  // Prompt 120: the one pain-point question, asked in every route right
+  // after the first story. Up to two picks. `onlyWith` hides an option
+  // unless that purpose was picked (validateAnswer rejects it too). The
+  // answer drives screen 'fix', the onboarding paragraph, screen 09's
+  // ranking and reasons and the homepage tip. Never on a card or profile.
+  B1: {
+    category: null, multi: true, optional: true, private: true, maxSelections: 2,
+    prompt: 'What usually gets in the way?',
+    options: [
+      { id: 'like',     label: 'Finding people who get me' },
+      { id: 'starting', label: 'Starting the conversation' },
+      { id: 'time',     label: 'Finding time' },
+      { id: 'flake',    label: 'Plans fall through' },
+      { id: 'where',    label: 'Knowing where to go' },
+      { id: 'nearby',   label: 'No one nearby' },
+      { id: 'industry', label: 'Meeting people in my industry', onlyWith: 'career' },
+      { id: 'none',     label: 'Nothing really. I just want more.', exclusive: true },
     ],
   },
 
@@ -275,23 +296,26 @@ export const QUESTIONS = {
 };
 
 // Questions actually driven by buildRoute() today — see appOnboardingRoute.js.
-// S2, N1, T3, P3, E3, X3 stay in QUESTIONS (registered, validated, available
+// S3, N3, T3, P3, E3, X3 stay in QUESTIONS (registered, validated, available
 // to the admin Question Manager later) without being routed.
-export const ROUTED_QUESTION_IDS = new Set(['U2', 'S1', 'S3', 'N2', 'N3', 'T1', 'T2', 'P1', 'P2', 'E1', 'E2', 'X1', 'X2']);
+export const ROUTED_QUESTION_IDS = new Set(['U2', 'B1', 'S1', 'S2', 'N1', 'N2', 'T1', 'T2', 'P1', 'P2', 'E1', 'E2', 'X1', 'X2']);
 
 export const FIRST_CHOICE_BY_CATEGORY = Object.fromEntries(
   Object.entries(QUESTIONS).filter(([, q]) => q.firstChoice).map(([id, q]) => [q.category, id]),
 );
+// Prompt 120: friends and career asked their pain point here (S3, N3). B1
+// now asks everyone, so their second question is S2 and N1 instead.
 export const SECOND_QUESTION_BY_CATEGORY = {
-  friends: 'S3', career: 'N3', travel: 'T2', projects: 'P2', events: 'E2', passions: 'X2',
+  friends: 'S2', career: 'N1', travel: 'T2', projects: 'P2', events: 'E2', passions: 'X2',
 };
 
 // The full v1 screen set (Prompt 111 §0.3). 'handoff' (110's hand-off into
 // /profile-setup) is gone now that v2 users never leave the journey after
 // life_chapter — ProfileSetupPage's own ?from=onboarding prefill still works
 // for anyone who opens it from the homepage instead.
+// 'fix' (Prompt 120) answers B1 with how TrueHive handles that problem.
 export const SCREENS = [
-  'welcome', 'purpose', 'life_chapter', 'question', 'story', 'demo',
+  'welcome', 'purpose', 'life_chapter', 'question', 'story', 'fix', 'demo',
   'essentials', 'universe', 'discover', 'membership', 'share', 'welcome_final',
 ];
 const SCREEN_IDS = new Set(SCREENS);
@@ -330,6 +354,13 @@ export function validateAnswer(questionId, answer, context = {}) {
     if (!Array.isArray(answer)) return `${questionId}: answer must be an array`;
     const ids = new Set(q.options.map(o => o.id));
     for (const a of answer) if (!ids.has(a)) return `${questionId}: unknown option "${a}"`;
+    if (new Set(answer).size !== answer.length) return `${questionId}: an option can only be picked once`;
+    if (q.maxSelections && answer.length > q.maxSelections) return `${questionId}: pick at most ${q.maxSelections}`;
+    for (const o of q.options) {
+      if (o.onlyWith && answer.includes(o.id) && !(context.purposes ?? []).includes(o.onlyWith)) {
+        return `${questionId}: "${o.id}" is only offered with the ${o.onlyWith} purpose`;
+      }
+    }
     const exclusiveIds = new Set(q.options.filter(o => o.exclusive).map(o => o.id));
     if (exclusiveIds.size && answer.length > 1 && answer.some(a => exclusiveIds.has(a))) {
       return `${questionId}: an exclusive option cannot be combined with others`;

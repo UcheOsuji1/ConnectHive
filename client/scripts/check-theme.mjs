@@ -70,6 +70,8 @@ const CONVERTED_FILES = [
   'client/src/styles/find-your-hive.css',
   'client/src/styles/network.css',
   'client/src/styles/onboarding-sequence.css',
+  // Prompt 120.
+  'client/src/styles/onboarding-fix.css',
   'client/src/styles/onboarding-progress.css',
   'client/src/styles/welcome.css',
   'client/src/styles/admin-funnel.css',

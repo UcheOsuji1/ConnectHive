@@ -6,7 +6,10 @@
 //
 // Privacy rules (Prompt 111 §1.6, Appendix A):
 // - Pain-point answers (`private: true` in QUESTIONS: S3, N3, T3, E3) are
-//   never used here, not even in the paragraph.
+//   never used here, not even in the paragraph. B1 (Prompt 120) is the one
+//   exception: one line about it closes the paragraph, only when
+//   `includeBlocker` is true, which the controller sets for screen 08 alone.
+//   It never reaches the front, the rows or any other field.
 // - L1 (life chapter) is promised "never shown on your profile". It is used
 //   only when `includeLifeChapter` is true, which the controller sets for the
 //   onboarding screen alone.
@@ -14,6 +17,7 @@
 //   separate field so a shared image can leave it off.
 import { IDENTITIES } from './appOnboardingIdentity.js';
 import { CANONICAL_PURPOSE_ORDER } from './appOnboarding.js';
+import { paragraphLine } from './blockerCopy.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 export const CARD_NUMBER = Object.fromEntries(IDENTITIES.map((i, n) => [i.id, n + 1]));
@@ -238,7 +242,7 @@ function careerClause(responses) {
   return N1_PHRASE[n1] ?? null;
 }
 
-export function buildParagraph({ purposes = [], primaryPurpose = null, responses = {}, interests = [], meetPref = null, includeLifeChapter = false }) {
+export function buildParagraph({ purposes = [], primaryPurpose = null, responses = {}, interests = [], meetPref = null, includeLifeChapter = false, includeBlocker = false }) {
   const out = [purposeSentence(purposes, primaryPurpose)];
   const has = p => purposes.includes(p);
 
@@ -280,6 +284,8 @@ export function buildParagraph({ purposes = [], primaryPurpose = null, responses
   const labels = interests.map(interestLabel).filter(Boolean).slice(0, 3);
   if (labels.length) out.push(`You’re into ${joinAnd(labels.map(inSentence))}.`);
   if (MEET_SENTENCE[meetPref]) out.push(MEET_SENTENCE[meetPref]);
+  const blocker = includeBlocker ? paragraphLine(responses) : null;
+  if (blocker) out.push(blocker);
   return out.join(' ');
 }
 
@@ -301,7 +307,7 @@ export function buildSides(scores, purposes = []) {
 
 export function buildCard({
   identity, purposes = [], primaryPurpose = null, responses = {}, interests = [],
-  meetPref = null, areaShort = null, firstName = '', scores = null, includeLifeChapter = false,
+  meetPref = null, areaShort = null, firstName = '', scores = null, includeLifeChapter = false, includeBlocker = false,
 }) {
   if (!identity?.primary || !CARD_NUMBER[identity.primary]) return null;
   const interestLabels = interests.map(interestLabel).filter(Boolean).slice(0, 3);
@@ -322,7 +328,7 @@ export function buildCard({
     rows,
     area: areaShort ? `${areaShort} area` : null,
     interests: interestLabels,
-    paragraph: buildParagraph({ purposes, primaryPurpose, responses, interests, meetPref, includeLifeChapter }),
+    paragraph: buildParagraph({ purposes, primaryPurpose, responses, interests, meetPref, includeLifeChapter, includeBlocker }),
     sides: buildSides(scores, purposes),
     art: `/onboarding/cards/${identity.primary}.jpg`,
   };

@@ -28,8 +28,13 @@ export function buildRoute({ purposes, primaryPurpose = null } = {}) {
   const middle = [];
   const list = Array.isArray(purposes) ? purposes : [];
 
+  // Prompt 120: everyone is asked B1 right after their first story, and
+  // the 'fix' screen answers it straight away.
+  const blocker = [{ screen: 'question', questionId: 'B1' }, { screen: 'fix' }];
+
   if (!list.length || list.includes('explore')) {
     middle.push({ screen: 'story', slot: 'explore' });
+    middle.push(...blocker);
   } else {
     const canonicalSelected = CANONICAL_PURPOSE_ORDER.filter(id => list.includes(id));
     const primary = canonicalSelected.includes(primaryPurpose) ? primaryPurpose : canonicalSelected[0];
@@ -37,17 +42,20 @@ export function buildRoute({ purposes, primaryPurpose = null } = {}) {
     if (list.length === 1) {
       middle.push({ screen: 'question', questionId: FIRST_CHOICE_BY_CATEGORY[primary] });
       middle.push({ screen: 'story', slot: 'primary' });
+      middle.push(...blocker);
       middle.push({ screen: 'question', questionId: SECOND_QUESTION_BY_CATEGORY[primary] });
     } else if (list.length === 2) {
       const other = canonicalSelected.find(id => id !== primary);
       middle.push({ screen: 'question', questionId: FIRST_CHOICE_BY_CATEGORY[primary] });
       middle.push({ screen: 'story', slot: 'primary' });
+      middle.push(...blocker);
       middle.push({ screen: 'question', questionId: FIRST_CHOICE_BY_CATEGORY[other] });
       middle.push({ screen: 'story', slot: 'insight' });
     } else {
       middle.push({ screen: 'question', questionId: 'U2' });
       middle.push({ screen: 'question', questionId: FIRST_CHOICE_BY_CATEGORY[primary] });
       middle.push({ screen: 'story', slot: 'primary' });
+      middle.push(...blocker);
       const next = nextInCanonicalOrder(canonicalSelected, primary);
       if (next) middle.push({ screen: 'question', questionId: FIRST_CHOICE_BY_CATEGORY[next] });
       middle.push({ screen: 'story', slot: 'insight' });

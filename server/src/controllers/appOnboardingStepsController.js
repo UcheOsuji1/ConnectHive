@@ -22,6 +22,7 @@ import { computeIdentity, IDENTITY_IDS } from '../lib/appOnboardingIdentity.js';
 import { appOnboardingV2For } from '../lib/appOnboardingAccess.js';
 import { PURPOSES } from '../lib/appOnboarding.js';
 import { excludeSystemClause } from '../lib/systemUser.js';
+import { blockersFrom, homeTip, loadBlockerSignals, blockerFit } from '../lib/blockers.js';
 import {
   ALL_INTERESTS, MEET_PREFS, SOCIAL_MEET_PREF,
   suggestInterests, connectionPurposesFor, mergeInterests,
@@ -314,8 +315,8 @@ export async function putIdentity(req, res) {
 // signed-in person's own TrueHive card: front lines, paragraph, six sides,
 // art and an invite QR. Read-only apart from lazily creating the person's
 // referral code (the invite page does the same). `context=onboarding` is
-// the only way the life-chapter answer reaches the paragraph: screen 03
-// promises it never shows on a profile. Never takes a user id.
+// the only way the life-chapter answer (and, Prompt 120, the B1 answer)
+// reaches the paragraph: both are private. Never takes a user id.
 export async function getCard(req, res) {
   try {
     const userId = req.userId;
@@ -347,6 +348,8 @@ export async function getCard(req, res) {
       firstName: String(profile?.full_name ?? '').trim().split(/\s+/)[0] || '',
       scores,
       includeLifeChapter: req.query?.context === 'onboarding',
+      // Prompt 120: B1 is private too; same single door as L1.
+      includeBlocker: req.query?.context === 'onboarding',
     });
     if (!card) return res.json({ card: null });
 
@@ -416,10 +419,23 @@ export async function getRecommendations(req, res) {
       : scope === 'online' || area.onlineOnly ? { onlineOnly: true }
       : { radius: 'saved' };
     const ranking = await rankHivesForUser(userId, { ...scopeOpts, categoryKeys, limit: null, profile, candidates });
-    const top = [...ranking.ranked]
-      .sort((a, b) => (b.total - a.total) || String(a.hive.hive_id).localeCompare(String(b.hive.hive_id)))
+
+    // Prompt 120: what usually gets in the way (B1, private) nudges the
+    // order and adds one plain reason. Nothing about the answer itself
+    // leaves this function.
+    const blockers = blockersFrom(await loadResponseMap(userId));
+    const signals = await loadBlockerSignals(ranking.ranked.map(e => e.hive.hive_id), blockers);
+    const scored = ranking.ranked.map(e => ({ entry: e, ...blockerFit(e, blockers, signals, profile) }));
+    const topScored = scored
+      .sort((a, b) => ((b.entry.total + b.bonus) - (a.entry.total + a.bonus))
+        || String(a.entry.hive.hive_id).localeCompare(String(b.entry.hive.hive_id)))
       .slice(0, 3);
-    const hives = (await presentRankedHives(userId, profile, top, ranking.collabAnswers)).map(toDisplayHive);
+    const top = topScored.map(s => s.entry);
+    const blockerReason = new Map(topScored.filter(s => s.reason).map(s => [s.entry.hive.hive_id, s.reason]));
+    const presented = await presentRankedHives(userId, profile, top, ranking.collabAnswers);
+    const hives = presented
+      .map(h => (blockerReason.has(h.hive_id) ? { ...h, reasons: [blockerReason.get(h.hive_id), ...(h.reasons ?? [])] } : h))
+      .map(toDisplayHive);
     const mode = hives.length >= 3 ? 'matches' : hives.length ? 'partial' : 'none';
 
     // Fallback, always from real counts; a 0 count drops the option.
@@ -785,6 +801,9 @@ export async function getHome(req, res) {
       }),
       draft: journey.hive_draft ? { name: journey.hive_draft.name } : null,
       checklist,
+      // Prompt 120: the first-week tip for what usually gets in the way.
+      // Only the member's own homepage asks for this.
+      tip: journey.status === 'completed' ? homeTip(await loadResponseMap(userId)) : null,
     });
   } catch (err) {
     console.error('[appOnboarding/getHome]', err);

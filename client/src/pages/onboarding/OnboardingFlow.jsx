@@ -14,6 +14,8 @@ import TrueHiveWordmark from '../../components/TrueHiveWordmark.jsx';
 import { BackIcon } from '../../components/onboarding/icons.jsx';
 import QuestionScreen from './screens/QuestionScreen.jsx';
 import StoryScreen from './screens/StoryScreen.jsx';
+import BlockerScreen from './screens/BlockerScreen.jsx';
+import FixScreen from './screens/FixScreen.jsx';
 import DemoScreen from './screens/DemoScreen.jsx';
 import EssentialsScreen from './screens/EssentialsScreen.jsx';
 import UniverseScreen from './screens/UniverseScreen.jsx';
@@ -494,7 +496,7 @@ export default function OnboardingFlow() {
               <TrueHiveWordmark size={16} variant={wordmarkVariant} />
             </div>
           ) : screen === 'welcome' || screen === 'welcome_final' ? null : (
-            <button type="button" className={`onb-back-btn${screen === 'story' ? ' onb-mobile-only' : ''}`} aria-label="Back"
+            <button type="button" className={`onb-back-btn${screen === 'story' || screen === 'fix' ? ' onb-mobile-only' : ''}`} aria-label="Back"
               onClick={backHandler}>
               <BackIcon />
             </button>
@@ -519,7 +521,7 @@ export default function OnboardingFlow() {
           {screen === 'demo' && (
             <button type="button" className="onb-skip-link" onClick={handleSkipDemo}>Skip demo</button>
           )}
-          {screen === 'story' && (
+          {(screen === 'story' || screen === 'fix') && (
             <button type="button" className="onb-skip-link" onClick={handleSkipForward}>Skip</button>
           )}
           {screen === 'universe' && (
@@ -604,7 +606,10 @@ export default function OnboardingFlow() {
         </div>
       )}
 
-      {screen === 'question' && <QuestionScreen ctx={sharedCtx} step={currentStep} />}
+      {screen === 'question' && (currentStep.questionId === 'B1'
+        ? <BlockerScreen key={stepIndex} ctx={sharedCtx} />
+        : <QuestionScreen key={stepIndex} ctx={sharedCtx} step={currentStep} />)}
+      {screen === 'fix' && <FixScreen ctx={sharedCtx} />}
       {screen === 'story' && <StoryScreen ctx={sharedCtx} story={currentStory} />}
       {screen === 'demo' && <DemoScreen ctx={sharedCtx} />}
       {screen === 'essentials' && <EssentialsScreen ctx={sharedCtx} />}
