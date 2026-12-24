@@ -49,10 +49,15 @@ export const STORIES = {
     headline: ['Every friendship', 'starts somewhere.'],
     body: "The people you’ll call close friends a year from now might be strangers today. Let’s go meet them.",
   },
+  // Prompt 120: checked against Pew's short read of Oct 12, 2023 (5,057 U.S.
+  // adults, July 17 to 23, 2023), caption kept to Pew's wording. Real
+  // members see it on screen 'fix' (Friends pickers); selectStory still
+  // only offers statistics in preview.
   'social.stat': {
-    format: 'statistic', category: 'friends', verified: false,
-    figure: 61, caption: 'of U.S. adults say close friendships are very or extremely important to a fulfilling life.',
-    sourceName: 'Pew Research Center', sourceYear: 2023, sourceUrl: null,
+    format: 'statistic', category: 'friends', verified: true,
+    figure: 61, caption: 'of U.S. adults say having close friends is extremely or very important for people to live a fulfilling life.',
+    sourceName: 'Pew Research Center', sourceYear: 2023,
+    sourceUrl: 'https://www.pewresearch.org/short-reads/2023/10/12/what-does-friendship-look-like-in-america/',
     headline: ["Friendship isn’t a side quest."],
     body: "Close friends matter, and adult life rarely makes room to meet them. That’s what Hives are for.",
   },

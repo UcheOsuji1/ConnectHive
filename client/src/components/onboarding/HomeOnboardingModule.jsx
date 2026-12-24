@@ -147,7 +147,7 @@ export default function HomeOnboardingModule({ onCompose, onShowChange }) {
     setData(d => ({ ...d, savedHives: d.savedHives.map(h => (h.id === id ? { ...h, joinState } : h)) }));
   }
 
-  const { journey, identity, purposes, savedHives, draft, checklist } = data;
+  const { journey, identity, purposes, savedHives, draft, checklist, tip } = data;
   const lit = purposes.filter(p => p !== 'explore');
   const rise = risen ? ' onb-home-rise' : '';
 
@@ -193,6 +193,15 @@ export default function HomeOnboardingModule({ onCompose, onShowChange }) {
           </ul>
         </div>
       </div>
+      {tip?.text && (
+        <div className="onb-home-tip">
+          <p><span className="onb-home-tip-lead">Tip for your first week</span> {tip.text}</p>
+          <div className="onb-home-tip-foot">
+            <span className="onb-home-tip-private">Only you see this</span>
+            {tip.link && <Link className="onb-home-draft-link" to={tip.link}>{tip.cta}</Link>}
+          </div>
+        </div>
+      )}
       {savedHives.length > 0 && (
         <div id={PICKS_ID} className="onb-home-picks">
           <h3 className="onb-home-sub">Picked for you</h3>

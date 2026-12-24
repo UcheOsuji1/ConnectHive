@@ -31,9 +31,23 @@ export const LIFE_CHAPTER_OPTIONS = [
 export const QUESTIONS = {
   U2: { category: null, multi: false, prompt: 'Which of these matters most to you right now?', dynamicOptions: 'purposes' },
 
+  // Prompt 120: asked in every route; BlockerScreen renders it.
+  B1: { category: null, multi: true, private: true, maxSelections: 2, prompt: 'What usually gets in the way?', options: [
+    { id: 'like', label: 'Finding people who get me' }, { id: 'starting', label: 'Starting the conversation' },
+    { id: 'time', label: 'Finding time' }, { id: 'flake', label: 'Plans fall through' },
+    { id: 'where', label: 'Knowing where to go' }, { id: 'nearby', label: 'No one nearby' },
+    { id: 'industry', label: 'Meeting people in my industry', onlyWith: 'career' },
+    { id: 'none', label: 'Nothing really. I just want more.', exclusive: true },
+  ] },
+
   S1: { category: 'friends', multi: false, firstChoice: true, prompt: 'Do your current friends share all of your interests?', options: [
     { id: 'most', label: 'Yes, most of them' }, { id: 'some', label: 'Some interests, but not everything' },
     { id: 'few', label: 'Very few of my interests' }, { id: 'new', label: "I’m looking to build a new circle" },
+  ] },
+  S2: { category: 'friends', multi: false, prompt: 'Do your current friendships reflect who you are becoming?', options: [
+    { id: 'yes', label: 'Yes, definitely' }, { id: 'some', label: 'Some of them do' },
+    { id: 'apart', label: 'We’ve grown in different directions' }, { id: 'new', label: 'I’m looking for new connections' },
+    { id: 'unsure', label: 'I’m not sure' },
   ] },
   S3: { category: 'friends', multi: false, private: true, prompt: "What’s your biggest challenge when making new friends?", options: [
     { id: 'like_minded', label: 'Finding like-minded people' }, { id: 'time', label: 'Finding time' },
@@ -41,6 +55,10 @@ export const QUESTIONS = {
     { id: 'nearby', label: 'Finding people nearby' }, { id: 'none', label: "I don’t have difficulty" },
   ] },
 
+  N1: { category: 'career', multi: false, prompt: 'How satisfied are you with your current professional network?', options: [
+    { id: 'very', label: 'Very satisfied' }, { id: 'somewhat', label: 'Somewhat satisfied' },
+    { id: 'expand', label: 'I’d like to expand it' }, { id: 'starting', label: 'I’m just getting started' },
+  ] },
   N2: { category: 'career', multi: true, firstChoice: true, prompt: 'What would you like your professional network to help you achieve?', options: [
     { id: 'opportunities', label: 'Discover career opportunities' }, { id: 'industry', label: 'Meet people in my industry' },
     { id: 'mentors', label: 'Find mentors' }, { id: 'business', label: 'Build business relationships' },
@@ -101,5 +119,5 @@ export const FIRST_CHOICE_BY_CATEGORY = Object.fromEntries(
   Object.entries(QUESTIONS).filter(([, q]) => q.firstChoice).map(([id, q]) => [q.category, id]),
 );
 export const SECOND_QUESTION_BY_CATEGORY = {
-  friends: 'S3', career: 'N3', travel: 'T2', projects: 'P2', events: 'E2', passions: 'X2',
+  friends: 'S2', career: 'N1', travel: 'T2', projects: 'P2', events: 'E2', passions: 'X2',
 };

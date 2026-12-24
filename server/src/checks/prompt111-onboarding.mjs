@@ -169,21 +169,24 @@ async function finishProfile(userId) {
   check(explore.filter(countsTowardQuestionBudget).length <= 7, "'explore' route stays within the 7-question-screen budget");
 
   const one = buildRoute({ purposes: ['career'], primaryPurpose: 'career' });
-  check(one.filter(s => s.screen === 'question').map(s => s.questionId).join(',') === 'N2,N3',
-    '1 purpose: asks exactly that category\'s first-choice then second question, N2 then N3');
+  // Prompt 120: B1 (everyone) follows the first story, then the 'fix' screen;
+  // career's second question is N1 now that B1 asks the pain point.
+  check(one.filter(s => s.screen === 'question').map(s => s.questionId).join(',') === 'N2,B1,N1',
+    '1 purpose: first-choice, then B1, then the second question: N2, B1, N1');
   check(!one.some(s => s.questionId === 'U2'), '1 purpose: U2 is never asked (nothing to disambiguate)');
   check(one.filter(countsTowardQuestionBudget).length <= 7, '1-purpose route stays within the 7-question-screen budget');
 
   const two = buildRoute({ purposes: ['travel', 'career'], primaryPurpose: 'career' });
-  check(two.filter(s => s.screen === 'question').map(s => s.questionId).join(',') === 'N2,T1',
-    "2 purposes: asks the primary's first-choice then the other's first-choice, N2 then T1");
+  check(two.filter(s => s.screen === 'question').map(s => s.questionId).join(',') === 'N2,B1,T1',
+    "2 purposes: the primary's first-choice, B1, then the other's first-choice: N2, B1, T1");
   check(two.filter(countsTowardQuestionBudget).length <= 7, '2-purpose route stays within the 7-question-screen budget');
 
   const six = buildRoute({ purposes: ['friends', 'career', 'travel', 'projects', 'events', 'passions'], primaryPurpose: 'career' });
   const sixQ = six.filter(s => s.screen === 'question').map(s => s.questionId);
   check(sixQ[0] === 'U2', '6 purposes (3+): route opens with U2 to disambiguate the primary');
   check(sixQ[1] === 'N2', "6 purposes: primary's (career) first-choice question is N2, asked right after U2");
-  check(sixQ[2] === 'T1', '6 purposes: the next purpose after career in canonical order (travel) gets its first-choice question too');
+  check(sixQ[2] === 'B1', '6 purposes: B1 comes right after the first story');
+  check(sixQ[3] === 'T1', '6 purposes: the next purpose after career in canonical order (travel) gets its first-choice question too');
   check(six.filter(countsTowardQuestionBudget).length <= 7, '6-purpose route stays within the 7-question-screen budget');
 
   for (const step of [...one, ...two, ...six]) {

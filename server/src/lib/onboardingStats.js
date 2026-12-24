@@ -70,6 +70,16 @@ export async function computeOnboardingStats(now = Date.now()) {
     return { id: o.id, label: o.label, count: cohort(n) };
   });
 
+  // Prompt 120: B1 is private, so only per-option counts leave here, each
+  // under the same fewer-than-5 rule as everything else.
+  const { rows: b1 } = ids.length
+    ? await query(`SELECT answer FROM app_onboarding_responses WHERE question_id = 'B1' AND skipped = FALSE AND user_id = ANY($1::uuid[])`, [ids])
+    : { rows: [] };
+  const blockers = QUESTIONS.B1.options.map(o => {
+    const n = b1.filter(r => Array.isArray(r.answer) && r.answer.includes(o.id)).length;
+    return { id: o.id, label: o.label, count: cohort(n) };
+  });
+
   const recSeen = journeys.filter(j => j.rec_count != null);
   const withRecs = recSeen.filter(j => j.rec_count >= 1).length;
   const noMatch = recSeen.filter(j => j.rec_count === 0).length;
@@ -105,6 +115,7 @@ export async function computeOnboardingStats(now = Date.now()) {
     dropOff,
     purposes,
     lifeChapter,
+    blockers,
     planChoice: {
       free: cohort(journeys.filter(j => j.plan_choice === 'free').length),
       plusCheckout: cohort(journeys.filter(j => j.plan_choice === 'plus_checkout').length),
