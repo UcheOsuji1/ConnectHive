@@ -455,78 +455,10 @@
   .hh-hero { min-height: 0; padding: 18px; }
   .hh-hero-title { font-size: 1.9rem; }
   .hh-hero-inner { flex-direction: column; align-items: stretch; }
-  .hh-invite { width: 100%; }
+  .hh-hero-text { flex: 0 1 auto; } /* in a column, the desktop 340px basis would become height */
+  .hh-invite { width: 100%; justify-content: center; }
   .hh-hero-desc { white-space: normal; }
   .hh-plan-cover { height: 170px; }
   .hh-plan-title { font-size: 1.25rem; }
   .hh-tiles { grid-template-columns: 1fr 1fr; }
-}
-
-.hh-hero {
-  position: relative;
-  border-radius: 16px;
-  overflow: hidden;
-  min-height: 218px;
-  display: flex;
-  align-items: flex-end;
-  padding: 26px 28px;
-  margin-bottom: 18px;
-  background-size: cover;
-  background-position: center;
-  background-color: #241a08; /* dm-fixed: hero backdrop placeholder stays dark in both themes, like a cover-photo scrim */
-}
-.hh-hero--fallback { /* dm-fixed: no-photo hero art is a fixed dark-to-gold gradient in both themes */
-  background-image: linear-gradient(135deg, #17120a 0%, #2d200a 55%, #c49a28 190%);
-}
-.hh-hero-scrim {
-  position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(20,15,8,.92) 0%, rgba(20,15,8,.7) 45%, rgba(20,15,8,.15) 100%); /* dm-fixed: scrim over a hero photo of unknown brightness, same as hmv2-hero-scrim */
-}
-.hh-hero-inner {
-  position: relative; z-index: 1;
-  display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 20px; width: 100%; flex-wrap: wrap;
-}
-.hh-hero-text { min-width: 0; flex: 1 1 340px; }
-
-.hh-eyebrow {
-  font-size: .66rem; font-weight: 700; letter-spacing: .18em;
-  text-transform: uppercase; color: rgba(243,234,213,.66); margin-bottom: 6px; /* dm-fixed: text sits on the hero scrim, stays light in both themes */
-}
-.hh-hero-title {
-  font-family: var(--th-font-display);
-  font-size: 3rem; font-weight: 600; line-height: 1.05;
-  color: #fff; margin: 0 0 6px; /* dm-fixed: text sits on the hero scrim, stays light in both themes */
-}
-.hh-hero-desc {
-  font-size: .92rem; color: rgba(243,234,213,.8); margin: 0 0 14px; /* dm-fixed: text sits on the hero scrim, stays light in both themes */
-  max-width: 560px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.hh-hero-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.hh-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(255,255,255,.12); /* dm-fixed: chip sits on the hero scrim, stays light in both themes */
-  border: 1px solid rgba(255,255,255,.16); /* dm-fixed: chip sits on the hero scrim, stays light in both themes */
-  color: #f3ead5; border-radius: 999px; /* dm-fixed: chip sits on the hero scrim, stays light in both themes */
-  padding: 6px 13px; font-size: .78rem;
-  backdrop-filter: blur(4px);
-}
-.hh-chip svg { opacity: .8; }
-
-.hh-invite {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; padding: 0 20px; border: none; border-radius: 999px;
-  background: linear-gradient(120deg, #e8c84a 0%, var(--hdl-gold) 100%); /* dm-fixed: brand gold-gradient button (#e8c84a → #c49a28, dark text), fixed in both themes */
-  color: #17120a; font-family: inherit; font-size: .88rem; font-weight: 700; /* dm-fixed: brand gold-gradient button, dark text fixed in both themes */
-  cursor: pointer; flex-shrink: 0;
-}
-.hh-invite:hover { opacity: .9; }
-.hh-invite:focus-visible { outline: 2px solid #fff; outline-offset: 2px; } /* dm-fixed: focus ring for the fixed gold-gradient button over the dark hero */
-
-.hh-toast {
-  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
-  background: var(--th-text); color: var(--th-bg); border: 1px solid color-mix(in srgb, var(--th-gold-fill) 50%, transparent);
-  border-radius: 999px; padding: 10px 20px; font-size: .84rem; z-index: 80;
-  box-shadow: 0 10px 30px rgba(23,18,10,.35);
 }

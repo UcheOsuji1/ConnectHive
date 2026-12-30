@@ -3072,6 +3072,7 @@ export default function HiveChatPage() {
                   <button className="hc-action-btn" onClick={markRoomUnreadAction}>Mark as unread</button>
                   <button className="hc-action-btn" onClick={jumpToFirstUnreadAction}>Jump to first unread</button>
                   <button className="hc-action-btn" onClick={() => copyRoomLink(activeChannelId)}>Copy room link</button>
+                  <button className="hc-action-btn" onClick={() => setPreferencesRoom(activeChannelId)}>Room notifications</button>
                 </div>
               </details>
             )}

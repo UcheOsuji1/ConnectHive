@@ -70,9 +70,6 @@
 .hc-room-draft {
   width: 7px; height: 7px; border-radius: 50%; background: var(--th-muted); opacity: .6; flex-shrink: 0;
 }
-.hc-room-draft {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--th-muted); opacity: .6; flex-shrink: 0;
-}
 
 /* Update 1: icon consistency across the three room-icon kinds (dedicated
    room glyph, free-form emoji, lock icon). */
