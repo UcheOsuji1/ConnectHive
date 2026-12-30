@@ -888,10 +888,6 @@ export default function HiveDashboardLayout() {
         setHive(data.hive);
         if (data.hive?.my_role) {
           api.post(`/api/hives/${hiveId}/seen`, {}).catch(() => {});
-          // Fetch chat unread count for badge
-          api.get(`/api/hives/${hiveId}/messages/unread-count`)
-            .then(d => { if (current) setChatUnread(d.count ?? 0); })
-            .catch(() => {});
           // Open report-group count for the sidebar badge — 403s quietly for
           // a plain member (api.get rejects), which is the correct "no badge"
           // outcome for them anyway.
@@ -926,6 +922,31 @@ export default function HiveDashboardLayout() {
     return () => {
       socket.off('hive_chat_background_updated', onBackgroundUpdate);
       leaveHive(hiveId);
+    };
+  }, [hiveId, hive?.hive_id, hive?.my_role]);
+
+  // Chat badge: the server's total across rooms, refetched (debounced) whenever
+  // a message arrives, a room is read or marked unread on any device, or the
+  // socket reconnects.
+  useEffect(() => {
+    if (!hiveId || hive?.hive_id !== hiveId || !hive.my_role) return;
+    let current = true;
+    let timer = null;
+    const load = () => api.get(`/api/hives/${hiveId}/messages/unread-count`)
+      .then(d => { if (current) setChatUnread(d.count ?? 0); })
+      .catch(() => {});
+    const reload = event => {
+      if (event?.hive_id && event.hive_id !== hiveId) return;
+      clearTimeout(timer);
+      timer = setTimeout(load, 400);
+    };
+    const events = ['unread_message', 'channel_activity', 'room_read_state_changed', 'connect'];
+    events.forEach(name => socket.on(name, reload));
+    load();
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      events.forEach(name => socket.off(name, reload));
     };
   }, [hiveId, hive?.hive_id, hive?.my_role]);
 

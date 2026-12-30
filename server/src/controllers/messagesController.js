@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { getClient, query } from '../db/index.js';
 import { getMembership, requireMembership, requireCanPost } from '../lib/hiveMembership.js';
 import { getDefaultChannelId, requireChannelAccess, canPostInChannel } from '../lib/hiveChannels.js';
+import { getHiveUnreadTotal } from '../lib/hiveRoomReads.js';
 import { isEndedMentorshipChannel } from './mentorshipController.js';
 import { isBlockedEitherWay, isPairChannelBlocked } from '../lib/blocks.js';
 import { getIO, emitAuthorizedChannelEvent, emitAuthorizedHiveEvent } from '../realtime/socket.js';
@@ -1076,26 +1077,7 @@ export const getUnreadCount = async (req, res) => {
     const hiveId = req.params.id;
     await requireMembership(hiveId, req.userId);
 
-    // A pair chat's messages count toward this badge only for its own
-    // members — same as any room — never for the rest of the Hive. The
-    // Chats section shows the same number again per-chat; this is just the
-    // Hive-wide total, so the two must stay consistent with each other.
-    const { rows: [row] } = await query(
-      `SELECT LEAST(COUNT(*)::int, 99) AS count
-       FROM messages m
-       LEFT JOIN hive_channels c ON c.channel_id = m.channel_id
-       WHERE m.hive_id          = $1
-         AND m.sender_user_id  != $2
-         AND m.deleted_at       IS NULL
-         AND (m.channel_id IS NULL OR hive_room_can_access(m.channel_id, $2))
-         AND m.sent_at > COALESCE(
-           (SELECT last_seen_at FROM hive_last_seen WHERE user_id = $2 AND hive_id = $1),
-           '1970-01-01'::timestamptz
-         )`,
-      [hiveId, req.userId],
-    );
-
-    res.json({ count: Number(row?.count ?? 0) });
+    res.json({ count: await getHiveUnreadTotal(hiveId, req.userId) });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     console.error('[messages/unread]', err);

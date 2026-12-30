@@ -1,4 +1,5 @@
 import { query } from '../db/index.js';
+import { getHiveUnreadTotal } from '../lib/hiveRoomReads.js';
 import { getMembership } from '../lib/hiveMembership.js';
 import { PLAN_SELECT, PLAN_END, shapePlan } from './eventsController.js';
 import { FEED_SELECT } from './postsController.js';
@@ -153,19 +154,8 @@ export const getHiveHome = async (req, res) => {
         [hiveId],
       ),
 
-      // Same expression as GET /messages/unread-count, so the two never diverge
-      // (pair-chat messages count here only for their own members).
-      query(
-        `SELECT LEAST(COUNT(*)::int, 99) AS count
-           FROM messages m
-           LEFT JOIN hive_channels c ON c.channel_id = m.channel_id
-          WHERE m.hive_id = $1 AND m.sender_user_id != $2 AND m.deleted_at IS NULL
-            AND (m.channel_id IS NULL OR hive_room_can_access(m.channel_id, $2))
-            AND m.sent_at > COALESCE(
-              (SELECT last_seen_at FROM hive_last_seen WHERE user_id = $2 AND hive_id = $1),
-              '1970-01-01'::timestamptz)`,
-        [hiveId, req.userId],
-      ),
+      // Same total as GET /messages/unread-count, so the two never diverge.
+      getHiveUnreadTotal(hiveId, req.userId),
 
       // ── recentPhotos ──────────────────────────────────────────────────────
       query(
@@ -424,7 +414,7 @@ export const getHiveHome = async (req, res) => {
         sent_at:      r.sent_at,
       })),
 
-      unreadCount: Number(unreadRes.rows[0]?.count ?? 0),
+      unreadCount: unreadRes,
 
       recentPhotos: photosRes.rows,
 

@@ -92,6 +92,18 @@ export async function getUnreadCounts(hiveId, channelIds, userId) {
   return out;
 }
 
+// Hive-wide total for the Chat badge: the sum of the per-room counts, so the
+// badge can never disagree with the Rooms sidebar. Archived rooms aren't listed
+// there, so they don't count here either; ended private chats still are.
+export async function getHiveUnreadTotal(hiveId, userId) {
+  const { rows } = await query(
+    `SELECT channel_id FROM hive_channels WHERE hive_id = $1 AND (archived_at IS NULL OR kind = 'pair')`,
+    [hiveId],
+  );
+  const counts = await getUnreadCounts(hiveId, rows.map(r => r.channel_id), userId);
+  return Object.values(counts).reduce((sum, n) => sum + n, 0);
+}
+
 // Advances the read boundary to (messageId, sentAt) — the normal "messages
 // actually reached" path. Monotonic: a boundary at or behind the stored one
 // is a silent no-op (protects against a stale request landing after a newer
@@ -176,16 +188,15 @@ export async function markUnreadFromMessage(hiveId, channelId, userId, messageId
 }
 
 // Room-level "Mark as unread" — a clearly-defined, predictable boundary: only
-// the room's single latest message is marked unread (matches the convention
-// used elsewhere of treating "mark unread" as a toggle on the newest item,
-// not a prompt for which message the user meant).
+// the room's latest message from someone else is marked unread. Your own
+// messages never count as unread, so anchoring on one would leave no badge.
 export async function markRoomUnread(hiveId, channelId, userId) {
   await requireChannelAccess(hiveId, channelId, userId);
   const { rows: [latest] } = await query(
     `SELECT message_id, sent_at FROM messages
-       WHERE channel_id = $1 AND deleted_at IS NULL
+       WHERE channel_id = $1 AND deleted_at IS NULL AND sender_user_id IS DISTINCT FROM $2
        ORDER BY sent_at DESC, message_id DESC LIMIT 1`,
-    [channelId],
+    [channelId, userId],
   );
   if (!latest) return getReadState(hiveId, channelId, userId);
   return markUnreadFromMessage(hiveId, channelId, userId, latest.message_id);
