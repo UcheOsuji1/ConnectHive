@@ -73,6 +73,10 @@ import {
   listMyChats,
 } from '../controllers/channelsController.js';
 import {
+  getRoomReadState, getRoomUnreadCounts, advanceRoomRead,
+  markChannelRead, markChannelUnread, markMessageUnread, getFirstUnreadMessage,
+} from '../controllers/unreadController.js';
+import {
   getOnboarding,
   updateOnboarding,
   createStep,
@@ -449,6 +453,15 @@ router.post('/:id/channels/suggested',           requireAuth, addSuggestedRooms)
 router.patch('/:id/channels/:channelId',         requireAuth, updateChannel);
 router.delete('/:id/channels/:channelId',        requireAuth, archiveChannel);
 router.post('/:id/channels/:channelId/restore',  requireAuth, restoreChannel);
+
+// ── Update 4A.2 — per-room read state ─────────────────────────────────────────
+router.get('/:id/channels/unread-counts',                      requireAuth, getRoomUnreadCounts);
+router.get('/:id/channels/:channelId/read-state',              requireAuth, getRoomReadState);
+router.post('/:id/channels/:channelId/read',                   requireAuth, advanceRoomRead);
+router.post('/:id/channels/:channelId/mark-read',               requireAuth, markChannelRead);
+router.post('/:id/channels/:channelId/mark-unread',             requireAuth, markChannelUnread);
+router.post('/:id/channels/:channelId/messages/:messageId/mark-unread', requireAuth, markMessageUnread);
+router.get('/:id/channels/:channelId/first-unread',             requireAuth, getFirstUnreadMessage);
 
 // ── Onboarding ────────────────────────────────────────────────────────────────
 router.get('/:id/onboarding',                                requireAuth, getOnboarding);

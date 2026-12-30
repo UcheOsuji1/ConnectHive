@@ -482,16 +482,18 @@ export const listMyChats = async (req, res) => {
               (SELECT COUNT(*)::int FROM messages m
                 WHERE m.channel_id = c.channel_id AND m.deleted_at IS NULL
                   AND m.sender_user_id != $2
-                  AND m.sent_at > COALESCE(
-                    (SELECT last_seen_at FROM hive_last_seen WHERE user_id = $2 AND hive_id = $1),
-                    '1970-01-01'::timestamptz)) AS unread_count,
+                  AND (m.sent_at, m.message_id) > (
+                    COALESCE(rb.sent_at, '-infinity'::timestamptz),
+                    COALESCE(rb.message_id, '00000000-0000-0000-0000-000000000000'::uuid))
+              ) AS unread_count,
               cp.pair_id, cp.met, cp.created_at AS paired_at
          FROM hive_channels c
          JOIN hive_channel_members hcm  ON hcm.channel_id = c.channel_id AND hcm.user_id = $2
          LEFT JOIN hive_channel_members hcm2 ON hcm2.channel_id = c.channel_id
          LEFT JOIN hive_coffee_pairs cp ON cp.channel_id = c.channel_id
+         CROSS JOIN LATERAL hive_room_read_boundary(c.channel_id, $2) AS rb
         WHERE c.hive_id = $1 AND c.kind = 'pair'
-        GROUP BY c.channel_id, c.created_for, c.archived_at, cp.pair_id, cp.met, cp.created_at
+        GROUP BY c.channel_id, c.created_for, c.archived_at, cp.pair_id, cp.met, cp.created_at, rb.sent_at, rb.message_id
         ORDER BY last_at DESC NULLS LAST`,
       [hiveId, req.userId],
     );
@@ -512,7 +514,7 @@ export const listMyChats = async (req, res) => {
         last_text: r.last_text,
         last_hidden: r.last_hidden ?? null,
         last_at: r.last_at,
-        unread_count: Math.min(r.unread_count, 99),
+        unread_count: r.unread_count,
         pair_id: r.pair_id ?? null,
         met: r.pair_id ? r.met : null,
         pending_met_prompt: !!r.pair_id && r.met === null
