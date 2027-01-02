@@ -3,6 +3,25 @@ import { getClient, query } from '../db/index.js';
 import { eligibleDmConversation } from './dmController.js';
 import { isUuid } from '../lib/isUuid.js';
 import { requireChannelAccess } from '../lib/hiveChannels.js';
+import { parseGroupRequests, typedLength, validateRoomReferences, MAX_STORED_LENGTH } from '../lib/chatMentions.js';
+
+// The mentions chosen for a scheduled message, stored as ids and kinds only
+// (Prompt 125). Who they reach, whether the sender may still use them and the
+// limits are all decided when the message sends, not now.
+export function mentionPicks(body) {
+  const people = body?.mentionUserIds;
+  const groups = body?.groupMentions;
+  if (people === undefined && groups === undefined) return undefined;
+  if (people !== undefined && (!Array.isArray(people) || people.length > 50 || !people.every(isUuid))) {
+    throw Object.assign(new Error('Choose valid mentions.'), { status: 400 });
+  }
+  const parsed = parseGroupRequests(groups);
+  return {
+    people: [...new Set((people ?? []).map(id => id.toLowerCase()))],
+    groups: parsed.map(g => (g.kind === 'role' ? { kind: g.kind, roleId: g.roleId } : { kind: g.kind })),
+  };
+}
+const tooLong = text => typedLength(text) > 2000 || text.length > MAX_STORED_LENGTH;
 
 export async function scheduledRoom(db, hiveId, channelId, userId) {
   const { rows: [room] } = await db.query(
@@ -50,7 +69,7 @@ export async function readableDmReminder(db, conversationId, userId, messageId) 
   return rowCount > 0;
 }
 
-const known = 'action_id, channel_id, kind, due_at, state, source_message_id, message_text, message_format, attachment_count, last_error';
+const known = 'action_id, channel_id, kind, due_at, state, source_message_id, message_text, message_format, attachment_count, last_error, mention_picks';
 
 function dateFrom(value) {
   if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return null;
@@ -90,10 +109,11 @@ export const createMessageAction = route(async (req, res, hiveId, channelId, con
     return res.status(400).json({ error: 'Choose supported protected attachments from this room.' });
   }
   if (!date || !['schedule','reminder'].includes(kind) ||
-      (kind === 'schedule' && ((!body && !attachments.length) || body.length > 2000))) {
+      (kind === 'schedule' && ((!body && !attachments.length) || tooLong(body)))) {
     return res.status(400).json({ error: 'Choose a future delivery time and provide valid message details.' });
   }
   if (!conversationId) await requireChannelAccess(hiveId, channelId, req.userId);
+  const picks = hiveId && kind === 'schedule' ? mentionPicks(req.body) ?? null : null;
   const client = await getClient();
   let committed = false;
   try {
@@ -106,16 +126,20 @@ export const createMessageAction = route(async (req, res, hiveId, channelId, con
       : kind === 'schedule'
       ? await scheduledRoom(client, hiveId, channelId, req.userId)
       : await readableReminder(client, hiveId, channelId, req.userId, source);
-    if (hiveId && kind === 'schedule') await validateChatAssetReferences(hiveId, body, '', client);
+    if (hiveId && kind === 'schedule') {
+      await validateChatAssetReferences(hiveId, body, '', client);
+      await validateRoomReferences(client, hiveId, req.userId, body);
+    }
     if (!allowed || ((attachments.length || /:hive-sticker-/i.test(body)) && allowed.attachments_disabled)) return res.status(403).json({ error: 'This message or room is unavailable.' });
     const { rows: [item] } = await client.query(
-      `INSERT INTO hive_message_actions (user_id,hive_id,channel_id,kind,due_at,source_message_id,message_text,message_format,conversation_id,dm_source_message_id,attachment_count)
-       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11 WHERE
+      `INSERT INTO hive_message_actions (user_id,hive_id,channel_id,kind,due_at,source_message_id,message_text,message_format,conversation_id,dm_source_message_id,attachment_count,mention_picks)
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12 WHERE
          (SELECT COUNT(*) FROM hive_message_actions WHERE user_id = $1 AND state = 'pending') < 100
        RETURNING ${known}`,
       [req.userId, hiveId, channelId, kind, date, kind === 'reminder' && !conversationId ? source : null,
         kind === 'schedule' ? body || null : null, message_format === 'markdown' ? 'markdown' : 'plain',
-        conversationId, kind === 'reminder' && conversationId ? source : null, attachments.length],
+        conversationId, kind === 'reminder' && conversationId ? source : null, attachments.length,
+        picks ? JSON.stringify(picks) : null],
     );
     if (item && attachments.length) {
       const { rowCount } = await client.query(
@@ -144,15 +168,23 @@ export const changeMessageAction = route(async (req, res, hiveId, channelId, con
   const cancel = req.method === 'DELETE';
   const date = cancel ? null : dateFrom(req.body?.due_at);
   const body = req.body?.message_text;
-  if (!cancel && (!date || (body !== undefined && (typeof body !== 'string' || body.trim().length > 2000)))) {
+  if (!cancel && (!date || (body !== undefined && (typeof body !== 'string' || tooLong(body.trim()))))) {
     return res.status(400).json({ error: 'Choose a future time and valid message text.' });
   }
-  if (hiveId && typeof body === 'string' && !cancel) await validateChatAssetReferences(hiveId, body);
+  const picks = hiveId && !cancel ? mentionPicks(req.body) : undefined;
+  if (hiveId && typeof body === 'string' && !cancel) {
+    await validateChatAssetReferences(hiveId, body);
+    const { rows: [previous] } = await query(
+      'SELECT message_text FROM hive_message_actions WHERE action_id = $1 AND user_id = $2', [actionId, req.userId],
+    );
+    await validateRoomReferences({ query }, hiveId, req.userId, body.trim(), previous?.message_text ?? '');
+  }
   const { rows: [item] } = await query(
     `WITH changed AS (UPDATE hive_message_actions SET
        state = CASE WHEN $5 THEN 'canceled' ELSE state END,
        due_at = COALESCE($6, due_at),
-       message_text = CASE WHEN kind = 'schedule' THEN COALESCE($7, message_text) ELSE NULL END
+       message_text = CASE WHEN kind = 'schedule' THEN COALESCE($7, message_text) ELSE NULL END,
+       mention_picks = CASE WHEN kind = 'schedule' AND $9::jsonb IS NOT NULL THEN $9::jsonb ELSE mention_picks END
        WHERE action_id = $1 AND hive_id IS NOT DISTINCT FROM $2::uuid
          AND channel_id IS NOT DISTINCT FROM $3::uuid AND user_id = $4
          AND conversation_id IS NOT DISTINCT FROM $8::uuid
@@ -161,7 +193,8 @@ export const changeMessageAction = route(async (req, res, hiveId, channelId, con
        RETURNING ${known}), removed AS (
          DELETE FROM hive_private_images f USING changed c WHERE $5 AND f.scheduled_action_id = c.action_id
        ) SELECT * FROM changed`,
-    [actionId, hiveId, channelId, req.userId, cancel, date, cancel ? null : body?.trim() ?? null, conversationId],
+    [actionId, hiveId, channelId, req.userId, cancel, date, cancel ? null : body?.trim() ?? null, conversationId,
+      picks ? JSON.stringify(picks) : null],
   );
   return item ? res.json(item) : res.status(404).json({ error: 'This pending action is no longer available.' });
 });

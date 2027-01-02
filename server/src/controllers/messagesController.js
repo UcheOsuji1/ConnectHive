@@ -14,6 +14,13 @@ import { shapePolls } from './pollsController.js';
 import { shapeSuggestions } from './planSuggestionsController.js';
 import { shapeTimePolls } from './findTimeController.js';
 import { isUuid } from '../lib/isUuid.js';
+import { sqlChatText } from '../lib/messageExcerpt.js';
+import {
+  GROUP_MENTIONS_SQL, authorizeGroupMentions, checkMessageLength, claimMentionAlerts, deliverMentionAlerts,
+  insertGroupMentionRows, parseGroupRequests, seedLegacyMentionAlerts, resolveMentionCandidates, takeGroupMentionUses, validateRoomReferences,
+  RESERVED_LABELS, typedLength, MAX_STORED_LENGTH,
+} from '../lib/chatMentions.js';
+import { visibleOnlineUserIds } from '../realtime/socket.js';
 
 // ── Rate limiting (8 messages per 10 s per user, in-memory) ──────────────────
 const _rateMap = new Map();
@@ -25,6 +32,11 @@ function _checkRate(userId) {
   times.push(now);
   _rateMap.set(userId, times);
   return true;
+}
+// Integration checks send many messages quickly; only the isolated test
+// database may clear the in-memory limiter.
+export function resetMessageRateForChecks() {
+  if (process.env.P71B_ISOLATED === '1') _rateMap.clear();
 }
 
 // ── Attachment URL validation ─────────────────────────────────────────────────
@@ -102,10 +114,14 @@ export function depersonalise(msg) {
   if (out.time_poll) {
     out.time_poll = { ...out.time_poll, slots: out.time_poll.slots.map(s => ({ ...s, viewer_answer: null })) };
   }
+  // Whether a group mention includes the reader is per reader; a broadcast
+  // built for the sender must not carry the sender's answer.
+  if (out.group_mentions) out.group_mentions = out.group_mentions.map(g => ({ ...g, includes_me: null }));
   return out;
 }
 
 async function _runEnriched(extraSQL, params, viewerId = null) {
+  const viewerParam = `$${params.length + 1}`;
   const { rows } = await query(
     `SELECT
        m.message_id,
@@ -139,9 +155,10 @@ async function _runEnriched(extraSQL, params, viewerId = null) {
          WHEN rm.channel_id IS DISTINCT FROM m.channel_id THEN NULL
          WHEN rm.deleted_at IS NOT NULL      THEN '[deleted]'
          WHEN rm.hidden_at IS NOT NULL       THEN '[hidden]'
-         ELSE LEFT(regexp_replace(rm.message_text, ':hive-(emoji|sticker)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:', '[Hive \\1]', 'gi'), 90)
+         ELSE LEFT(${sqlChatText('rm.message_text')}, 90)
        END                                AS reply_snippet,
        COALESCE(mn.mentions, '[]'::json)   AS mentions,
+       COALESCE(gm.group_mentions, '[]'::json) AS group_mentions,
        COALESCE(rxn.reactions, '[]'::json) AS reactions,
        CASE WHEN m.deleted_at IS NOT NULL OR m.hidden_at IS NOT NULL
             THEN '[]'::json
@@ -194,8 +211,9 @@ async function _runEnriched(extraSQL, params, viewerId = null) {
        LEFT JOIN profiles mpr ON mpr.user_id = mm.user_id
        WHERE mm.message_id = m.message_id
      ) mn ON true
+     ${GROUP_MENTIONS_SQL.replaceAll('$VIEWER', viewerParam)}
      ${extraSQL}`,
-    params,
+    [...params, viewerId],
   );
   return _attachPlansAndPolls(rows.map(_shape), viewerId);
 }
@@ -234,6 +252,7 @@ function _shape(row) {
         }
       : null,
     mentions:    Array.isArray(row.mentions)    ? row.mentions    : [],
+    group_mentions: Array.isArray(row.group_mentions) ? row.group_mentions : [],
     reactions:   Array.isArray(row.reactions)   ? row.reactions   : [],
     attachments: Array.isArray(row.attachments) ? row.attachments : [],
   };
@@ -457,12 +476,12 @@ export async function searchMessages(req, res) {
       `SELECT m.message_id, m.channel_id, m.sent_at, p.full_name,
          CASE WHEN c.kind = 'pair' THEN 'Private chat'
            WHEN c.is_default AND lower(c.name) = 'general' THEN 'General' ELSE c.name END AS room_name,
-         substring(regexp_replace(m.message_text, ':hive-(emoji|sticker)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:', '[Hive \\1]', 'gi')
-           FROM greatest(1, strpos(lower(m.message_text), lower($4)) - 45) FOR 240) AS snippet
+         substring(${sqlChatText('m.message_text')}
+           FROM greatest(1, strpos(lower(${sqlChatText('m.message_text')}), lower($4)) - 45) FOR 240) AS snippet
        FROM messages m JOIN hive_channels c ON c.channel_id = m.channel_id AND c.hive_id = m.hive_id
        LEFT JOIN profiles p ON p.user_id = m.sender_user_id
        WHERE ${visibleSearchMessages} AND ($3::uuid IS NULL OR c.channel_id = $3)
-         AND ($4 = '' OR strpos(lower(m.message_text), lower($4)) > 0 OR EXISTS (
+         AND ($4 = '' OR strpos(lower(${sqlChatText('m.message_text')}), lower($4)) > 0 OR EXISTS (
            SELECT 1 FROM hive_chat_assets a WHERE a.hive_id = m.hive_id AND a.enabled
              AND strpos(a.name, lower($4)) > 0
              AND strpos(lower(m.message_text), ':hive-' || a.kind || '-' || a.asset_id || ':') > 0
@@ -525,69 +544,74 @@ export async function announceScheduledMessage(job, messageId) {
   const { msg, hiveWide } = await publishChatMessage({
     hiveId: job.hive_id, channelId: job.channel_id, messageId, userId: job.user_id, channelKind: job.channelKind,
   });
+  // The job recorded the mentions inside its own transaction (mentionPlan);
+  // the claim makes a repeated announce for the same message alert nobody twice.
+  let mentionedIds = new Set();
+  if (job.mentionPlan && (job.mentionPlan.people.length || job.mentionPlan.groups.length)) {
+    const claimed = await claimMentionAlerts({ query }, {
+      messageId, hiveId: job.hive_id, channelId: job.channel_id, senderId: job.user_id,
+      people: job.mentionPlan.people, groups: job.mentionPlan.groups,
+    });
+    mentionedIds = new Set(claimed.map(c => c.user_id));
+    await deliverMentionAlerts({
+      claimed, hiveId: job.hive_id, channelId: job.channel_id, messageId, senderId: job.user_id,
+      senderName: msg.sender?.full_name ?? 'Someone', text: job.message_text, format: job.message_format,
+    });
+  }
   if (hiveWide || job.channelKind === 'pair') await notifyChatActivity({
     hiveId: job.hive_id, channelId: job.channel_id, channelKind: job.channelKind,
-    senderId: job.user_id, senderName: msg.sender?.full_name ?? 'Someone', mentionedIds: new Set(),
+    senderId: job.user_id, senderName: msg.sender?.full_name ?? 'Someone', mentionedIds,
   });
 }
 
-// ── Mentions — shared by send (createMessage) and edit (updateMessage) ──────
-// Only active members of this Hive are stored; anything else is dropped
-// silently, so a crafted id cannot notify a stranger or leave a row behind.
-// Inside a pair chat the candidate pool narrows further, to the pair's own
-// members — a mention can never reach outside the conversation it was typed in.
-async function resolveMentionCandidates({ channelKind, channelId, hiveId, wantedIds }) {
-  if (!wantedIds.length) return [];
-  const { rows } = channelKind === 'pair'
-    ? await query(
-        `SELECT hcm.user_id, pr.full_name
-           FROM hive_channel_members hcm
-           LEFT JOIN profiles pr ON pr.user_id = hcm.user_id
-          WHERE hcm.channel_id = $1 AND hcm.user_id = ANY($2)`,
-        [channelId, wantedIds],
-      )
-    : await query(
-        `SELECT hm.user_id, pr.full_name
-           FROM hive_members hm
-           LEFT JOIN profiles pr ON pr.user_id = hm.user_id
-          WHERE hm.hive_id = $1 AND hm.membership_status = 'active'
-            AND hm.user_id = ANY($2)`,
-        [hiveId, wantedIds],
+// ── Mention options for the composer menu ──────────────────────────────────
+// Only what this person may use in this room, each with a real count of the
+// people it would reach (not counting the sender). @here counts only people
+// already shown as online. people: who can access this room, so the menu in a
+// restricted room lists nobody who can't see it.
+export async function getMentionOptions(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const { id: hiveId, channelId } = req.params;
+    const membership = await requireMembership(hiveId, req.userId);
+    if (!isUuid(channelId)) return res.status(404).json({ error: 'Room not found.' });
+    const channel = await requireChannelAccess(hiveId, channelId, req.userId);
+    if (channel.archived_at) return res.status(404).json({ error: 'Room not found.' });
+    if (channel.kind === 'pair') {
+      const { rows } = await query('SELECT user_id FROM hive_channel_members WHERE channel_id = $1', [channelId]);
+      return res.json({ groups: [], people: rows.map(r => r.user_id) });
+    }
+    const { rows: members } = await query(
+      `SELECT hm.user_id, hm.role, hm.collab_role_id FROM hive_members hm
+         JOIN users u ON u.user_id = hm.user_id AND u.account_status = 'active'
+        WHERE hm.hive_id = $1 AND hm.membership_status = 'active' AND hive_room_can_access($2, hm.user_id)`,
+      [hiveId, channelId],
+    );
+    const others = members.filter(m => m.user_id !== req.userId);
+    const groups = [];
+    if (canPostInChannel(channel, membership.role)) {
+      if (['owner', 'admin'].includes(membership.role)) {
+        const online = visibleOnlineUserIds(hiveId);
+        groups.push({ kind: 'everyone', label: 'everyone', description: 'Everyone who can see this room', count: others.length });
+        groups.push({ kind: 'here', label: 'here', description: 'People online now who can see this room', count: others.filter(m => online.has(m.user_id)).length });
+      }
+      groups.push({ kind: 'admins', label: 'Admins', description: 'The Hive’s owner and admins', count: others.filter(m => ['owner', 'admin'].includes(m.role)).length });
+      const { rows: roles } = await query(
+        'SELECT role_id, title FROM hive_roles WHERE hive_id = $1 ORDER BY position, created_at', [hiveId],
       );
-  return rows;
-}
-
-// One notification per newly-mentioned member, never to yourself. Callers
-// control "newly" — createMessage passes every resolved mention (the
-// message is brand new), updateMessage passes only the ids that weren't
-// already in message_mentions (so resaving unchanged text, or a mention
-// that was already present, never renotifies).
-async function notifyMentionedUsers({
-  mentioned, channelKind, hiveWide, channelId, hiveId, actorUserId, actorName,
-  messageId, text, replyToMessageId = null,
-}) {
-  if (!mentioned.length || !(channelKind === 'pair' || hiveWide)) return;
-  const { rows: [ch] } = await query(
-    `SELECT CASE WHEN is_default AND lower(name) = 'general' THEN 'General' ELSE name END AS name FROM hive_channels WHERE channel_id = $1`, [channelId]);
-  const { rows: muted } = await query(
-    `SELECT user_id FROM hive_room_message_prefs WHERE channel_id = $1 AND mode = 'muted'
-     UNION SELECT user_id FROM users WHERE user_id = ANY($2::uuid[]) AND message_notifications = 'muted'
-     UNION SELECT user_id FROM hive_thread_message_prefs WHERE message_id = $3 AND mode = 'muted'`,
-    [channelId, mentioned.map(person => person.user_id), replyToMessageId],
-  );
-  const mutedIds = new Set(muted.map(row => row.user_id));
-  await Promise.all(mentioned
-    .filter(r => r.user_id !== actorUserId && !mutedIds.has(r.user_id))
-    .map(r => createNotification({
-      userId: r.user_id,
-      type: 'mention', category: 'mentions',
-      title: `${actorName} mentioned you in ${channelKind === 'pair' ? 'a private chat' : ch?.name ?? 'chat'}`,
-      body: text ? text.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 140) : null,
-      hiveId,
-      actorUserId,
-      link: `/hive/${hiveId}/chat/${channelId}?message=${messageId}`,
-    }))
-    .map(p => p.catch(e => console.error('[messages/mention-notify]', e))));
+      for (const role of roles) {
+        const title = role.title.trim();
+        if (!title || RESERVED_LABELS.has(title.toLowerCase())) continue;
+        groups.push({ kind: 'role', role_id: role.role_id, label: title.slice(0, 80), description: 'Everyone with this role',
+          count: others.filter(m => m.collab_role_id === role.role_id).length });
+      }
+    }
+    return res.json({ groups, people: members.map(m => m.user_id) });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('[messages/mention-options]', err.code ?? err.message);
+    return res.status(500).json({ error: 'Could not load mention options.' });
+  }
 }
 
 export const createMessage = async (req, res) => {
@@ -625,9 +649,7 @@ export const createMessage = async (req, res) => {
     if (!text && attachments.length === 0 && !planId) {
       return res.status(400).json({ error: 'Message must have text or at least one attachment.' });
     }
-    if (text.length > 2000) {
-      return res.status(400).json({ error: 'Message text must be 2000 characters or fewer.' });
-    }
+    checkMessageLength(text);
     if (attachments.length > MAX_ATTACHMENTS) {
       return res.status(400).json({ error: `At most ${MAX_ATTACHMENTS} attachments per message.` });
     }
@@ -684,6 +706,17 @@ export const createMessage = async (req, res) => {
       }
     }
 
+    // #room links, group mentions and personal mentions are all checked
+    // before anything is written. A group mention the sender may not use is a
+    // 403; one whose label isn't really in the text is ignored.
+    await validateRoomReferences({ query }, hiveId, req.userId, text);
+    const groups = await authorizeGroupMentions({ query }, {
+      hiveId, channel, role: membership.role, requests: parseGroupRequests(req.body?.groupMentions), text,
+    });
+    const mentioned = await resolveMentionCandidates({
+      channelKind, channelId, hiveId, wantedIds: Array.isArray(mentionUserIds) ? mentionUserIds : [],
+    });
+
     const insertMessage = db => db.query(
       `INSERT INTO messages (hive_id, sender_user_id, message_text, reply_to_message_id,
                              channel_id, plan_post_id, message_format)
@@ -691,11 +724,15 @@ export const createMessage = async (req, res) => {
        RETURNING message_id`,
       [hiveId, req.userId, text, reply_to_message_id ?? null, channelId, planId, message_format === 'markdown' ? 'markdown' : 'plain'],
     );
+    // One transaction for the message, its private attachments and its
+    // mentions. The group-mention limit check takes a per-room lock inside it,
+    // so two sends can't both take the last use.
     let ins;
-    if (privateAttachments.length) {
-      const client = await getClient();
-      try {
-        await client.query('BEGIN');
+    const client = await getClient();
+    let open = true;
+    try {
+      await client.query('BEGIN');
+      if (privateAttachments.length) {
         await client.query('SELECT user_id FROM users WHERE user_id = $1 FOR NO KEY UPDATE', [req.userId]);
         const { rows: [current] } = await client.query(
           `SELECT c.* FROM hive_channels c WHERE c.channel_id = $1
@@ -703,10 +740,20 @@ export const createMessage = async (req, res) => {
           [channelId, req.userId],
         );
         if (!current || current.attachments_disabled || !canPostInChannel(current, membership.role)) {
-          await client.query('ROLLBACK');
+          await client.query('ROLLBACK'); open = false;
           return res.status(403).json({ error: 'You cannot attach files in this room.' });
         }
-        ({ rows: [ins] } = await insertMessage(client));
+      }
+      if (groups.length) {
+        const limited = await takeGroupMentionUses(client, { channelId, userId: req.userId, groups });
+        if (limited) {
+          await client.query('ROLLBACK'); open = false;
+          res.set('Retry-After', String(limited.retryAfterSeconds));
+          return res.status(429).json({ error: limited.message, code: 'mention_limit', retry_after_seconds: limited.retryAfterSeconds });
+        }
+      }
+      ({ rows: [ins] } = await insertMessage(client));
+      if (privateAttachments.length) {
         const { rowCount } = await client.query(
           `INSERT INTO message_attachments (message_id, url, resource_type, file_name, mime_type, bytes, position, private_image_id)
            SELECT $1, '/api/hives/' || $2 || '/channels/' || i.channel_id || '/private-images/' || i.image_id,
@@ -722,18 +769,24 @@ export const createMessage = async (req, res) => {
           [ins.message_id, hiveId, channelId, req.userId, privateAttachments.map(image => image.private_image_id), restricted],
         );
         if (rowCount !== privateAttachments.length) {
-          await client.query('ROLLBACK');
+          await client.query('ROLLBACK'); open = false;
           return res.status(409).json({ error: 'A private attachment is no longer available. Upload it again.' });
         }
-        await client.query('COMMIT');
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      } finally {
-        client.release();
       }
-    } else {
-      ({ rows: [ins] } = await insertMessage({ query }));
+      await insertGroupMentionRows(client, { messageId: ins.message_id, channelId, userId: req.userId, groups });
+      if (mentioned.length) {
+        await client.query(
+          `INSERT INTO message_mentions (message_id, user_id)
+           SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING`,
+          [ins.message_id, mentioned.map(r => r.user_id)],
+        );
+      }
+      await client.query('COMMIT'); open = false;
+    } catch (error) {
+      if (open) await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
     }
 
     // Insert all attachments in a single multi-row INSERT so a partial set can never persist
@@ -764,29 +817,25 @@ export const createMessage = async (req, res) => {
       );
     }
 
-    // ── Mentions ──────────────────────────────────────────────────────────────
-    const wanted = [...new Set((Array.isArray(mentionUserIds) ? mentionUserIds : [])
-      .filter(id => typeof id === 'string' && id))];
-    const mentioned = await resolveMentionCandidates({ channelKind, channelId, hiveId, wantedIds: wanted });
-    if (mentioned.length) {
-      await query(
-        `INSERT INTO message_mentions (message_id, user_id)
-         SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING`,
-        [ins.message_id, mentioned.map(r => r.user_id)],
-      );
-    }
-
     const { msg, hiveWide } = await publishChatMessage({
       hiveId, channelId, messageId: ins.message_id, userId: req.userId, channelKind, nonce,
     });
 
-    await notifyMentionedUsers({
-      mentioned, channelKind, hiveWide, channelId, hiveId,
-      actorUserId: req.userId, actorName: msg.sender?.full_name ?? 'Someone',
-      messageId: ins.message_id, text, replyToMessageId: reply_to_message_id ?? null,
+    // Claimed before the response, so an edit racing this send can't mistake
+    // it for a message from before this release. Alerts go after the response.
+    const claimed = await claimMentionAlerts({ query }, {
+      messageId: ins.message_id, hiveId, channelId, senderId: req.userId, people: mentioned, groups,
     });
+    const mentionedIds = new Set(claimed.map(c => c.user_id));
+    const senderName = msg.sender?.full_name ?? 'Someone';
 
     res.status(201).json(msg);
+    if (claimed.length) setImmediate(() => {
+      deliverMentionAlerts({
+        claimed, hiveId, channelId, messageId: ins.message_id, senderId: req.userId, senderName,
+        text, format: msg.message_format, replyToMessageId: reply_to_message_id ?? null,
+      });
+    });
     if (reply_to_message_id) setImmediate(async () => {
       try {
         const { rows: watchers } = await query(
@@ -809,7 +858,6 @@ export const createMessage = async (req, res) => {
                    OR (b.blocked_id = watcher.user_id AND b.blocker_id IN ($3, m.sender_user_id)))`,
           [reply_to_message_id, channelId, req.userId],
         );
-        const mentionedIds = new Set(mentioned.map(person => person.user_id));
         await Promise.all(watchers.filter(watcher => !mentionedIds.has(watcher.user_id)).map(watcher =>
           createNotification({
             userId: watcher.user_id, type: 'message_reply', title: 'New thread reply',
@@ -818,14 +866,12 @@ export const createMessage = async (req, res) => {
       } catch (error) { console.error('[messages/reply-notification]', error.code ?? error.name); }
     });
 
-
     // After the response — a busy Hive's send latency never waits on this.
-    const mentionedIds = new Set(mentioned.map(r => r.user_id));
     if (channelKind === 'pair' || hiveWide) setImmediate(() => {
       notifyChatActivity({
         hiveId, channelId, channelKind,
         senderId: req.userId,
-        senderName: msg.sender?.full_name ?? 'Someone',
+        senderName,
         mentionedIds,
         replyId: reply_to_message_id,
       });
@@ -853,12 +899,12 @@ export const updateMessage = async (req, res) => {
     const { messageId } = req.params;
     const { message_text, mentionUserIds } = req.body ?? {};
     const text = (message_text ?? '').trim();
-    if (!text || text.length > 2000) {
+    if (!text || typedLength(text) > 2000 || text.length > MAX_STORED_LENGTH) {
       return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
     }
 
     const { rows: [existing] } = await query(
-      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at, message_text, reply_to_message_id
+      `SELECT message_id, hive_id, channel_id, sender_user_id, deleted_at, message_text, reply_to_message_id, message_format
          FROM messages WHERE message_id = $1`,
       [messageId],
     );
@@ -877,67 +923,110 @@ export const updateMessage = async (req, res) => {
       }
     }
     await validateChatAssetReferences(existing.hive_id, text, existing.message_text);
-    await query(
-      `UPDATE messages SET message_text = $1, edited_at = NOW() WHERE message_id = $2`,
-      [text, messageId],
+    // Links already in the message don't block the save; new ones must be
+    // rooms this person can see right now.
+    await validateRoomReferences({ query }, existing.hive_id, req.userId, text, existing.message_text);
+
+    const requests = parseGroupRequests(req.body?.groupMentions);
+    if (requests.length && !channel) return res.status(403).json({ error: 'Group mentions work in rooms, not private chats.' });
+    const groups = channel
+      ? await authorizeGroupMentions({ query }, { hiveId: existing.hive_id, channel, role: membership.role, requests, text })
+      : [];
+    const { rows: groupRows } = await query(
+      'SELECT mention_key, removed_at FROM message_group_mentions WHERE message_id = $1', [messageId],
     );
+    const rowByKey = new Map(groupRows.map(r => [r.mention_key, r]));
+    const wantedKeys = new Set(groups.map(g => g.key));
+    // A brand-new mention on this message uses the limits. Putting back one
+    // that an earlier edit removed does not take a second use — its first use
+    // was never given back.
+    const fresh = groups.filter(g => !rowByKey.has(g.key));
+    const restored = groups.filter(g => rowByKey.get(g.key)?.removed_at);
+    const removedKeys = groupRows.filter(r => !r.removed_at && !wantedKeys.has(r.mention_key)).map(r => r.mention_key);
 
-    // ── Mentions — reconcile against message_mentions, notify only what's new ──
-    // Edit reuses the exact same candidate-resolution/notify helpers the
-    // compose path uses. Diffing against the mentions already on this
-    // message (rather than re-notifying everyone in mentionUserIds) means a
-    // resave of unchanged text, or a mention that was already present,
-    // never renotifies — only ids newly added by this edit do.
+    // Personal mentions: reconcile the visible list. message_mention_alerts,
+    // not this table, decides who has already been told.
     let addedMentions = [];
+    let resolved = [];
+    let currentIds = new Set();
     if (channel) {
-      const wanted = [...new Set((Array.isArray(mentionUserIds) ? mentionUserIds : [])
-        .filter(id => typeof id === 'string' && id))];
-      const resolved = await resolveMentionCandidates({
-        channelKind: channel.kind, channelId: existing.channel_id, hiveId: existing.hive_id, wantedIds: wanted,
+      resolved = await resolveMentionCandidates({
+        channelKind: channel.kind, channelId: existing.channel_id, hiveId: existing.hive_id,
+        wantedIds: Array.isArray(mentionUserIds) ? mentionUserIds : [],
       });
-      const { rows: currentRows } = await query(
-        `SELECT user_id FROM message_mentions WHERE message_id = $1`, [messageId],
-      );
-      const currentIds = new Set(currentRows.map(r => r.user_id));
-      const toRemove = [...currentIds].filter(id => !resolved.some(r => r.user_id === id));
+      const { rows: currentRows } = await query('SELECT user_id FROM message_mentions WHERE message_id = $1', [messageId]);
+      currentIds = new Set(currentRows.map(r => r.user_id));
       addedMentions = resolved.filter(r => !currentIds.has(r.user_id));
+    }
+    const toRemove = [...currentIds].filter(id => !resolved.some(r => r.user_id === id));
 
+    const client = await getClient();
+    let open = true;
+    let claimed = [];
+    try {
+      await client.query('BEGIN');
+      if (fresh.length) {
+        const limited = await takeGroupMentionUses(client, { channelId: existing.channel_id, userId: req.userId, groups: fresh });
+        if (limited) {
+          await client.query('ROLLBACK'); open = false;
+          res.set('Retry-After', String(limited.retryAfterSeconds));
+          return res.status(429).json({ error: limited.message, code: 'mention_limit', retry_after_seconds: limited.retryAfterSeconds });
+        }
+      }
+      if (channel && (addedMentions.length || toRemove.length || fresh.length || restored.length)) {
+        await seedLegacyMentionAlerts(client, messageId);
+      }
+      await client.query('UPDATE messages SET message_text = $1, edited_at = NOW() WHERE message_id = $2', [text, messageId]);
+      await insertGroupMentionRows(client, { messageId, channelId: existing.channel_id, userId: req.userId, groups: [...fresh, ...restored] });
+      if (removedKeys.length) {
+        await client.query(
+          'UPDATE message_group_mentions SET removed_at = clock_timestamp() WHERE message_id = $1 AND mention_key = ANY($2::text[])',
+          [messageId, removedKeys],
+        );
+      }
       if (toRemove.length) {
-        await query(`DELETE FROM message_mentions WHERE message_id = $1 AND user_id = ANY($2::uuid[])`, [messageId, toRemove]);
+        await client.query('DELETE FROM message_mentions WHERE message_id = $1 AND user_id = ANY($2::uuid[])', [messageId, toRemove]);
       }
       if (addedMentions.length) {
-        await query(
-          `INSERT INTO message_mentions (message_id, user_id) SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING`,
+        await client.query(
+          'INSERT INTO message_mentions (message_id, user_id) SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING',
           [messageId, addedMentions.map(r => r.user_id)],
         );
       }
+      // Only people added by this edit, and only if never told about this
+      // message before. A message from before this release counts its old
+      // personal mentions as told first.
+      if (channel && (addedMentions.length || fresh.length || restored.length)) {
+        claimed = await claimMentionAlerts(client, {
+          messageId, hiveId: existing.hive_id, channelId: existing.channel_id, senderId: req.userId,
+          people: addedMentions, groups: [...fresh, ...restored],
+        });
+      }
+      await client.query('COMMIT'); open = false;
+    } catch (error) {
+      if (open) await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
     }
 
     const [msg] = await _runEnriched(`WHERE m.message_id = $1`, [messageId], req.userId);
-
-    if (addedMentions.length) {
-      await notifyMentionedUsers({
-        mentioned: addedMentions,
-        channelKind: channel.kind,
-        hiveWide: channel.kind === 'room' && channel.access_mode === 'all',
-        channelId: existing.channel_id,
-        hiveId: existing.hive_id,
-        actorUserId: req.userId,
-        actorName: msg.sender?.full_name ?? 'Someone',
-        messageId,
-        text,
-        replyToMessageId: existing.reply_to_message_id,
-      });
-    }
 
     try {
       const room = existing.channel_id
         ? `hive:${existing.hive_id}:ch:${existing.channel_id}`
         : `hive:${existing.hive_id}`;
-      if (existing.channel_id) await emitAuthorizedChannelEvent(existing.hive_id, existing.channel_id, 'message_updated', msg);
-      else getIO().to(room).emit('message_updated', msg);
+      if (existing.channel_id) await emitAuthorizedChannelEvent(existing.hive_id, existing.channel_id, 'message_updated', depersonalise(msg));
+      else getIO().to(room).emit('message_updated', depersonalise(msg));
     } catch {}
     res.json(msg);
+    if (claimed.length) setImmediate(() => {
+      deliverMentionAlerts({
+        claimed, hiveId: existing.hive_id, channelId: existing.channel_id, messageId,
+        senderId: req.userId, senderName: msg.sender?.full_name ?? 'Someone',
+        text, format: existing.message_format, replyToMessageId: existing.reply_to_message_id,
+      });
+    });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     console.error('[messages/update]', err);
