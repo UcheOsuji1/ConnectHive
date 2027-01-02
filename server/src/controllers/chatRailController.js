@@ -1,4 +1,5 @@
 import { query } from '../db/index.js';
+import { replaceChatTokens, sqlChatText } from '../lib/messageExcerpt.js';
 import { requireMembership } from '../lib/hiveMembership.js';
 import { PLAN_SELECT, PLAN_END, shapePlan } from './eventsController.js';
 import { isToolOn } from '../lib/hiveTools.js';
@@ -64,7 +65,7 @@ export const getChannelRail = async (req, res) => {
       recentMedia: mediaRes.rows,
       pin: p0 ? {
         message_id: p0.message_id, channel_id: p0.channel_id, channel_name: p0.channel_name,
-        text: p0.message_text, hidden: p0.hidden, sent_at: p0.sent_at, pinned_at: p0.pinned_at,
+        text: p0.message_text == null ? null : replaceChatTokens(p0.message_text), hidden: p0.hidden, sent_at: p0.sent_at, pinned_at: p0.pinned_at,
         sender: { user_id: p0.sender_user_id, full_name: p0.full_name,
                   profile_photo_url: p0.profile_photo_url },
       } : null,

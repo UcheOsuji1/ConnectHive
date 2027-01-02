@@ -1,4 +1,5 @@
 import { query } from '../db/index.js';
+import { replaceChatTokens } from '../lib/messageExcerpt.js';
 import { requireMembership, getMembership } from '../lib/hiveMembership.js';
 import { requireChannelAccess } from '../lib/hiveChannels.js';
 import { isBlockedEitherWay } from '../lib/blocks.js';
@@ -54,7 +55,7 @@ async function resolveTarget(targetType, targetId, reporterId) {
       hiveId:          m.hive_id,
       isPrivate:       ch.kind === 'pair',
       targetUserId:    m.sender_user_id,
-      contentSnapshot: clip(m.message_text, SNAPSHOT_MAX),
+      contentSnapshot: clip(m.message_text == null ? null : replaceChatTokens(m.message_text), SNAPSHOT_MAX),
       hiveName:        await hiveNameFor(m.hive_id),
     };
   }
