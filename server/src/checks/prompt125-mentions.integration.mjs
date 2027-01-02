@@ -243,6 +243,16 @@ try {
   const { rows: [{ count: usesAfter }] } = await pool.query('SELECT COUNT(*)::int AS count FROM message_group_mentions');
   assert.equal(usesAfter - usesBefore, 1, 'an unchanged save uses nothing');
   assert.equal((await alertsFor(groupEdit.data.message_id)).length, 1, 'the admin is alerted once');
+  // Losing admin doesn't block fixing a typo in an old @everyone message,
+  // but a new @everyone by edit is refused.
+  const adminAll = await send('admin', { message_text: 'meetnig @everyone', groupMentions: everyone });
+  await pool.query("UPDATE hive_members SET role = 'member' WHERE hive_id = $1 AND user_id = $2", [hiveId, people.admin.user_id]);
+  const typoFix = await edit('admin', adminAll.data.message_id, { message_text: 'meeting @everyone', groupMentions: everyone });
+  assert.equal(typoFix.status, 200, JSON.stringify(typoFix.data));
+  assert.deepEqual(typoFix.data.group_mentions.map(g => g.kind), ['everyone']);
+  const plainAdmin = await send('admin', { message_text: 'plain' });
+  assert.equal((await edit('admin', plainAdmin.data.message_id, { message_text: 'plain @everyone', groupMentions: everyone })).status, 403);
+  await pool.query("UPDATE hive_members SET role = 'admin' WHERE hive_id = $1 AND user_id = $2", [hiveId, people.admin.user_id]);
   // A message from before this release: personal mention rows, no claim rows.
   const { rows: [legacy] } = await pool.query(
     "INSERT INTO messages (hive_id, channel_id, sender_user_id, message_text, sent_at) VALUES ($1, $2, $3, 'old @Mia Member', NOW() - INTERVAL '30 days') RETURNING message_id",

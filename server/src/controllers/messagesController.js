@@ -18,7 +18,7 @@ import { sqlChatText } from '../lib/messageExcerpt.js';
 import {
   GROUP_MENTIONS_SQL, authorizeGroupMentions, checkMessageLength, claimMentionAlerts, deliverMentionAlerts,
   insertGroupMentionRows, parseGroupRequests, seedLegacyMentionAlerts, resolveMentionCandidates, takeGroupMentionUses, validateRoomReferences,
-  RESERVED_LABELS, typedLength, MAX_STORED_LENGTH,
+  RESERVED_LABELS, typedLength, MAX_STORED_LENGTH, labelAppears,
 } from '../lib/chatMentions.js';
 import { visibleOnlineUserIds } from '../realtime/socket.js';
 
@@ -929,13 +929,23 @@ export const updateMessage = async (req, res) => {
 
     const requests = parseGroupRequests(req.body?.groupMentions);
     if (requests.length && !channel) return res.status(403).json({ error: 'Group mentions work in rooms, not private chats.' });
-    const groups = channel
-      ? await authorizeGroupMentions({ query }, { hiveId: existing.hive_id, channel, role: membership.role, requests, text })
-      : [];
     const { rows: groupRows } = await query(
-      'SELECT mention_key, removed_at FROM message_group_mentions WHERE message_id = $1', [messageId],
+      'SELECT mention_key, kind, role_id, label, removed_at FROM message_group_mentions WHERE message_id = $1', [messageId],
     );
     const rowByKey = new Map(groupRows.map(r => [r.mention_key, r]));
+    // Only a mention new to this message is checked for permission, like
+    // room links: losing admin must not stop someone fixing a typo in an
+    // old @everyone message. One already on it stays while its label does.
+    const known = requests.filter(r => rowByKey.has(r.key));
+    const groups = [
+      ...known.filter(r => labelAppears(text, rowByKey.get(r.key).label))
+        .map(r => ({ ...r, label: rowByKey.get(r.key).label })),
+      ...(channel
+        ? await authorizeGroupMentions({ query }, {
+          hiveId: existing.hive_id, channel, role: membership.role, requests: requests.filter(r => !rowByKey.has(r.key)), text,
+        })
+        : []),
+    ];
     const wantedKeys = new Set(groups.map(g => g.key));
     // A brand-new mention on this message uses the limits. Putting back one
     // that an earlier edit removed does not take a second use — its first use
