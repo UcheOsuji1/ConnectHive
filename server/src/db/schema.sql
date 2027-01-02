@@ -2875,3 +2875,47 @@ $$ LANGUAGE plpgsql STABLE;
 -- Hive-wide idx_messages_hive_sent and the bare idx_messages_channel existed.
 CREATE INDEX IF NOT EXISTS idx_messages_channel_sent ON messages(channel_id, sent_at, message_id)
   WHERE channel_id IS NOT NULL;
+
+-- ─── Prompt 125: group mentions, mention alert claims, #room links ───────────
+-- message_group_mentions: one row per message and mention (kind, or kind plus
+-- role). Rows are never deleted when an edit removes the mention — removed_at
+-- is set instead — so a use that was counted against the rate limits stays
+-- counted. label keeps a deleted role's old mention readable.
+CREATE TABLE IF NOT EXISTS message_group_mentions (
+  message_id  UUID        NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+  channel_id  UUID        NOT NULL REFERENCES hive_channels(channel_id) ON DELETE CASCADE,
+  kind        TEXT        NOT NULL CHECK (kind IN ('everyone', 'here', 'admins', 'role')),
+  role_id     UUID        REFERENCES hive_roles(role_id) ON DELETE SET NULL,
+  mention_key TEXT        NOT NULL,
+  label       TEXT        NOT NULL CHECK (length(label) BETWEEN 1 AND 80),
+  created_by  UUID        REFERENCES users(user_id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  removed_at  TIMESTAMPTZ,
+  PRIMARY KEY (message_id, mention_key),
+  CHECK ((kind = 'role') = (mention_key LIKE 'role:%'))
+);
+CREATE INDEX IF NOT EXISTS idx_message_group_mentions_limits
+  ON message_group_mentions (channel_id, created_at, created_by);
+
+-- The permanent "already told this person about this message" record. Claimed
+-- with INSERT ... ON CONFLICT DO NOTHING RETURNING before any mention alert;
+-- never deleted when a message is edited.
+CREATE TABLE IF NOT EXISTS message_mention_alerts (
+  message_id UUID        NOT NULL REFERENCES messages(message_id) ON DELETE CASCADE,
+  user_id    UUID        NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (message_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_message_mention_alerts_user ON message_mention_alerts (user_id);
+
+-- The mentions chosen for a scheduled message: { "people": [uuid], "groups":
+-- [{ "kind", "roleId" }] } — ids and kinds only. Recipients, permission and
+-- limits are worked out when it sends.
+ALTER TABLE hive_message_actions ADD COLUMN IF NOT EXISTS mention_picks JSONB;
+
+-- #room links are stored as :hive-room-<uuid>: tokens, longer than the
+-- "#Room" people type. The 2,000-character limit applies to the typed text, so
+-- the stored scheduled text needs room for up to 20 tokens.
+ALTER TABLE hive_message_actions DROP CONSTRAINT IF EXISTS hive_message_actions_message_text_check;
+ALTER TABLE hive_message_actions DROP CONSTRAINT IF EXISTS hive_message_actions_text_length;
+ALTER TABLE hive_message_actions ADD CONSTRAINT hive_message_actions_text_length CHECK (length(message_text) <= 3000);
