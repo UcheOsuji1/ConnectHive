@@ -651,6 +651,30 @@
 .hc-mention-item:focus-visible { outline: 2px solid var(--th-gold-fill); outline-offset: -2px; }
 .hc-composer { position: relative; }
 
+/* Prompt 125 — group mentions, #room links and the @/# menu. Same tokens and
+   shapes as the personal mention highlight above; nothing new themed. */
+.hc-mention--group { cursor: default; }
+.hc-mention--group:hover { text-decoration: none; }
+.hc-room-link { color: var(--th-gold-fill); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.hc-room-link:hover { text-decoration: underline; }
+.hc-mention-menu { max-height: min(300px, 45vh); overflow-y: auto; overscroll-behavior: contain; }
+.hc-mention-item { flex-shrink: 0; }
+.hc-mention-icon {
+  width: 24px; height: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--th-chip-bg); font-size: .78rem;
+}
+.hc-mention-text { display: flex; flex-direction: column; min-width: 0; padding: 4px 0; }
+.hc-mention-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-mention-desc {
+  font-size: .72rem; color: var(--th-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hc-composer-error { margin: 0 0 6px; font-size: .8rem; color: var(--th-danger); }
+@media (max-width: 768px) {
+  .hc-mention-menu { max-width: none; }
+  .hc-mention-item { min-height: 44px; }
+}
+
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (max-width: 1200px) {
   /* hive-chat.css has `.hc-context-rail { display: none }` at <=1100px, a
