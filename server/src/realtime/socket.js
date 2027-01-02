@@ -136,6 +136,13 @@ function _buildPresence(hiveId) {
   return { online_user_ids: onlineIds, presence: presenceArr };
 }
 
+// The people shown as online in this Hive right now — exactly the set
+// _buildPresence broadcasts, so invisible members are never included. Used
+// for @here (Prompt 125). Never log or return who was left out.
+export function visibleOnlineUserIds(hiveId) {
+  return new Set(_buildPresence(hiveId).online_user_ids);
+}
+
 function _removePresence(hiveId, userId, socketId) {
   const hivePres = presence.get(hiveId);
   if (!hivePres) return;

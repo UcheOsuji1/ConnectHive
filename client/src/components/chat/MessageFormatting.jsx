@@ -1,11 +1,23 @@
 import { compactResourceHtml } from './MessageLinkPreview.jsx';
 import { useFormattedChatAssets } from './ChatAssets.jsx';
-﻿import { renderMarkdown } from '../../lib/safeMarkdown.js';
+﻿import { useNavigate } from 'react-router-dom';
+import { renderMarkdown } from '../../lib/safeMarkdown.js';
+import { decorateMentionsHtml, useChatRooms } from './ChatMentionText.jsx';
 
-export function FormattedMessage({ text, compactResources = false }) {
+// Mentions and room links are added after sanitising (see ChatMentionText).
+export function FormattedMessage({ text, compactResources = false, mentions, groups, meId }) {
+  const context = useChatRooms();
+  const navigate = useNavigate();
   const rendered = renderMarkdown(text, { chat: true });
-  const html = useFormattedChatAssets(compactResources ? compactResourceHtml(rendered) : rendered);
-  return <div className="hc-formatted-message" dangerouslySetInnerHTML={{ __html: html }} />;
+  const withAssets = useFormattedChatAssets(compactResources ? compactResourceHtml(rendered) : rendered);
+  const html = decorateMentionsHtml(withAssets, { mentions, groups, meId, context });
+  function openInApp(event) {
+    const link = event.target.closest?.('a[data-hc-route]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    navigate(link.getAttribute('data-hc-route'));
+  }
+  return <div className="hc-formatted-message" onClick={openInApp} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 const formats = [

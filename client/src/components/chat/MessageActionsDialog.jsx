@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FormattedMessage } from './MessageFormatting.jsx';
 import { api } from '../../lib/api.js';
+import { composerToStored, normalisePicks, outgoingMentions, picksInText, roomTokensToText, storedToComposer } from '../../lib/chatMentions.js';
 
 function localTime(date) {
   const adjusted = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -13,7 +14,7 @@ function calendarAhead(days) {
   return localTime(date);
 }
 
-export default function MessageActionsDialog({ hiveId, channelId, conversationId, kind, sourceId, draft, markdown, attachments = [], prepareAttachment, onScheduled, onClose }) {
+export default function MessageActionsDialog({ hiveId, channelId, conversationId, kind, sourceId, draft, draftPicks, rooms, markdown, attachments = [], prepareAttachment, onScheduled, onClose }) {
   const [actions, setActions] = useState([]);
   const [editing, setEditing] = useState(null);
   const [time, setTime] = useState(() => ahead(30));
@@ -21,6 +22,11 @@ export default function MessageActionsDialog({ hiveId, channelId, conversationId
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [formKind, setFormKind] = useState(kind);
+  // Prompt 125: the composer's mention and #room choices travel with a new
+  // scheduled message; an edited one keeps its saved choices on the server,
+  // which drops any name no longer in the text when it sends.
+  const [picks] = useState(() => normalisePicks(draftPicks));
+  const [editRoomPicks, setEditRoomPicks] = useState([]);
   const dialog = useRef(null);
   const path = conversationId ? '/api/dm/conversations/' + conversationId + '/message-actions'
     : '/api/hives/' + hiveId + '/channels/' + channelId + '/message-actions';
@@ -49,6 +55,14 @@ export default function MessageActionsDialog({ hiveId, channelId, conversationId
     const details = { due_at: date.toISOString(), kind: formKind, source_message_id: sourceId };
     if (formKind === 'schedule') {
       details.message_text = text;
+      if (!conversationId) {
+        details.message_text = composerToStored(text, picksInText(text, editing ? editRoomPicks : picks.rooms));
+        if (!editing) {
+          const outgoing = outgoingMentions(details.message_text, picks);
+          if (outgoing.people.length) details.mentionUserIds = outgoing.people;
+          if (outgoing.groups.length) details.groupMentions = outgoing.groups;
+        }
+      }
       if (!editing) details.attachment_ids = attachments.map(file => file.private_image_id);
       details.message_format = markdown ? 'markdown' : 'plain';
     }
@@ -109,14 +123,19 @@ export default function MessageActionsDialog({ hiveId, channelId, conversationId
         {actions.map(item => <article key={item.action_id}>
           {item.kind === 'schedule' && item.message_format === 'markdown'
             ? <FormattedMessage text={item.message_text} />
-            : <strong>{item.kind === 'schedule' ? item.message_text : 'Private reminder'}</strong>}
+            : <strong>{item.kind === 'schedule' ? (conversationId ? item.message_text : roomTokensToText(item.message_text, rooms)) : 'Private reminder'}</strong>}
           {item.attachment_count > 0 && <small>{item.attachment_count} protected {item.attachment_count === 1 ? 'attachment' : 'attachments'}</small>}
           <time dateTime={item.due_at}>{new Date(item.due_at).toLocaleString()}</time>
           {item.last_error && <p>{item.last_error}</p>}
           {item.state === 'pending' && <div className="hc-format-controls">
             <button type="button" onClick={() => {
               setEditing(item.action_id); setFormKind(item.kind);
-              setTime(localTime(new Date(item.due_at))); setText(item.message_text ?? '');
+              setTime(localTime(new Date(item.due_at)));
+              if (conversationId) setText(item.message_text ?? '');
+              else {
+                const shown = storedToComposer(item.message_text ?? '', rooms);
+                setText(shown.text); setEditRoomPicks(shown.picks);
+              }
             }}>Edit</button>
             <button type="button" onClick={() => cancel(item.action_id)}>Cancel</button>
           </div>}

@@ -13,7 +13,7 @@ import ChatSearchPanel from '../../components/chat/ChatSearchPanel.jsx';
 import { DEDICATED_ROOM_TYPES, isDedicatedRoom } from '../../lib/liveRoomTypes.js';
 import { LiveRoomPreview, LiveRoomIcon, useLiveRoomActivity } from '../../components/chat/LiveRoomPreview.jsx';
 import { roomDisplayName } from '../../lib/roomDisplayName.js';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useOutletContext, useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Avatar from '../../components/Avatar.jsx';
@@ -29,7 +29,13 @@ import ReportModal from '../../components/ReportModal.jsx';
 import HiveInviteModal from '../../components/HiveInviteModal.jsx';
 import HiddenPlaceholder from '../../components/HiddenPlaceholder.jsx';
 import useBlockedIds from '../../hooks/useBlockedIds.js';
-import { hiveDraftKey, saveDraft, clearDraft, scanHiveDrafts, sweepExpiredDrafts } from '../../lib/draftStorage.js';
+import { hiveDraftKey, saveDraft, clearDraft, scanHiveDrafts, scanHiveDraftPicks, sweepExpiredDrafts } from '../../lib/draftStorage.js';
+import { ChatRoomsContext, MentionedText } from '../../components/chat/ChatMentionText.jsx';
+import MentionMenu, { mentionMenuItems } from '../../components/chat/MentionMenu.jsx';
+import {
+  applyPick, composerToStored, emptyPicks, labelAppears, matchesQuery, mentionTrigger, normalisePicks, outgoingMentions,
+  picksInText, roomIndex, roomTokensToText, storedToComposer,
+} from '../../lib/chatMentions.js';
 import '../../styles/hive-chat.css';
 import '../../styles/hive-chat-redesign.css';
 import '../../styles/safety.css';
@@ -139,39 +145,39 @@ function statusLabel(s) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Online';
 }
 
-// ── Mention rendering ─────────────────────────────────────────────────────────
-// The stored text holds "@Full Name"; the ids travel beside it, so rendering
-// matches the longest name first and never guesses from the text alone.
-function renderWithMentions(text, mentions, meId) {
-  if (!text) return text ?? null;
-  const list = (mentions ?? []).filter(m => m.full_name);
-  if (!list.length) return <ChatAssetText text={text} />;
+// Mention and #room rendering lives in components/chat/ChatMentionText.jsx.
+const EMPTY_PICKS = Object.freeze({ people: [], groups: [], rooms: [] });
 
-  const byLength = [...list].sort((a, b) => b.full_name.length - a.full_name.length);
-  const out = [];
-  let rest = text;
-  let key = 0;
+// The text a picked menu item puts in the box.
+function pickText(item) {
+  if (item.type === 'room') return '#' + item.room.name;
+  if (item.type === 'group') return '@' + item.group.label;
+  return '@' + item.member.full_name;
+}
 
-  while (rest.length) {
-    let hit = null;
-    for (const m of byLength) {
-      const i = rest.indexOf('@' + m.full_name);
-      if (i !== -1 && (hit === null || i < hit.i)) hit = { i, m };
-    }
-    if (!hit) { out.push(<ChatAssetText key={key++} text={rest} />); break; }
-    if (hit.i > 0) out.push(<ChatAssetText key={key++} text={rest.slice(0, hit.i)} />);
-    out.push(
-      <Link
-        key={`mention-${key++}`}
-        to={hit.m.user_id === meId ? '/profile' : `/profile/${hit.m.user_id}`}
-        className={`hc-mention${hit.m.user_id === meId ? ' hc-mention--me' : ''}`}
-      >
-        @{hit.m.full_name}
-      </Link>,
-    );
-    rest = rest.slice(hit.i + hit.m.full_name.length + 1);
+// Remember a pick next to the text (ids and labels only).
+function addPick(picks, item) {
+  const next = { people: [...picks.people], groups: [...picks.groups], rooms: [...picks.rooms] };
+  if (item.type === 'person') {
+    if (!next.people.some(p => p.id === item.member.user_id)) next.people.push({ name: item.member.full_name, id: item.member.user_id });
+  } else if (item.type === 'group') {
+    const g = item.group;
+    const pick = { kind: g.kind, label: g.label, ...(g.kind === 'role' ? { roleId: g.role_id } : {}) };
+    if (!next.groups.some(x => x.kind === pick.kind && x.roleId === pick.roleId)) next.groups.push(pick);
+  } else {
+    const label = '#' + item.room.name;
+    next.rooms = [...next.rooms.filter(r => r.label !== label), { label, id: String(item.room.channel_id).toLowerCase() }];
   }
-  return out;
+  return next;
+}
+
+// Only picks still present in the text are kept with a saved draft.
+function livePicks(text, picks) {
+  return {
+    people: picks.people.filter(p => text.includes('@' + p.name)),
+    groups: picks.groups.filter(g => labelAppears(text, g.label)),
+    rooms: picksInText(text, picks.rooms),
+  };
 }
 
 // ── AttachmentGrid ────────────────────────────────────────────────────────────
@@ -580,7 +586,7 @@ function MessageRow({
   msg, isOwn, isLast, members, userId,
   onReply, onEdit, onDelete, onReaction, isOwner, onPlanDraft, onBookmark, onRemind, onThread, onCopyLink, onMarkUnread,
   editingId, editText, onEditChange, onEditSave, onEditCancel,
-  editMentionQuery, editMentionMatches, editMentionIdx, onEditMentionIdxChange, onEditMentionPick, onEditMentionClose,
+  editMentionTrigger, editMentionMatches, editMentionIdx, onEditMentionIdxChange, onEditMentionPick, onEditMentionClose, editError,
   onRetry, onDiscard,
   blockedIds, onBlock, onReport, reportedByMe,
 }) {
@@ -641,7 +647,7 @@ function MessageRow({
   }
 
   function handleEditKey(e) {
-    if (editMentionQuery !== null && editMentionMatches?.length) {
+    if (editMentionTrigger && editMentionMatches?.length) {
       if (e.key === 'ArrowDown') { e.preventDefault(); onEditMentionIdxChange(i => (i + 1) % editMentionMatches.length); return; }
       if (e.key === 'ArrowUp')   { e.preventDefault(); onEditMentionIdxChange(i => (i - 1 + editMentionMatches.length) % editMentionMatches.length); return; }
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); onEditMentionPick(editMentionMatches[editMentionIdx], e.target); return; }
@@ -701,25 +707,17 @@ function MessageRow({
               onKeyDown={handleEditKey}
               maxLength={2000}
               rows={3}
+              aria-label="Edit message"
+              aria-autocomplete="list"
+              aria-controls={editMentionTrigger && editMentionMatches?.length ? 'hc-edit-menu' : undefined}
+              aria-activedescendant={editMentionTrigger && editMentionMatches?.length ? `hc-edit-menu-${editMentionIdx}` : undefined}
             />
-            {editMentionQuery !== null && editMentionMatches?.length > 0 && (
-              <div className="hc-mention-menu" role="listbox" aria-label="Mention a member">
-                {editMentionMatches.map((m, i) => (
-                  <button
-                    key={m.user_id}
-                    type="button"
-                    role="option"
-                    aria-selected={i === editMentionIdx}
-                    className={`hc-mention-item${i === editMentionIdx ? ' hc-mention-item--on' : ''}`}
-                    onMouseEnter={() => onEditMentionIdxChange(i)}
-                    onClick={() => onEditMentionPick(m, editRef.current)}
-                  >
-                    <Avatar name={m.full_name} src={m.profile_photo_url} size={24} />
-                    {m.full_name ?? 'Member'}
-                  </button>
-                ))}
-              </div>
+            {editMentionTrigger && (
+              <MentionMenu id="hc-edit-menu" kind={editMentionTrigger.kind} items={editMentionMatches ?? []}
+                activeIndex={editMentionIdx} onHover={onEditMentionIdxChange}
+                onPick={item => onEditMentionPick(item, editRef.current)} />
             )}
+            {editError && <p className="hc-composer-error" role="alert">{editError}</p>}
             <div className="hc-edit-btns">
               <button className="hc-edit-save"   onClick={() => onEditSave(msg.message_id)}>Save</button>
               <button className="hc-edit-cancel" onClick={onEditCancel}>Cancel</button>
@@ -738,8 +736,11 @@ function MessageRow({
                 ? 'Message deleted'
                 : isHidden
                 ? <HiddenPlaceholder kind="message" reason={msg.hidden ?? 'auto'} />
-                : msg.message_format === 'markdown' ? <FormattedMessage text={msg.message_text} compactResources={!isTemp} />
-                  : renderWithMentions(isTemp ? msg.message_text : compactResourceText(msg.message_text), msg.mentions, userId)}
+                : msg.message_format === 'markdown'
+                  ? <FormattedMessage text={msg.message_text} compactResources={!isTemp}
+                      mentions={msg.mentions} groups={msg.group_mentions} meId={userId} />
+                  : <MentionedText text={isTemp ? msg.message_text : compactResourceText(msg.message_text)}
+                      mentions={msg.mentions} groups={msg.group_mentions} meId={userId} />}
               {!isDeleted && !isHidden && (msg.plan || msg.plan_removed) && (
                 <PlanMessageCard plan={msg.plan} removed={msg.plan_removed}
                                  hiveId={msg.hive_id} onRsvp={onPlanRsvp} />
@@ -1433,6 +1434,44 @@ export default function HiveChatPage() {
     if (!activeChannelId) return;
     clearDraft(hiveDraftKey(user?.userId, hiveId, activeChannelId));
     setDraftText('');
+    setDraftPicks(() => emptyPicks());
+  }
+  // Mention and room-link choices for each room's draft, saved with it.
+  // Drafts from before Prompt 125 have none and load as plain text.
+  const [roomPicks, setRoomPicks] = useState(() => Object.fromEntries(
+    Object.entries(scanHiveDraftPicks(user?.userId, hiveId)).map(([id, picks]) => [id, normalisePicks(picks)])));
+  const draftPicks = roomPicks[activeChannelId] ?? EMPTY_PICKS;
+  function setDraftPicks(update, channelId = activeChannelId) {
+    if (!channelId) return;
+    setRoomPicks(previous => {
+      const next = update(normalisePicks(previous[channelId]));
+      return { ...previous, [channelId]: next };
+    });
+  }
+  // What this person may mention in the open room (from the server).
+  const [mentionOptions, setMentionOptions] = useState(null);
+  const [mentionOptionsTick, setMentionOptionsTick] = useState(0);
+  // Rooms this person can see, for #room links and the "#" menu.
+  const rooms = useMemo(() => roomIndex(channels), [channels]);
+  const roomsContext = useMemo(() => ({ hiveId, rooms, myRole: hive?.my_role ?? null }), [hiveId, rooms, hive?.my_role]);
+  // What this person may mention in the open room. Refetched when an "@"
+  // menu opens so counts (and who is online) are current.
+  useEffect(() => {
+    if (!activeChannelId || !hiveId) return;
+    let live = true;
+    api.get(`/api/hives/${hiveId}/channels/${activeChannelId}/mention-options`)
+      .then(result => {
+        if (live) setMentionOptions({ channelId: activeChannelId, groups: result.groups ?? [], people: new Set(result.people ?? []) });
+      })
+      .catch(() => { if (live) setMentionOptions(null); });
+    return () => { live = false; };
+  }, [hiveId, activeChannelId, mentionOptionsTick]);
+  function menuItemsFor(trigger) {
+    return mentionMenuItems({
+      trigger, members, userId, rooms, matchesQuery,
+      options: mentionOptions?.channelId === activeChannelId ? mentionOptions : null,
+      restricted: !activeChannel || (activeChannel.access_mode ?? 'all') !== 'all',
+    });
   }
   const draftChannelIds = new Set(
     Object.entries(roomDrafts).filter(([, text]) => text.trim()).map(([id]) => id)
@@ -1446,9 +1485,9 @@ export default function HiveChatPage() {
   useEffect(() => {
     if (!activeChannelId || !user?.userId) return;
     const key = hiveDraftKey(user.userId, hiveId, activeChannelId);
-    const timer = setTimeout(() => saveDraft(key, draftText), 400);
+    const timer = setTimeout(() => saveDraft(key, draftText, livePicks(draftText, draftPicks)), 400);
     return () => clearTimeout(timer);
-  }, [draftText, activeChannelId, hiveId, user?.userId]);
+  }, [draftText, draftPicks, activeChannelId, hiveId, user?.userId]);
   const [replyTo,   setReplyTo]   = useState(null);
 
   // Edit
@@ -1536,17 +1575,17 @@ export default function HiveChatPage() {
   const [findTimeOpen, setFindTimeOpen] = useState(false);
   const [pollOpen,    setPollOpen]    = useState(false);
   const [inviteOpen,  setInviteOpen]  = useState(false);
-  // @mention autocomplete
-  const [mentionQuery, setMentionQuery] = useState(null); // null = closed
+  // @mention and #room autocomplete. trigger = { kind: '@' | '#', query, start }
+  const [mentionTriggerState, setMentionTrigger] = useState(null); // null = closed
   const [mentionIdx,   setMentionIdx]   = useState(0);
-  const mentionedRef = useRef(new Map());   // full_name → user_id, for this draft
-  // Edit-time mention autocomplete — kept separate from the compose state
-  // above so editing one message doesn't fight with a draft being typed in
-  // parallel; same trigger regex, same name→id tracking, same at-save
-  // text-presence filter as compose, just driven off editText instead.
-  const [editMentionQuery, setEditMentionQuery] = useState(null);
+  // Edit-time autocomplete — kept separate from the compose state above so
+  // editing one message doesn't fight with a draft being typed in parallel.
+  const [editMentionTrigger, setEditMentionTrigger] = useState(null);
   const [editMentionIdx,   setEditMentionIdx]   = useState(0);
-  const editMentionedRef = useRef(new Map());
+  const [editPicks, setEditPicks] = useState(emptyPicks);
+  const [editError, setEditError] = useState(null);
+  // A 400/403/429 answer to a send, shown by the composer: { channelId, message }
+  const [composerError, setComposerError] = useState(null);
   const [newMsgCount, setNewMsgCount] = useState(0);
 
   // Context rail data for the active room (next plan + this room's images)
@@ -1845,8 +1884,8 @@ export default function HiveChatPage() {
     if (!activeChannelId || dedicatedRoom) return;
     setThread(null);
     setReplyTo(null);
-    setMentionQuery(null);
-    mentionedRef.current.clear();
+    // Mention choices stay with each room's draft; only the open menu closes.
+    setMentionTrigger(null);
     setTypingUsers({});
     Object.values(typingTimers.current).forEach(clearTimeout);
     typingTimers.current = {};
@@ -2417,11 +2456,12 @@ export default function HiveChatPage() {
     setDraftText(v);
     autoResize(e.target);
 
-    // Open the picker on the "@word" immediately before the caret.
-    const upto = v.slice(0, e.target.selectionStart ?? v.length);
-    const m = /(?:^|\s)@([^\s@]{0,40})$/.exec(upto);
-    setMentionQuery(m ? m[1] : null);
+    // Open the picker on the "@word" or "#word" immediately before the caret.
+    const trigger = mentionTrigger(v.slice(0, e.target.selectionStart ?? v.length));
+    if (trigger?.kind === '@' && mentionTriggerState?.kind !== '@') setMentionOptionsTick(tick => tick + 1);
+    setMentionTrigger(trigger);
     setMentionIdx(0);
+    if (composerError) setComposerError(null);
     if (e.target.value.trim()) emitTypingStart();
     else stopTyping();
   }
@@ -2534,18 +2574,29 @@ export default function HiveChatPage() {
 
   // ── Send ───────────────────────────────────────────────────────────────────
   async function handleSend() {
-    const text     = draftText.trim();
+    const shown    = draftText.trim();
     const readyAtts = stagedFiles.filter(f => f.status === 'done').map(f => f.cloudinary);
 
-    if (!text && readyAtts.length === 0) return;
-    if (text.length > 2000)              return;
+    if (!shown && readyAtts.length === 0) return;
+    if (shown.length > 2000)              return;
     if (stagedFiles.some(f => f.status === 'uploading')) return; // wait for uploads
 
+    // "#Room name" goes out as the room's token; only chosen labels convert.
+    const capturedPicks = draftPicks;
+    const text = composerToStored(shown, picksInText(shown, capturedPicks.rooms));
+    const outgoing = outgoingMentions(text, capturedPicks);
     const messageFormat = markdownRoom === activeChannelId ? 'markdown' : 'plain';
     const capturedReply = replyTo;
     const capturedAtts  = readyAtts;
+    const capturedStaged = stagedFiles;
+    const sentChannelId = activeChannelId;
 
+    setComposerError(null);
+    // Clear the saved copy now, not after the 400 ms save delay: a reload or
+    // a closed tab right after sending must not bring the sent text back.
+    if (user?.userId) clearDraft(hiveDraftKey(user.userId, hiveId, sentChannelId));
     setDraftText('');
+    setDraftPicks(() => emptyPicks());
     setMarkdownRoom(null);
     setReplyTo(null);
     setStagedFiles([]);
@@ -2572,6 +2623,9 @@ export default function HiveChatPage() {
       reply_to:    capturedReply ?? null,
       reactions:   [],
       attachments: capturedAtts,
+      mentions:    capturedPicks.people.filter(p => outgoing.people.includes(p.id)).map(p => ({ user_id: p.id, full_name: p.name })),
+      group_mentions: capturedPicks.groups.filter(g => labelAppears(text, g.label))
+        .map(g => ({ kind: g.kind, role_id: g.roleId ?? null, label: g.label, includes_me: false })),
       _status:     'sending',
       // Reused as the client_nonce sent to the server, so onReceiveMessage
       // can tell "this is the socket echo of my own send" apart from a
@@ -2594,13 +2648,11 @@ export default function HiveChatPage() {
       if (text)                  payload.message_text = text;
       if (capturedAtts.length)   payload.attachments  = capturedAtts;
 
-      // Only the names still present in the sent text — editing one out must
-      // not notify that person.
-      const ids = [...mentionedRef.current.entries()]
-        .filter(([name]) => text.includes('@' + name))
-        .map(([, id]) => id);
-      if (ids.length) payload.mentionUserIds = ids;
-      mentionedRef.current.clear();
+      // Only what is still in the sent text — editing a name out of the
+      // draft must not mention that person.
+      if (outgoing.people.length) payload.mentionUserIds = outgoing.people;
+      if (outgoing.groups.length) payload.groupMentions = outgoing.groups;
+      setMessages(prev => prev.map(m => m.message_id === tempId ? { ...m, _payload: payload } : m));
 
       const real = await api.post(`/api/hives/${hiveId}/messages`, payload);
       setMessages(prev => {
@@ -2615,45 +2667,58 @@ export default function HiveChatPage() {
       });
       markSeen();
       if (isPairActive) loadChats(); // refresh preview text + ordering
-    } catch {
+    } catch (error) {
+      // The server refused this message (not allowed, over a limit, a room
+      // link it can't accept): nothing was sent, so put everything back in
+      // the composer and say why beside it.
+      if ([400, 403, 429].includes(error?.status)) {
+        setMessages(prev => prev.filter(m => m.message_id !== tempId));
+        setRoomDrafts(previous => previous[sentChannelId]?.trim() ? previous : { ...previous, [sentChannelId]: shown });
+        setRoomPicks(previous => (previous[sentChannelId]?.people?.length || previous[sentChannelId]?.groups?.length ||
+          previous[sentChannelId]?.rooms?.length) ? previous : { ...previous, [sentChannelId]: capturedPicks });
+        if (activeChannelIdRef.current === sentChannelId) {
+          setReplyTo(current => current ?? capturedReply);
+          setStagedFiles(current => current.length ? current : capturedStaged);
+          if (messageFormat === 'markdown') setMarkdownRoom(sentChannelId);
+        }
+        setComposerError({ channelId: sentChannelId, message: error.message || 'This message couldn’t be sent.' });
+        return;
+      }
       setMessages(prev => prev.map(m =>
         m.message_id === tempId ? { ...m, _status: 'failed' } : m,
       ));
     }
   }
 
-  const mentionMatches = mentionQuery === null ? [] : members
-    .filter(m => m.user_id !== userId)
-    .filter(m => (m.full_name ?? '').toLowerCase().includes(mentionQuery.toLowerCase()))
-    .slice(0, 6);
+  const mentionMatches = menuItemsFor(mentionTriggerState);
 
-  function insertMention(member) {
+  function insertMention(item) {
     const el = composerRef.current;
     const caret = el?.selectionStart ?? draftText.length;
-    const before = draftText.slice(0, caret);
-    const after  = draftText.slice(caret);
-    const replaced = before.replace(/(^|\s)@([^\s@]{0,40})$/, `$1@${member.full_name} `);
-    mentionedRef.current.set(member.full_name, member.user_id);
-    const next = replaced + after;
-    setDraftText(next);
-    setMentionQuery(null);
+    const trigger = mentionTrigger(draftText.slice(0, caret));
+    if (!trigger) { setMentionTrigger(null); return; }
+    const { value, caret: pos } = applyPick(draftText, caret, trigger, pickText(item));
+    setDraftPicks(picks => addPick(picks, item));
+    setDraftText(value);
+    setMentionTrigger(null);
     requestAnimationFrame(() => {
-      el?.focus();
-      const pos = replaced.length;
-      el?.setSelectionRange(pos, pos);
+      // If the next key already landed, leave the caret where it is.
+      if (!el || el.value !== value) return;
+      el.focus();
+      el.setSelectionRange(pos, pos);
       autoResize(el);
     });
   }
 
   function handleComposerKey(e) {
-    if (mentionQuery !== null && mentionMatches.length) {
+    if (mentionTriggerState && mentionMatches.length) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => (i + 1) % mentionMatches.length); return; }
       if (e.key === 'ArrowUp')   { e.preventDefault(); setMentionIdx(i => (i - 1 + mentionMatches.length) % mentionMatches.length); return; }
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); insertMention(mentionMatches[mentionIdx]); return; }
       // stopPropagation: ContextRail also listens for Escape on document,
       // and would otherwise close behind the mention picker it had nothing
       // to do with.
-      if (e.key === 'Escape')    { e.preventDefault(); e.stopPropagation(); setMentionQuery(null); return; }
+      if (e.key === 'Escape')    { e.preventDefault(); e.stopPropagation(); setMentionTrigger(null); return; }
     }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
   }
@@ -2665,14 +2730,14 @@ export default function HiveChatPage() {
     setMessages(prev => prev.map(m => m.message_id === tempId ? { ...m, _status: 'sending' } : m));
     try {
       // Resend already-uploaded attachment metadata — do not re-upload files
-      const payload = {
+      const payload = msg._payload ? { ...msg._payload } : {
         reply_to_message_id: msg.reply_to?.message_id ?? null,
         channel_id:          msg.channel_id ?? activeChannelIdRef.current,
         message_format:      msg.message_format,
         client_nonce:        tempId,
       };
-      if (msg.message_text)         payload.message_text = msg.message_text;
-      if (msg.attachments?.length)  payload.attachments  = msg.attachments;
+      if (!msg._payload && msg.message_text)        payload.message_text = msg.message_text;
+      if (!msg._payload && msg.attachments?.length) payload.attachments  = msg.attachments;
 
       const real = await api.post(`/api/hives/${hiveId}/messages`, payload);
       setMessages(prev => {
@@ -2697,7 +2762,7 @@ export default function HiveChatPage() {
     setReplyTo({
       message_id:  msg.message_id,
       sender_name: msg.sender?.full_name ?? 'Unknown',
-      snippet:     msg.message_text?.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 90) ?? '',
+      snippet:     roomTokensToText(msg.message_text, rooms)?.replace(/:hive-(emoji|sticker)-[a-f0-9-]{36}:/gi, '[Hive $1]').slice(0, 90) ?? '',
     });
     composerRef.current?.focus();
   }
@@ -2705,63 +2770,75 @@ export default function HiveChatPage() {
   // ── Edit ───────────────────────────────────────────────────────────────────
   function startEdit(msg) {
     setEditingId(msg.message_id);
-    setEditText(msg.message_text ?? '');
-    // Seed from this message's own already-returned mentions, so an edit
-    // that never touches @mentions resubmits exactly the same id set —
-    // the server only notifies ids that are new, never ones already present.
-    editMentionedRef.current = new Map((msg.mentions ?? []).map(m => [m.full_name, m.user_id]));
-    setEditMentionQuery(null);
+    // The edit box shows "#Room name"; the picks remember which room each
+    // label means (a room you can't see keeps its token when saved as is).
+    const { text, picks: roomPicksForEdit } = storedToComposer(msg.message_text ?? '', rooms);
+    setEditText(text);
+    // Seed from this message's own mentions, so an edit that never touches
+    // them resubmits the same set — the server alerts only people it hasn't
+    // alerted about this message before.
+    setEditPicks({
+      people: (msg.mentions ?? []).filter(m => m.full_name).map(m => ({ name: m.full_name, id: m.user_id })),
+      groups: (msg.group_mentions ?? []).map(g => ({ kind: g.kind, label: g.label, ...(g.kind === 'role' ? { roleId: g.role_id } : {}) })),
+      rooms: roomPicksForEdit,
+    });
+    setEditMentionTrigger(null);
+    setEditError(null);
   }
 
   function handleEditDraftChange(value, caret) {
     setEditText(value);
-    const upto = value.slice(0, caret ?? value.length);
-    const m = /(?:^|\s)@([^\s@]{0,40})$/.exec(upto);
-    setEditMentionQuery(m ? m[1] : null);
+    const trigger = mentionTrigger(value.slice(0, caret ?? value.length));
+    if (trigger?.kind === '@' && editMentionTrigger?.kind !== '@') setMentionOptionsTick(tick => tick + 1);
+    setEditMentionTrigger(trigger);
     setEditMentionIdx(0);
+    if (editError) setEditError(null);
   }
 
-  const editMentionMatches = editMentionQuery === null ? [] : members
-    .filter(m => m.user_id !== userId)
-    .filter(m => (m.full_name ?? '').toLowerCase().includes(editMentionQuery.toLowerCase()))
-    .slice(0, 6);
+  const editMentionMatches = menuItemsFor(editMentionTrigger);
 
-  function insertEditMention(member, el) {
+  function insertEditMention(item, el) {
     const caret = el?.selectionStart ?? editText.length;
-    const before = editText.slice(0, caret);
-    const after  = editText.slice(caret);
-    const replaced = before.replace(/(^|\s)@([^\s@]{0,40})$/, `$1@${member.full_name} `);
-    editMentionedRef.current.set(member.full_name, member.user_id);
-    const next = replaced + after;
-    setEditText(next);
-    setEditMentionQuery(null);
+    const trigger = mentionTrigger(editText.slice(0, caret));
+    if (!trigger) { setEditMentionTrigger(null); return; }
+    const { value, caret: pos } = applyPick(editText, caret, trigger, pickText(item));
+    setEditPicks(picks => addPick(picks, item));
+    setEditText(value);
+    setEditMentionTrigger(null);
     requestAnimationFrame(() => {
-      el?.focus();
-      const pos = replaced.length;
-      el?.setSelectionRange(pos, pos);
+      if (!el || el.value !== value) return;
+      el.focus();
+      el.setSelectionRange(pos, pos);
     });
   }
 
   async function saveEdit(messageId) {
-    const trimmed = editText.trim();
-    if (!trimmed || editSaving) return;
+    const shown = editText.trim();
+    if (!shown || editSaving) return;
     setEditSaving(true);
+    setEditError(null);
     try {
-      // Same rule the compose box uses: only names still present in the
-      // saved text count — editing one out must not keep notifying them.
-      const mentionUserIds = [...editMentionedRef.current.entries()]
-        .filter(([name]) => trimmed.includes('@' + name))
-        .map(([, id]) => id);
-      const updated = await api.patch(`/api/messages/${messageId}`,
-        { message_text: trimmed, ...(mentionUserIds.length ? { mentionUserIds } : {}) });
+      const text = composerToStored(shown, picksInText(shown, editPicks.rooms));
+      // Same rule the compose box uses: only what is still in the saved
+      // text counts, and group mentions still present are sent again so
+      // the server keeps them.
+      const outgoing = outgoingMentions(text, editPicks);
+      const updated = await api.patch(`/api/messages/${messageId}`, {
+        message_text: text,
+        ...(outgoing.people.length ? { mentionUserIds: outgoing.people } : {}),
+        ...(outgoing.groups.length ? { groupMentions: outgoing.groups } : {}),
+      });
       setMessages(prev => prev.map(m => m.message_id === messageId ? { ...updated, _status: 'sent' } : m));
       setEditingId(null);
-      editMentionedRef.current.clear();
-    } catch { /* keep edit state on failure */ }
+      setEditPicks(emptyPicks());
+    } catch (error) {
+      // Keep the edit open with the person's text, and say why.
+      setEditError(error?.message || 'This edit couldn’t be saved.');
+    }
     finally { setEditSaving(false); }
   }
 
-  function cancelEdit() { setEditingId(null); setEditText(''); setEditMentionQuery(null); }
+  function cancelEdit() { setEditingId(null); setEditText(''); setEditMentionTrigger(null); setEditError(null); }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
   async function handleDelete(messageId) {
@@ -2854,13 +2931,14 @@ export default function HiveChatPage() {
 
   return (
     <ChatAssetContext.Provider value={chatAssets}>
+    <ChatRoomsContext.Provider value={roomsContext}>
     <div className="hc-root" {...appearanceAttributes}
       data-chat-size={reading.size} data-chat-spacing={reading.spacing} data-chat-motion={reading.motion}>
       {planOpen && (
         <CreatePlanModal
           hiveId={hiveId}
           mode={planModalMode ?? 'create'}
-          prefill={planSource ? { description: planSource.message_text } : undefined}
+          prefill={planSource ? { description: roomTokensToText(planSource.message_text, rooms) } : undefined}
           sourceMessageId={planSource?.message_id}
           planRules={{ plan_approval: planApproval, vote_window_hours: hive?.vote_window_hours }}
           channelId={activeChannelId}
@@ -2982,9 +3060,10 @@ export default function HiveChatPage() {
       {messageActions && activeChannelId && <MessageActionsDialog key={activeChannelId}
         hiveId={hiveId} channelId={activeChannelId} kind={messageActions.kind} sourceId={messageActions.source}
         draft={messageActions.kind === 'schedule' ? draftText : ''} markdown={markdownRoom === activeChannelId}
+        draftPicks={messageActions.kind === 'schedule' ? draftPicks : undefined} rooms={rooms}
         attachments={messageActions.kind === 'schedule' ? stagedFiles.map(file => file.cloudinary) : []}
         onScheduled={() => {
-          setDraftText(''); setMarkdownRoom(null);
+          setDraftText(''); setMarkdownRoom(null); setDraftPicks(() => emptyPicks());
           stagedFiles.forEach(file => removeStagedFile(file.id));
         }} onClose={() => setMessageActions(null)} />}
       {showCreateChannel && (
@@ -3111,7 +3190,7 @@ export default function HiveChatPage() {
           })} /> : <>
         {searchOpen && <ChatSearchPanel key={activeChannelId} hiveId={hiveId} roomId={activeChannelId}
           onClose={() => { setSearchOpen(false); searchTrigger.current?.focus(); }} />}
-        {thread && <ChatThreadPanel hiveId={hiveId} roomId={activeChannelId} root={thread} blockedIds={blockedIds}
+        {thread && <ChatThreadPanel hiveId={hiveId} roomId={activeChannelId} root={thread} blockedIds={blockedIds} viewerId={userId}
           onClose={() => setThread(null)}
           onReply={canPost && !announcementReadOnly ? () => { startReply(thread); setThread(null); } : undefined} />}
         {bookmarkFeedback && <div className="hc-socket-error" role="status">{bookmarkFeedback}</div>}
@@ -3275,12 +3354,13 @@ export default function HiveChatPage() {
                   onEditChange={handleEditDraftChange}
                   onEditSave={saveEdit}
                   onEditCancel={cancelEdit}
-                  editMentionQuery={editMentionQuery}
+                  editMentionTrigger={editMentionTrigger}
                   editMentionMatches={editMentionMatches}
                   editMentionIdx={editMentionIdx}
                   onEditMentionIdxChange={setEditMentionIdx}
                   onEditMentionPick={insertEditMention}
-                  onEditMentionClose={() => setEditMentionQuery(null)}
+                  onEditMentionClose={() => setEditMentionTrigger(null)}
+                  editError={editingId === msg.message_id ? editError : null}
                   onRetry={handleRetry}
                   onDiscard={handleDiscard}
                   blockedIds={blockedIds}
@@ -3329,23 +3409,12 @@ export default function HiveChatPage() {
               <ChatAssetText text={draftText} />
             </div>}
 
-            {mentionQuery !== null && mentionMatches.length > 0 && (
-              <div className="hc-mention-menu" role="listbox" aria-label="Mention a member">
-                {mentionMatches.map((m, i) => (
-                  <button
-                    key={m.user_id}
-                    type="button"
-                    role="option"
-                    aria-selected={i === mentionIdx}
-                    className={`hc-mention-item${i === mentionIdx ? ' hc-mention-item--on' : ''}`}
-                    onMouseEnter={() => setMentionIdx(i)}
-                    onClick={() => insertMention(m)}
-                  >
-                    <Avatar name={m.full_name} src={m.profile_photo_url} size={24} />
-                    {m.full_name ?? 'Member'}
-                  </button>
-                ))}
-              </div>
+            {mentionTriggerState && (
+              <MentionMenu id="hc-composer-menu" kind={mentionTriggerState.kind} items={mentionMatches}
+                activeIndex={mentionIdx} onHover={setMentionIdx} onPick={insertMention} />
+            )}
+            {composerError?.channelId === activeChannelId && (
+              <p className="hc-composer-error" role="alert">{composerError.message}</p>
             )}
 
             {formatRoom === activeChannelId && activeChannelId && <MessageFormatTools
@@ -3470,6 +3539,9 @@ export default function HiveChatPage() {
                 rows={1}
                 maxLength={2050}
                 aria-label="Message input"
+                aria-autocomplete="list"
+                aria-controls={mentionTriggerState && mentionMatches.length ? 'hc-composer-menu' : undefined}
+                aria-activedescendant={mentionTriggerState && mentionMatches.length ? `hc-composer-menu-${mentionIdx}` : undefined}
                 disabled={!activeChannel && !activeChat}
               />
 
@@ -3599,6 +3671,7 @@ export default function HiveChatPage() {
         />
       )}
     </div>
+    </ChatRoomsContext.Provider>
     </ChatAssetContext.Provider>
   );
 }

@@ -31,11 +31,24 @@ export function loadDraft(key) {
   }
 }
 
-export function saveDraft(key, text) {
+// picks (Prompt 125) are the mention and room-link choices for this text:
+// ids and labels only. Drafts saved before picks existed load with none.
+export function saveDraft(key, text, picks) {
   try {
     if (!text) { window.localStorage.removeItem(key); return; }
-    window.localStorage.setItem(key, JSON.stringify({ text, savedAt: Date.now() }));
+    const entry = { text, savedAt: Date.now() };
+    if (picks && (picks.people?.length || picks.groups?.length || picks.rooms?.length)) entry.picks = picks;
+    window.localStorage.setItem(key, JSON.stringify(entry));
   } catch { /* storage unavailable/full — in-memory state still works */ }
+}
+
+export function loadDraftPicks(key) {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(key) ?? 'null');
+    return parsed && typeof parsed.picks === 'object' ? parsed.picks : null;
+  } catch {
+    return null;
+  }
 }
 
 export function clearDraft(key) {
@@ -54,6 +67,21 @@ export function scanHiveDrafts(userId, hiveId) {
       if (!key || !key.startsWith(needle)) continue;
       const text = loadDraft(key);
       if (text) found[key.slice(needle.length)] = text;
+    }
+  } catch { /* storage unavailable — nothing to hydrate */ }
+  return found;
+}
+
+// Picks for every room draft in one Hive — returns { [channelId]: picks }.
+export function scanHiveDraftPicks(userId, hiveId) {
+  const found = {};
+  try {
+    const needle = `${HIVE_PREFIX}${userId ?? ''}:${hiveId ?? ''}:`;
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith(needle)) continue;
+      const picks = loadDraftPicks(key);
+      if (picks) found[key.slice(needle.length)] = picks;
     }
   } catch { /* storage unavailable — nothing to hydrate */ }
   return found;

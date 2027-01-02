@@ -1,4 +1,5 @@
 import { publishRoomPostingPolicy, reconcileRoomAccess } from '../realtime/socket.js';
+import { replaceChatTokens, sqlChatText } from '../lib/messageExcerpt.js';
 import { isUuid } from '../lib/isUuid.js';
 import { query, getClient } from '../db/index.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
@@ -470,7 +471,7 @@ export const listMyChats = async (req, res) => {
     const { rows } = await query(
       `SELECT c.channel_id, c.created_for, c.archived_at,
               ARRAY_AGG(hcm2.user_id) FILTER (WHERE hcm2.user_id != $2) AS other_user_ids,
-              (SELECT CASE WHEN m.hidden_at IS NOT NULL THEN NULL ELSE m.message_text END FROM messages m
+              (SELECT CASE WHEN m.hidden_at IS NOT NULL THEN NULL ELSE ${sqlChatText('m.message_text')} END FROM messages m
                 WHERE m.channel_id = c.channel_id AND m.deleted_at IS NULL
                 ORDER BY m.sent_at DESC LIMIT 1) AS last_text,
               (SELECT m.hidden_reason FROM messages m

@@ -71,7 +71,7 @@ const REQUIRED = {
   reports: [],
   user_blocks: [],
   hive_message_bookmarks: [],
-  hive_message_actions: ['conversation_id', 'dm_source_message_id', 'published_message_id', 'attachment_count'],
+  hive_message_actions: ['conversation_id', 'dm_source_message_id', 'published_message_id', 'attachment_count', 'mention_picks'],
   hive_thread_message_prefs: ['mode'],
   hive_room_message_prefs: [],
   hive_room_appearance: ['settings', 'image'],
@@ -136,6 +136,9 @@ const REQUIRED = {
   app_onboarding_responses: [],
   // Update 4A.2 — persistent per-room unread/read-state.
   hive_room_reads: [],
+  // Prompt 125 — group mentions and the mention alert claim record.
+  message_group_mentions: ['channel_id', 'kind', 'role_id', 'mention_key', 'label', 'created_by', 'created_at', 'removed_at'],
+  message_mention_alerts: ['created_at'],
 };
 
 // What breaks for a user when a given column is absent. Generic guidance is
@@ -263,6 +266,9 @@ const IMPACT = {
   'users.plus_trial_used_at':            'the Plus free trial — eligibility cannot be determined, so Checkout cannot decide whether to offer a trial',
   'billing_subscriptions.trial_reminder_sent_at': 'the Plus trial day-5 reminder — the worker cannot claim rows, so reminders are never sent (or could be sent twice)',
   'hive_room_reads (table absent)': 'per-room unread counts and read-state — the Rooms sidebar badges, first-unread navigation, and mark read/unread actions all fail',
+  'message_group_mentions (table absent)': 'Hive Chat — every message send and edit fails (mentions are recorded as part of sending)',
+  'message_mention_alerts (table absent)': 'Hive Chat — every message with a mention fails to send',
+  'hive_message_actions.mention_picks': 'scheduled messages — scheduling any message fails',
 };
 
 let state = { checked: false, ok: true, missing: [] };

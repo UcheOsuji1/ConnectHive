@@ -1,4 +1,5 @@
 import { query } from '../db/index.js';
+import { replaceChatTokens, sqlChatText } from '../lib/messageExcerpt.js';
 import { getMembership, requireMembership } from '../lib/hiveMembership.js';
 import { getIO, emitAuthorizedChannelEvent } from '../realtime/socket.js';
 import { requireChannelAccess } from '../lib/hiveChannels.js';
@@ -20,7 +21,7 @@ const shapePin = (r) => ({
   message_id:   r.message_id,
   channel_id:   r.channel_id,
   channel_name: r.channel_name,
-  text:         r.message_text,
+  text:         r.message_text == null ? null : replaceChatTokens(r.message_text),
   hidden:       r.hidden,
   sent_at:      r.sent_at,
   pinned_at:    r.pinned_at,

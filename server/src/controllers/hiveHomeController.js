@@ -1,4 +1,5 @@
 import { query } from '../db/index.js';
+import { replaceChatTokens, sqlChatText } from '../lib/messageExcerpt.js';
 import { getHiveUnreadTotal } from '../lib/hiveRoomReads.js';
 import { getMembership } from '../lib/hiveMembership.js';
 import { PLAN_SELECT, PLAN_END, shapePlan } from './eventsController.js';
@@ -139,8 +140,8 @@ export const getHiveHome = async (req, res) => {
       // ── recentMessages ────────────────────────────────────────────────────
       query(
         `SELECT m.message_id, m.channel_id, c.name AS channel_name, m.sent_at,
-                CASE WHEN m.hidden_at IS NOT NULL THEN NULL ELSE LEFT(m.message_text, ${SNIPPET_LEN}) END AS text,
-                CASE WHEN m.hidden_at IS NOT NULL THEN FALSE ELSE LENGTH(m.message_text) > ${SNIPPET_LEN} END AS truncated,
+                CASE WHEN m.hidden_at IS NOT NULL THEN NULL ELSE LEFT(${sqlChatText('m.message_text')}, ${SNIPPET_LEN}) END AS text,
+                CASE WHEN m.hidden_at IS NOT NULL THEN FALSE ELSE LENGTH(${sqlChatText('m.message_text')}) > ${SNIPPET_LEN} END AS truncated,
                 CASE WHEN m.hidden_at IS NOT NULL THEN FALSE ELSE EXISTS(SELECT 1 FROM message_attachments a
                         WHERE a.message_id = m.message_id) END AS has_attachment,
                 m.hidden_reason AS hidden,
@@ -306,7 +307,7 @@ export const getHiveHome = async (req, res) => {
           [hiveId],
         );
         featuredModule = rows.length
-          ? { kind: 'pinnedItinerary', board: false, message: { text: rows[0].message_text, hidden: rows[0].hidden, pinned_at: rows[0].pinned_at,
+          ? { kind: 'pinnedItinerary', board: false, message: { text: rows[0].message_text == null ? null : replaceChatTokens(rows[0].message_text), hidden: rows[0].hidden, pinned_at: rows[0].pinned_at,
               channel_id: rows[0].channel_id, sender: person(rows[0]) } }
           : null;
       }
@@ -365,7 +366,7 @@ export const getHiveHome = async (req, res) => {
         featuredModule = rows.length
           ? { kind: 'opportunities', board: false, messages: rows.map(r => ({
               message_id: r.message_id, channel_id: r.channel_id, sent_at: r.sent_at, hidden: r.hidden,
-              text: r.message_text?.length > SNIPPET_LEN ? `${r.message_text.slice(0, SNIPPET_LEN)}…` : r.message_text,
+              text: (t => t?.length > SNIPPET_LEN ? `${t.slice(0, SNIPPET_LEN)}…` : t)(r.message_text == null ? null : replaceChatTokens(r.message_text)),
               sender: person(r),
             })) }
           : null;

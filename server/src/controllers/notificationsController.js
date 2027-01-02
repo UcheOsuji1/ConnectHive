@@ -3,9 +3,47 @@ import { isBlockedEitherWay } from '../lib/blocks.js';
 import { pushDmUnread } from './dmController.js';
 import { getIO } from '../realtime/socket.js';
 
+// Live checks applied to chat alerts in BOTH the list and the count, so the
+// bell's number always matches what the list shows (Prompt 125). A thread
+// reply or mention alert disappears once the person can no longer see that
+// room or message: access removed, room archived, message deleted or hidden,
+// or a block either way. Older mention links without ?message= still show for
+// anyone who can access the room. Ids are read from the link by pattern and
+// compared as text, so a malformed link can never raise a cast error.
+export const VISIBLE_NOTIFICATION_SQL = `(
+  (n.type <> 'message_reply' OR EXISTS (
+    SELECT 1 FROM messages reply
+      JOIN messages root ON root.message_id = reply.reply_to_message_id
+      JOIN hive_channels room ON room.channel_id = reply.channel_id
+     WHERE reply.message_id::text = split_part(n.link, '?message=', 2)
+       AND reply.hive_id = n.hive_id AND reply.channel_id = root.channel_id AND room.archived_at IS NULL
+       AND reply.deleted_at IS NULL AND reply.hidden_at IS NULL
+       AND root.deleted_at IS NULL AND root.hidden_at IS NULL
+       AND hive_room_can_access(room.channel_id, n.user_id)
+       AND NOT EXISTS (SELECT 1 FROM user_blocks b
+         WHERE (b.blocker_id = n.user_id AND b.blocked_id IN (root.sender_user_id, reply.sender_user_id))
+            OR (b.blocked_id = n.user_id AND b.blocker_id IN (root.sender_user_id, reply.sender_user_id)))
+  ))
+  AND (n.type <> 'mention' OR n.link IS NULL OR n.link !~* '/chat/[0-9a-f-]{36}' OR EXISTS (
+    SELECT 1 FROM hive_channels room
+     WHERE room.channel_id::text = lower(substring(n.link from '/chat/([0-9a-fA-F-]{36})'))
+       AND room.hive_id = n.hive_id AND room.archived_at IS NULL
+       AND hive_room_can_access(room.channel_id, n.user_id)
+       AND (n.link !~* '[?&]message=[0-9a-f-]{36}' OR EXISTS (
+         SELECT 1 FROM messages msg
+          WHERE msg.message_id::text = lower(substring(n.link from '[?&]message=([0-9a-fA-F-]{36})'))
+            AND msg.channel_id = room.channel_id AND msg.deleted_at IS NULL AND msg.hidden_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM user_blocks b
+              WHERE (b.blocker_id = n.user_id AND b.blocked_id = msg.sender_user_id)
+                 OR (b.blocked_id = n.user_id AND b.blocker_id = msg.sender_user_id))
+       ))
+  ))
+)`;
+
 async function readUnreadCount(userId) {
   const { rows: [{ unread_count }] } = await query(
-    `SELECT COUNT(*)::int AS unread_count FROM notifications WHERE user_id = $1 AND read = false`,
+    `SELECT COUNT(*)::int AS unread_count FROM notifications n
+      WHERE n.user_id = $1 AND n.read = false AND ${VISIBLE_NOTIFICATION_SQL}`,
     [userId],
   );
   return unread_count;
@@ -76,12 +114,15 @@ export async function createNotification({
   // chat-activity fan-out) — skips the per-call prefs lookup below, which
   // is otherwise an N+1 against the very batching that caller just did.
   skipPrefsCheck = false,
+  // Set only by a caller that already excluded blocked people for the whole
+  // recipient set in one query (Prompt 125 mention delivery).
+  skipBlockCheck = false,
 }) {
   // The one place this is checked — every createNotification call with an
   // actor (mentions, reactions, replies, acceptances, everything) gets this
   // for free. Checked ahead of the category gate so it holds even for
   // 'system' notifications, which that gate always lets through.
-  if (actorUserId && await isBlockedEitherWay(userId, actorUserId)) return null;
+  if (actorUserId && !skipBlockCheck && await isBlockedEitherWay(userId, actorUserId)) return null;
 
   if (!skipPrefsCheck) {
     const allowed = await shouldNotify(userId, hiveId, category);
@@ -169,26 +210,11 @@ export const getNotifications = async (req, res) => {
            LEFT JOIN profiles ap ON ap.user_id = n.actor_user_id
            LEFT JOIN hives h     ON h.hive_id = n.hive_id
            LEFT JOIN categories c ON c.category_id = h.category_id
-          WHERE n.user_id = $1 AND (n.type <> 'message_reply' OR EXISTS (
-            SELECT 1 FROM messages reply
-              JOIN messages root ON root.message_id = reply.reply_to_message_id
-              JOIN hive_channels room ON room.channel_id = reply.channel_id
-             WHERE reply.message_id::text = split_part(n.link, '?message=', 2)
-               AND reply.hive_id = n.hive_id AND reply.channel_id = root.channel_id AND room.archived_at IS NULL
-               AND reply.deleted_at IS NULL AND reply.hidden_at IS NULL
-               AND root.deleted_at IS NULL AND root.hidden_at IS NULL
-               AND hive_room_can_access(room.channel_id, n.user_id)
-               AND NOT EXISTS (SELECT 1 FROM user_blocks b
-                 WHERE (b.blocker_id = n.user_id AND b.blocked_id IN (root.sender_user_id, reply.sender_user_id))
-                    OR (b.blocked_id = n.user_id AND b.blocker_id IN (root.sender_user_id, reply.sender_user_id)))
-          ))
+          WHERE n.user_id = $1 AND ${VISIBLE_NOTIFICATION_SQL}
           ORDER BY n.updated_at DESC LIMIT 30`,
         [req.userId],
       ),
-      query(
-        `SELECT COUNT(*)::int AS unread_count FROM notifications WHERE user_id = $1 AND read = false`,
-        [req.userId],
-      ),
+      readUnreadCount(req.userId).then(unread_count => ({ rows: [{ unread_count }] })),
     ]);
     res.json({ notifications, unread_count });
   } catch (err) {

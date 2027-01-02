@@ -1,10 +1,13 @@
 import { ChatAssetText } from './ChatAssets.jsx';
 import { FormattedMessage } from './MessageFormatting.jsx';
+import { MentionedText, useChatRooms } from './ChatMentionText.jsx';
+import { roomTokensToText } from '../../lib/chatMentions.js';
 ﻿import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 
-export default function ChatThreadPanel({ hiveId, roomId, root, blockedIds, onClose, onReply }) {
+export default function ChatThreadPanel({ hiveId, roomId, root, blockedIds, onClose, onReply, viewerId }) {
+  const roomsContext = useChatRooms();
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [preference, setPreference] = useState(null);
@@ -45,7 +48,11 @@ export default function ChatThreadPanel({ hiveId, roomId, root, blockedIds, onCl
       {onReply && <button type="button" onClick={onReply}>Reply to thread</button>}
       <button className="hc-lookup-close" type="button" onClick={onClose}>Close</button>
     </div>
-    {root.message_format === 'markdown' && root.message_text ? <FormattedMessage text={root.message_text} /> : <p><ChatAssetText text={root.message_text || 'Original message'} /></p>}
+    {root.message_format === 'markdown' && root.message_text
+      ? <FormattedMessage text={root.message_text} mentions={root.mentions} groups={root.group_mentions} meId={viewerId} />
+      : <p>{root.message_text
+        ? <MentionedText text={root.message_text} mentions={root.mentions} groups={root.group_mentions} meId={viewerId} />
+        : 'Original message'}</p>}
     {preference && <label>Thread notifications
       <select value={preference} onChange={changePreference} disabled={saving}>
         <option value="default">Use room preferences</option>
@@ -61,9 +68,10 @@ export default function ChatThreadPanel({ hiveId, roomId, root, blockedIds, onCl
         <li key={message.message_id}>
           <Link to={`/hive/${hiveId}/chat/${roomId}?message=${message.message_id}`} onClick={onClose}>
             <small>{message.sender?.full_name ?? 'Member'}</small>
-            {message.message_format !== 'markdown' && <span><ChatAssetText text={message.message_text || (message.is_deleted ? 'Deleted message' : 'Open reply')} /></span>}
+            {message.message_format !== 'markdown' && <span><ChatAssetText text={roomTokensToText(message.message_text, roomsContext?.rooms) || (message.is_deleted ? 'Deleted message' : 'Open reply')} /></span>}
           </Link>
-          {message.message_format === 'markdown' && message.message_text && <FormattedMessage text={message.message_text} />}
+          {message.message_format === 'markdown' && message.message_text &&
+            <FormattedMessage text={message.message_text} mentions={message.mentions} groups={message.group_mentions} meId={viewerId} />}
         </li>
       ))}
     </ul>}

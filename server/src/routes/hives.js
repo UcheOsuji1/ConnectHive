@@ -60,6 +60,7 @@ import {
   toggleReaction,
   getUnreadCount,
   getChatUploadSignature,
+  getMentionOptions,
 } from '../controllers/messagesController.js';
 import {
   listChannels,
@@ -374,6 +375,7 @@ router.post('/:id/channels/:channelId/live-dev-token', requireAuth, hiveLiveDevL
 router.get('/:id/messages',                          requireAuth, listMessages);
 router.get('/:id/messages/search',                   requireAuth, messageSearchLimiter, searchMessages);
 router.get('/:id/channels/:channelId/message-preferences', requireAuth, getRoomMessagePrefs);
+router.get('/:id/channels/:channelId/mention-options', requireAuth, getMentionOptions);
 router.put('/:id/channels/:channelId/message-preferences', requireAuth, saveRoomMessagePrefs);
 router.get('/:id/channels/:channelId/messages/:messageId/thread-preferences', requireAuth, threadMessagePrefs);
 router.put('/:id/channels/:channelId/messages/:messageId/thread-preferences', requireAuth, threadMessagePrefs);

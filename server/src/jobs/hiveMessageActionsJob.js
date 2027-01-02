@@ -5,6 +5,48 @@ import { readableDmReminder, readableReminder, scheduledRoom } from '../controll
 import { announceScheduledMessage } from '../controllers/messagesController.js';
 import { pushUnreadCount } from '../controllers/notificationsController.js';
 import { reportJobError } from '../lib/jobTick.js';
+import {
+  authorizeGroupMentions, insertGroupMentionRows, labelAppears, parseGroupRequests, resolveMentionCandidates, takeGroupMentionUses,
+} from '../lib/chatMentions.js';
+
+// Prompt 125 — the mentions saved with a scheduled message, worked out now,
+// inside the same transaction as the message. A person whose name is no
+// longer in the text, or who can't access the room, is dropped. If the
+// sender lost permission for a group mention, or is over its limit, the
+// message still sends, without it. Alerts go out after commit and are
+// claimed per message, so a retried job never alerts anyone twice.
+async function recordScheduledMentions(client, job, room, messageId) {
+  const picks = job.mention_picks;
+  if (!picks || typeof picks !== 'object') return null;
+  const text = job.message_text ?? '';
+  const people = (await resolveMentionCandidates({
+    channelKind: room.kind, channelId: job.channel_id, hiveId: job.hive_id,
+    wantedIds: Array.isArray(picks.people) ? picks.people : [], db: client,
+  })).filter(person => person.full_name && labelAppears(text, person.full_name));
+  let groups = [];
+  if (room.kind === 'room' && Array.isArray(picks.groups) && picks.groups.length) {
+    const { rows: [member] } = await client.query(
+      "SELECT role FROM hive_members WHERE hive_id = $1 AND user_id = $2 AND membership_status = 'active'", [job.hive_id, job.user_id],
+    );
+    try {
+      groups = await authorizeGroupMentions(client, {
+        hiveId: job.hive_id, channel: room, role: member?.role ?? 'member', requests: parseGroupRequests(picks.groups), text,
+      });
+    } catch (error) {
+      if (!error.status) throw error;
+      groups = [];
+    }
+    if (groups.length && await takeGroupMentionUses(client, { channelId: job.channel_id, userId: job.user_id, groups })) groups = [];
+  }
+  await insertGroupMentionRows(client, { messageId, channelId: job.channel_id, userId: job.user_id, groups });
+  if (people.length) {
+    await client.query(
+      'INSERT INTO message_mentions (message_id, user_id) SELECT $1, UNNEST($2::uuid[]) ON CONFLICT DO NOTHING',
+      [messageId, people.map(p => p.user_id)],
+    );
+  }
+  return { people, groups };
+}
 
 export async function runHiveMessageAction() {
   const client = await getClient();
@@ -58,6 +100,7 @@ export async function runHiveMessageAction() {
           [job.hive_id, job.channel_id, job.user_id, job.message_text ?? '', job.message_format],
         );
         messageId = message.message_id;
+        job.mentionPlan = await recordScheduledMentions(client, job, room, messageId);
         if (attachments.length) {
           await client.query('UPDATE hive_message_actions SET published_message_id = $2 WHERE action_id = $1', [job.action_id, messageId]);
           const { rowCount } = await client.query(
